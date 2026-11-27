@@ -46,6 +46,11 @@ const app = document.getElementById('app')!
  * to load, the page shows in English with the failure message.
  */
 const firstLang = parseRoute(location.hash, location.search).lang
+/**
+ * True while the page was opened with no hash and nothing has been chosen since: the page keeps
+ * the site's own title from index.html rather than the default scenario's.
+ */
+let siteTitle = location.hash === ''
 /** True until the first address's words are shown. */
 let waitingForWords = firstLang !== 'en'
 if (waitingForWords) {
@@ -196,7 +201,7 @@ function previewError(host: HTMLElement, message: (t: ShellText) => string): voi
 function showScenarioText(): void {
   const text = strings.scenarios[route.scenario]
   const framework = FRAMEWORKS[route.framework]
-  if (!waitingForWords)
+  if (!waitingForWords && !siteTitle)
     document.title = strings.shell.pageTitle({
       scenario: text.title,
       framework: framework.name,
@@ -456,6 +461,7 @@ ${files
 
 /** Follows the hash; an unknown one is replaced by the default route, as at first load. */
 function followHash(): void {
+  siteTitle = false
   const next = parseRoute(location.hash, location.search)
   if (location.hash !== formatRoute(next))
     history.replaceState(null, '', formatRoute(next))

@@ -1,9 +1,20 @@
 import { guardConsole } from '@inkbar/e2e-shared/console-guard'
-import { expect, test } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '@playwright/test'
 
 import { SCENARIOS } from '../src/scenarios/registry.ts'
+import { en } from '../src/shared/strings/en.ts'
+import { fr } from '../src/shared/strings/fr.ts'
 
-guardConsole(test)
+const guard = guardConsole(test)
+
+/** The site's own title, from index.html. */
+const SITE_TITLE = 'Inkbar sandbox: PDF viewer and editor in React, Vue, Svelte'
+
+/** The app's script, as the built page names it. */
+async function appScript(request: APIRequestContext): Promise<string> {
+  const html = await (await request.get('./')).text()
+  return /<script type="module" crossorigin src="([^"]+)"/.exec(html)![1]!
+}
 
 test.describe('without scripts', () => {
   test.use({ javaScriptEnabled: false })
@@ -85,6 +96,10 @@ test('the HTML response holds the page, its links and its structured data', asyn
 }) => {
   const html = await (await request.get('./')).text()
   expect(html).toContain('<h1>Inkbar sandbox</h1>')
+  expect(html).toContain(`<title>${SITE_TITLE}</title>`)
+  expect(html).toContain(
+    '<link rel="alternate" type="text/plain" href="/sandbox/llms.txt" title="llms.txt" />'
+  )
   expect(html).toContain('<link rel="canonical" href="https://sandbox.inkbar.dev/" />')
   expect(html).toContain(
     '<link rel="alternate" type="text/markdown" href="/sandbox/index.md" />'
@@ -105,4 +120,52 @@ test('with scripts the app takes the place of the page for readers without them'
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fill a form')
   await expect(page.locator('[data-static-page]')).toHaveCount(0)
   await expect(page).toHaveTitle('Fill a form · React · Inkbar sandbox')
+})
+
+test('a page whose app fails to load shows the page for readers without scripts', async ({
+  page,
+  request,
+}) => {
+  await page.route(`**${await appScript(request)}`, (r) => r.abort())
+  guard.take(/./)
+  await page.goto('./')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inkbar sandbox')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByText(SCENARIOS[0]!.blurb)).toBeVisible()
+  // The failed request.
+  expect(guard.take(/./).length).toBeGreaterThan(0)
+})
+
+test('the root keeps the site title until a scenario is chosen', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.locator('[data-scenario-viewer] [data-ink-root]')).toHaveAttribute(
+    'data-state',
+    'ready',
+    { timeout: 30_000 }
+  )
+  // The default scenario shows, under the site's title.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    en.scenarios.tour.title
+  )
+  await expect(page).toHaveTitle(SITE_TITLE)
+  await page.locator('#language-select').selectOption('fr')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    fr.scenarios.tour.title
+  )
+  await expect(page).toHaveTitle(SITE_TITLE)
+
+  await page
+    .getByRole('navigation', { name: fr.shell.scenarios })
+    .getByRole('link', { name: fr.scenarios.forms.title, exact: true })
+    .click()
+  await expect(page).toHaveTitle(
+    fr.shell.pageTitle({ scenario: fr.scenarios.forms.title, framework: 'React' })
+  )
+})
+
+test('an address with a scenario takes its title at once', async ({ page }) => {
+  await page.goto('./#/vue/search')
+  await expect(page).toHaveTitle(
+    en.shell.pageTitle({ scenario: en.scenarios.search.title, framework: 'Vue' })
+  )
 })
