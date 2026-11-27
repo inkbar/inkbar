@@ -28,6 +28,79 @@ body {
   visibility: hidden;
 }
 
+/*
+ * The page as index.html holds it, for a reader without scripts: what the sandbox is, each
+ * scenario with its links, and how to install Inkbar. With scripts it is never shown.
+ */
+.static-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 16px 56px;
+  color: var(--body);
+  font-size: 16px;
+}
+.static-page h1 {
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.1;
+}
+.static-page h2 {
+  margin-top: 24px;
+  color: var(--ink);
+  font-size: 24px;
+}
+.static-page h3 {
+  color: var(--ink);
+  font-size: 18px;
+}
+.static-page .static-lede {
+  color: var(--ink);
+  font-size: 18px;
+}
+.static-page a {
+  color: var(--ballpoint);
+}
+.static-page code {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.static-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.static-page section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.static-scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.static-scenarios > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet);
+}
+.static-links,
+.static-installs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+}
+
 /* Header: the mark, the breadcrumb, then Docs and GitHub. */
 .app-header {
   display: flex;

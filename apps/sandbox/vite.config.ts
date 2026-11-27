@@ -7,6 +7,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
+import { forAgents } from './vite/agents/index.ts'
 import { highlightSource } from './vite/highlight.ts'
 import { generatedPdfs } from './vite/sample.ts'
 import { staticFiles } from './vite/static-files.ts'
@@ -26,6 +27,7 @@ export default defineConfig({
     generatedPdfs(),
     staticFiles(),
     highlightSource(),
+    forAgents(),
   ],
   // Found late, it would make Vite reload the page under a check: the measure page builds a long
   // file with pdf-lib.

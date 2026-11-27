@@ -59,6 +59,7 @@ function stopWaiting(): void {
   waitingForWords = false
   delete app.dataset.waiting
 }
+// This replaces the content index.html holds for readers without scripts (vite/agents/).
 app.innerHTML = `
 <header class="app-header">
   <a class="brand" href="${BASE}">${LOGO_SVG}<span class="wordmark">inkbar</span><span class="wordmark-suffix">sandbox</span><span class="visually-hidden" data-home></span></a>

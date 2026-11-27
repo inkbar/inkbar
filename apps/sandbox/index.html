@@ -3,22 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      name="description"
-      content="Try the Inkbar PDF viewer and editor in React, Vue, Svelte and plain TypeScript, one scenario at a time."
-    />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Inkbar sandbox</title>
+    <!-- head metadata -->
     <script>
+      // The page has scripts, so the content written for readers without them is never shown.
+      document.documentElement.dataset.scripts = ''
       // A French or German address names the page's language before anything renders.
       ;(function () {
         var lang = new URLSearchParams(location.search).get('lang')
         if (lang === 'fr' || lang === 'de') document.documentElement.lang = lang
       })()
     </script>
+    <style>
+      [data-scripts] [data-static-page] {
+        display: none;
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><!-- static page --></div>
     <script type="module" src="/src/shell/app.ts"></script>
   </body>
 </html>
