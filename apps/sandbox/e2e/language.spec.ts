@@ -80,6 +80,8 @@ interface Frame {
   lang: string
   header: string
   nav: string
+  /** Whether the content index.html holds for readers without scripts is painted. */
+  staticPage: boolean
 }
 
 /** Records the title, the language and the visible text of the header and list on every frame. */
@@ -96,6 +98,9 @@ async function recordFrames(page: Page): Promise<void> {
         lang: document.documentElement?.lang ?? '',
         header: shown('.app-header'),
         nav: shown('.app-nav'),
+        staticPage:
+          (document.querySelector('[data-static-page]')?.getClientRects().length ?? 0) >
+          0,
       })
       requestAnimationFrame(tick)
     }
@@ -124,6 +129,7 @@ for (const [lang, text] of [
       .map((s) => s.title)
       .filter((title) => !Object.values(text.scenarios).some((s) => s.title === title))
     for (const frame of seen) {
+      expect(frame.staticPage).toBe(false)
       expect(frame.lang).toBe(lang)
       expect(frame.header).not.toContain(enText.shell.language)
       for (const title of english) {
@@ -134,6 +140,21 @@ for (const [lang, text] of [
     // And the words did arrive.
     expect(seen.at(-1)!.header).toContain(text.shell.language)
     expect(seen.at(-1)!.nav).toContain(text.scenarios.tour.title)
+  })
+}
+
+for (const search of ['', '?lang=fr', '?lang=de']) {
+  test(`the page for readers without scripts never shows at ${search || 'an English address'}`, async ({
+    page,
+  }) => {
+    await recordFrames(page)
+    await open(page, 'vue', search)
+    await page.waitForTimeout(300)
+    const seen = await frames(page)
+    expect(seen.length).toBeGreaterThan(5)
+    for (const frame of seen) expect(frame.staticPage).toBe(false)
+    // The app replaced it when it started.
+    await expect(page.locator('[data-static-page]')).toHaveCount(0)
   })
 }
 
