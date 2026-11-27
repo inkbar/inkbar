@@ -2,6 +2,8 @@
  * Mounts a scenario in one framework. Each framework's scenario files and its adapter load
  * only when that framework is picked, so a React scenario never downloads Vue or Svelte.
  */
+import { SCENARIO_FILE } from './files.ts'
+
 import type { MountedScenario, MountScenario, ScenarioProps } from './types.ts'
 import type { VanillaScenario } from './vanilla.ts'
 import type { ScenarioId } from '../scenarios/registry.ts'
@@ -28,13 +30,7 @@ const SCENARIO_FILES = {
   }),
 } satisfies Record<FrameworkId, Loaders<unknown>>
 
-/** The scenario's file name for each framework, inside `src/scenarios/<id>/`. */
-export const SCENARIO_FILE: Record<FrameworkId, string> = {
-  react: 'react.tsx',
-  vue: 'vue.vue',
-  svelte: 'svelte.svelte',
-  vanilla: 'vanilla.ts',
-}
+export { SCENARIO_FILE }
 
 const key = (framework: FrameworkId, scenario: ScenarioId): string =>
   `../scenarios/${scenario}/${SCENARIO_FILE[framework]}`
