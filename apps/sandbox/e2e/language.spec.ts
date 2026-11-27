@@ -82,6 +82,8 @@ interface Frame {
   nav: string
   /** Whether the content index.html holds for readers without scripts is painted. */
   staticPage: boolean
+  /** Whether that content is in the document at all, shown or not. */
+  staticInPage: boolean
 }
 
 /** Records the title, the language and the visible text of the header and list on every frame. */
@@ -101,6 +103,7 @@ async function recordFrames(page: Page): Promise<void> {
         staticPage:
           (document.querySelector('[data-static-page]')?.getClientRects().length ?? 0) >
           0,
+        staticInPage: document.querySelector('[data-static-page]') !== null,
       })
       requestAnimationFrame(tick)
     }
@@ -146,15 +149,36 @@ for (const [lang, text] of [
 for (const search of ['', '?lang=fr', '?lang=de']) {
   test(`the page for readers without scripts never shows at ${search || 'an English address'}`, async ({
     page,
+    request,
   }) => {
+    // Hold the app's script back a second, so the page paints frames before the app runs.
+    const html = await (await request.get('./')).text()
+    const app = /<script type="module" crossorigin src="([^"]+)"/.exec(html)![1]!
+    await page.route(`**${app}`, async (r) => {
+      await new Promise((done) => setTimeout(done, 1000))
+      await r.continue()
+    })
     await recordFrames(page)
+    await page.addInitScript(() =>
+      addEventListener('load', () => {
+        ;(window as unknown as { __staticAtLoad: boolean }).__staticAtLoad =
+          document.querySelector('[data-static-page]') !== null
+      })
+    )
     await open(page, 'vue', search)
     await page.waitForTimeout(300)
     const seen = await frames(page)
-    expect(seen.length).toBeGreaterThan(5)
+    // Frames from before the app ran, with the content in the page and hidden.
+    expect(seen.filter((frame) => frame.staticInPage).length).toBeGreaterThan(10)
     for (const frame of seen) expect(frame.staticPage).toBe(false)
-    // The app replaced it when it started.
+    // The app replaced it before `load`, so the fallback for a failed app never ran.
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __staticAtLoad: boolean }).__staticAtLoad
+      )
+    ).toBe(false)
     await expect(page.locator('[data-static-page]')).toHaveCount(0)
+    await expect(page.locator('html')).toHaveAttribute('data-scripts', '')
   })
 }
 

@@ -8,6 +8,13 @@
     <script>
       // The page has scripts, so the content written for readers without them is never shown.
       document.documentElement.dataset.scripts = ''
+      // The app replaces that content as soon as it runs, and it runs before `load`. If the
+      // content is still here then, the app did not start (its script failed or was blocked),
+      // so the content shows after all.
+      addEventListener('load', function () {
+        if (document.querySelector('[data-static-page]'))
+          delete document.documentElement.dataset.scripts
+      })
       // A French or German address names the page's language before anything renders.
       ;(function () {
         var lang = new URLSearchParams(location.search).get('lang')
@@ -23,5 +30,9 @@
   <body>
     <div id="app"><!-- static page --></div>
     <script type="module" src="/src/shell/app.ts"></script>
+    <!-- A browser without modules never runs the app, so it shows the content instead. -->
+    <script nomodule>
+      delete document.documentElement.dataset.scripts
+    </script>
   </body>
 </html>
