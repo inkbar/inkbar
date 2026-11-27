@@ -411,6 +411,30 @@ test('Code tab shows the scenario source', async ({ page, context }) => {
   await expect(code).toContainText('tour/vue.vue')
 })
 
+for (const [route, line] of [
+  // The plugin scenario's React files import @inkbar/icons themselves.
+  ['react/redactions', 'pnpm add @inkbar/react @inkbar/core @inkbar/theme @inkbar/icons'],
+  // No scenario is down to the base packages: every one copies shared/file-up.ts, which takes
+  // its icon type from @inkbar/icons.
+  ['vanilla/tools', 'pnpm add @inkbar/core @inkbar/theme @inkbar/icons'],
+  ['vue/forms', 'pnpm add @inkbar/vue @inkbar/core @inkbar/theme @inkbar/icons'],
+] as const)
+  test(`Code tab gives the scenario's own install line at ${route}`, async ({ page }) => {
+    await page.goto(`./#/${route}`)
+    await page.getByRole('tab', { name: 'Code' }).click()
+    const install = page
+      .getByRole('tabpanel', { name: 'Code' })
+      .locator('.source-install')
+    await expect(install.first()).toHaveText(`$ ${line}`)
+    // The scenario's Markdown gives the same line.
+    const [framework, scenario] = route.split('/')
+    const md = await (await page.request.get(`scenarios/${scenario}.md`)).text()
+    const name = { react: 'React', vue: 'Vue', svelte: 'Svelte', vanilla: 'TypeScript' }[
+      framework as 'react'
+    ]
+    expect(md).toContain(`## ${name}\n\nInstall: \`${line}\``)
+  })
+
 test('tabs work from the keyboard', async ({ page }) => {
   await page.goto('./')
   const preview = page.getByRole('tab', { name: 'Preview' })

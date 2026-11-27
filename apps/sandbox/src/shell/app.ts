@@ -7,6 +7,8 @@
  */
 import '../styles/app.css'
 
+import { installLines } from 'virtual:sandbox-install-lines'
+
 import { mountScenario } from '../frameworks/index.ts'
 import { SCENARIOS } from '../scenarios/registry.ts'
 import { en, type SandboxStrings, type ShellText } from '../shared/strings/index.ts'
@@ -15,7 +17,7 @@ import { loadSources, type SourceFile } from './code.ts'
 import { documentSource } from './documents.ts'
 import { handleDrops } from './drop.ts'
 import { createEventLog } from './events.ts'
-import { FRAMEWORKS, type FrameworkId } from './frameworks.ts'
+import { FRAMEWORKS } from './frameworks.ts'
 import { loadLanguage, type Language } from './language.ts'
 import { LOGO_SVG } from './logo.ts'
 import {
@@ -409,11 +411,12 @@ async function showCode(): Promise<void> {
     return
   }
   if (codeFor !== want) return
-  renderCode(framework, files)
+  // Every scenario has its line; the base line is only a fallback.
+  renderCode(installLines[scenario]?.[framework] ?? FRAMEWORKS[framework].install, files)
 }
 
-function renderCode(framework: FrameworkId, files: SourceFile[]): void {
-  const install = FRAMEWORKS[framework].install
+/** `install` is the scenario's own line: every Inkbar package its files import. */
+function renderCode(install: string, files: SourceFile[]): void {
   codeStatus = null
   codePanel.innerHTML = `
 <div class="file-tabs" role="tablist">

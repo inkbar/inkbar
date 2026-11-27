@@ -1,7 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import { extname } from 'node:path'
 
-import { AGENT_FILE_PATHS, agentFiles, headHtml, staticPage } from './content.ts'
+import {
+  AGENT_FILE_PATHS,
+  agentFiles,
+  headHtml,
+  installLines,
+  sourceFilesRead as AGENT_SOURCE_FILES,
+  staticPage,
+} from './content.ts'
 
 import type { Plugin } from 'vite'
 
@@ -15,6 +22,13 @@ const TYPES: Record<string, string> = {
 const STATIC_MARK = '<!-- static page -->'
 /** Where index.html takes the title, description, links, cards and structured data. */
 const HEAD_MARK = '<!-- head metadata -->'
+
+/**
+ * Each scenario's install line in each framework, for the Code tab: the same lines the
+ * scenario's Markdown gives, made from the same files.
+ */
+const INSTALL_LINES = 'virtual:sandbox-install-lines'
+const INSTALL_LINES_ID = `\0${INSTALL_LINES}`
 
 /**
  * The sitemap's `lastmod`: the date of the commit the build is made from (YYYY-MM-DD). A
@@ -52,6 +66,15 @@ export function forAgents(): Plugin {
     name: 'inkbar-sandbox:for-agents',
     configResolved(config) {
       base = config.base
+    },
+    resolveId(id) {
+      return id === INSTALL_LINES ? INSTALL_LINES_ID : null
+    },
+    load(id) {
+      if (id !== INSTALL_LINES_ID) return null
+      // Rebuilt when a file it reads changes.
+      for (const file of AGENT_SOURCE_FILES()) this.addWatchFile(file)
+      return `export const installLines = ${JSON.stringify(installLines())}`
     },
     transformIndexHtml: {
       order: 'post',
