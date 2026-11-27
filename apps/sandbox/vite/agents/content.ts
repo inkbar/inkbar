@@ -7,6 +7,7 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { posix } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { SCENARIO_FILE } from '../../src/frameworks/files.ts'
 import { GUIDES, markdownTwin } from '../../src/scenarios/guides.ts'
@@ -118,11 +119,44 @@ export function readSource(file: SourcePath): string {
   return code
 }
 
-const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g
+/** An import or re-export a file makes, and whether it exists only for types. */
+export interface Import {
+  specifier: string
+  typeOnly: boolean
+}
 
-/** Every module a file imports, as written: `./x`, `@inkbar/core/dom`, `virtual:inkbar-assets`. */
-export const importsOf = (code: string): string[] =>
-  [...code.matchAll(IMPORT)].map((m) => m[1]!)
+const FROM = /^[ \t]*(import|export)\s+([^;'"]*?)\s*from\s*['"]([^'"]+)['"]/gm
+const BARE = /^[ \t]*import\s*['"]([^'"]+)['"]/gm
+const DYNAMIC = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g
+
+/**
+ * `import type …`, `export type … from` and `import { type A, type B }` with every binding a
+ * type are erased when the code compiles, so they exist only for types.
+ */
+function onlyTypes(clause: string): boolean {
+  if (/^type\s/.test(clause)) return true
+  const braces = /^\{([\s\S]*)\}$/.exec(clause.trim())
+  if (!braces) return false
+  const bindings = braces[1]!
+    .split(',')
+    .map((b) => b.trim())
+    .filter(Boolean)
+  return bindings.length > 0 && bindings.every((b) => /^type\s/.test(b))
+}
+
+/** Every module a file imports or re-exports from: `./x`, `@inkbar/core/dom`, `virtual:…`. */
+export function importsOf(code: string): Import[] {
+  return [
+    ...[...code.matchAll(FROM)].map((m) => ({
+      specifier: m[3]!,
+      typeOnly: onlyTypes(m[2]!),
+    })),
+    ...[...code.matchAll(BARE), ...code.matchAll(DYNAMIC)].map((m) => ({
+      specifier: m[1]!,
+      typeOnly: false,
+    })),
+  ]
+}
 
 const isFile = (path: string): boolean => {
   const url = new URL(path, SANDBOX_DIR)
@@ -137,27 +171,45 @@ export function resolveImport(from: string, specifier: string): string {
   return found
 }
 
-/** Sandbox files that `start` import, directly or through each other, and are not in `start`. */
-interface Imported {
-  files: SourcePath[]
-  /** Imports that leave `src/`, which the files name but are not included. */
-  outside: { from: string; path: string }[]
+/** A file that an included file imports but which is left out, and why. */
+export interface LeftOut {
+  from: string
+  path: string
+  /** `types`: a type-only import of a helper; `outside`: a file outside `src/`. */
+  reason: 'types' | 'outside'
 }
 
-function importedFiles(start: SourcePath[]): Imported {
+/** Sandbox files that listed files import, and the imports that are named but left out. */
+export interface Imported {
+  files: SourcePath[]
+  leftOut: LeftOut[]
+}
+
+/**
+ * The sandbox files a scenario needs beside its listed files. Every relative import of a listed
+ * file is included, types too, since the copied code names them. From an included helper only
+ * imports that exist at run time are followed; a helper's type-only import is named and left
+ * out, so a props type does not bring in the registry, the strings and the plugin with it.
+ * Nothing outside `src/` is included.
+ */
+export function importedFiles(start: SourcePath[]): Imported {
   const listed = new Set(start.map((f) => f.path))
   const seen = new Set<string>(listed)
   const queue = [...listed]
-  const outside: Imported['outside'] = []
+  const leftOut: LeftOut[] = []
   for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
-    for (const specifier of importsOf(readSource(sourcePath(path)))) {
+    for (const { specifier, typeOnly } of importsOf(readSource(sourcePath(path)))) {
       if (!specifier.startsWith('.')) continue
       const target = resolveImport(path, specifier)
+      if (seen.has(target)) continue
       if (!target.startsWith('src/')) {
-        outside.push({ from: path, path: target })
+        leftOut.push({ from: path, path: target, reason: 'outside' })
         continue
       }
-      if (seen.has(target)) continue
+      if (typeOnly && !listed.has(path)) {
+        leftOut.push({ from: path, path: target, reason: 'types' })
+        continue
+      }
       seen.add(target)
       queue.push(target)
     }
@@ -167,7 +219,8 @@ function importedFiles(start: SourcePath[]): Imported {
       .filter((path) => !listed.has(path))
       .sort()
       .map(sourcePath),
-    outside,
+    // A file left out by one helper may be included through another.
+    leftOut: leftOut.filter((l) => !seen.has(l.path)),
   }
 }
 
@@ -194,8 +247,11 @@ const inkbarPackage = (specifier: string): string | undefined =>
 
 /**
  * The install line for a framework's version of a scenario: the framework's own packages, then
- * any other `@inkbar/*` package its files, the shared files or the sandbox files they import
- * name.
+ * every other `@inkbar/*` package that a file someone copies imports, for types too, since the
+ * copy must compile. Those files are the framework's files, the shared files and the sandbox
+ * files they bring in (`importedFiles`). A file left out is not copied, so its packages do not
+ * count. For `forms`, `shared/signatures.ts` is copied and imports a type from `@inkbar/icons`,
+ * so its line names `@inkbar/icons`.
  */
 export function installLine(s: Scenario, framework: FrameworkId): string {
   const base = FRAMEWORKS[framework].install.split(' ').slice(2)
@@ -203,12 +259,33 @@ export function installLine(s: Scenario, framework: FrameworkId): string {
   const files = [...own, ...importedFiles(own).files]
   const named = new Set(
     files.flatMap((file) =>
-      importsOf(readSource(file)).flatMap((specifier) => inkbarPackage(specifier) ?? [])
+      importsOf(readSource(file)).flatMap(
+        ({ specifier }) => inkbarPackage(specifier) ?? []
+      )
     )
   )
   const more = [...named].filter((name) => !base.includes(name)).sort()
   return `pnpm add ${[...base, ...more].join(' ')}`
 }
+
+/** The absolute paths of every file the install lines are made from, for the dev server to watch. */
+export const sourceFilesRead = (): string[] =>
+  SCENARIOS.flatMap((s) => {
+    const { byFramework, shared, imported } = scenarioFiles(s)
+    return [...Object.values(byFramework).flat(), ...shared, ...imported.files]
+  }).map((file) => fileURLToPath(new URL(file.path, SANDBOX_DIR)))
+
+/** Every scenario's install line in every framework, for the Code tab. */
+export const installLines = (): Record<string, Record<FrameworkId, string>> =>
+  Object.fromEntries(
+    SCENARIOS.map((s) => [
+      s.id,
+      Object.fromEntries(FRAMEWORK_ORDER.map((f) => [f, installLine(s, f)])) as Record<
+        FrameworkId,
+        string
+      >,
+    ])
+  )
 
 export const scenarioMarkdownPath = (s: Scenario): string => `scenarios/${s.id}.md`
 const sampleDocument = (s: Scenario): string => `documents/${s.document}.pdf`
@@ -372,10 +449,20 @@ function fileSection(file: SourcePath, level: number): string {
   ].join('\n')
 }
 
+/** The heading `llms-full.txt` shows the sandbox files under, once each, after the scenarios. */
+const HELPERS_HEADING = 'Sandbox files the scenarios import'
+
+/** One line for each import that is named and left out. */
+const leftOutLine = ({ from, path, reason }: LeftOut): string =>
+  reason === 'types'
+    ? `\`${from}\` imports only types from \`${path}\` ([on GitHub](${SOURCE}${path})), which is not included here.`
+    : `\`${from}\` also imports \`${path}\` ([on GitHub](${SOURCE}${path})), which is outside \`src/\` and not included here.`
+
 /**
  * A scenario's Markdown: what it shows, where to read more, the source of each framework's
  * version and the sandbox files they import. `site` is where the build is served; `level` is
- * the title's heading level, 2 inside `llms-full.txt`.
+ * the title's heading level. Inside `llms-full.txt` (`level` 2) the sandbox files are named
+ * here and shown once at the end of that file.
  */
 export function scenarioMarkdown(s: Scenario, site: string, level = 1): string {
   const guide = GUIDES[s.id]
@@ -383,10 +470,13 @@ export function scenarioMarkdown(s: Scenario, site: string, level = 1): string {
     (f) => `[${FRAMEWORKS[f].name}](${site}${route(f, s)})`
   ).join(', ')
   const { byFramework, shared, imported } = scenarioFiles(s)
-  const outside = imported.outside.map(
-    ({ from, path }) =>
-      `\`${from}\` also imports \`${path}\` ([on GitHub](${SOURCE}${path})), which is outside \`src/\` and not included here.`
-  )
+  const inline = level === 1
+  const names = imported.files.map((f) => `\`${f.path}\``).join(', ')
+  const intro = !imported.files.length
+    ? `The files above import nothing else from the sandbox's \`src/\`.`
+    : inline
+      ? `The files above import these from the sandbox's \`src/\`.`
+      : `The files above import ${names} from the sandbox's \`src/\`. Each is shown once, under “${HELPERS_HEADING}” at the end of this file.`
   return [
     heading(level, s.title),
     '',
@@ -418,9 +508,13 @@ export function scenarioMarkdown(s: Scenario, site: string, level = 1): string {
       : []),
     heading(level + 1, 'Files the scenario imports from the sandbox'),
     '',
-    `The files above import these from the sandbox's \`src/\`, directly or through each other.${outside.length ? ` ${outside.join(' ')}` : ''}`,
+    intro,
     '',
-    ...imported.files.flatMap((file) => [fileSection(file, level + 2), '']),
+    ...imported.leftOut.flatMap((l) => [`- ${leftOutLine(l)}`]),
+    ...(imported.leftOut.length ? [''] : []),
+    ...(inline
+      ? imported.files.flatMap((file) => [fileSection(file, level + 2), ''])
+      : []),
   ].join('\n')
 }
 
@@ -470,12 +564,25 @@ export function llmsTxt(site: string): string {
   ].join('\n')
 }
 
-/** `llms.txt`'s introduction, then every scenario a level down, under the one title. */
+/**
+ * `llms.txt`'s introduction, then every scenario a level down under the one title, then the
+ * sandbox files they import, each once.
+ */
 export function llmsFullTxt(site: string): string {
+  const helpers = [
+    ...new Map(
+      SCENARIOS.flatMap((s) => scenarioFiles(s).imported.files).map((f) => [f.path, f])
+    ).values(),
+  ].sort((a, b) => a.path.localeCompare(b.path))
   return [
     llmsIntro(site),
     '',
-    ...SCENARIOS.flatMap((s) => [scenarioMarkdown(s, site, 2)]),
+    ...SCENARIOS.map((s) => scenarioMarkdown(s, site, 2)),
+    heading(2, HELPERS_HEADING),
+    '',
+    'The scenarios above import these files from the sandbox. Each scenario names the ones it uses.',
+    '',
+    ...helpers.flatMap((file) => [fileSection(file, 3), '']),
   ].join('\n')
 }
 

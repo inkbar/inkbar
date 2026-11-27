@@ -17,6 +17,7 @@ import {
   headHtml,
   importsOf,
   installLine,
+  installLines,
   readSource,
   resolveImport,
   scenarioFiles,
@@ -154,15 +155,27 @@ void test("each scenario's Markdown holds the exact source of every file it name
         2,
         `${s.id}: ${file.path}`
       )
-    // Every relative import of an included file is included too, or named as outside src/.
+    // A listed file's relative imports are all included. A run-time import of any included
+    // file is included too. Anything else is named, with why it is left out.
+    const listed = new Set(named.map((f) => f.path))
     const paths = new Set(included.map((f) => f.path))
     for (const file of included)
-      for (const specifier of importsOf(readSource(file)))
+      for (const { specifier, typeOnly } of importsOf(readSource(file)))
         if (specifier.startsWith('.')) {
           const target = resolveImport(file.path, specifier)
           if (paths.has(target)) continue
-          assert.ok(!target.startsWith('src/'), `${s.id}: ${file.path} imports ${target}`)
-          assert.ok(md.includes(`also imports \`${target}\``), `${s.id}: ${target}`)
+          if (!target.startsWith('src/')) {
+            assert.ok(md.includes(`also imports \`${target}\``), `${s.id}: ${target}`)
+            continue
+          }
+          assert.ok(
+            typeOnly && !listed.has(file.path),
+            `${s.id}: ${file.path} imports ${target}`
+          )
+          assert.ok(
+            md.includes(`\`${file.path}\` imports only types from \`${target}\``),
+            `${s.id}: ${target}`
+          )
         }
     for (const lang of ['tsx', 'vue', 'svelte', 'ts'])
       assert.ok(md.includes(`\`\`\`${lang}\n`))
@@ -176,6 +189,54 @@ void test("each scenario's Markdown holds the exact source of every file it name
     'src/shared/form.ts',
   ])
     assert.ok(forms.includes(`\`apps/sandbox/${path}\``), path)
+  // A props type does not bring in the registry, the strings or the plugin.
+  for (const path of [
+    'src/plugin/suggestions.ts',
+    'src/plugin/suggestions-text.ts',
+    'src/scenarios/registry.ts',
+    'src/shared/strings/en.ts',
+  ]) {
+    assert.ok(!forms.includes(`Path in the repository: \`apps/sandbox/${path}\``), path)
+    assert.ok(!forms.includes(readSource({ path, repoPath: '', url: '' })), path)
+  }
+  // The plugin scenario has the plugin, from the registry's extra files.
+  assert.ok(
+    files['scenarios/redactions.md']!.includes(
+      'Path in the repository: `apps/sandbox/src/plugin/suggestions.ts`'
+    )
+  )
+})
+
+void test('type-only imports are told apart from run-time ones', () => {
+  assert.deepEqual(
+    importsOf(
+      [
+        "import type { A } from './a'",
+        "import { type B, type C } from './b'",
+        "import { type D, e } from './c'",
+        "import f from './d'",
+        "import './e.css'",
+        "export type { G } from './f'",
+        "export { h } from './g'",
+        'import {',
+        '  type I,',
+        '  type J,',
+        "} from './h'",
+        "const k = import('./i')",
+      ].join('\n')
+    ),
+    [
+      { specifier: './a', typeOnly: true },
+      { specifier: './b', typeOnly: true },
+      { specifier: './c', typeOnly: false },
+      { specifier: './d', typeOnly: false },
+      { specifier: './f', typeOnly: true },
+      { specifier: './g', typeOnly: false },
+      { specifier: './h', typeOnly: true },
+      { specifier: './e.css', typeOnly: false },
+      { specifier: './i', typeOnly: false },
+    ]
+  )
 })
 
 void test('the install line names every Inkbar package the files import', () => {
@@ -197,6 +258,17 @@ void test('the install line names every Inkbar package the files import', () => 
       'Install: `pnpm add @inkbar/react @inkbar/core @inkbar/theme @inkbar/icons`'
     )
   )
+  // A package a copied file imports only for types still counts: the copy must compile.
+  // shared/file-up.ts, which every scenario copies, takes IconNode from @inkbar/icons.
+  const forms = SCENARIOS.find((s) => s.id === 'forms')!
+  assert.equal(
+    installLine(forms, 'vanilla'),
+    'pnpm add @inkbar/core @inkbar/theme @inkbar/icons'
+  )
+  // The Code tab reads the same lines.
+  for (const s of SCENARIOS)
+    for (const f of FRAMEWORK_ORDER)
+      assert.equal(installLines()[s.id]![f], installLine(s, f))
   // Only published packages, the framework's own first.
   const published = ['core', 'theme', 'vue', 'react', 'svelte', 'icons', 'engine']
   for (const s of SCENARIOS)
@@ -211,10 +283,31 @@ void test('the install line names every Inkbar package the files import', () => 
     }
 })
 
-void test('llms-full.txt has one title, then every scenario a level down', () => {
+void test('llms-full.txt has one title, every scenario a level down, then each helper once', () => {
   const full = files['llms-full.txt']!
   assert.ok(full.startsWith(files['llms.txt']!.split('\n## Scenarios')[0]!))
   for (const s of SCENARIOS) assert.ok(full.includes(scenarioMarkdown(s, SITE, 2)), s.id)
+  const helpers = new Set(
+    SCENARIOS.flatMap((s) => scenarioFiles(s).imported.files.map((f) => f.path))
+  )
+  assert.ok(helpers.size > 0)
+  const [, tail] = full.split('\n## Sandbox files the scenarios import\n')
+  assert.ok(tail)
+  for (const path of helpers) {
+    assert.equal(
+      full.split(`Path in the repository: \`apps/sandbox/${path}\``).length,
+      2,
+      path
+    )
+    assert.ok(tail.includes(`\n### ${path}\n`), path)
+  }
+  // Each scenario names its helpers rather than repeating them.
+  for (const s of SCENARIOS)
+    for (const f of scenarioFiles(s).imported.files)
+      assert.ok(
+        scenarioMarkdown(s, SITE, 2).includes(`\`${f.path}\``),
+        `${s.id}: ${f.path}`
+      )
   assert.equal(prose(full).match(/^# /gm)?.length, 1)
   for (const s of SCENARIOS) assert.ok(prose(full).includes(`\n## ${s.title}\n`), s.id)
 })
