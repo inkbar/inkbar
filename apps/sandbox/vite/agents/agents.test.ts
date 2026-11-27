@@ -4,50 +4,68 @@ import { test } from 'node:test'
 
 import { createServer } from 'vite'
 
-import { GUIDES } from '../../src/scenarios/guides.ts'
+import { GUIDES, markdownTwin } from '../../src/scenarios/guides.ts'
 import { SCENARIOS } from '../../src/scenarios/registry.ts'
 import { en } from '../../src/shared/strings/en.ts'
 import { FRAMEWORK_ORDER } from '../../src/shell/frameworks.ts'
 import { DOCUMENT_NAMES } from '../documents/index.ts'
 
 import {
+  AGENT_FILE_PATHS,
   agentFiles,
   DEFINITION,
-  frameworkFiles,
   headHtml,
+  importsOf,
+  installLine,
   readSource,
+  resolveImport,
+  scenarioFiles,
   scenarioMarkdown,
-  sharedFiles,
   SITE,
   staticPage,
   structuredData,
+  TITLE,
 } from './content.ts'
-import { forAgents, withContent } from './index.ts'
+import { commitDate, forAgents, withContent } from './index.ts'
 
-const files = agentFiles('2026-11-27')
+const PREVIEW = 'https://sandbox.inkbar.dev/pr-preview/pr-1/'
+const files = agentFiles('/', '2026-11-27')
+const previewFiles = agentFiles('/pr-preview/pr-1/', '2026-11-27')
 const INDEX_HTML = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
 
 const escapeHtml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-/** The targets of the Markdown links in `text`. */
-const links = (text: string): string[] =>
-  [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]!)
+/** The text of `md` outside its fenced code blocks. */
+const prose = (md: string): string => md.replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1$/gm, '')
 
-/** A relative link in a file at `from` (a path under the base) leads to a generated file. */
-function assertResolves(link: string, from: string): void {
-  const url = new URL(link, new URL(from, SITE))
-  if (url.origin !== new URL(SITE).origin) {
+/** The targets of the Markdown links in `text`, outside code. */
+const links = (text: string): string[] =>
+  [...prose(text).matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]!)
+
+/**
+ * Every link is absolute. One on `site` leads to a generated file, a sample document or the
+ * page with a real route; any other is on inkbar.dev or github.com.
+ */
+function assertResolves(
+  link: string,
+  from: string,
+  site: string,
+  generated: Record<string, string>
+): void {
+  assert.match(link, /^https:\/\//, `${from}: ${link} is not absolute`)
+  const url = new URL(link)
+  if (!link.startsWith(site)) {
     assert.ok(
-      ['inkbar.dev', 'github.com'].includes(url.hostname) && url.protocol === 'https:',
-      `${from}: ${link} leaves inkbar.dev and github.com`
+      ['inkbar.dev', 'github.com'].includes(url.hostname),
+      `${from}: ${link} leaves inkbar.dev and github.com and the site`
     )
     return
   }
-  const path = url.pathname.slice(1)
+  const path = url.pathname.slice(new URL(site).pathname.length)
   const documents = DOCUMENT_NAMES.map((name) => `documents/${name}.pdf`)
   assert.ok(
-    path === '' || Object.hasOwn(files, path) || documents.includes(path),
+    path === '' || Object.hasOwn(generated, path) || documents.includes(path),
     `${from}: ${link} leads to no generated file`
   )
   if (url.hash) {
@@ -64,7 +82,10 @@ void test('llms.txt lists every scenario with its blurb, and every link resolves
   const llms = files['llms.txt']!
   assert.match(llms, /^# Inkbar sandbox\n\n> /)
   for (const s of SCENARIOS)
-    assert.ok(llms.includes(`- [${s.title}](scenarios/${s.id}.md): ${s.blurb}`), s.id)
+    assert.ok(
+      llms.includes(`- [${s.title}](${SITE}scenarios/${s.id}.md): ${s.blurb}`),
+      s.id
+    )
   for (const section of ['## Scenarios', '## Inkbar'])
     assert.ok(llms.includes(`\n${section}\n`), section)
   for (const url of [
@@ -78,25 +99,37 @@ void test('llms.txt lists every scenario with its blurb, and every link resolves
   assert.ok(llms.includes('`react`, `vue`, `svelte` and `vanilla`'))
   assert.ok(llms.includes('https://sandbox.inkbar.dev/#/<framework>/<scenario>'))
   assert.ok(llms.includes('?lang=fr') && llms.includes('?lang=de'))
-  for (const link of links(llms)) assertResolves(link, 'llms.txt')
+  assert.ok(llms.includes('`virtual:inkbar-assets`'))
+  assert.ok(llms.includes('`@inkbar/core/vite`'))
 })
 
-void test('every link in the Markdown files resolves', () => {
-  for (const [path, text] of Object.entries(files))
-    if (/\.(md|txt)$/.test(path))
-      for (const link of links(text)) assertResolves(link, path)
+void test('every link in the generated files is absolute and resolves, in production and a preview', () => {
+  for (const [site, generated] of [
+    [SITE, files],
+    [PREVIEW, previewFiles],
+  ] as const)
+    for (const [path, text] of Object.entries(generated))
+      if (/\.(md|txt)$/.test(path))
+        for (const link of links(text)) assertResolves(link, path, site, generated)
+  // A preview's files point at the preview.
+  assert.ok(previewFiles['llms.txt']!.includes(`](${PREVIEW}scenarios/tour.md)`))
+  assert.ok(
+    previewFiles['scenarios/forms.md']!.includes(`](${PREVIEW}documents/form.pdf)`)
+  )
+  assert.ok(!previewFiles['llms.txt']!.includes('](https://sandbox.inkbar.dev/scenarios'))
 })
 
-void test("each scenario's Markdown holds the exact source of every file it names", () => {
+void test("each scenario's Markdown holds the exact source of every file it names and imports", () => {
   for (const s of SCENARIOS) {
     const md = files[`scenarios/${s.id}.md`]!
     assert.ok(md.startsWith(`# ${s.title}\n\n${s.blurb}\n`), s.id)
     assert.ok(md.includes(`](${GUIDES[s.id].url})`), `${s.id}: guide`)
-    assert.ok(md.includes(`](../documents/${s.document}.pdf)`), `${s.id}: document`)
-    const named = [
-      ...FRAMEWORK_ORDER.flatMap((f) => frameworkFiles(s, f)),
-      ...sharedFiles(s),
-    ]
+    assert.ok(md.includes(`](${markdownTwin(GUIDES[s.id].url)})`), `${s.id}: guide`)
+    assert.ok(md.includes(`](${SITE}documents/${s.document}.pdf)`), `${s.id}: document`)
+    assert.ok(md.includes('`virtual:inkbar-assets`'), `${s.id}: assets note`)
+    assert.ok(md.includes('\n## Files the scenario imports from the sandbox\n'), s.id)
+    const { byFramework, shared, imported } = scenarioFiles(s)
+    const named = [...Object.values(byFramework).flat(), ...shared]
     // The scenario file in each framework, then the files the registry names.
     assert.equal(
       named.length,
@@ -105,7 +138,8 @@ void test("each scenario's Markdown holds the exact source of every file it name
         (s.extraFiles ?? []).length,
       s.id
     )
-    for (const file of named) {
+    const included = [...named, ...imported.files]
+    for (const file of included) {
       const code = readSource(file)
       assert.ok(
         md.includes(`\n${code}${code.endsWith('\n') ? '' : '\n'}\`\`\``),
@@ -113,15 +147,76 @@ void test("each scenario's Markdown holds the exact source of every file it name
       )
       assert.ok(md.includes(`Path in the repository: \`${file.repoPath}\``), file.path)
     }
+    // Shown once each.
+    for (const file of included)
+      assert.equal(
+        md.split(`Path in the repository: \`${file.repoPath}\``).length,
+        2,
+        `${s.id}: ${file.path}`
+      )
+    // Every relative import of an included file is included too, or named as outside src/.
+    const paths = new Set(included.map((f) => f.path))
+    for (const file of included)
+      for (const specifier of importsOf(readSource(file)))
+        if (specifier.startsWith('.')) {
+          const target = resolveImport(file.path, specifier)
+          if (paths.has(target)) continue
+          assert.ok(!target.startsWith('src/'), `${s.id}: ${file.path} imports ${target}`)
+          assert.ok(md.includes(`also imports \`${target}\``), `${s.id}: ${target}`)
+        }
     for (const lang of ['tsx', 'vue', 'svelte', 'ts'])
       assert.ok(md.includes(`\`\`\`${lang}\n`))
   }
+  // The helpers every scenario imports.
+  const forms = files['scenarios/forms.md']!
+  for (const path of [
+    'src/frameworks/types.ts',
+    'src/shared/signatures.ts',
+    'src/shared/file-up.ts',
+    'src/shared/form.ts',
+  ])
+    assert.ok(forms.includes(`\`apps/sandbox/${path}\``), path)
 })
 
-void test('llms-full.txt is the introduction, then every scenario with links from the root', () => {
+void test('the install line names every Inkbar package the files import', () => {
+  const redactions = SCENARIOS.find((s) => s.id === 'redactions')!
+  assert.equal(
+    installLine(redactions, 'react'),
+    'pnpm add @inkbar/react @inkbar/core @inkbar/theme @inkbar/icons'
+  )
+  assert.equal(
+    installLine(redactions, 'vue'),
+    'pnpm add @inkbar/vue @inkbar/core @inkbar/theme @inkbar/icons'
+  )
+  assert.equal(
+    installLine(redactions, 'svelte'),
+    'pnpm add @inkbar/svelte @inkbar/core @inkbar/theme @inkbar/icons'
+  )
+  assert.ok(
+    files['scenarios/redactions.md']!.includes(
+      'Install: `pnpm add @inkbar/react @inkbar/core @inkbar/theme @inkbar/icons`'
+    )
+  )
+  // Only published packages, the framework's own first.
+  const published = ['core', 'theme', 'vue', 'react', 'svelte', 'icons', 'engine']
+  for (const s of SCENARIOS)
+    for (const f of FRAMEWORK_ORDER) {
+      const names = installLine(s, f).split(' ').slice(2)
+      for (const name of names)
+        assert.ok(
+          published.includes(name.replace('@inkbar/', '')),
+          `${s.id} ${f}: ${name}`
+        )
+      assert.ok(names.includes('@inkbar/core') && names.includes('@inkbar/theme'))
+    }
+})
+
+void test('llms-full.txt has one title, then every scenario a level down', () => {
   const full = files['llms-full.txt']!
   assert.ok(full.startsWith(files['llms.txt']!.split('\n## Scenarios')[0]!))
-  for (const s of SCENARIOS) assert.ok(full.includes(scenarioMarkdown(s, './')), s.id)
+  for (const s of SCENARIOS) assert.ok(full.includes(scenarioMarkdown(s, SITE, 2)), s.id)
+  assert.equal(prose(full).match(/^# /gm)?.length, 1)
+  for (const s of SCENARIOS) assert.ok(prose(full).includes(`\n## ${s.title}\n`), s.id)
 })
 
 void test('the structured data describes the sandbox and its eleven scenarios', () => {
@@ -147,21 +242,31 @@ void test('the structured data describes the sandbox and its eleven scenarios', 
   ])
     assert.ok(key in data, key)
   assert.equal(data.url, SITE)
+  assert.equal(data.operatingSystem, 'Web browser')
   assert.deepEqual(data.inLanguage, ['en', 'fr', 'de'])
   assert.deepEqual(data.about, {
-    '@type': 'SoftwareApplication',
+    '@type': ['SoftwareApplication', 'SoftwareSourceCode'],
     name: 'Inkbar',
     url: 'https://inkbar.dev/',
+    codeRepository: 'https://github.com/inkbar/inkbar',
   })
-  const parts = data.hasPart as Record<string, string>[]
+  const parts = data.hasPart as Record<string, unknown>[]
   assert.equal(parts.length, 11)
   for (const [i, s] of SCENARIOS.entries()) {
     assert.equal(parts[i]!['@type'], 'SoftwareSourceCode')
     assert.equal(parts[i]!.name, s.title)
     assert.equal(parts[i]!.description, s.blurb)
     assert.equal(parts[i]!.url, `${SITE}scenarios/${s.id}.md`)
-    assert.equal(parts[i]!.codeRepository, 'https://github.com/inkbar/inkbar')
-    assert.equal(parts[i]!.programmingLanguage, 'TypeScript')
+    assert.equal(
+      parts[i]!.codeRepository,
+      `https://github.com/inkbar/inkbar/tree/main/apps/sandbox/src/scenarios/${s.id}`
+    )
+    assert.deepEqual(parts[i]!.programmingLanguage, [
+      'TypeScript',
+      'TSX',
+      'Vue',
+      'Svelte',
+    ])
   }
 })
 
@@ -176,6 +281,7 @@ void test("the page's HTML holds each scenario's title and blurb from the Englis
     assert.ok(html.includes(`<h3>${escapeHtml(text.title)}</h3>`), id)
     assert.ok(html.includes(`<p>${escapeHtml(text.blurb)}</p>`), id)
     assert.ok(html.includes(`href="scenarios/${id}.md"`), id)
+    assert.ok(html.includes(`<a href="#/react/${id}">Open it in the sandbox</a>`), id)
     assert.ok(html.includes(`href="${GUIDES[id as keyof typeof GUIDES].url}"`), id)
     for (const file of ['react.tsx', 'vue.vue', 'svelte.svelte', 'vanilla.ts'])
       assert.ok(
@@ -185,14 +291,25 @@ void test("the page's HTML holds each scenario's title and blurb from the Englis
         `${id} ${file}`
       )
   }
-  assert.ok(html.includes('href="https://inkbar.dev/docs/quickstart/"'))
-  assert.ok(html.includes('href="https://inkbar.dev/llms.txt"'))
+  for (const href of [
+    'https://inkbar.dev/docs/quickstart/',
+    'https://inkbar.dev/llms.txt',
+    'llms.txt',
+    'index.md',
+  ])
+    assert.ok(html.includes(`href="${href}"`), href)
   assert.ok(html.includes('<code>pnpm add @inkbar/vue @inkbar/core @inkbar/theme</code>'))
   // Inside #app, where the app replaces it.
   assert.ok(
     html.includes('<div id="app">\n    <main class="static-page" data-static-page>')
   )
   assert.equal(staticPage().match(/<main[\s>]/g)?.length, 1)
+  // index.md says the same, with absolute links.
+  const md = files['index.md']!
+  for (const s of SCENARIOS) {
+    assert.ok(md.includes(`\n### ${s.title}\n\n${s.blurb}\n`), s.id)
+    assert.ok(md.includes(`- [Open it in the sandbox](${SITE}#/react/${s.id})`), s.id)
+  }
 })
 
 void test('the head names the production page and asks a preview not to be indexed', () => {
@@ -202,13 +319,23 @@ void test('the head names the production page and asks a preview not to be index
     site.includes('<link rel="alternate" type="text/markdown" href="/index.md" />')
   )
   assert.ok(
-    site.includes('<meta property="og:url" content="https://sandbox.inkbar.dev/" />')
+    site.includes(
+      '<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />'
+    )
   )
-  assert.ok(
-    site.includes('<meta property="og:image" content="https://inkbar.dev/og.png" />')
-  )
+  for (const tag of [
+    '<meta property="og:url" content="https://sandbox.inkbar.dev/" />',
+    '<meta property="og:image" content="https://inkbar.dev/og.png" />',
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta property="og:locale" content="en_GB" />',
+  ])
+    assert.ok(site.includes(tag), tag)
+  assert.match(site, /<meta property="og:image:alt" content="[^"]+" \/>/)
   assert.ok(!site.includes('noindex'))
   assert.equal(site.match(/<title>/g)?.length, 1)
+  assert.ok(site.includes(`<title>${TITLE}</title>`))
+  assert.ok(TITLE.length <= 60, `${TITLE.length}`)
 
   const preview = withContent(INDEX_HTML, '/pr-preview/pr-1/')
   assert.ok(preview.includes('<meta name="robots" content="noindex" />'))
@@ -235,10 +362,10 @@ void test('the description is about 150 characters', () => {
 })
 
 void test('robots.txt allows the site, keeps previews out and names the sitemap', () => {
-  assert.equal(
-    files['robots.txt'],
+  const robots =
     'User-agent: *\nAllow: /\nDisallow: /pr-preview/\n\nSitemap: https://sandbox.inkbar.dev/sitemap.xml\n'
-  )
+  assert.equal(files['robots.txt'], robots)
+  assert.equal(previewFiles['robots.txt'], robots)
 })
 
 /** Checks that `xml` is well formed: one root, every tag closed in order, entities escaped. */
@@ -263,7 +390,7 @@ function assertWellFormed(xml: string): void {
   assert.equal(roots, 1)
 }
 
-void test('sitemap.xml is well formed and lists the page and each scenario', () => {
+void test('sitemap.xml is well formed and lists the page alone', () => {
   const sitemap = files['sitemap.xml']!
   assert.ok(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n'))
   assert.ok(
@@ -271,8 +398,20 @@ void test('sitemap.xml is well formed and lists the page and each scenario', () 
   )
   assertWellFormed(sitemap)
   const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
-  assert.deepEqual(locs, [SITE, ...SCENARIOS.map((s) => `${SITE}scenarios/${s.id}.md`)])
-  assert.equal(sitemap.match(/<lastmod>2026-11-27<\/lastmod>/g)?.length, locs.length)
+  assert.deepEqual(locs, [SITE])
+  assert.ok(sitemap.includes('<lastmod>2026-11-27</lastmod>'))
+  // Without a date there is no lastmod.
+  const undated = agentFiles('/', undefined)['sitemap.xml']!
+  assertWellFormed(undated)
+  assert.ok(!undated.includes('lastmod'))
+})
+
+void test("the sitemap's date is the commit's", () => {
+  assert.match(commitDate() ?? '', /^\d{4}-\d{2}-\d{2}$/)
+})
+
+void test('the file names the dev server answers to are the files made', () => {
+  assert.deepEqual([...AGENT_FILE_PATHS].sort(), Object.keys(files).sort())
 })
 
 void test('the dev server serves every file under the base with a text type', async () => {
@@ -290,6 +429,7 @@ void test('the dev server serves every file under the base with a text type', as
     const address = server.httpServer!.address()
     assert.ok(address && typeof address === 'object')
     const origin = `http://localhost:${address.port}`
+    const served = agentFiles('/sandbox/', commitDate())
     const want: Record<string, RegExp> = {
       'llms.txt': /^text\/plain/,
       'llms-full.txt': /^text\/plain/,
@@ -302,10 +442,11 @@ void test('the dev server serves every file under the base with a text type', as
       const res = await fetch(`${origin}/sandbox/${path}`)
       assert.equal(res.status, 200, path)
       assert.match(res.headers.get('content-type') ?? '', type, path)
-      // The dev server dates the sitemap today.
-      const undated = (text: string) => text.replace(/<lastmod>[^<]*/g, '<lastmod>')
-      assert.equal(undated(await res.text()), undated(files[path]!), path)
+      assert.equal(await res.text(), served[path], path)
     }
+    // A name it does not make is left to the rest of the server.
+    const unknown = await fetch(`${origin}/sandbox/scenarios/nothing.md`)
+    assert.doesNotMatch(unknown.headers.get('content-type') ?? '', /markdown/)
     const page = await (await fetch(`${origin}/sandbox/`)).text()
     assert.ok(page.includes('<h1>Inkbar sandbox</h1>'))
     assert.ok(page.includes('<meta name="robots" content="noindex" />'))

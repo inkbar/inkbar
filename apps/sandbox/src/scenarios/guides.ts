@@ -12,19 +12,22 @@ const guide = (title: string, path: string): Guide => ({
   url: `https://inkbar.dev/docs/guides/${path}/`,
 })
 
-/** The docs guide each scenario demonstrates. Every scenario needs one. */
+/**
+ * The docs guide each scenario demonstrates. Every scenario needs one. The two that write a
+ * plugin of their own point at the guide to writing one.
+ */
 export const GUIDES: Record<ScenarioId, Guide> = {
   tour: guide('Annotations', 'annotations'),
   tools: guide('Toolbars', 'toolbars'),
   forms: guide('Forms', 'forms'),
   save: guide('Saving', 'saving'),
-  redactions: guide('Plugins', 'plugins'),
+  redactions: guide('Writing a plugin', 'writing-a-plugin'),
   controlled: guide('Controlled mode', 'controlled-mode'),
   search: guide('Search', 'search'),
   sidebars: guide('Sidebars', 'sidebars'),
   outline: guide('Outline and links', 'outline-and-links'),
   locked: guide('Locked files', 'locked-files'),
-  events: guide('Plugins', 'plugins'),
+  events: guide('Writing a plugin', 'writing-a-plugin'),
 }
 
 /** `https://inkbar.dev/docs/guides/forms/` is `https://inkbar.dev/docs/guides/forms.md`. */

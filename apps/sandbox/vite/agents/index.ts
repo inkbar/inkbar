@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import { extname } from 'node:path'
 
-import { agentFiles, headHtml, staticPage } from './content.ts'
+import { AGENT_FILE_PATHS, agentFiles, headHtml, staticPage } from './content.ts'
 
 import type { Plugin } from 'vite'
 
@@ -15,8 +16,22 @@ const STATIC_MARK = '<!-- static page -->'
 /** Where index.html takes the title, description, links, cards and structured data. */
 const HEAD_MARK = '<!-- head metadata -->'
 
-/** Today in UTC as YYYY-MM-DD: the sitemap's `lastmod`. */
-const today = (): string => new Date().toISOString().slice(0, 10)
+/**
+ * The sitemap's `lastmod`: the date of the commit the build is made from (YYYY-MM-DD). A
+ * shallow clone has it too. Without git there is none, and the sitemap leaves it out.
+ */
+export function commitDate(): string | undefined {
+  try {
+    const date = execFileSync('git', ['log', '-1', '--format=%cs'], {
+      cwd: new URL('.', import.meta.url),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** index.html as served from `base`, with its content and metadata in place. */
 export function withContent(html: string, base: string): string {
@@ -28,8 +43,8 @@ export function withContent(html: string, base: string): string {
 /**
  * The sandbox for readers that do not run the app: the page's content and metadata in
  * index.html, and robots.txt, sitemap.xml, llms.txt, llms-full.txt, index.md and
- * `scenarios/<id>.md` under the base. The dev server makes the files on each request; the build
- * emits them.
+ * `scenarios/<id>.md` under the base. The dev server makes a file when it is asked for; the
+ * build emits them all.
  */
 export function forAgents(): Plugin {
   let base = '/'
@@ -50,17 +65,14 @@ export function forAgents(): Plugin {
         const url = req.url?.split('?')[0] ?? ''
         if (!url.startsWith(base)) return next()
         const path = url.slice(base.length)
-        const type = TYPES[extname(path)]
-        if (!type) return next()
-        const files = agentFiles(today())
-        if (!Object.hasOwn(files, path)) return next()
-        res.setHeader('Content-Type', type)
+        if (!AGENT_FILE_PATHS.includes(path)) return next()
+        res.setHeader('Content-Type', TYPES[extname(path)]!)
         res.setHeader('Cache-Control', 'no-store')
-        res.end(files[path])
+        res.end(agentFiles(base, commitDate())[path])
       })
     },
     generateBundle() {
-      for (const [fileName, source] of Object.entries(agentFiles(today())))
+      for (const [fileName, source] of Object.entries(agentFiles(base, commitDate())))
         this.emitFile({ type: 'asset', fileName, source })
     },
   }
