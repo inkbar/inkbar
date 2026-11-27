@@ -632,9 +632,14 @@ export function indexMarkdown(site: string): string {
   ].join('\n')
 }
 
+/**
+ * Every crawler may read the site, apart from pull request previews. The content signal says what
+ * the content may be used for: a search index, answers an AI model writes from it, and training.
+ */
 export function robotsTxt(): string {
   return [
     'User-agent: *',
+    'Content-Signal: search=yes, ai-input=yes, ai-train=yes',
     'Allow: /',
     'Disallow: /pr-preview/',
     '',

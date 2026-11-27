@@ -454,9 +454,9 @@ void test('the description is about 150 characters', () => {
   )
 })
 
-void test('robots.txt allows the site, keeps previews out and names the sitemap', () => {
+void test('robots.txt allows the site and every use of it, keeps previews out and names the sitemap', () => {
   const robots =
-    'User-agent: *\nAllow: /\nDisallow: /pr-preview/\n\nSitemap: https://sandbox.inkbar.dev/sitemap.xml\n'
+    'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\nDisallow: /pr-preview/\n\nSitemap: https://sandbox.inkbar.dev/sitemap.xml\n'
   assert.equal(files['robots.txt'], robots)
   assert.equal(previewFiles['robots.txt'], robots)
 })
