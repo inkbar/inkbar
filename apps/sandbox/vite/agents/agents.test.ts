@@ -499,6 +499,33 @@ void test('sitemap.xml is well formed and lists the page alone', () => {
   assert.ok(!undated.includes('lastmod'))
 })
 
+void test('the not-found page stands alone, stays out of search and leads back to the sandbox', () => {
+  const page = files['404.html']!
+  assert.ok(page.includes('<meta name="robots" content="noindex" />'))
+  assert.ok(page.includes('<title>Page not found · Inkbar sandbox</title>'))
+  assert.equal(page.match(/<h1>/g)?.length, 1)
+  // It is served for addresses at any depth, so nothing in it is relative.
+  const addresses = [...page.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]!)
+  assert.deepEqual(addresses, [
+    'https://sandbox.inkbar.dev/favicon.svg',
+    SITE,
+    'https://inkbar.dev/docs/',
+  ])
+  assert.ok(!page.includes('<script'))
+  assert.ok(!page.includes('<link rel="stylesheet"'))
+})
+
+void test('each old framework address names the sandbox as the page to index', () => {
+  for (const framework of ['react', 'vue', 'svelte', 'vanilla', 'plugin']) {
+    const page = readFileSync(
+      new URL(`../../${framework}/index.html`, import.meta.url),
+      'utf8'
+    )
+    assert.ok(page.includes(`<link rel="canonical" href="${SITE}" />`), framework)
+    assert.match(page, /<meta http-equiv="refresh" content="0; url=\.\.\/#\//, framework)
+  }
+})
+
 void test("the sitemap's date is the commit's", () => {
   assert.match(commitDate() ?? '', /^\d{4}-\d{2}-\d{2}$/)
 })
@@ -530,6 +557,7 @@ void test('the dev server serves every file under the base with a text type', as
       'index.md': /^text\/markdown/,
       'scenarios/forms.md': /^text\/markdown/,
       'sitemap.xml': /^application\/xml/,
+      '404.html': /^text\/html/,
     }
     for (const [path, type] of Object.entries(want)) {
       const res = await fetch(`${origin}/sandbox/${path}`)

@@ -13,6 +13,7 @@ import {
 import type { Plugin } from 'vite'
 
 const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
@@ -56,7 +57,7 @@ export function withContent(html: string, base: string): string {
 
 /**
  * The sandbox for readers that do not run the app: the page's content and metadata in
- * index.html, and robots.txt, sitemap.xml, llms.txt, llms-full.txt, index.md and
+ * index.html, and robots.txt, sitemap.xml, 404.html, llms.txt, llms-full.txt, index.md and
  * `scenarios/<id>.md` under the base. The dev server makes a file when it is asked for; the
  * build emits them all.
  */

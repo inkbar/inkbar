@@ -663,7 +663,62 @@ export function sitemapXml(lastmod: string | undefined): string {
 }
 
 /** The paths of the files beside the page, under the base. */
+/**
+ * The page the host serves, with a 404 status, for any address that is not a file. It stands
+ * alone: its styles are inline and its links are whole addresses, since it is served for
+ * addresses at any depth. It is kept out of search results.
+ */
+export function notFoundPage(): string {
+  return `<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="${absolute('favicon.svg')}" type="image/svg+xml" />
+    <title>Page not found · Inkbar sandbox</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 56px 20px;
+        color: #3a405c;
+        background: #f3f4f8;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 12px;
+        color: #0d1026;
+        font-size: 32px;
+        line-height: 1.1;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      a {
+        color: #2740f5;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p>The Inkbar sandbox has no page at this address.</p>
+      <p>
+        <a href="${SITE}">Open the sandbox</a> or
+        <a href="https://inkbar.dev/docs/">read the docs</a>.
+      </p>
+    </main>
+  </body>
+</html>
+`
+}
+
 export const AGENT_FILE_PATHS: readonly string[] = [
+  '404.html',
   'robots.txt',
   'sitemap.xml',
   'llms.txt',
@@ -681,6 +736,7 @@ export function agentFiles(
   // Read the sources afresh, so the dev server serves what is on disk.
   sources.clear()
   return {
+    '404.html': notFoundPage(),
     'robots.txt': robotsTxt(),
     'sitemap.xml': sitemapXml(lastmod),
     'llms.txt': llmsTxt(site),
