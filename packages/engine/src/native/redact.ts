@@ -309,7 +309,7 @@ export function applyRedactions(
   doc: number,
   input: RedactInput,
   context: RedactContext
-): RedactResult {
+): Omit<RedactResult, 'missingFonts'> {
   const { fn } = heap
   const file = inspectFile(
     heap,

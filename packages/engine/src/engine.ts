@@ -21,6 +21,7 @@ import type {
   RedactInput,
   RedactionFindings,
   RedactResult,
+  WriteResult,
   RenderedAnnotations,
   RenderedPage,
   RenderOptions,
@@ -168,7 +169,7 @@ export interface EngineDocument {
    * would undo the redaction. Save the document and open the redacted bytes as a new document to
    * write to them.
    */
-  write(input: WriteInput): Promise<void>
+  write(input: WriteInput): Promise<WriteResult>
   /**
    * Applies redaction marks: removes the text, image samples and drawing under each mark and the
    * annotations a mark overlaps, leaves the mark's appearance in its place as part of the page,
@@ -364,11 +365,11 @@ class Document implements EngineDocument {
     )
   }
 
-  async write(input: WriteInput): Promise<void> {
+  async write(input: WriteInput): Promise<WriteResult> {
     // A copy taken now, so a change the caller makes while the call waits is not written. Input
     // that cannot be copied rejects.
     const copy = structuredClone(input)
-    await this.#call({ op: 'write', doc: this.id, input: copy })
+    return this.#call({ op: 'write', doc: this.id, input: copy })
   }
 
   async redact(input: RedactInput): Promise<RedactResult> {

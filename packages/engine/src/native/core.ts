@@ -40,6 +40,7 @@ import type {
   RedactionFindings,
   RedactionRegion,
   RedactResult,
+  WriteResult,
   RenderedAnnotations,
   RenderedPage,
   SaveMode,
@@ -673,18 +674,19 @@ export class EngineCore {
     entry: OpenDocument,
     pages: Iterable<number>,
     signal: AbortSignal | undefined,
-    work: () => T
+    work: (missingFonts: FontKey[]) => T
   ): Promise<T> {
     this.#rendering = true
+    let missingFonts: FontKey[]
     try {
-      await this.#ensureFonts(entry, pages, signal)
+      missingFonts = await this.#ensureFonts(entry, pages, signal)
       if (this.#destroyAfterRender)
         throw new EngineError('aborted', 'The call was aborted.')
     } finally {
       this.#rendering = false
       if (this.#destroyAfterRender) this.destroy()
     }
-    return work()
+    return work(missingFonts)
   }
 
   /** The fallback fonts a page needs, read once per document and page. */
@@ -954,15 +956,19 @@ export class EngineCore {
    * bytes then depend on whether an earlier render registered its key. The module writes a wrong
    * appearance string for such a two-byte font either way.
    *
-   * With no font sources it is `write`, with nothing read or awaited first.
+   * With no font sources it is `write`, with nothing read or awaited first, and it names no
+   * missing fonts. Otherwise it resolves with the fonts those pages needed and did not get.
    */
   async writeAfterFonts(
     id: number,
     input: WriteInput,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<WriteResult> {
     const entry = this.#get(id)
-    if (entry.redacted || !this.#fonts.fetches) return this.write(id, input)
+    if (entry.redacted || !this.#fonts.fetches) {
+      this.write(id, input)
+      return { missingFonts: [] }
+    }
     this.#checkWrite(entry, input)
     const pages = new Set<number>()
     if (Object.keys(input.fields ?? {}).length > 0)
@@ -972,26 +978,30 @@ export class EngineCore {
       pages.add(item.page)
       if (item.replyTo) pages.add(item.replyTo.page)
     }
-    await this.#afterFonts(entry, pages, signal, () => {
+    return this.#afterFonts(entry, pages, signal, (missingFonts) => {
       this.write(id, input)
+      return { missingFonts }
     })
   }
 
   /**
    * `redact`, after fetching the fallback fonts of every page: the apply visits each page, not
    * only those with marks. With no font sources it is `redact`, with nothing read or awaited
-   * first.
+   * first, and it names no missing fonts.
    */
   async redactAfterFonts(
     id: number,
     input: RedactInput,
     signal?: AbortSignal
   ): Promise<RedactResult> {
-    if (!this.#fonts.fetches) return this.redact(id, input)
+    if (!this.#fonts.fetches) return { ...this.redact(id, input), missingFonts: [] }
     const entry = this.#get(id)
     checkRedactInput(input)
     const pages = Array.from({ length: entry.pageCount }, (_, i) => i)
-    return this.#afterFonts(entry, pages, signal, () => this.redact(id, input))
+    return this.#afterFonts(entry, pages, signal, (missingFonts) => ({
+      ...this.redact(id, input),
+      missingFonts,
+    }))
   }
 
   #checkWrite(entry: OpenDocument, input: WriteInput): void {
@@ -1072,7 +1082,7 @@ export class EngineCore {
    * document is replaced only when everything succeeds. Bad input is an `ArgumentError` before
    * any native call, checked as `write` checks it.
    */
-  redact(id: number, input: RedactInput): RedactResult {
+  redact(id: number, input: RedactInput): Omit<RedactResult, 'missingFonts'> {
     const entry = this.#get(id)
     checkRedactInput(input)
     this.#checkWrite(entry, {

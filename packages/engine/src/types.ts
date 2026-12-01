@@ -1021,8 +1021,24 @@ export interface RedactInput {
   fields?: Readonly<Record<string, WriteField>>
 }
 
+/** What `EngineDocument.write` could not get. */
+export interface WriteResult {
+  /**
+   * Fallback fonts the pages written to needed and did not get: no entry in `fallbackFonts`, or
+   * the fetch failed or ran out of time. A form value drawn in such a font may show substitute
+   * glyphs. Empty when none, and always empty for an engine given no `fallbackFonts` at all,
+   * which reads no page to find out.
+   */
+  missingFonts: readonly FontKey[]
+}
+
 /** What `EngineDocument.redact` did. It holds counts and flags, never text from the file. */
 export interface RedactResult {
+  /**
+   * Fallback fonts the file's pages needed and did not get, as in `WriteResult`. Text in such a
+   * font is measured with a substitute, so run `checkRedaction` on the saved bytes.
+   */
+  missingFonts: readonly FontKey[]
   /**
    * The pages where marks were applied, in page order: the marks applied there, Inkbar's
    * earlier locked marks included, and the other annotations the marks removed, pop-ups

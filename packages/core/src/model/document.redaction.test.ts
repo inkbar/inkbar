@@ -89,7 +89,7 @@ function fakeEngine() {
     }
     /** The calls stood in for; every other call goes to the real engine's document. */
     const standIns: Pick<EngineDocument, 'write' | 'redact' | 'save'> = {
-      write: (_input: WriteInput) => queued('write', () => undefined),
+      write: (_input: WriteInput) => queued('write', () => ({ missingFonts: [] })),
       redact: (input) =>
         queued('redact', () => {
           redactions.push(input)
@@ -115,6 +115,7 @@ function fakeEngine() {
             sanitised: nothingSanitised,
             hiddenLayers: false,
             signed: false,
+            missingFonts: [],
           }
         }),
       save: () => queued('save', () => new TextEncoder().encode('%PDF-redacted')),

@@ -61,11 +61,12 @@ export function dispatch(
     case 'write':
       if (!core.fetchesFonts) {
         core.write(request.doc, request.input)
-        return undefined
+        return { missingFonts: [] }
       }
       return core.writeAfterFonts(request.doc, request.input, signal)
     case 'redact':
-      if (!core.fetchesFonts) return core.redact(request.doc, request.input)
+      if (!core.fetchesFonts)
+        return { ...core.redact(request.doc, request.input), missingFonts: [] }
       return core.redactAfterFonts(request.doc, request.input, signal)
     case 'save':
       return core.save(request.doc, request.mode)

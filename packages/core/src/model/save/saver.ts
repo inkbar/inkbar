@@ -42,6 +42,8 @@ export interface RedactionSanitised {
 
 /** @internal What the engine says an apply did: the engine's `RedactResult`, by shape. */
 export interface RedactEngineResult {
+  /** Fallback fonts the file's pages needed and did not get, when the engine names them. */
+  missingFonts?: readonly string[]
   /** Per page with marks applied: the marks, and the file annotations removed, pop-ups included. */
   pages: readonly { page: number; marks: number; annotationsRemoved: number }[]
   /** Inkbar's own earlier marks applied where they came back locked, in an encrypted file. */
@@ -104,8 +106,11 @@ export interface RedactionFindings {
 
 /** @internal What core asks of the engine's open document when it saves, by shape. */
 export interface SaveEngineDocument {
-  /** Writes annotations and form values into the document as it was opened. */
-  write(input: SaveInput): Promise<void>
+  /**
+   * Writes annotations and form values into the document as it was opened. Resolves with the
+   * fallback fonts the pages written to needed and did not get, when the engine names them.
+   */
+  write(input: SaveInput): Promise<{ missingFonts?: readonly string[] } | void>
   /**
    * Applies redaction marks to the document as it was opened, writes the rest after them and
    * sanitises. After it, `save` rewrites and `write` rejects.
@@ -166,6 +171,11 @@ export interface SaverOptions {
   bytes: () => Promise<Uint8Array>
   /** The password the document was opened with. */
   password: string | undefined
+  /**
+   * Told, once per font, when a write or an apply lacked a fallback font. Default
+   * `console.warn`.
+   */
+  warn?: (message: string) => void
 }
 
 export interface Saver {
@@ -283,6 +293,19 @@ export function createSaver(options: SaverOptions): Saver {
   let last: { key: string; bytes: Promise<Uint8Array> } | undefined
 
   const passwordOption = options.password ? { password: options.password } : {}
+
+  const warn = options.warn ?? ((message: string) => console.warn(message))
+  const warned = new Set<string>()
+  /** A font the write went on without: text drawn into the file in it may use a substitute. */
+  const reportMissing = (keys: readonly string[] | undefined): void => {
+    for (const key of keys ?? []) {
+      if (warned.has(key)) continue
+      warned.add(key)
+      warn(
+        `Inkbar: no fallback font for "${key}" text; the saved file was written without it, so text drawn into it in that script may use a substitute.`
+      )
+    }
+  }
 
   const failed = (error: unknown): unknown => {
     if (destroyed) return destroyedError()
@@ -420,7 +443,8 @@ export function createSaver(options: SaverOptions): Saver {
     return exclusive(async () => {
       if (destroyed) throw destroyedError()
       return withDocument(async (doc) => {
-        await doc.write(written)
+        const result = await doc.write(written)
+        reportMissing(result?.missingFonts)
         const bytes = await doc.save()
         if (destroyed) throw destroyedError()
         return bytes
@@ -437,6 +461,7 @@ export function createSaver(options: SaverOptions): Saver {
         if (destroyed) throw destroyedError()
         return withDocument(async (doc, engine) => {
           const result = await doc.redact(written)
+          reportMissing(result.missingFonts)
           const bytes = await doc.save()
           if (destroyed) throw destroyedError()
           // The earlier marks the engine applied are known only now, and are checked too.
