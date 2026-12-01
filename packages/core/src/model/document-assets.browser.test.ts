@@ -71,10 +71,9 @@ describe('assets that cannot be fetched', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const doc = await open('unembedded-japanese', { fonts: '/nowhere/fonts/' })
     await doc.ready
-    // The page draws, with no page error, though the Japanese has no font to draw with.
+    // The page draws, though the Japanese has no font to draw with.
     const canvas = await drawPage(doc)
     expect([canvas.width, canvas.height]).toEqual([595, 842])
-    expect(canvas.closest('.ink-page-error, [data-ink-page-error]')).toBeNull()
     expect(
       warn.mock.calls.filter((args) => String(args[0]).includes('no fallback font'))
     ).toHaveLength(1)

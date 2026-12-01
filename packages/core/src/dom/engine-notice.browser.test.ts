@@ -464,6 +464,9 @@ describe('the notice while the viewer reads', () => {
     const { doc, scroll } = await ready(viewer)
     expect(doc.engineStopped.get()).toBe(false)
     expect(notice(viewer)).toBeNull()
-    expect(scroll.inert).toBe(false)
+    // The pages take input: nothing in or around the scroll area is inert.
+    expect(scroll.querySelector('[data-ink-pages]')).not.toBeNull()
+    expect(scroll.querySelector('[inert]')).toBeNull()
+    expect(scroll.closest('[inert]')).toBeNull()
   })
 })
