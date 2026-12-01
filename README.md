@@ -8,7 +8,7 @@
 <h1 align="center">Inkbar</h1>
 
 <p align="center">
-  A full PDF editor for your web app. No licence fee.
+  A PDF viewer and editor for your web app. No licence fee.
 </p>
 
 <p align="center">

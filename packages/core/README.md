@@ -226,7 +226,6 @@ An annotation Inkbar saved also stays locked if another program has since moved,
 - A form field you changed looks as the engine draws it, which can differ from the control Inkbar shows on screen while you fill it.
 - Text drawn into the file in a script whose fallback font could not be fetched may use a substitute. Inkbar logs a warning to the console once for each such font.
 - Another viewer may redraw an annotation its user edits there.
-- The file grows a little each time it is saved and opened again: about 1.5 KB for a file with eighteen annotations. Saving several times in one session does not add to it.
 
 XFA forms are not supported.
 
