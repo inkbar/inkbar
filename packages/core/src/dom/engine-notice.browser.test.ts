@@ -245,6 +245,49 @@ describe('the notice when the viewer has stopped', () => {
     expect(onPageError).not.toHaveBeenCalled()
   })
 
+  it('draws the form fields and builds the text of a page mounted while stopped, once started again', async () => {
+    const stop = engines()
+    const viewer = make('form-fields')
+    const { doc, scroll, page } = await ready(viewer)
+    const fields = (n: number) =>
+      page(n)?.querySelectorAll('[data-ink-form-appearance] canvas').length ?? 0
+    const words = (n: number) =>
+      page(n)?.querySelector('[data-ink-text-layer]')?.textContent ?? ''
+    await until(() => fields(0) > 0 && words(0) !== '')
+
+    await stop.stop(doc)
+    // A page that mounts while stopped: no field is drawn on it and it has no text.
+    scroll.scrollTop = scroll.scrollHeight
+    await until(() => page(1) !== null)
+    await settle(200)
+    expect(fields(1)).toBe(0)
+    expect(words(1)).toBe('')
+
+    stop.allow()
+    retry(viewer)!.click()
+    await until(() => notice(viewer) === null)
+    await until(() => fields(1) > 0 && words(1) !== '')
+  })
+
+  it('draws the form fields of a page zoomed while stopped at the new size, once started again', async () => {
+    const stop = engines()
+    const viewer = make('form-fields')
+    const { doc, page } = await ready(viewer)
+    const field = () =>
+      page(0)?.querySelector<HTMLCanvasElement>('[data-ink-form-appearance] canvas')
+    await until(() => field() != null)
+    const width = field()!.width
+
+    await stop.stop(doc)
+    viewer.viewport.get()!.setZoom(2)
+    await settle(300)
+    expect(field()!.width).toBe(width)
+
+    stop.allow()
+    await doc.restartEngine()
+    await until(() => (field()?.width ?? 0) > width * 1.5)
+  })
+
   it('keeps a page’s image, stretched, when it is zoomed while stopped', async () => {
     const stop = engines()
     const pageErrors: unknown[] = []
