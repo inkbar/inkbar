@@ -415,6 +415,18 @@ body {
   color: var(--ink);
   font-weight: 600;
 }
+/* What Inkbar is, at the foot of the list. */
+.nav-about {
+  margin-top: auto;
+  padding: 12px 12px 0;
+  color: var(--caption);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.nav-about a {
+  color: var(--ballpoint);
+}
 /* Above the scenario on a narrow screen, the six scenarios take two columns. */
 @media (max-width: 859px) {
   .nav-scenarios {

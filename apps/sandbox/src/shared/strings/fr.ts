@@ -12,6 +12,8 @@ export const fr: SandboxStrings = {
   shell: {
     pageTitle: template('fr', '{scenario} · {framework} · Inkbar sandbox'),
     home: 'accueil',
+    about:
+      'Inkbar est un lecteur et éditeur de PDF open source pour React, Vue, Svelte et TypeScript.',
     breadcrumb: 'Fil d’Ariane',
     mainLinks: 'Navigation principale',
     docs: 'Docs',

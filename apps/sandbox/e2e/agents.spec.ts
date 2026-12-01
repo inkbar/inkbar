@@ -121,6 +121,12 @@ test('with scripts the app takes the place of the page for readers without them'
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('inkbar sandbox')
   await expect(page.locator('[data-scenario-title]')).toHaveText('Fill a form')
   await expect(page.locator('h2[data-scenario-title]')).toHaveCount(1)
+  // The page still says what Inkbar is, and links to its site.
+  await expect(page.locator('.nav-about')).toContainText(en.shell.about)
+  await expect(page.locator('.nav-about a')).toHaveAttribute(
+    'href',
+    'https://inkbar.dev/'
+  )
   await expect(page.locator('[data-static-page]')).toHaveCount(0)
   await expect(page).toHaveTitle('Fill a form · React · Inkbar sandbox')
 })
