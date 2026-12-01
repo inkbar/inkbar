@@ -27,10 +27,10 @@ export interface SearchHit {
   quads: Quad[]
   rect: Rect
   /**
-   * True when every quad is cut where the page draws its glyphs. False when some text could not
-   * be matched to the page's glyphs (right-to-left text, or an unusual file) and its quad is cut
-   * at estimated widths, which can fall short of the glyphs; pad those before covering text
-   * with them.
+   * True when every quad is cut where the page draws its glyphs. The engine gives glyph
+   * positions for all text it reads, so this is true on every hit from an opened file. False
+   * only for text content that carries no glyph positions, whose quads are cut at estimated
+   * widths.
    */
   exact: boolean
   /** Up to `CONTEXT_CHARS` of page text either side of the hit, whitespace collapsed. */
