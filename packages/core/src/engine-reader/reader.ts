@@ -184,6 +184,16 @@ const codeOf = (error: unknown): unknown =>
     ? (error as { code?: unknown }).code
     : undefined
 
+/**
+ * Whether an engine call's failure may mean the engine has stopped. `engine-failure` is what a
+ * stopped engine answers every call with, and also what a working one says of a page it cannot
+ * load. `out-of-memory` leaves the engine working when a bitmap could not be allocated and stops
+ * it when the allocation failed inside it. Either way the reader asks the engine before it
+ * decides.
+ */
+const mayHaveStopped = (code: unknown): boolean =>
+  code === 'engine-failure' || code === 'out-of-memory'
+
 /** Runs `work`, ignoring how it ends: a throw as the call is made included. */
 const quietly = (work: () => Promise<unknown>): Promise<void> => {
   try {
@@ -483,7 +493,7 @@ export async function createEngineReader(
       }
       // Marked as the failure arrives, before any other call's can: see `Session.first`.
       call.catch((error: unknown) => {
-        if (codeOf(error) === 'engine-failure') s.first ??= me
+        if (mayHaveStopped(codeOf(error))) s.first ??= me
       })
       try {
         return await call
@@ -500,7 +510,7 @@ export async function createEngineReader(
           again = true
           continue
         }
-        if (code !== 'engine-failure') throw error
+        if (!mayHaveStopped(code)) throw error
         if (await stillWorks(s)) {
           if (s.first === me) s.first = undefined
           throw error
