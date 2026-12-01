@@ -27,5 +27,5 @@ test('each old page redirects to its scenario', async ({ page }) => {
 test('the root is the shell', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('navigation', { name: 'Scenarios' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annotation tour')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Annotation tour')
 })

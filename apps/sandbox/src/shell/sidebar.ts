@@ -49,7 +49,8 @@ export function createSidebar(nav: HTMLElement, initial: SandboxStrings): Sideba
 </div>
 <ul class="nav-scenarios">
   ${SCENARIOS.map((s) => `<li><a data-scenario="${s.id}"></a></li>`).join('')}
-</ul>`
+</ul>
+<p class="nav-about"><span data-about></span> <a href="https://inkbar.dev/">inkbar.dev</a></p>`
 
   const trigger = nav.querySelector<HTMLButtonElement>('.fw-trigger')!
   const menu = nav.querySelector<HTMLElement>('.fw-menu')!
@@ -125,6 +126,7 @@ export function createSidebar(nav: HTMLElement, initial: SandboxStrings): Sideba
     strings = next
     nameTrigger()
     menu.setAttribute('aria-label', strings.shell.frameworks)
+    nav.querySelector('[data-about]')!.textContent = strings.shell.about
     for (const a of scenarios)
       a.textContent = strings.scenarios[a.dataset.scenario as Route['scenario']].title
   }

@@ -69,6 +69,8 @@ export interface ShellText {
   pageTitle: MessageFn<{ scenario: string; framework: string }>
   /** Read after the logo, which links to the sandbox's start. */
   home: string
+  /** What Inkbar is, in one sentence, under the scenario list. */
+  about: string
   breadcrumb: string
   /** The header's links. */
   mainLinks: string

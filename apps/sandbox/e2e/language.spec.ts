@@ -50,7 +50,7 @@ async function expectShellIn(
   await expect(
     nav.getByRole('link', { name: text.scenarios.forms.title, exact: true })
   ).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tour.title)
+  await expect(page.locator('[data-scenario-title]')).toHaveText(tour.title)
   await expect(page.getByText(tour.blurb)).toBeVisible()
   await expect(
     page.getByRole('tab', { name: text.shell.preview, exact: true })
@@ -80,6 +80,10 @@ interface Frame {
   lang: string
   header: string
   nav: string
+  /** Whether the content index.html holds for readers without scripts is painted. */
+  staticPage: boolean
+  /** Whether that content is in the document at all, shown or not. */
+  staticInPage: boolean
 }
 
 /** Records the title, the language and the visible text of the header and list on every frame. */
@@ -96,6 +100,10 @@ async function recordFrames(page: Page): Promise<void> {
         lang: document.documentElement?.lang ?? '',
         header: shown('.app-header'),
         nav: shown('.app-nav'),
+        staticPage:
+          (document.querySelector('[data-static-page]')?.getClientRects().length ?? 0) >
+          0,
+        staticInPage: document.querySelector('[data-static-page]') !== null,
       })
       requestAnimationFrame(tick)
     }
@@ -113,7 +121,7 @@ for (const [lang, text] of [
   test(`a ${lang} address never shows English while its words load`, async ({ page }) => {
     await recordFrames(page)
     await open(page, 'react', `?lang=${lang}`)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    await expect(page.locator('[data-scenario-title]')).toHaveText(
       text.scenarios.tour.title
     )
     // Let a few frames pass with the page settled.
@@ -124,6 +132,7 @@ for (const [lang, text] of [
       .map((s) => s.title)
       .filter((title) => !Object.values(text.scenarios).some((s) => s.title === title))
     for (const frame of seen) {
+      expect(frame.staticPage).toBe(false)
       expect(frame.lang).toBe(lang)
       expect(frame.header).not.toContain(enText.shell.language)
       for (const title of english) {
@@ -134,6 +143,42 @@ for (const [lang, text] of [
     // And the words did arrive.
     expect(seen.at(-1)!.header).toContain(text.shell.language)
     expect(seen.at(-1)!.nav).toContain(text.scenarios.tour.title)
+  })
+}
+
+for (const search of ['', '?lang=fr', '?lang=de']) {
+  test(`the page for readers without scripts never shows at ${search || 'an English address'}`, async ({
+    page,
+    request,
+  }) => {
+    // Hold the app's script back a second, so the page paints frames before the app runs.
+    const html = await (await request.get('./')).text()
+    const app = /<script type="module" crossorigin src="([^"]+)"/.exec(html)![1]!
+    await page.route(`**${app}`, async (r) => {
+      await new Promise((done) => setTimeout(done, 1000))
+      await r.continue()
+    })
+    await recordFrames(page)
+    await page.addInitScript(() =>
+      addEventListener('load', () => {
+        ;(window as unknown as { __staticAtLoad: boolean }).__staticAtLoad =
+          document.querySelector('[data-static-page]') !== null
+      })
+    )
+    await open(page, 'vue', search)
+    await page.waitForTimeout(300)
+    const seen = await frames(page)
+    // Frames from before the app ran, with the content in the page and hidden.
+    expect(seen.filter((frame) => frame.staticInPage).length).toBeGreaterThan(10)
+    for (const frame of seen) expect(frame.staticPage).toBe(false)
+    // The app replaced it before `load`, so the fallback for a failed app never ran.
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __staticAtLoad: boolean }).__staticAtLoad
+      )
+    ).toBe(false)
+    await expect(page.locator('[data-static-page]')).toHaveCount(0)
+    await expect(page.locator('html')).toHaveAttribute('data-scripts', '')
   })
 }
 

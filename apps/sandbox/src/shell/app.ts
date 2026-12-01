@@ -7,6 +7,8 @@
  */
 import '../styles/app.css'
 
+import { installLines } from 'virtual:sandbox-install-lines'
+
 import { mountScenario } from '../frameworks/index.ts'
 import { SCENARIOS } from '../scenarios/registry.ts'
 import { en, type SandboxStrings, type ShellText } from '../shared/strings/index.ts'
@@ -15,7 +17,7 @@ import { loadSources, type SourceFile } from './code.ts'
 import { documentSource } from './documents.ts'
 import { handleDrops } from './drop.ts'
 import { createEventLog } from './events.ts'
-import { FRAMEWORKS, type FrameworkId } from './frameworks.ts'
+import { FRAMEWORKS } from './frameworks.ts'
 import { loadLanguage, type Language } from './language.ts'
 import { LOGO_SVG } from './logo.ts'
 import {
@@ -46,6 +48,11 @@ const app = document.getElementById('app')!
  * to load, the page shows in English with the failure message.
  */
 const firstLang = parseRoute(location.hash, location.search).lang
+/**
+ * True while the page was opened with no hash and nothing has been chosen since: the page keeps
+ * the site's own title from index.html rather than the default scenario's.
+ */
+let siteTitle = location.hash === ''
 /** True until the first address's words are shown. */
 let waitingForWords = firstLang !== 'en'
 if (waitingForWords) {
@@ -59,9 +66,10 @@ function stopWaiting(): void {
   waitingForWords = false
   delete app.dataset.waiting
 }
+// This replaces the content index.html holds for readers without scripts (vite/agents/).
 app.innerHTML = `
 <header class="app-header">
-  <a class="brand" href="${BASE}">${LOGO_SVG}<span class="wordmark">inkbar</span><span class="wordmark-suffix">sandbox</span><span class="visually-hidden" data-home></span></a>
+  <h1 class="brand-heading"><a class="brand" href="${BASE}" data-home>${LOGO_SVG}<span class="wordmark">inkbar</span> <span class="wordmark-suffix">sandbox</span></a></h1>
   <nav class="breadcrumb">
     <ol><li data-crumb-framework></li><li aria-current="page" data-crumb-scenario></li></ol>
   </nav>
@@ -76,7 +84,7 @@ app.innerHTML = `
   <main class="app-main">
     <div class="stage" data-view="preview">
       <div class="scenario-head">
-        <h1 data-scenario-title></h1>
+        <h2 data-scenario-title></h2>
         <p data-scenario-blurb></p>
         <p data-scenario-note hidden></p>
       </div>
@@ -195,7 +203,7 @@ function previewError(host: HTMLElement, message: (t: ShellText) => string): voi
 function showScenarioText(): void {
   const text = strings.scenarios[route.scenario]
   const framework = FRAMEWORKS[route.framework]
-  if (!waitingForWords)
+  if (!waitingForWords && !siteTitle)
     document.title = strings.shell.pageTitle({
       scenario: text.title,
       framework: framework.name,
@@ -213,7 +221,7 @@ function showScenarioText(): void {
 function showText(): void {
   const t = strings.shell
   if (!waitingForWords) document.documentElement.lang = strings.lang
-  $('[data-home]').textContent = ` ${t.home}`
+  $('[data-home]').setAttribute('aria-label', `inkbar sandbox ${t.home}`)
   $('.breadcrumb').setAttribute('aria-label', t.breadcrumb)
   $('.app-links').setAttribute('aria-label', t.mainLinks)
   $('[data-docs]').textContent = t.docs
@@ -403,11 +411,12 @@ async function showCode(): Promise<void> {
     return
   }
   if (codeFor !== want) return
-  renderCode(framework, files)
+  // Every scenario has its line; the base line is only a fallback.
+  renderCode(installLines[scenario]?.[framework] ?? FRAMEWORKS[framework].install, files)
 }
 
-function renderCode(framework: FrameworkId, files: SourceFile[]): void {
-  const install = FRAMEWORKS[framework].install
+/** `install` is the scenario's own line: every Inkbar package its files import. */
+function renderCode(install: string, files: SourceFile[]): void {
   codeStatus = null
   codePanel.innerHTML = `
 <div class="file-tabs" role="tablist">
@@ -455,6 +464,7 @@ ${files
 
 /** Follows the hash; an unknown one is replaced by the default route, as at first load. */
 function followHash(): void {
+  siteTitle = false
   const next = parseRoute(location.hash, location.search)
   if (location.hash !== formatRoute(next))
     history.replaceState(null, '', formatRoute(next))

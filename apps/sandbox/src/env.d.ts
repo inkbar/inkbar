@@ -14,3 +14,9 @@ declare module '*.vue' {
   const component: DefineComponent
   export default component
 }
+
+// Each scenario's install line in each framework, by scenario id and framework id, made at
+// build time (vite/agents/).
+declare module 'virtual:sandbox-install-lines' {
+  export const installLines: Record<string, Record<string, string>>
+}

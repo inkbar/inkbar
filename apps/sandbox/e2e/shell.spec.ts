@@ -85,7 +85,7 @@ async function drop(
 
 test('opens react tour by default', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annotation tour')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Annotation tour')
   await expect(breadcrumb(page)).toContainText('React')
   await expect(viewer(page).locator('.ink-page').first()).toBeVisible({ timeout: 20_000 })
   await expect(picker(page)).toHaveAccessibleName('Framework: React')
@@ -260,7 +260,7 @@ test('an unknown hash is replaced by the default route', async ({ page }) => {
   await page.evaluate(() => {
     location.hash = '#/nowhere/at-all'
   })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annotation tour')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Annotation tour')
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/react/tour')
 })
 
@@ -282,7 +282,7 @@ for (const fw of FRAMEWORK_ORDER) {
     await page.getByRole('tab', { name: 'Preview' }).click()
     await expect(pageCount).toHaveText('of 1')
     await choose(page, nameOf(fw), 'Pick your tools')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick your tools')
+    await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
     await choose(page, nameOf(fw), 'Annotation tour')
     await waitForViewer(page)
     await expect(pageCount).toHaveText('of 4')
@@ -359,7 +359,7 @@ for (const fw of FRAMEWORK_ORDER) {
 
 test('the events log keeps the newest 200', async ({ page }) => {
   await page.goto('./?debug#/react/tools')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick your tools')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
   // Let the viewer's own start-up entries land, then clear them so only these calls remain.
   await waitForViewer(page)
   await page
@@ -385,7 +385,7 @@ test('the events log is hidden from the page without the debug flag', async ({
   page,
 }) => {
   await page.goto('./#/react/tools')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick your tools')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
   expect(await page.evaluate(() => '__sandboxLog' in window)).toBe(false)
 })
 
@@ -410,6 +410,30 @@ test('Code tab shows the scenario source', async ({ page, context }) => {
   await choose(page, 'Vue', 'Annotation tour')
   await expect(code).toContainText('tour/vue.vue')
 })
+
+for (const [route, line] of [
+  // The plugin scenario's React files import @inkbar/icons themselves.
+  ['react/redactions', 'pnpm add @inkbar/react @inkbar/core @inkbar/theme @inkbar/icons'],
+  // No scenario is down to the base packages: every one copies shared/file-up.ts, which takes
+  // its icon type from @inkbar/icons.
+  ['vanilla/tools', 'pnpm add @inkbar/core @inkbar/theme @inkbar/icons'],
+  ['vue/forms', 'pnpm add @inkbar/vue @inkbar/core @inkbar/theme @inkbar/icons'],
+] as const)
+  test(`Code tab gives the scenario's own install line at ${route}`, async ({ page }) => {
+    await page.goto(`./#/${route}`)
+    await page.getByRole('tab', { name: 'Code' }).click()
+    const install = page
+      .getByRole('tabpanel', { name: 'Code' })
+      .locator('.source-install')
+    await expect(install.first()).toHaveText(`$ ${line}`)
+    // The scenario's Markdown gives the same line.
+    const [framework, scenario] = route.split('/')
+    const md = await (await page.request.get(`scenarios/${scenario}.md`)).text()
+    const name = { react: 'React', vue: 'Vue', svelte: 'Svelte', vanilla: 'TypeScript' }[
+      framework as 'react'
+    ]
+    expect(md).toContain(`## ${name}\n\nInstall: \`${line}\``)
+  })
 
 test('tabs work from the keyboard', async ({ page }) => {
   await page.goto('./')
@@ -464,7 +488,7 @@ test('the framework picker lists the frameworks and keeps the scenario', async (
   // A press outside closes the menu.
   await picker(page).click()
   await expect(menu).toBeVisible()
-  await page.getByRole('heading', { level: 1 }).click()
+  await page.locator('[data-scenario-title]').click()
   await expect(menu).toBeHidden()
 })
 
