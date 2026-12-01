@@ -112,6 +112,11 @@ body {
   border-bottom: 1px solid var(--line);
   background: var(--sheet);
 }
+/* The mark is the page's heading. It takes the link's size, and the link fills it. */
+.brand-heading {
+  display: grid;
+  font: inherit;
+}
 /* From 860px the header shares the body's columns, so the breadcrumb starts where the sheet does. */
 @media (min-width: 860px) {
   .app-header {
@@ -438,7 +443,7 @@ body {
   min-width: 0;
   padding: 24px 24px 20px;
 }
-.scenario-head h1 {
+.scenario-head h2 {
   font-size: 28px;
   line-height: 1.1;
 }

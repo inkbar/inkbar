@@ -85,7 +85,7 @@ async function drop(
 
 test('opens react tour by default', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annotation tour')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Annotation tour')
   await expect(breadcrumb(page)).toContainText('React')
   await expect(viewer(page).locator('.ink-page').first()).toBeVisible({ timeout: 20_000 })
   await expect(picker(page)).toHaveAccessibleName('Framework: React')
@@ -260,7 +260,7 @@ test('an unknown hash is replaced by the default route', async ({ page }) => {
   await page.evaluate(() => {
     location.hash = '#/nowhere/at-all'
   })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annotation tour')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Annotation tour')
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/react/tour')
 })
 
@@ -282,7 +282,7 @@ for (const fw of FRAMEWORK_ORDER) {
     await page.getByRole('tab', { name: 'Preview' }).click()
     await expect(pageCount).toHaveText('of 1')
     await choose(page, nameOf(fw), 'Pick your tools')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick your tools')
+    await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
     await choose(page, nameOf(fw), 'Annotation tour')
     await waitForViewer(page)
     await expect(pageCount).toHaveText('of 4')
@@ -359,7 +359,7 @@ for (const fw of FRAMEWORK_ORDER) {
 
 test('the events log keeps the newest 200', async ({ page }) => {
   await page.goto('./?debug#/react/tools')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick your tools')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
   // Let the viewer's own start-up entries land, then clear them so only these calls remain.
   await waitForViewer(page)
   await page
@@ -385,7 +385,7 @@ test('the events log is hidden from the page without the debug flag', async ({
   page,
 }) => {
   await page.goto('./#/react/tools')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pick your tools')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
   expect(await page.evaluate(() => '__sandboxLog' in window)).toBe(false)
 })
 
@@ -488,7 +488,7 @@ test('the framework picker lists the frameworks and keeps the scenario', async (
   // A press outside closes the menu.
   await picker(page).click()
   await expect(menu).toBeVisible()
-  await page.getByRole('heading', { level: 1 }).click()
+  await page.locator('[data-scenario-title]').click()
   await expect(menu).toBeHidden()
 })
 

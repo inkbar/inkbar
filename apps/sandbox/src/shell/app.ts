@@ -69,7 +69,7 @@ function stopWaiting(): void {
 // This replaces the content index.html holds for readers without scripts (vite/agents/).
 app.innerHTML = `
 <header class="app-header">
-  <a class="brand" href="${BASE}">${LOGO_SVG}<span class="wordmark">inkbar</span><span class="wordmark-suffix">sandbox</span><span class="visually-hidden" data-home></span></a>
+  <h1 class="brand-heading"><a class="brand" href="${BASE}" data-home>${LOGO_SVG}<span class="wordmark">inkbar</span> <span class="wordmark-suffix">sandbox</span></a></h1>
   <nav class="breadcrumb">
     <ol><li data-crumb-framework></li><li aria-current="page" data-crumb-scenario></li></ol>
   </nav>
@@ -84,7 +84,7 @@ app.innerHTML = `
   <main class="app-main">
     <div class="stage" data-view="preview">
       <div class="scenario-head">
-        <h1 data-scenario-title></h1>
+        <h2 data-scenario-title></h2>
         <p data-scenario-blurb></p>
         <p data-scenario-note hidden></p>
       </div>
@@ -221,7 +221,7 @@ function showScenarioText(): void {
 function showText(): void {
   const t = strings.shell
   if (!waitingForWords) document.documentElement.lang = strings.lang
-  $('[data-home]').textContent = ` ${t.home}`
+  $('[data-home]').setAttribute('aria-label', `inkbar sandbox ${t.home}`)
   $('.breadcrumb').setAttribute('aria-label', t.breadcrumb)
   $('.app-links').setAttribute('aria-label', t.mainLinks)
   $('[data-docs]').textContent = t.docs

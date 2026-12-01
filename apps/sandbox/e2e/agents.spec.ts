@@ -117,7 +117,10 @@ test('with scripts the app takes the place of the page for readers without them'
   page,
 }) => {
   await page.goto('./#/react/forms')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fill a form')
+  // The site is the page's one top heading, as it is for readers without scripts.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('inkbar sandbox')
+  await expect(page.locator('[data-scenario-title]')).toHaveText('Fill a form')
+  await expect(page.locator('h2[data-scenario-title]')).toHaveCount(1)
   await expect(page.locator('[data-static-page]')).toHaveCount(0)
   await expect(page).toHaveTitle('Fill a form · React · Inkbar sandbox')
 })
@@ -144,14 +147,10 @@ test('the root keeps the site title until a scenario is chosen', async ({ page }
     { timeout: 30_000 }
   )
   // The default scenario shows, under the site's title.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    en.scenarios.tour.title
-  )
+  await expect(page.locator('[data-scenario-title]')).toHaveText(en.scenarios.tour.title)
   await expect(page).toHaveTitle(SITE_TITLE)
   await page.locator('#language-select').selectOption('fr')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    fr.scenarios.tour.title
-  )
+  await expect(page.locator('[data-scenario-title]')).toHaveText(fr.scenarios.tour.title)
   await expect(page).toHaveTitle(SITE_TITLE)
 
   await page

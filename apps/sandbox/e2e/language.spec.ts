@@ -50,7 +50,7 @@ async function expectShellIn(
   await expect(
     nav.getByRole('link', { name: text.scenarios.forms.title, exact: true })
   ).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(tour.title)
+  await expect(page.locator('[data-scenario-title]')).toHaveText(tour.title)
   await expect(page.getByText(tour.blurb)).toBeVisible()
   await expect(
     page.getByRole('tab', { name: text.shell.preview, exact: true })
@@ -121,7 +121,7 @@ for (const [lang, text] of [
   test(`a ${lang} address never shows English while its words load`, async ({ page }) => {
     await recordFrames(page)
     await open(page, 'react', `?lang=${lang}`)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    await expect(page.locator('[data-scenario-title]')).toHaveText(
       text.scenarios.tour.title
     )
     // Let a few frames pass with the page settled.
