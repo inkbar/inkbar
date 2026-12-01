@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as browserPage, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 
+import { heldEngine } from '../../../core/src/test-support/held-write-engine.js'
+
 import { guardConsole } from './console-guard.js'
 import { q } from './dom.js'
 import FileHarness from './harness/FileHarness.svelte'
-import { heldEngine } from './harness/held-engine.js'
 
 import type { InkError } from '@inkbar/core'
 
@@ -88,7 +89,7 @@ const alertText = () =>
 describe('with changes to write', () => {
   it('the buttons are busy while the copy is written, then download it', async () => {
     const clicked = catchDownloads()
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(FileHarness, { src, assets })
     await q('[data-ink-scroll] .ink-page canvas')
     const download = await q<HTMLButtonElement>('[data-ink-download]')
@@ -119,7 +120,7 @@ describe('with changes to write', () => {
   })
 
   it('a copy that cannot be written prints nothing, calls onError and tells the reader', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const errors: InkError[] = []
     await render(FileHarness, {
       src,
@@ -152,7 +153,7 @@ describe('with changes to write', () => {
   })
 
   it('an engine that stops and cannot start again says saving is unavailable', async () => {
-    heldEngine(true)
+    heldEngine(_setEngineFactory, true)
     const errors: InkError[] = []
     await render(FileHarness, {
       src,

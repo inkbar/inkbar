@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as browserPage, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 
+import { heldEngine } from '../../../core/src/test-support/held-write-engine.js'
+
 import { guardConsole } from './console-guard.js'
 import { attr, count, q } from './dom.js'
-import { heldEngine } from './harness/held-engine.js'
 import RedactionHarness from './harness/RedactionHarness.svelte'
 
 const assets = browserAssets()
@@ -59,7 +60,7 @@ const firstPage = () => q('[data-ink-scroll] .ink-page canvas')
 
 describe('InkApplyRedactions', () => {
   it('is disabled without marks', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     const apply = await q<HTMLButtonElement>(APPLY)
     expect(apply.textContent).toBe('Apply redactions')
@@ -79,7 +80,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('shows busy while applying', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     mark()
@@ -114,7 +115,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('renders your own element with asChild', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets, own: 'child' })
     const own = await q<HTMLButtonElement>('button.host-apply')
     expect(own.hasAttribute('data-ink-apply-redactions')).toBe(true)
@@ -132,7 +133,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('a disabled control of your own that is not a button does not apply', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, {
       src,
       assets,
@@ -150,7 +151,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('Download and Print are disabled while the marks are applied', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     mark()
@@ -168,7 +169,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('while the marks are applied, Undo and comment threads change nothing', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     const note = currentDoc()!.annotations.add({
@@ -215,7 +216,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it("the snippet gets the label, busy and disabled, and disabled follows the host's own", async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const screen = await render(RedactionHarness, {
       src,
       assets,
@@ -247,7 +248,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('a function redactionConfirm asks with the preview and decides', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const screen = await render(RedactionHarness, {
       src,
       assets,
@@ -274,7 +275,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('the built-in dialog asks, and Apply reopens on the redacted file under the same key', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, {
       src,
       assets,
@@ -307,7 +308,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('an onRedacted that throws reaches onError, and the file still reopens', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets, throwing: true })
     await firstPage()
     const before = currentDoc()
@@ -323,7 +324,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('the pages take no input until the redacted file has replaced the old one', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     mark()
@@ -359,7 +360,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('an empty new note open when an apply starts from code is not written into the file', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     const threadOpen = () => document.querySelector('[data-ink-thread-popover]') !== null
@@ -385,7 +386,7 @@ describe('InkApplyRedactions', () => {
     document.activeElement === document.querySelector('[data-ink-scroll]')
 
   it('focus goes to the document once the redacted file shows, not to the page body', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     mark()
@@ -402,7 +403,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('focus goes to the document when a failed apply’s message closes and the control cannot take it', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     const id = mark()
@@ -424,7 +425,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('the message once the redacted file shows is in the words of that moment', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets, relabel: true })
     await firstPage()
     mark()
@@ -436,7 +437,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('keeps the tool across the reopen', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, { src, assets })
     await firstPage()
     document.querySelector<HTMLButtonElement>('[data-tool="redact-area"]')!.click()
@@ -451,7 +452,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('useRedaction().apply resolves with what was done, and with null when cancelled', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const screen = await render(RedactionHarness, {
       src,
       assets,
@@ -473,7 +474,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('unmounting mid-apply hands nothing over and reports nothing', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const screen = await render(RedactionHarness, { src, assets })
     await firstPage()
     mark()
@@ -490,7 +491,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('a src change mid-apply opens the new source and nothing else', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const screen = await render(RedactionHarness, { src, assets })
     await firstPage()
     mark()
@@ -508,7 +509,7 @@ describe('InkApplyRedactions', () => {
   })
 
   it('a src passed from inside onRedacted opens in place of the redacted file', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, {
       src,
       assets,
@@ -535,7 +536,7 @@ describe('InkApplyRedactions with controlled annotations and history', () => {
     controlled: 'bound' | 'late' | 'never' | 'change',
     before?: () => void
   ) {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     const control: { release?: () => void } = {}
     await render(RedactionHarness, {
       src,
@@ -635,7 +636,7 @@ describe('InkApplyRedactions with controlled annotations and history', () => {
       })
     })
     try {
-      const held = heldEngine()
+      const held = heldEngine(_setEngineFactory)
       await render(RedactionHarness, {
         src,
         assets,
@@ -660,7 +661,7 @@ describe('InkApplyRedactions with controlled annotations and history', () => {
   })
 
   it('a second open while the redacted file loads keeps the view, the list and the message', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, {
       src,
       assets,
@@ -686,7 +687,7 @@ describe('InkApplyRedactions with controlled annotations and history', () => {
   })
 
   it('opening the redacted file again uses the kept view and the proposed list once', async () => {
-    const held = heldEngine()
+    const held = heldEngine(_setEngineFactory)
     await render(RedactionHarness, {
       src,
       assets,

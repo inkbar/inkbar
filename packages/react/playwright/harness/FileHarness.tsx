@@ -1,18 +1,18 @@
 /*
  * Download and print buttons in a toolbar over a document. `engine` makes the held engine
- * (`held-engine.ts`) the one the root's document uses, through core's engine factory: `held`
+ * (core's `test-support/held-write-engine.ts`) the one the root's document uses, through core's engine factory: `held`
  * holds its writes, `unavailable` stops it at its first write with no engine starting after it.
  * The codes of the errors the root reports show in `errors`.
  */
+import { _setEngineFactory } from '@inkbar/core'
 import { useEffect, useState } from 'react'
 
+import { holdEngine } from '../../../core/src/test-support/held-write-engine'
 import { InkDownloadButton } from '../../src/components/InkDownloadButton'
 import { InkPrintButton } from '../../src/components/InkPrintButton'
 import { InkRoot } from '../../src/components/InkRoot'
 import { InkToolbar } from '../../src/components/InkToolbar'
 import { InkViewport } from '../../src/components/InkViewport'
-
-import { holdEngine } from './held-engine'
 
 import type { DocumentSource, PdfAssets } from '@inkbar/core'
 
@@ -29,7 +29,7 @@ export function FileHarness({
 }) {
   // Core's engine factory, cleared on unmount.
   const [release] = useState(() =>
-    engine ? holdEngine(engine === 'unavailable') : undefined
+    engine ? holdEngine(_setEngineFactory, engine === 'unavailable') : undefined
   )
   useEffect(() => release, [release])
   const [errors, setErrors] = useState<string[]>([])

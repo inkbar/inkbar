@@ -17,9 +17,11 @@
  * again. The codes of the errors the root emits show in `errors`, the `redacted` events in
  * `redacted`, and `useRedaction` in `probe`.
  */
+import { _setEngineFactory } from '@inkbar/core'
 import { allTools } from '@inkbar/core/dom'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
 
+import { holdEngine } from '../../../core/src/test-support/held-write-engine'
 import InkApplyRedactions from '../../src/components/InkApplyRedactions.vue'
 import InkDownloadButton from '../../src/components/InkDownloadButton.vue'
 import InkPrintButton from '../../src/components/InkPrintButton.vue'
@@ -31,7 +33,6 @@ import InkUndo from '../../src/components/InkUndo.vue'
 import InkViewport from '../../src/components/InkViewport.vue'
 
 import ActivateHook from './ActivateHook.vue'
-import { holdEngine } from './held-engine'
 import RedactionProbe from './RedactionProbe.vue'
 import RetryButton from './RetryButton.vue'
 
@@ -69,7 +70,7 @@ const props = withDefaults(
   }
 )
 // The held engine is core's engine factory, cleared when the harness unmounts.
-if (props.engine) onUnmounted(holdEngine())
+if (props.engine) onUnmounted(holdEngine(_setEngineFactory))
 const tools = allTools()
 const errors = ref<string[]>([])
 const previews = ref<number[]>([])

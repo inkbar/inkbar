@@ -16,9 +16,11 @@
  * `errors` (code, and the callback when there is one), the `onRedacted` calls in `redacted`,
  * and `useRedaction` in `probe`.
  */
+import { _setEngineFactory } from '@inkbar/core'
 import { allTools } from '@inkbar/core/dom'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 
+import { holdEngine } from '../../../core/src/test-support/held-write-engine'
 import { InkApplyRedactions } from '../../src/components/InkApplyRedactions'
 import { InkDownloadButton } from '../../src/components/InkDownloadButton'
 import { InkPrintButton } from '../../src/components/InkPrintButton'
@@ -30,8 +32,6 @@ import { InkUndo } from '../../src/components/InkUndo'
 import { InkViewport } from '../../src/components/InkViewport'
 import { useInkContext } from '../../src/context'
 import { useRedaction } from '../../src/hooks/useRedaction'
-
-import { holdEngine } from './held-engine'
 
 import type {
   Annotation,
@@ -238,7 +238,7 @@ export function RedactionHarness({
 }: RedactionHarnessProps) {
   // Made outside StrictMode, which runs a state initialiser twice and would leave the page's
   // `__heldEngine` pointing at the copy React threw away. The factory is cleared on unmount.
-  const [release] = useState(() => (engine ? holdEngine() : undefined))
+  const [release] = useState(() => (engine ? holdEngine(_setEngineFactory) : undefined))
   useEffect(() => release, [release])
   return strict ? (
     <StrictMode>

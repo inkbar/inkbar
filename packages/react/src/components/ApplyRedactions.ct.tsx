@@ -5,7 +5,6 @@ import { guardConsole } from '../../playwright/console-guard'
 import { RedactionHarness as Harness } from '../../playwright/harness/RedactionHarness'
 
 import type { Page } from '@playwright/test'
-import type {} from '../../playwright/harness/held-engine'
 
 const assets = browserAssets()
 guardConsole(test)

@@ -5,7 +5,7 @@ import { guardConsole } from '../../playwright/console-guard'
 import Harness from '../../playwright/harness/RedactionHarness.vue'
 
 import type { Page } from '@playwright/test'
-import type {} from '../../playwright/harness/held-engine'
+import type {} from '../../playwright/harness/page-hooks'
 
 const assets = browserAssets()
 guardConsole(test)

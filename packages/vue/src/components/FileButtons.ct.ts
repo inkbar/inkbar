@@ -6,8 +6,8 @@ import { expect, test } from '@playwright/experimental-ct-vue'
 import { guardConsole } from '../../playwright/console-guard'
 import Harness from '../../playwright/harness/FileHarness.vue'
 
+import type {} from '../../playwright/harness/page-hooks'
 import type { Page } from '@playwright/test'
-import type {} from '../../playwright/harness/held-engine'
 
 const assets = browserAssets()
 guardConsole(test)
