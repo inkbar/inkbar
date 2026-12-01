@@ -53,3 +53,14 @@ export function crossOriginHint(href: string): string {
     `${origin} in worker-src, and the origins of the engine's binary and fonts in connect-src.`
   )
 }
+
+/**
+ * Added to that hint when the script is the engine's own, found beside its module: a bundler may
+ * have moved or renamed it, and then only the host knows its address.
+ */
+export function ownScriptHint(): string {
+  return (
+    "The address is the one beside the engine's module. If a bundler has moved the script, " +
+    'pass its URL as the `worker` option.'
+  )
+}

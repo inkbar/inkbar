@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { crossOriginHint, workerStart } from './worker-start.ts'
+import { crossOriginHint, ownScriptHint, workerStart } from './worker-start.ts'
 
 describe('how the worker is started', () => {
   const page = 'https://app.example.com/viewer/index.html'
@@ -80,5 +80,12 @@ describe('the hint for a worker on another origin', () => {
     expect(hint).toContain('CORS')
     expect(hint).toContain('blob: and https://cdn.example.com in worker-src')
     expect(hint).toContain("the origins of the engine's binary and fonts in connect-src")
+  })
+})
+
+describe("the hint for the engine's own script on another origin", () => {
+  test('says a bundler may have moved it, and which option names it', () => {
+    expect(ownScriptHint()).toContain("beside the engine's module")
+    expect(ownScriptHint()).toContain('`worker` option')
   })
 })

@@ -1,7 +1,7 @@
 import { ArgumentError, EngineError } from './errors.ts'
 import { createInThreadTransport } from './transport/in-thread.ts'
 import { createWorkerTransport } from './transport/worker.ts'
-import { crossOriginHint, workerStart } from './worker-start.ts'
+import { crossOriginHint, ownScriptHint, workerStart } from './worker-start.ts'
 
 import type { Request, Transport } from './protocol.ts'
 import type {
@@ -504,6 +504,27 @@ function startWorker(worker: string | URL | Worker): StartedWorker {
 }
 
 /**
+ * A worker running the engine's own script. Where the engine's module, and so the script beside
+ * it, is on another origin than the page, the browser refuses the script as a worker, so it is
+ * imported from a module of the page's own, as a script named by the `worker` option is.
+ */
+function startOwnWorker(defaults: EngineDefaults): StartedWorker {
+  const href = defaults.workerHref()
+  const how = workerStart(href, globalThis.location?.href, pageOrigin())
+  if (how.kind !== 'imported') return { worker: defaults.startWorker(), url: href }
+  const started = startWorker(href)
+  return started.imported
+    ? {
+        ...started,
+        imported: {
+          ...started.imported,
+          hint: `${started.imported.hint} ${ownScriptHint()}`,
+        },
+      }
+    : started
+}
+
+/**
  * Starts an engine with default file locations for what `options` leaves out. With no defaults,
  * `options.wasm` and `options.worker` are required.
  */
@@ -526,10 +547,7 @@ export async function createEngineWith(
     try {
       started =
         worker === undefined
-          ? {
-              worker: (defaults as EngineDefaults).startWorker(),
-              url: (defaults as EngineDefaults).workerHref(),
-            }
+          ? startOwnWorker(defaults as EngineDefaults)
           : startWorker(worker)
     } catch (cause) {
       const from =
@@ -538,11 +556,15 @@ export async function createEngineWith(
           : worker instanceof Worker
             ? ''
             : ` from ${String(worker)}`
-      const how =
-        worker === undefined
-          ? undefined
-          : workerStart(worker, globalThis.location?.href, pageOrigin())
-      const hint = how?.kind === 'imported' ? ` ${crossOriginHint(how.href)}` : ''
+      const how = workerStart(
+        worker ?? (defaults as EngineDefaults).workerHref(),
+        globalThis.location?.href,
+        pageOrigin()
+      )
+      const hint =
+        how.kind !== 'imported'
+          ? ''
+          : ` ${crossOriginHint(how.href)}${worker === undefined ? ` ${ownScriptHint()}` : ''}`
       throw new EngineError(
         'engine-failure',
         `Could not start the engine worker${from}.${hint}`,
