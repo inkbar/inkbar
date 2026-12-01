@@ -79,8 +79,41 @@ interface Step {
   overCap: boolean
   /** The size of the canvas drawn, when one was. */
   drawn?: { width: number; height: number }
+  /**
+   * The share of the canvas that holds ink, from a small copy of it; 0 for a canvas the browser
+   * left empty, as Safari does without an error for one over its size limit.
+   */
+  ink?: number
   ms: number
   result: string
+}
+
+/** The width of the copy `inkOf` reads; its height keeps the canvas's shape. */
+const PROBE_WIDTH = 240
+
+/**
+ * The share of `canvas` that is not blank, read from a copy scaled down to `PROBE_WIDTH`. A pixel
+ * counts when it is opaque and darker than paper: a page is drawn on white, and a canvas the
+ * browser could not back copies as transparent. A page with nothing on it reads 0 as well.
+ */
+function inkOf(canvas: HTMLCanvasElement): number {
+  if (canvas.width === 0 || canvas.height === 0) return 0
+  const probe = document.createElement('canvas')
+  probe.width = PROBE_WIDTH
+  probe.height = Math.max(1, Math.round((PROBE_WIDTH * canvas.height) / canvas.width))
+  const context = probe.getContext('2d', { willReadFrequently: true })
+  if (!context) return 0
+  try {
+    context.drawImage(canvas, 0, 0, probe.width, probe.height)
+    const { data } = context.getImageData(0, 0, probe.width, probe.height)
+    let inked = 0
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3]! > 0 && Math.min(data[i]!, data[i + 1]!, data[i + 2]!) < 245)
+        inked++
+    return inked / (data.length / 4)
+  } catch {
+    return 0
+  }
 }
 
 interface Measurement {
@@ -174,7 +207,13 @@ function format(m: Measurement): string {
         `  ${pad(s.zoom.toFixed(2), 7)}${pad(`${s.width}x${s.height}`, 14)}${pad(
           bytes(s.width * s.height),
           14
-        )}${pad(s.overCap ? 'yes' : 'no', 6)}${pad(Math.round(s.ms), 8)}${s.result}${
+        )}${pad(s.overCap ? 'yes' : 'no', 6)}${pad(Math.round(s.ms), 8)}${pad(s.result, 8)}${
+          s.ink === undefined
+            ? ''
+            : s.ink === 0
+              ? 'BLANK: nothing was drawn'
+              : `drawn (${(s.ink * 100).toFixed(1)}% ink)`
+        }${
           s.drawn && (s.drawn.width !== s.width || s.drawn.height !== s.height)
             ? ` (the canvas is ${s.drawn.width}x${s.drawn.height})`
             : ''
@@ -271,7 +310,7 @@ async function measure(file: string, source: () => Promise<DocumentSource>) {
         height,
         overCap: width * height > ENGINE_MAX_PIXELS,
         ...(canvas && !failure
-          ? { drawn: { width: canvas.width, height: canvas.height } }
+          ? { drawn: { width: canvas.width, height: canvas.height }, ink: inkOf(canvas) }
           : {}),
         ms,
         result: failure ? describe(failure) : 'ok',

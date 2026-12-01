@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import { InkError } from '../model/errors'
 import { mapInOrder } from '../model/map-in-order'
 
-import { createEngineReader, MAX_PIXELS } from './reader'
+import { _resetCanvasPixels, createEngineReader, MAX_PIXELS } from './reader'
 import { explicitDest } from './test-utils'
 
 import type { CoreEngine, ReaderEngine, ReaderEngineDocument } from './types'
@@ -380,13 +380,27 @@ function oneQueue<A, T>(traps: (arg: A) => boolean, answer: (arg: A) => Promise<
   }
 }
 
-/** A canvas with a stubbed 2D context: its bitmap is never allocated. */
-function fakeCanvas() {
-  const scratchContext = { putImageData: vi.fn(), drawImage: vi.fn() }
+/**
+ * A canvas with a stubbed 2D context: its bitmap is never allocated. `holds` is the most pixels
+ * the browser it stands for gives a canvas; a larger one reads back empty, as Safari's does.
+ */
+function fakeCanvas(holds = Infinity) {
+  /** The sizes of the canvases made to check what the browser holds. */
+  const probed: number[] = []
   const scratch = {
     width: 0,
     height: 0,
     getContext: vi.fn(() => scratchContext),
+  }
+  const scratchContext = {
+    putImageData: vi.fn(),
+    drawImage: vi.fn(),
+    fillRect: vi.fn(),
+    getImageData: vi.fn(() => {
+      const area = scratch.width * scratch.height
+      probed.push(area)
+      return { data: [0, 0, 0, area <= holds ? 255 : 0] }
+    }),
   }
   const context = { putImageData: vi.fn(), drawImage: vi.fn() }
   const canvas = {
@@ -401,6 +415,7 @@ function fakeCanvas() {
     context,
     scratch,
     scratchContext,
+    probed,
   }
 }
 
@@ -649,21 +664,55 @@ describe('drawing', () => {
     expect(t.renders[1]!.options).not.toHaveProperty('background')
   })
 
-  it('draws an oversized request smaller and stretches it onto the canvas', async () => {
+  it('draws an oversized request smaller, on a canvas of that size', async () => {
+    _resetCanvasPixels()
     const t = setup()
     const reader = await t.open()
-    const { canvas, raw, context, scratch, scratchContext } = fakeCanvas()
+    const { canvas, raw, context, scratch, probed } = fakeCanvas()
     await reader.draw(request({ width: 16_588, height: 23_458 }), canvas)
     const size = t.renders[0]!.options.size!
     expect(size.width * size.height).toBeLessThanOrEqual(MAX_PIXELS)
     expect(Math.abs(size.width / size.height / (16_588 / 23_458) - 1)).toBeLessThan(0.001)
-    expect(raw.width).toBe(16_588)
-    expect(raw.height).toBe(23_458)
-    expect(scratchContext.putImageData).toHaveBeenCalledTimes(1)
-    expect(context.putImageData).not.toHaveBeenCalled()
-    expect(context.drawImage).toHaveBeenCalledWith(scratch, 0, 0, 16_588, 23_458)
-    // The scratch bitmap is let go once drawn.
+    // The canvas takes the bitmap's size; its element is stretched over the page by its style.
+    expect([raw.width, raw.height]).toEqual([size.width, size.height])
+    expect(context.putImageData).toHaveBeenCalledTimes(1)
+    expect(context.drawImage).not.toHaveBeenCalled()
+    // The browser was asked once whether it holds a canvas that large, and the check let go.
+    expect(probed).toEqual([size.width * size.height])
     expect([scratch.width, scratch.height]).toEqual([0, 0])
+  })
+
+  it('draws within what the browser gives a canvas, and asks about a size only once', async () => {
+    _resetCanvasPixels()
+    const t = setup()
+    const reader = await t.open()
+    // A phone's Safari: a canvas over 67,108,864 pixels is made with no error and stays empty.
+    const first = fakeCanvas(67_108_864)
+    await reader.draw(request({ width: 8755, height: 11_330 }), first.canvas)
+    const size = t.renders[0]!.options.size!
+    expect(size.width * size.height).toBeLessThanOrEqual(67_108_864)
+    expect(size.width * size.height).toBeGreaterThan(66_000_000)
+    expect(Math.abs(size.width / size.height / (8755 / 11_330) - 1)).toBeLessThan(0.001)
+    expect([first.raw.width, first.raw.height]).toEqual([size.width, size.height])
+    // The size asked for was refused, then the next size browsers stop at was held.
+    expect(first.probed).toEqual([8755 * 11_330, size.width * size.height])
+    // A larger request later is drawn at the same limit with no further check.
+    const second = fakeCanvas(67_108_864)
+    await reader.draw(request({ width: 14_688, height: 19_008 }), second.canvas)
+    const later = t.renders[1]!.options.size!
+    expect(later.width * later.height).toBeLessThanOrEqual(67_108_864)
+    expect(second.probed).toEqual([])
+    _resetCanvasPixels()
+  })
+
+  it('makes no check for a canvas every browser holds', async () => {
+    _resetCanvasPixels()
+    const t = setup()
+    const reader = await t.open()
+    const { canvas, raw, probed } = fakeCanvas(0)
+    await reader.draw(request({ width: 4000, height: 4000 }), canvas)
+    expect(probed).toEqual([])
+    expect([raw.width, raw.height]).toEqual([4000, 4000])
   })
 
   it('reads a page whose text the engine cut short, and warns once for it', async () => {
