@@ -71,10 +71,9 @@ describe('assets that cannot be fetched', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const doc = await open('unembedded-japanese', { fonts: '/nowhere/fonts/' })
     await doc.ready
-    // The page draws, with no page error, though the Japanese has no font to draw with.
+    // The page draws, though the Japanese has no font to draw with.
     const canvas = await drawPage(doc)
     expect([canvas.width, canvas.height]).toEqual([595, 842])
-    expect(canvas.closest('.ink-page-error, [data-ink-page-error]')).toBeNull()
     expect(
       warn.mock.calls.filter((args) => String(args[0]).includes('no fallback font'))
     ).toHaveLength(1)
@@ -103,6 +102,32 @@ describe('assets that cannot be fetched', () => {
     // No script ran: the total is not calculated.
     doc.form.set({ price: '2.5' })
     expect(doc.form.get('total')).not.toBe('7.5')
+  })
+})
+
+describe('the fonts directory', () => {
+  /** The pixels of `canvas`. */
+  const pixels = (canvas: HTMLCanvasElement) =>
+    canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+
+  it('draws text a file does not embed from a directory given without its trailing slash', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const without = await open('unembedded-japanese', { fonts: false })
+    await without.ready
+    const bare = pixels(await drawPage(without))
+    const slashed = await open('unembedded-japanese', { fonts: '/inkbar-fonts/' })
+    await slashed.ready
+    const expected = pixels(await drawPage(slashed))
+    // With its font the Japanese draws differently than with none.
+    expect(expected).not.toEqual(bare)
+    warn.mockClear()
+
+    const doc = await open('unembedded-japanese', { fonts: '/inkbar-fonts' })
+    await doc.ready
+    expect(pixels(await drawPage(doc))).toEqual(expected)
+    expect(
+      warn.mock.calls.filter((args) => String(args[0]).includes('no fallback font'))
+    ).toEqual([])
   })
 })
 

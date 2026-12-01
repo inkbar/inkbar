@@ -7,7 +7,7 @@
 import { derived, type Readable } from '../../model/readable'
 import { CONTEXT_CHARS, type SearchHit } from '../../model/search'
 import { isBlankQuery } from '../../model/search-text'
-import { editingPaused } from '../engine-notice'
+import { editingPaused } from '../editing-paused'
 import { ENGLISH, type MessageState } from '../messages-state'
 import { readingOrder } from '../plugins/registry'
 

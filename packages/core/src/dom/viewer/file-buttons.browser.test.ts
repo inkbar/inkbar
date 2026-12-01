@@ -359,6 +359,56 @@ describe('with changes to write', () => {
     expect(busy(download)).toBe(false)
   })
 
+  it('prints the changes while the document has stopped, with an engine started for the write', async () => {
+    const engines = stoppableEngines()
+    cleanup.push(() => engines.restore())
+    const errors: InkError[] = []
+    const viewer = make({ onError: (e) => errors.push(e) })
+    const print = createPrintButton(viewer)
+    viewer.element.prepend(print)
+    await until(() => viewer.status.get().state === 'ready')
+    addSquare(viewer)
+    const doc = viewer.document.get()!
+    await engines.stop(doc)
+    expect(errors.map((e) => e.code)).toEqual(['EngineUnavailable'])
+    const frame = () => document.querySelector('[data-ink-print-frame]')
+    // Engines start again, but only the write's: the document stays stopped. The button is busy
+    // while that engine starts and writes.
+    engines.allow()
+    const start = engines.hold()
+    print.click()
+    await until(() => busy(print))
+    expect(frame()).toBeNull()
+    start()
+    await until(() => frame() !== null)
+    await until(() => !busy(print))
+    expect(errors.map((e) => e.code)).toEqual(['EngineUnavailable'])
+    expect(alertText()).toBeNull()
+    expect(doc.engineStopped.get()).toBe(true)
+    expect(document.querySelector('[data-ink-engine-notice]')).not.toBeNull()
+  })
+
+  it('prints nothing and says saving is unavailable while the document has stopped and no engine starts for the write', async () => {
+    const engines = stoppableEngines()
+    cleanup.push(() => engines.restore())
+    const errors: InkError[] = []
+    const viewer = make({ onError: (e) => errors.push(e) })
+    const print = createPrintButton(viewer)
+    viewer.element.prepend(print)
+    await until(() => viewer.status.get().state === 'ready')
+    addSquare(viewer)
+    await engines.stop(viewer.document.get()!)
+    expect(errors.map((e) => e.code)).toEqual(['EngineUnavailable'])
+    print.click()
+    await until(() => errors.length === 2)
+    // The press that found it stopped reports its own failure, as a failed print does.
+    expect(errors.map((e) => e.code)).toEqual(['EngineUnavailable', 'EngineUnavailable'])
+    expect(alertText()).toBe('Saving is not available while the viewer is stopped.')
+    expect(document.querySelector('[data-ink-print-frame]')).toBeNull()
+    expect(busy(print)).toBe(false)
+    expect(print.disabled).toBe(false)
+  })
+
   it('with no changes downloads the opened file and writes nothing', async () => {
     const clicked = catchDownloads()
     const held = heldEngine()

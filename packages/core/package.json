@@ -11,6 +11,9 @@
   },
   "bugs": "https://github.com/inkbar/inkbar/issues",
   "type": "module",
+  "engines": {
+    "node": ">=22.3"
+  },
   "sideEffects": [
     "./src/model/schema-build/*.ts",
     "./dist/schema-build-*.mjs"

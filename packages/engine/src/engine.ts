@@ -1,7 +1,7 @@
 import { ArgumentError, EngineError } from './errors.ts'
 import { createInThreadTransport } from './transport/in-thread.ts'
 import { createWorkerTransport } from './transport/worker.ts'
-import { crossOriginHint, workerStart } from './worker-start.ts'
+import { crossOriginHint, ownScriptHint, workerStart } from './worker-start.ts'
 
 import type { Request, Transport } from './protocol.ts'
 import type {
@@ -21,6 +21,7 @@ import type {
   RedactInput,
   RedactionFindings,
   RedactResult,
+  WriteResult,
   RenderedAnnotations,
   RenderedPage,
   RenderOptions,
@@ -168,7 +169,7 @@ export interface EngineDocument {
    * would undo the redaction. Save the document and open the redacted bytes as a new document to
    * write to them.
    */
-  write(input: WriteInput): Promise<void>
+  write(input: WriteInput): Promise<WriteResult>
   /**
    * Applies redaction marks: removes the text, image samples and drawing under each mark and the
    * annotations a mark overlaps, leaves the mark's appearance in its place as part of the page,
@@ -364,11 +365,11 @@ class Document implements EngineDocument {
     )
   }
 
-  async write(input: WriteInput): Promise<void> {
+  async write(input: WriteInput): Promise<WriteResult> {
     // A copy taken now, so a change the caller makes while the call waits is not written. Input
     // that cannot be copied rejects.
     const copy = structuredClone(input)
-    await this.#call({ op: 'write', doc: this.id, input: copy })
+    return this.#call({ op: 'write', doc: this.id, input: copy })
   }
 
   async redact(input: RedactInput): Promise<RedactResult> {
@@ -504,6 +505,27 @@ function startWorker(worker: string | URL | Worker): StartedWorker {
 }
 
 /**
+ * A worker running the engine's own script. Where the engine's module, and so the script beside
+ * it, is on another origin than the page, the browser refuses the script as a worker, so it is
+ * imported from a module of the page's own, as a script named by the `worker` option is.
+ */
+function startOwnWorker(defaults: EngineDefaults): StartedWorker {
+  const href = defaults.workerHref()
+  const how = workerStart(href, globalThis.location?.href, pageOrigin())
+  if (how.kind !== 'imported') return { worker: defaults.startWorker(), url: href }
+  const started = startWorker(href)
+  return started.imported
+    ? {
+        ...started,
+        imported: {
+          ...started.imported,
+          hint: `${started.imported.hint} ${ownScriptHint()}`,
+        },
+      }
+    : started
+}
+
+/**
  * Starts an engine with default file locations for what `options` leaves out. With no defaults,
  * `options.wasm` and `options.worker` are required.
  */
@@ -526,10 +548,7 @@ export async function createEngineWith(
     try {
       started =
         worker === undefined
-          ? {
-              worker: (defaults as EngineDefaults).startWorker(),
-              url: (defaults as EngineDefaults).workerHref(),
-            }
+          ? startOwnWorker(defaults as EngineDefaults)
           : startWorker(worker)
     } catch (cause) {
       const from =
@@ -538,11 +557,15 @@ export async function createEngineWith(
           : worker instanceof Worker
             ? ''
             : ` from ${String(worker)}`
-      const how =
-        worker === undefined
-          ? undefined
-          : workerStart(worker, globalThis.location?.href, pageOrigin())
-      const hint = how?.kind === 'imported' ? ` ${crossOriginHint(how.href)}` : ''
+      const how = workerStart(
+        worker ?? (defaults as EngineDefaults).workerHref(),
+        globalThis.location?.href,
+        pageOrigin()
+      )
+      const hint =
+        how.kind !== 'imported'
+          ? ''
+          : ` ${crossOriginHint(how.href)}${worker === undefined ? ` ${ownScriptHint()}` : ''}`
       throw new EngineError(
         'engine-failure',
         `Could not start the engine worker${from}.${hint}`,

@@ -1287,6 +1287,31 @@ describe('fallback fonts', () => {
     await lazy.destroy()
   })
 
+  test('a write and a redact name the fallback fonts their pages needed and did not get', async () => {
+    const japaneseFile = await fixtureBytes('unembedded-japanese')
+    const marks = [mark('m1', { page: 0, quad: [72, 785, 130, 785, 72, 755, 130, 755] })]
+    // A source for another script only: the page's own font has none.
+    const { engine: other } = await fontEngine({ korean: ALL.korean })
+    const lacking = await other.open(japaneseFile)
+    expect(await lacking.write(square())).toEqual({ missingFonts: ['japanese'] })
+    expect((await lacking.redact({ marks })).missingFonts).toEqual(['japanese'])
+    await other.destroy()
+
+    const { engine: given } = await fontEngine({ japanese: ALL.japanese })
+    const supplied = await given.open(japaneseFile)
+    expect(await supplied.write(square())).toEqual({ missingFonts: [] })
+    expect((await supplied.redact({ marks })).missingFonts).toEqual([])
+    await given.destroy()
+
+    // With no sources at all, no page is read to find out.
+    const { engine: none, pageNeeds } = await fontEngine()
+    const plain = await none.open(japaneseFile)
+    expect(await plain.write(square())).toEqual({ missingFonts: [] })
+    expect((await plain.redact({ marks })).missingFonts).toEqual([])
+    expect(pageNeeds).not.toHaveBeenCalled()
+    await none.destroy()
+  })
+
   test('with fallback fonts, redact then save gives the same bytes whether or not the page was drawn first', async () => {
     const japaneseFile = await fixtureBytes('unembedded-japanese')
     const marks = [mark('m1', { page: 0, quad: [72, 785, 130, 785, 72, 755, 130, 755] })]

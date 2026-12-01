@@ -2991,6 +2991,28 @@ describe('forms', () => {
     expect(fieldMenu('sig')).not.toBeNull()
   })
 
+  it('an open signature menu closes when the document stops, and focus moves from it to the notice’s button', async () => {
+    const stop = stoppableEngines()
+    cleanup.push(() => stop.restore())
+    const { viewer, doc, button } = await signatures({ onError: () => undefined })
+    button.click()
+    expect(fieldMenu('sig')).not.toBeNull()
+    // Focus is in the menu, a panel of its own outside the pages.
+    expect(fieldMenu('sig')!.contains(document.activeElement)).toBe(true)
+    expect(viewer.element.contains(document.activeElement)).toBe(false)
+    await stop.stop(doc)
+    expect(fieldMenu('sig')).toBeNull()
+    const retry = viewer.element.querySelector<HTMLElement>('[data-ink-engine-retry]')
+    expect(retry).not.toBeNull()
+    await until(() => document.activeElement === retry)
+    // Once started again the field opens its menu as before.
+    stop.allow()
+    retry!.click()
+    await until(() => !doc.engineStopped.get())
+    button.click()
+    expect(fieldMenu('sig')).not.toBeNull()
+  })
+
   it('picking a template signs the field', async () => {
     const { viewer, doc, button } = await signatures()
     button.click()

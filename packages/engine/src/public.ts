@@ -47,6 +47,7 @@ export type {
   RedactionFindings,
   RedactionRegion,
   RedactResult,
+  WriteResult,
   RenderOptions,
   RenderedAnnotations,
   RenderedPage,

@@ -147,7 +147,7 @@ describe('applyRedactionsFlow', () => {
   it('keeps the document busy when it hands back a reopen, until the caller replaces it', async () => {
     const { doc } = fakeDoc()
     const out = await applyRedactionsFlow(doc, options().opts)
-    expect(out?.reopen).not.toBeNull()
+    expect(out?.reopen?.source).toBeDefined()
     expect(redactionBusy(doc).get()).toBe(true)
   })
 
@@ -308,7 +308,7 @@ describe('applyRedactionsFlow', () => {
     const out = await applyRedactionsFlow(doc, options({ confirm }).opts)
     expect(asked).toEqual([1, 2])
     expect(applyRedactions).toHaveBeenCalledTimes(1)
-    expect(out?.reopen).not.toBeNull()
+    expect(out?.reopen?.source).toBeDefined()
   })
 
   it('a mark moved while the reader is asked: asks again though the counts agree', async () => {
@@ -397,7 +397,7 @@ describe('applyRedactionsFlow', () => {
       },
     })
     const out = await applyRedactionsFlow(doc, opts)
-    expect(out?.reopen).not.toBeNull()
+    expect(out?.reopen?.source).toBeDefined()
     expect(onError).toHaveBeenCalledTimes(1)
     const error = onError.mock.calls[0]![0] as InkError
     expect(error).toMatchObject({
@@ -528,7 +528,7 @@ describe('applyRedactionsFlow', () => {
         },
       })
       const out = await applyRedactionsFlow(doc, opts)
-      expect(out?.reopen).not.toBeNull()
+      expect(out?.reopen?.source).toBeDefined()
       await vi.waitFor(() => expect(thrown).toEqual([listener]))
     })
   })

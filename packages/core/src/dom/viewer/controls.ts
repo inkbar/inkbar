@@ -27,7 +27,7 @@ import {
 } from '@inkbar/icons'
 
 import { resolveLabel, type InkMessages, type Label } from '../../messages'
-import { editingPaused } from '../engine-notice'
+import { editingPaused } from '../editing-paused'
 import { fileBusy } from '../file-actions'
 import { keepHistoryFocus } from '../history-keys'
 import { ENGLISH, type MessageState } from '../messages-state'

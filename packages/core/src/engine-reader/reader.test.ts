@@ -762,6 +762,43 @@ describe('an engine that stops', () => {
     expect(t.createEngine).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps an engine that ran out of memory for one read and still works', async () => {
+    let reads = 0
+    const t = setup({
+      pageText: () =>
+        ++reads === 1
+          ? Promise.reject(engineError('out-of-memory'))
+          : Promise.resolve(hiText()),
+    })
+    const reader = await t.open()
+    await reader.pageInfo(0)
+    // The read's own error: the engine answered the check that followed it.
+    await expect(reader.text(0)).rejects.toMatchObject({ code: 'out-of-memory' })
+    expect(t.createEngine).toHaveBeenCalledTimes(1)
+    await expect(reader.text(0)).resolves.toBeDefined()
+    expect(t.createEngine).toHaveBeenCalledTimes(1)
+    await reader.destroy()
+  })
+
+  it('replaces an engine that ran out of memory and stopped, and reads once more', async () => {
+    const t = setup({
+      pageCount: 2,
+      // Page 1's text stops the first engine it is read on, for lack of memory.
+      pageText: (index, engine) => {
+        if (index === 1 && engine.index === 0) {
+          engine.stopped = true
+          return Promise.reject(engineError('out-of-memory'))
+        }
+        return Promise.resolve(hiText())
+      },
+    })
+    const reader = await t.open()
+    await reader.pageInfo(0)
+    await expect(reader.text(1)).resolves.toBeDefined()
+    expect(t.createEngine).toHaveBeenCalledTimes(2)
+    await reader.destroy()
+  })
+
   it('a second failure rejects, without a third engine', async () => {
     const t = setup({ render: () => Promise.reject(engineError('engine-failure')) })
     const reader = await t.open()

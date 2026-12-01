@@ -1,12 +1,12 @@
-/*
- * The real engine as the one every document in the page starts, with its every write, and every
- * apply of redaction marks, waiting for the test: `writing()` says whether one is waiting,
- * `finish()` lets it through and `fail()` makes it reject. A finished apply hands back the file
- * as it was opened, which its check finds clean under every mark. `loads` counts the engines
- * made. It reads the file as the real engine does.
- */
-import { _setEngineFactory } from '@inkbar/core'
+// Test support only, never production code: the framework packages' component tests share it,
+// imported by relative path. The real engine as the one every document in the page starts, with
+// its every write, and every apply of redaction marks, waiting for the test: `writing()` says
+// whether one is waiting, `finish()` lets it through and `fail()` makes it reject. A finished
+// apply hands back the file as it was opened, which its check finds clean under every mark.
+// `loads` counts the engines made. It reads the file as the real engine does.
 import { browserAssets } from '@inkbar/fixtures/urls'
+
+import type { setEngineFactory } from '../model/engine-factory'
 
 export interface HeldEngine {
   /** Engines made. */
@@ -18,6 +18,20 @@ export interface HeldEngine {
   fail: () => void
 }
 
+declare global {
+  interface Window {
+    /** The held engine `holdEngine` made, for a test that runs outside the page. */
+    __heldEngine?: HeldEngine
+  }
+}
+
+/**
+ * Core's `_setEngineFactory`, as the package under test imports it. Passed in, since this file
+ * is read from source while a framework package's tests run core as it is built, and a factory
+ * set through the source's own copy would not reach the documents they open.
+ */
+type SetEngineFactory = typeof setEngineFactory
+
 /** What a stopped engine rejects every call with, as the engine does once it traps. */
 const stoppedError = (): Error =>
   Object.assign(new Error('The engine stopped'), {
@@ -26,11 +40,14 @@ const stoppedError = (): Error =>
   })
 
 /**
- * Makes the held engine the one every document in the page starts, as core's engine factory;
- * `_setEngineFactory(undefined)` clears it. With `unavailable`, the first engine's first write
- * stops it, and no engine starts after it, as when the engine cannot be fetched again.
+ * Makes the held engine the one every document in the page starts, through `setFactory`;
+ * `setFactory(undefined)` clears it. With `unavailable`, the first engine's first write stops it,
+ * and no engine starts after it, as when the engine cannot be fetched again.
  */
-export function heldEngine(unavailable = false): HeldEngine {
+export function heldEngine(
+  setFactory: SetEngineFactory,
+  unavailable = false
+): HeldEngine {
   let settle: { finish: () => void; fail: () => void } | undefined
   let written: string[] = []
   let loads = 0
@@ -57,7 +74,7 @@ export function heldEngine(unavailable = false): HeldEngine {
       }
     })
 
-  _setEngineFactory(async () => {
+  setFactory(async () => {
     if (unavailable && loads > 0) throw new TypeError('Failed to fetch')
     loads++
     const { createEngine } = await import('@inkbar/engine/bare')
@@ -156,4 +173,16 @@ export function heldEngine(unavailable = false): HeldEngine {
     }
   })
   return held
+}
+
+/**
+ * `heldEngine`, reached from the page as `window.__heldEngine`, for a test that runs outside the
+ * page. The returned function clears the factory.
+ */
+export function holdEngine(
+  setFactory: SetEngineFactory,
+  unavailable = false
+): () => void {
+  window.__heldEngine = heldEngine(setFactory, unavailable)
+  return () => setFactory(undefined)
 }

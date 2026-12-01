@@ -7,7 +7,7 @@ import { InkError } from '../errors'
 import { createSaver } from './saver'
 import { AnnotationUnwritable } from './write-input'
 
-import type { Engine, EngineDocument, WriteInput } from '@inkbar/engine'
+import type { Engine, EngineDocument, FontKey, WriteInput } from '@inkbar/engine'
 
 /**
  * A stand-in engine that records its calls, and its holder, which lends it for each write and
@@ -28,6 +28,8 @@ function fakeEngine() {
   let releaseCreate: (() => void) | undefined
   let checkFails: Error | undefined
   let checkThrows: Error | undefined
+  /** The fallback fonts every write and apply says it lacked. */
+  let missing: FontKey[] = []
   const createEngine = vi.fn(async () => {
     await created
     const n = engines.length + 1
@@ -68,6 +70,7 @@ function fakeEngine() {
             throw e
           }
           current = input.annotations?.length ?? 0
+          return { missingFonts: missing }
         }),
       redact: (input) =>
         queued(() => {
@@ -87,6 +90,7 @@ function fakeEngine() {
             },
             hiddenLayers: false,
             signed: false,
+            missingFonts: missing,
           })
         }),
       save: () =>
@@ -154,6 +158,9 @@ function fakeEngine() {
     calls,
     borrow,
     createEngine,
+    lack: (keys: FontKey[]) => {
+      missing = keys
+    },
     failNext: (e: Error, count?: number) => {
       fail = e
       failing = count
@@ -358,6 +365,27 @@ describe('createSaver', () => {
     expect(fake.createEngine).toHaveBeenCalledTimes(2)
     expect(fake.calls).toContain('stopped 1')
     expect(fake.calls.at(-3)).toBe('write 2 1')
+  })
+
+  it('warns once for each fallback font a write or an apply went without', async () => {
+    const fake = fakeEngine()
+    const warn = vi.fn()
+    const s = createSaver({
+      borrow: fake.borrow,
+      bytes: () => Promise.resolve(new Uint8Array([1, 2, 3])),
+      password: undefined,
+      warn,
+    })
+    await s.write('one', input(1))
+    expect(warn).not.toHaveBeenCalled()
+    fake.lack(['japanese'])
+    await s.write('two', input(2))
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![0]).toContain('"japanese"')
+    fake.lack(['japanese', 'korean'])
+    await s.redact(() => Promise.resolve({ marks: [{}] } as never), [])
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn.mock.calls[1]![0]).toContain('"korean"')
   })
 
   it('names the annotation that could not be painted or written', async () => {

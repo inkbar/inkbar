@@ -51,7 +51,7 @@ export type {
   RedactionView,
   RunRedactionOptions,
 } from './redaction-actions'
-export { editingPaused } from './engine-notice'
+export { editingPaused } from './editing-paused'
 export { attachHistoryKeys, keepHistoryFocus } from './history-keys'
 export type { HistoryKeysTarget } from './history-keys'
 export { createPageRenderer } from './page-renderer'

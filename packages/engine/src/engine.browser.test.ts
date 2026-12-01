@@ -786,6 +786,18 @@ describe('a worker script on another origin', () => {
     expect((await doc.renderPage(0)).width).toBe(612)
   })
 
+  test('is found and started by an engine whose own module is on that origin', async () => {
+    // As for a page that imports the package straight from a CDN and names no files.
+    const built = (await import(
+      /* @vite-ignore */ `${await other()}/engine-cors/index.mjs`
+    )) as typeof Built
+    const engine = await built.createEngine()
+    engines.push(engine)
+    const doc = await engine.open(await fixture('text-simple'))
+    expect(await doc.pageInfo(2)).toMatchObject({ width: 612, height: 792 })
+    expect((await doc.renderPage(0)).width).toBe(612)
+  })
+
   test('says what it needs when its origin sends no CORS headers', async () => {
     const { createEngine: createBuilt } = await loadBuilt()
     const script = `${await other()}/engine-no-cors/worker.mjs`
