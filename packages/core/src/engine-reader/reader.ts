@@ -45,9 +45,73 @@ import type { DocumentReader, DrawRequest, FieldDrawRequest } from '../reader/ty
 
 /**
  * @internal The most pixels the engine draws in one bitmap. A larger canvas is drawn at the
- * largest size with its shape under this and stretched to fill.
+ * largest size with its shape under this, and its element is stretched over the page.
  */
 export const MAX_PIXELS = 268_435_456
+
+/**
+ * The pixel counts browsers are known to stop at, the largest first: desktop browsers at the
+ * first, Safari on a phone or tablet at the second, and older ones there at the third. A canvas
+ * over its browser's count is made without an error and holds nothing: whatever is drawn on it
+ * shows blank. No browser Inkbar runs in stops below the last.
+ */
+const CANVAS_STEPS = [MAX_PIXELS, 67_108_864, 16_777_216] as const
+const SURE_PIXELS = CANVAS_STEPS[CANVAS_STEPS.length - 1]!
+
+/** The most pixels a canvas is given here: lowered when the browser turns out to hold fewer. */
+let canvasPixels: number = MAX_PIXELS
+/** The most pixels a canvas has been seen to hold here. */
+let heldPixels: number = SURE_PIXELS
+
+/** @internal Forgets what has been learnt about this browser's canvases, for tests. */
+export function _resetCanvasPixels(): void {
+  canvasPixels = MAX_PIXELS
+  heldPixels = SURE_PIXELS
+}
+
+/**
+ * Whether this browser gives a canvas of `width` by `height` its pixels: one is made, a pixel
+ * painted on it and read back, and it is let go. An empty canvas costs nothing; one that holds
+ * costs its memory for the moment of the check, once for each larger size met.
+ */
+function holds(document: Document, width: number, height: number): boolean {
+  const probe = document.createElement('canvas')
+  try {
+    probe.width = width
+    probe.height = height
+    const context = probe.getContext('2d', CONTEXT)
+    if (!context) return false
+    context.fillRect(0, 0, 1, 1)
+    return context.getImageData(0, 0, 1, 1).data[3] === 255
+  } catch {
+    return false
+  } finally {
+    probe.width = 0
+    probe.height = 0
+  }
+}
+
+/**
+ * The size to draw a canvas of `width` by `height` at in `document`'s browser: its own, or the
+ * largest of its shape the browser's canvases hold. A size larger than any seen to hold is
+ * checked first, and one that fails lowers the limit to the next count browsers stop at.
+ */
+function canvasSize(
+  document: Document,
+  width: number,
+  height: number
+): { width: number; height: number } {
+  for (;;) {
+    const size = fit(width, height)
+    const area = size.width * size.height
+    if (area <= heldPixels) return size
+    if (holds(document, size.width, size.height)) {
+      heldPixels = area
+      return size
+    }
+    canvasPixels = CANVAS_STEPS.find((step) => step < area) ?? SURE_PIXELS
+  }
+}
 
 /** How many pages' text the reader keeps, the last ones read. */
 const TEXT_PAGES = 8
@@ -630,7 +694,7 @@ export async function createEngineReader(
           (doc) =>
             doc.renderPage(page, {
               ...(region && { region }),
-              size: fit(width, height),
+              size: canvasSize(canvas.ownerDocument, width, height),
               rotation: normaliseRotation(request.rotation - info.rotate),
               ...(hide.length > 0 && { hide }),
               ...(request.background && { background: true }),
@@ -649,7 +713,7 @@ export async function createEngineReader(
         return
       }
       reportMissing(bitmap.missingFonts)
-      paint(canvas, bitmap, width, height)
+      paint(canvas, bitmap)
     } catch (error) {
       // The caller tells a superseded draw by its own reason, so that one wins.
       throw signal?.aborted ? signal.reason : destroyed ? destroyedError() : error
@@ -702,7 +766,7 @@ export async function createEngineReader(
             doc.renderAnnotations(page, {
               annotations,
               region,
-              size: fit(width, height),
+              size: canvasSize(canvas.ownerDocument, width, height),
               rotation: normaliseRotation(request.rotation - info.rotate),
               signal: render.signal,
             }),
@@ -717,7 +781,7 @@ export async function createEngineReader(
         const id = idAt.get(index)
         if (id !== undefined) found.add(id)
       }
-      paint(canvas, bitmap, width, height)
+      paint(canvas, bitmap)
       return found
     } catch (error) {
       throw signal?.aborted ? signal.reason : destroyed ? destroyedError() : error
@@ -1580,14 +1644,15 @@ function normaliseRotation(degrees: number): PageRotation {
 }
 
 /**
- * The bitmap size to ask for: the canvas's own, or for a canvas over `MAX_PIXELS` the largest
- * size of the same shape under it, in whole pixels.
+ * The bitmap size to ask for: the canvas's own, or for a canvas over the most pixels a canvas
+ * is given here the largest size of the same shape under it, in whole pixels.
  */
 function fit(width: number, height: number): { width: number; height: number } {
-  if (width * height <= MAX_PIXELS) return { width, height }
-  const scale = Math.sqrt(MAX_PIXELS / (width * height))
-  const w = Math.max(1, Math.min(Math.floor(width * scale), MAX_PIXELS))
-  const h = Math.max(1, Math.min(Math.floor(height * scale), Math.floor(MAX_PIXELS / w)))
+  const most = canvasPixels
+  if (width * height <= most) return { width, height }
+  const scale = Math.sqrt(most / (width * height))
+  const w = Math.max(1, Math.min(Math.floor(width * scale), most))
+  const h = Math.max(1, Math.min(Math.floor(height * scale), Math.floor(most / w)))
   return { width: w, height: h }
 }
 
@@ -1599,37 +1664,20 @@ function fit(width: number, height: number): { width: number; height: number } {
 const CONTEXT: CanvasRenderingContext2DSettings = { willReadFrequently: true }
 
 /**
- * Sizes the canvas to the request and puts the bitmap on it. A bitmap of another size (one
- * drawn smaller for `MAX_PIXELS`) goes through a scratch canvas and is stretched to fill.
+ * Sizes the canvas to the bitmap and puts the bitmap on it. A bitmap drawn smaller than was
+ * asked, for the most pixels a canvas holds, leaves the canvas smaller too: its element keeps
+ * the size the page gives it on screen, so the picture is stretched over it.
  */
 function paint(
   canvas: HTMLCanvasElement,
-  bitmap: Pick<Bitmap, 'width' | 'height' | 'data'>,
-  width: number,
-  height: number
+  bitmap: Pick<Bitmap, 'width' | 'height' | 'data'>
 ): void {
   const image = new ImageData(pixels(bitmap.data), bitmap.width, bitmap.height)
-  canvas.width = width
-  canvas.height = height
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
   const context = canvas.getContext('2d', CONTEXT)
   if (!context) throw new Error('The canvas has no 2D context')
-  if (bitmap.width === width && bitmap.height === height) {
-    context.putImageData(image, 0, 0)
-    return
-  }
-  const scratch = canvas.ownerDocument.createElement('canvas')
-  scratch.width = bitmap.width
-  scratch.height = bitmap.height
-  try {
-    const scratchContext = scratch.getContext('2d', CONTEXT)
-    if (!scratchContext) throw new Error('The canvas has no 2D context')
-    scratchContext.putImageData(image, 0, 0)
-    context.drawImage(scratch, 0, 0, width, height)
-  } finally {
-    // Freed now rather than at garbage collection: Safari caps the total canvas memory.
-    scratch.width = 0
-    scratch.height = 0
-  }
+  context.putImageData(image, 0, 0)
 }
 
 /**
