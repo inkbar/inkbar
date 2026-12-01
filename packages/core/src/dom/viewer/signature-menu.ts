@@ -12,6 +12,7 @@ import { ChevronDown, Plus, Signature, Trash2 } from '@inkbar/icons'
 
 import { isInkError, type InkError } from '../../model/errors'
 import { signField } from '../../model/form/sign'
+import { editingPaused } from '../editing-paused'
 import { signaturePreview } from '../signature-pad'
 import { signatureMenuModel, type SignatureMenuModel } from '../ui'
 
@@ -22,6 +23,7 @@ import { createMenu, type Menu } from './menu'
 import { createSignatureDialog, type SignatureDialogOptions } from './signature-dialog'
 
 import type { InkMessages } from '../../messages'
+import type { InkDocument } from '../../model/document'
 import type { SignatureLibrary, SignatureTemplate } from '../../model/signatures'
 import type { SignFieldRequest } from '../form-layer'
 import type { ToolController } from '../tools'
@@ -308,6 +310,21 @@ export function createSignatureMenu(
     stopLibrary = () => stops.forEach((stop) => stop())
     refresh()
   }
+  // While the marks are applied, or the document has stopped reading, the menu is not open: a
+  // signature picked then could not be placed. Focus inside it returns to the trigger.
+  let stopPaused: () => void = () => undefined
+  const followDocument = (doc: InkDocument | null): void => {
+    stopPaused()
+    stopPaused = doc
+      ? editingPaused(doc).subscribe((on) => {
+          if (!on || !menu.isOpen) return
+          const panel = root.ownerDocument.querySelector('[data-ink-menu="signature"]')
+          menu.close(panel?.contains(root.ownerDocument.activeElement) === true)
+        })
+      : () => undefined
+  }
+  followDocument(viewer.document.get())
+  viewer.document.subscribe(followDocument)
   follow(viewer.tools.get())
   viewer.tools.subscribe(follow)
   followLibrary(viewer.engine.get())

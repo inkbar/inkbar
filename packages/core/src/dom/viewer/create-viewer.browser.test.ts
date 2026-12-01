@@ -1716,6 +1716,19 @@ describe('createViewer', () => {
       expect(items[0]!.querySelector('svg path')).not.toBeNull()
     })
 
+    it('closes when the document stops reading, with focus back on its trigger', async () => {
+      const stop = stoppableEngines()
+      cleanup.push(() => stop.restore())
+      const { viewer, chevron } = await mounted([INK])
+      chevron.click()
+      expect(panel()!.contains(document.activeElement)).toBe(true)
+
+      await stop.stop(viewer.document.get()!)
+      expect(panel()).toBeNull()
+      expect(chevron.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(chevron)
+    })
+
     it('choosing a saved signature selects it; the main button then activates it', async () => {
       const { engine, main, chevron } = await mounted([INK, IMAGE])
       // Nothing chosen yet: the main button opens the menu.
