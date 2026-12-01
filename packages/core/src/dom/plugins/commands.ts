@@ -1,7 +1,7 @@
 import { resolveLabel } from '../../messages'
 import { InkError, isInkError } from '../../model/errors'
 import { readonly, writable, type Readable } from '../../model/readable'
-import { editingPaused } from '../engine-notice'
+import { editingPaused } from '../editing-paused'
 
 import type { Command, CommandSpec } from './define'
 import type { InkDocument } from '../../model/document'

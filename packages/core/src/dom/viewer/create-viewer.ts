@@ -22,7 +22,7 @@ import {
   createStorageSignatureStore,
 } from '../../model/signatures'
 import { createMemoryStorage } from '../../model/storage'
-import { editingPaused } from '../engine-notice'
+import { editingPaused } from '../editing-paused'
 import {
   attachFileKeys,
   downloadDocument,

@@ -10,7 +10,7 @@
  * the card is closed and does not open.
  */
 import { resolveLabel, type Label } from '../../../messages'
-import { editingPaused } from '../../engine-notice'
+import { editingPaused } from '../../editing-paused'
 import { createFocusReturn } from '../../popover-focus'
 import { createPopover, type Popover } from '../../viewer/popover'
 import { hostInternalsOf } from '../host'

@@ -1,56 +1,13 @@
 /*
- * What the viewer does while its document has stopped reading (`doc.engineStopped`): a notice
- * over the pages with a button that starts it again (`doc.restartEngine()`), the host told once
- * per stop, and annotating paused as it is while redaction marks are applied.
+ * What the viewer shows while its document has stopped reading (`doc.engineStopped`): a notice
+ * over the pages with a button that starts it again (`doc.restartEngine()`), and the host told
+ * once per stop. Editing is paused meanwhile: see `editingPaused` in `editing-paused.ts`.
  */
 import { InkError } from '../model/errors'
-
-import { redactionBusy } from './redaction-actions'
 
 import type { MessageState } from './messages-state'
 import type { InkDocument } from '../model/document'
 import type { Readable } from '../model/readable'
-
-const pausedByDoc = new WeakMap<InkDocument, Readable<boolean>>()
-
-/**
- * True while `doc` takes no edits from the viewer: while its redaction marks are applied
- * (`redactionBusy`), and while it has stopped reading (`doc.engineStopped`). Meanwhile the pages
- * take no input, no annotation activates, and undo and redo do nothing. The same store on every
- * call.
- */
-export function editingPaused(doc: InkDocument): Readable<boolean> {
-  const found = pausedByDoc.get(doc)
-  if (found) return found
-  const busy = redactionBusy(doc)
-  const now = (): boolean => busy.get() || doc.engineStopped.get()
-  const subs = new Set<(paused: boolean) => void>()
-  let last = false
-  let stops: (() => void)[] | undefined
-  const changed = (): void => {
-    const next = now()
-    if (next === last) return
-    last = next
-    for (const sub of [...subs]) sub(next)
-  }
-  const paused: Readable<boolean> = {
-    get: () => (stops ? last : now()),
-    subscribe(sub) {
-      if (!stops) {
-        last = now()
-        stops = [busy.subscribe(changed), doc.engineStopped.subscribe(changed)]
-      }
-      subs.add(sub)
-      return () => {
-        if (!subs.delete(sub) || subs.size > 0) return
-        for (const stop of stops ?? []) stop()
-        stops = undefined
-      }
-    },
-  }
-  pausedByDoc.set(doc, paused)
-  return paused
-}
 
 /** How many times each document has stopped, and how many of those a host has been told of. */
 const stopsByDoc = new WeakMap<InkDocument, { count: number; told: number }>()
