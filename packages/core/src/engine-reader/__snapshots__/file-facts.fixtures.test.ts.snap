@@ -1,0 +1,11681 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the file facts the engine gives for every fixture > read acroform-basic 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "offAppearance": true,
+            "onState": "Yes",
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read annot-direct 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read annotated-markup 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read annotated-notes-threaded 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {
+    "10R": "Note",
+    "7R": "Comment",
+    "8R": undefined,
+    "9R": undefined,
+  },
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 8,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 9,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+    ],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read annotated-redact 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": "REDACTED",
+        "page": 0,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": [
+          [
+            72,
+            691,
+            300,
+            691,
+            72,
+            671,
+            300,
+            671,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": undefined,
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 8,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read annotated-shapes 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "12R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read annotated-unsupported 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read bad-appended 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read bad-black-box 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read bad-unapplied 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": [
+          [
+            45,
+            225,
+            215,
+            225,
+            45,
+            190,
+            215,
+            190,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 6,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read barcode-kid 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "8R",
+          {
+            "barcode": true,
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read border-dashes 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "12R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read callout-bad-xref 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "8R": {
+      "callout": [
+        {
+          "x": 60,
+          "y": 520,
+        },
+        {
+          "x": 80,
+          "y": 560,
+        },
+        {
+          "x": 100,
+          "y": 620,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 83.5,
+        "left": 43.5,
+        "right": 3.5,
+        "top": 3.5,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read callout-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "5R": {
+      "callout": [
+        {
+          "x": 60,
+          "y": 520,
+        },
+        {
+          "x": 80,
+          "y": 560,
+        },
+        {
+          "x": 100,
+          "y": 620,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 83.5,
+        "left": 43.5,
+        "right": 3.5,
+        "top": 3.5,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read callout-incremental 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "8R": {
+      "callout": [
+        {
+          "x": 80,
+          "y": 560,
+        },
+        {
+          "x": 80,
+          "y": 560,
+        },
+        {
+          "x": 100,
+          "y": 620,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 83.5,
+        "left": 43.5,
+        "right": 3.5,
+        "top": 3.5,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read callout-xref-stream 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "8R": {
+      "callout": [
+        {
+          "x": 60,
+          "y": 520,
+        },
+        {
+          "x": 80,
+          "y": 560,
+        },
+        {
+          "x": 100,
+          "y": 620,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 83.5,
+        "left": 43.5,
+        "right": 3.5,
+        "top": 3.5,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read certified 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": true,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "sig",
+      ],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "15R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read check-form-text 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read check-image 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read check-inline-image 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read check-pattern-text 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-alpha-composite 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-annots 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "23R",
+          {
+            "font": {
+              "fontFamily": "Times",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-842 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1087 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1236 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1388 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1399 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1469 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1558 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1746 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1768 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1822 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1845 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1883 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1976 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-631912 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1258968 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1302355 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1396264 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-1479436 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-42270471 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-bug-557320961 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-dashed-lines 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-embedpdf-chrome-type3-text 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-embedpdf-tiling-patterns 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-gradient-pattern-stroke-order 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-jpxdecode 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-long-dashed-line 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-matte 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-pattern-fill 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-pattern-stroke-uncolored 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-radial-shading-point-at-center 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-rectangles-multi-pages 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-shade 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-shade-tensor 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-smask-blend 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-text-render-mode 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-transfer-function 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-type3 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read cropbox-offset 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read encrypted-aes 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read encrypted-rc4 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-actions 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [
+        [
+          "10R",
+          1,
+        ],
+        [
+          "11R",
+          1,
+        ],
+        [
+          "12R",
+          1,
+        ],
+      ],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [
+        "amount",
+      ],
+    },
+    "next": {
+      "map": [
+        [
+          "12R",
+          [
+            {
+              "kind": "uri",
+              "url": "https://example.com/next",
+            },
+            {
+              "kind": "named",
+              "name": "NextPage",
+            },
+            {
+              "fields": [
+                "memo",
+              ],
+              "include": false,
+              "kind": "reset",
+            },
+          ],
+        ],
+      ],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "approved",
+      ],
+    },
+    "submits": {
+      "map": [
+        [
+          "9R",
+          {
+            "fields": [
+              "amount",
+            ],
+            "format": "html",
+            "include": true,
+            "kind": "submit",
+            "method": "POST",
+            "url": "https://example.com/submit-uf",
+          },
+        ],
+      ],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "caption": "goto-named",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "11R",
+          {
+            "caption": "goto-page",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "12R",
+          {
+            "caption": "chain",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "16R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "17R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "18R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "caption": "submit",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-actions-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [
+        [
+          "5R",
+          1,
+        ],
+        [
+          "6R",
+          1,
+        ],
+        [
+          "7R",
+          1,
+        ],
+      ],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [
+        "amount",
+      ],
+    },
+    "next": {
+      "map": [
+        [
+          "7R",
+          [
+            {
+              "kind": "uri",
+              "url": "https://example.com/next",
+            },
+            {
+              "kind": "named",
+              "name": "NextPage",
+            },
+            {
+              "fields": [
+                "memo",
+              ],
+              "include": false,
+              "kind": "reset",
+            },
+          ],
+        ],
+      ],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "approved",
+      ],
+    },
+    "submits": {
+      "map": [
+        [
+          "4R",
+          {
+            "fields": [
+              "amount",
+            ],
+            "format": "html",
+            "include": true,
+            "kind": "submit",
+            "method": "POST",
+            "url": "https://example.com/submit-uf",
+          },
+        ],
+      ],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "4R",
+          {
+            "caption": "submit",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "5R",
+          {
+            "caption": "goto-named",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "6R",
+          {
+            "caption": "goto-page",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "7R",
+          {
+            "caption": "chain",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-bare-appearances 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "15R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "onState": "Yes",
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-choices 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-fieldmdp 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [
+        "amount",
+      ],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "approved",
+      ],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "18R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-fields 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [
+        [
+          0,
+          "R",
+        ],
+      ],
+    },
+    "widgets": {
+      "map": [
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "15R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "18R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "21R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "24R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "27R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "30R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "tooltip": "Email address",
+          },
+        ],
+        [
+          "33R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "36R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "Yes",
+            "state": "Off",
+          },
+        ],
+        [
+          "42R",
+          {
+            "defaultState": "yearly",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "monthly",
+            "state": "monthly",
+          },
+        ],
+        [
+          "47R",
+          {
+            "defaultState": "yearly",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "yearly",
+            "state": "monthly",
+          },
+        ],
+        [
+          "53R",
+          {
+            "defaultState": "1",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "0",
+            "state": "Off",
+          },
+        ],
+        [
+          "58R",
+          {
+            "defaultState": "1",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "1",
+            "state": "Off",
+          },
+        ],
+        [
+          "64R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "67R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "70R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "75R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "77R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "80R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "83R",
+          {
+            "font": {
+              "fontFamily": "Times",
+              "fontWeight": "bold",
+            },
+          },
+        ],
+        [
+          "85R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "86R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "88R",
+          {
+            "caption": "Reset",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-format 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-goto 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [
+        [
+          "13R",
+          2,
+        ],
+        [
+          "18R",
+          2,
+        ],
+        [
+          "22R",
+          1,
+        ],
+        [
+          "34R",
+          1,
+        ],
+      ],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [
+        [
+          "30R",
+          [
+            {
+              "kind": "goto",
+              "page": 2,
+            },
+          ],
+        ],
+        [
+          "38R",
+          [
+            {
+              "kind": "uri",
+              "url": "https://example.com/next",
+            },
+            {
+              "kind": "goto",
+              "page": 1,
+            },
+            {
+              "kind": "named",
+              "name": "Print",
+            },
+          ],
+        ],
+      ],
+    },
+    "scriptActions": {
+      "set": [
+        "30R",
+        "38R",
+      ],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "caption": "Page 3",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "18R",
+          {
+            "caption": "Chapter 3",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "22R",
+          {
+            "caption": "Chapter 2",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "26R",
+          {
+            "caption": "Nowhere",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "30R",
+          {
+            "caption": "Script",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "34R",
+          {
+            "caption": "Page 2 + script",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "38R",
+          {
+            "caption": "Chain",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-range 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [
+        [
+          "16R",
+          [
+            {
+              "fields": [
+                "note",
+              ],
+              "include": true,
+              "kind": "reset",
+            },
+            {
+              "fields": [],
+              "format": "html",
+              "include": true,
+              "kind": "submit",
+              "method": "POST",
+              "url": "https://example.com/range",
+            },
+          ],
+        ],
+      ],
+    },
+    "scriptActions": {
+      "set": [
+        "16R",
+      ],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "16R",
+          {
+            "caption": "Clear",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-restricted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "offAppearance": true,
+            "onState": "Yes",
+            "state": "Off",
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-rollover 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "7R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "onState": "Yes No",
+            "state": "Yes No",
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-scripted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [
+        "34R",
+        "38R",
+        "42R",
+        "46R",
+        "50R",
+        "54R",
+      ],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [
+        [
+          "58R",
+          {
+            "fields": [],
+            "format": "xfdf",
+            "include": true,
+            "kind": "submit",
+            "url": "https://example.com/xfdf",
+          },
+        ],
+      ],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "16R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "19R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "22R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "25R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "Yes",
+          },
+        ],
+        [
+          "31R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "34R",
+          {
+            "caption": "Hello",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "38R",
+          {
+            "caption": "Ask",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "42R",
+          {
+            "caption": "Submit",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "46R",
+          {
+            "caption": "Mail",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "50R",
+          {
+            "caption": "Link",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "54R",
+          {
+            "caption": "Print",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "58R",
+          {
+            "caption": "Send",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "62R",
+          {
+            "caption": "Site",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "66R",
+          {
+            "caption": "Clear",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "70R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "73R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-scripted-kinds 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [
+        "24R",
+      ],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "14R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "16R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "a",
+            "state": "b",
+          },
+        ],
+        [
+          "17R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "b",
+            "state": "b",
+          },
+        ],
+        [
+          "19R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "x",
+            "state": "x",
+          },
+        ],
+        [
+          "20R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "y",
+            "state": "x",
+          },
+        ],
+        [
+          "21R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "23R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "24R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "32R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "34R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "36R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "q",
+            "state": "q",
+          },
+        ],
+        [
+          "37R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "r",
+            "state": "q",
+          },
+        ],
+        [
+          "38R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "7R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-scripted-parents 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "12R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "15R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "x",
+            "state": "x",
+          },
+        ],
+        [
+          "16R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "y",
+            "state": "x",
+          },
+        ],
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-shared-scripted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "14R",
+          {
+            "offAppearance": true,
+            "onState": "1",
+            "state": "Off",
+          },
+        ],
+        [
+          "9R",
+          {
+            "offAppearance": true,
+            "onState": "0",
+            "state": "Off",
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-signed 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": true,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "cert",
+      ],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "14R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-structure 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [
+        [
+          0,
+          "S",
+        ],
+        [
+          1,
+          "S",
+        ],
+      ],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "16R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-timer 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-tree 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-uppercase 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read form-values 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "12R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "13R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "14R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "16R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "Yes",
+            "state": "Yes",
+          },
+        ],
+        [
+          "28R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "7R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read freetext-fonts 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "10R": {
+      "font": {
+        "fontFamily": "Arial",
+        "fontWeight": "bold",
+      },
+    },
+    "7R": {
+      "font": {
+        "fontFamily": "Times",
+        "fontStyle": "italic",
+        "fontWeight": "bold",
+      },
+    },
+    "8R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+    "9R": {
+      "font": {
+        "fontFamily": "Courier",
+        "fontStyle": "italic",
+      },
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read incremental-saved 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read link-order 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "12R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read link-targets 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read links 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read malformed-missing-xref 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read mixed-page-sizes 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read note-icon-ap 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {
+    "8R": "Key",
+  },
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read object-streams 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read outline 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-annotation-loupe 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-annotation-loupe-drawing 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-annotation-loupe-elsewhere 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-annotation-loupe-rewritten 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-annotations 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "8R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {
+    "10R": "Comment",
+  },
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-copy-pieceinfo 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-copy-thumbnail 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-copy-xmp 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-fill 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-function-shading 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-function-under-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-hatch 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-hatch-under-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-mesh 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-mesh-pattern 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-mesh-under-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-miter-reach 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-negative-width 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-pattern 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-pattern-colour-kept 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-pattern-miter 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-pattern-past-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-pattern-side 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-sampled-axial 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-shading 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-drawing-stroke 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-file-attachment 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-file-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-file-hidden-layer 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-file-revisions 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-file-script 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-file-signed 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "sig",
+      ],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "7R",
+          {},
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-foreign-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": [
+          [
+            45,
+            225,
+            215,
+            225,
+            45,
+            190,
+            215,
+            190,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 6,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-foreign-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 1,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": [
+          [
+            45,
+            225,
+            215,
+            225,
+            45,
+            190,
+            215,
+            190,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 8,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-foreign-mark-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 1,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": [
+          [
+            45,
+            225,
+            215,
+            225,
+            45,
+            190,
+            215,
+            190,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-foreign-popup 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+        "popupListed": true,
+        "quadPoints": [
+          [
+            45,
+            225,
+            215,
+            225,
+            45,
+            190,
+            215,
+            190,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 6,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-hidden-layer 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-1bit 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-ccitt 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-flate 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-jbig2 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-jpeg 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-jpx 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-mask 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-rotated 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-shared 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-skewed 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-smask 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-stencil 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-image-under-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-mask-group-past-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-mask-group-under-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-page-cropbox 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-page-no-contents 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-page-rotate-90 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-page-rotate-270 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-page-userunit 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-path 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-beside-carriers 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-clip 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-composite 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-fade 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-form-under-mark 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-half-word 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-nested-form 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-pattern 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-rotated 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-shaped-fade 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-shared-form 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-type3 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read redact-text-vertical 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-annotations 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "32R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {
+    "26R": "Note",
+    "30R": "Note",
+  },
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          700,
+          272,
+          714,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          680,
+          272.5,
+          694,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          660,
+          272.5,
+          674,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 18,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          640,
+          272.5,
+          654,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 22,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 26,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 30,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          560,
+          460,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 32,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          540,
+          152,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 38,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          180,
+          540,
+          260,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 42,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71,
+          496.65155,
+          264.00024,
+          524.00024,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 46,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          479.5,
+          420.5,
+          520.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 50,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          449.5,
+          479.5,
+          540.5,
+          530.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 54,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          70.952965,
+          398.95108,
+          164.20535,
+          435.29294,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 58,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          380,
+          420,
+          440,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 62,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          450,
+          360,
+          540,
+          450,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 68,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          0,
+          0,
+          612,
+          792,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 74,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          219.5,
+          500.5,
+          260.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 77,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 1,
+        "popup": false,
+        "rect": [
+          100,
+          100,
+          220,
+          180,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 81,
+        },
+      },
+    ],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 30,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 26,
+        },
+      },
+    ],
+  },
+  "savedIds": {
+    "11R": "saved-1",
+    "14R": "saved-2",
+    "18R": "saved-3",
+    "22R": "saved-4",
+    "26R": "saved-5",
+    "30R": "saved-6",
+    "32R": "saved-7",
+    "38R": "saved-8",
+    "42R": "saved-9",
+    "46R": "saved-10",
+    "50R": "saved-11",
+    "54R": "saved-12",
+    "58R": "saved-13",
+    "62R": "saved-14",
+    "68R": "saved-15",
+    "74R": "saved-16",
+    "77R": "saved-17",
+    "81R": "saved-18",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-annotations-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "15R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {
+    "13R": "Note",
+    "14R": "Note",
+  },
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          700,
+          272,
+          714,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 9,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          680,
+          272.5,
+          694,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 10,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          660,
+          272.5,
+          674,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          640,
+          272.5,
+          654,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 12,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 13,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          560,
+          460,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 15,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          540,
+          152,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 16,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          180,
+          540,
+          260,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 17,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71,
+          496.65155,
+          264.00024,
+          524.00024,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 18,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          479.5,
+          420.5,
+          520.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 19,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          449.5,
+          479.5,
+          540.5,
+          530.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 20,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          70.952965,
+          398.95108,
+          164.20535,
+          435.29294,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 21,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          380,
+          420,
+          440,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 22,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          450,
+          360,
+          540,
+          450,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 23,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          0,
+          0,
+          612,
+          792,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 24,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          219.5,
+          500.5,
+          260.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 25,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 1,
+        "popup": false,
+        "rect": [
+          100,
+          100,
+          220,
+          180,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 27,
+        },
+      },
+    ],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 13,
+        },
+      },
+    ],
+  },
+  "savedIds": {
+    "10R": "saved-2",
+    "11R": "saved-3",
+    "12R": "saved-4",
+    "13R": "saved-5",
+    "14R": "saved-6",
+    "15R": "saved-7",
+    "16R": "saved-8",
+    "17R": "saved-9",
+    "18R": "saved-10",
+    "19R": "saved-11",
+    "20R": "saved-12",
+    "21R": "saved-13",
+    "22R": "saved-14",
+    "23R": "saved-15",
+    "24R": "saved-16",
+    "25R": "saved-17",
+    "27R": "saved-18",
+    "9R": "saved-1",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-annotations-rc4 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "15R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {
+    "13R": "Note",
+    "14R": "Note",
+  },
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          700,
+          272,
+          714,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 9,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          680,
+          272.5,
+          694,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 10,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          660,
+          272.5,
+          674,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          640,
+          272.5,
+          654,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 12,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 13,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          560,
+          460,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 15,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          540,
+          152,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 16,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          180,
+          540,
+          260,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 17,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71,
+          496.65155,
+          264.00024,
+          524.00024,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 18,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          479.5,
+          420.5,
+          520.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 19,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          449.5,
+          479.5,
+          540.5,
+          530.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 20,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          70.952965,
+          398.95108,
+          164.20535,
+          435.29294,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 21,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          380,
+          420,
+          440,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 22,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          450,
+          360,
+          540,
+          450,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 23,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          0,
+          0,
+          612,
+          792,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 24,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          219.5,
+          500.5,
+          260.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 25,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 1,
+        "popup": false,
+        "rect": [
+          100,
+          100,
+          220,
+          180,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 27,
+        },
+      },
+    ],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 13,
+        },
+      },
+    ],
+  },
+  "savedIds": {
+    "10R": "saved-2",
+    "11R": "saved-3",
+    "12R": "saved-4",
+    "13R": "saved-5",
+    "14R": "saved-6",
+    "15R": "saved-7",
+    "16R": "saved-8",
+    "17R": "saved-9",
+    "18R": "saved-10",
+    "19R": "saved-11",
+    "20R": "saved-12",
+    "21R": "saved-13",
+    "22R": "saved-14",
+    "23R": "saved-15",
+    "24R": "saved-16",
+    "25R": "saved-17",
+    "27R": "saved-18",
+    "9R": "saved-1",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {
+    "12R": "Note",
+  },
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117095000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          600,
+          172,
+          680,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 8,
+        },
+      },
+      {
+        "modified": "D:20261117095000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          650,
+          320,
+          670,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 12,
+        },
+      },
+    ],
+    "replies": [],
+  },
+  "savedIds": {
+    "12R": "encrypted-2",
+    "8R": "encrypted-1",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-incremental 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "32R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {
+    "26R": "Note",
+    "30R": "Note",
+  },
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          700,
+          272,
+          714,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          680,
+          272.5,
+          694,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          660,
+          272.5,
+          674,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 18,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71.5,
+          640,
+          272.5,
+          654,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 22,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 26,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 30,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          560,
+          460,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 32,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          540,
+          152,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 38,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          180,
+          540,
+          260,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 42,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          71,
+          496.65155,
+          264.00024,
+          524.00024,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 46,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          479.5,
+          420.5,
+          520.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 50,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          449.5,
+          479.5,
+          540.5,
+          530.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 54,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          70.952965,
+          398.95108,
+          164.20535,
+          435.29294,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 58,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          300,
+          380,
+          420,
+          440,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 62,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          450,
+          360,
+          540,
+          450,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 68,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          0,
+          0,
+          612,
+          792,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 74,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          299.5,
+          219.5,
+          500.5,
+          260.5,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 77,
+        },
+      },
+      {
+        "modified": "D:20261117093000Z",
+        "page": 1,
+        "popup": false,
+        "rect": [
+          100,
+          100,
+          220,
+          180,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 81,
+        },
+      },
+    ],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 30,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 26,
+        },
+      },
+    ],
+  },
+  "savedIds": {
+    "11R": "saved-1",
+    "14R": "saved-2",
+    "18R": "saved-3",
+    "22R": "saved-4",
+    "26R": "saved-5",
+    "30R": "saved-6",
+    "32R": "saved-7",
+    "38R": "saved-8",
+    "42R": "saved-9",
+    "46R": "saved-10",
+    "50R": "saved-11",
+    "54R": "saved-12",
+    "58R": "saved-13",
+    "62R": "saved-14",
+    "68R": "saved-15",
+    "74R": "saved-16",
+    "77R": "saved-17",
+    "81R": "saved-18",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-odd-data 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261202090000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          600,
+          152,
+          660,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261202090000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          170,
+          600,
+          250,
+          660,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+      },
+      {
+        "modified": "D:20261202090000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          270,
+          600,
+          350,
+          660,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 17,
+        },
+      },
+      {
+        "modified": "D:20261202090000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          370,
+          600,
+          450,
+          660,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 20,
+        },
+      },
+    ],
+    "replies": [],
+  },
+  "savedIds": {
+    "11R": "odd-1",
+    "14R": null,
+    "17R": null,
+    "20R": null,
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-replied 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {
+    "11R": "Note",
+    "14R": "Note",
+    "16R": "Note",
+    "22R": "Comment",
+  },
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117101000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261117101000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+      },
+      {
+        "modified": "D:20261117101000Z",
+        "page": 0,
+        "popup": true,
+        "rect": [
+          520,
+          640,
+          540,
+          660,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 16,
+        },
+      },
+      {
+        "modified": "D:20261117101000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          540,
+          152,
+          600,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 19,
+        },
+      },
+    ],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 22,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+    ],
+  },
+  "savedIds": {
+    "11R": "replied-1",
+    "14R": "replied-2",
+    "16R": "replied-3",
+    "19R": "replied-4",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-signed 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [
+        [
+          0,
+          "R",
+        ],
+      ],
+    },
+    "widgets": {
+      "map": [
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "15R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "18R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "21R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "24R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "27R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "30R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "tooltip": "Email address",
+          },
+        ],
+        [
+          "33R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "36R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "Yes",
+            "state": "Off",
+          },
+        ],
+        [
+          "42R",
+          {
+            "defaultState": "yearly",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "monthly",
+            "state": "monthly",
+          },
+        ],
+        [
+          "47R",
+          {
+            "defaultState": "yearly",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "yearly",
+            "state": "monthly",
+          },
+        ],
+        [
+          "53R",
+          {
+            "defaultState": "1",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "0",
+            "state": "Off",
+          },
+        ],
+        [
+          "58R",
+          {
+            "defaultState": "1",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+            "offAppearance": true,
+            "onState": "1",
+            "state": "Off",
+          },
+        ],
+        [
+          "64R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "67R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "70R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "75R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "77R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "80R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "83R",
+          {
+            "font": {
+              "fontFamily": "Times",
+              "fontWeight": "bold",
+            },
+          },
+        ],
+        [
+          "85R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "86R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "88R",
+          {
+            "caption": "Reset",
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117100000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          100,
+          272,
+          140,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 103,
+        },
+      },
+    ],
+    "replies": [],
+  },
+  "savedIds": {
+    "103R": "signed-1",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read saved-tampered 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [
+      {
+        "modified": "D:20261117094000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          72,
+          600,
+          172,
+          680,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+      },
+      {
+        "modified": "D:20261117094000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          200,
+          600,
+          300,
+          680,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 15,
+        },
+      },
+      {
+        "modified": "D:20261117094000Z",
+        "page": 0,
+        "popup": false,
+        "rect": [
+          329,
+          599,
+          451,
+          681,
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 19,
+        },
+      },
+    ],
+    "replies": [],
+  },
+  "savedIds": {
+    "11R": "tampered-1",
+    "15R": null,
+    "19R": "tampered-3",
+  },
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read scanned-no-text 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read script-page-only 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read signed 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "sig",
+      ],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "15R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read signed-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [
+        "sig",
+      ],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "7R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+        [
+          "9R",
+          {
+            "font": {
+              "fontFamily": "Helvetica",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read standard-callout 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "8R": {
+      "callout": [
+        {
+          "x": 60,
+          "y": 520,
+        },
+        {
+          "x": 80,
+          "y": 560,
+        },
+        {
+          "x": 100,
+          "y": 620,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 83.5,
+        "left": 43.5,
+        "right": 3.5,
+        "top": 3.5,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-cjk 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-rotated-90 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-rotated-180 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-rotated-270 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-rtl 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-search 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-simple 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read text-vertical 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read toggle-two-states 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "7R",
+          {
+            "defaultState": "Off",
+            "offAppearance": true,
+            "onState": "Alpha",
+            "state": "Alpha",
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-arial 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-cyrillic 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-greek 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-japanese 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-japanese-field 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "11R",
+          {
+            "font": {
+              "fontFamily": "KozMinPr6N",
+            },
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-korean 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-simplified-chinese 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read unembedded-traditional-chinese 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read userunit-2 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read widget-own-value 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [
+        [
+          "10R",
+          {
+            "offAppearance": true,
+            "onState": "three",
+            "state": "four",
+          },
+        ],
+        [
+          "8R",
+          {
+            "offAppearance": true,
+            "onState": "one",
+            "state": "two",
+          },
+        ],
+        [
+          "9R",
+          {
+            "offAppearance": true,
+            "onState": "two",
+            "state": "three",
+          },
+        ],
+      ],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
