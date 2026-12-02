@@ -59,7 +59,6 @@ function fakeDoc(
   const doc = {
     key: 'doc-key',
     fileName: 'contract.pdf',
-    info: { isEncrypted: false },
     redactionPreview: () => ({
       marks: list.get().filter((a) => a.type === 'redact').length,
       pages: 1,
@@ -743,6 +742,7 @@ describe('canRedact in an encrypted file', () => {
     })
     docs.push(doc)
     await doc.ready
+    expect(doc.info.isEncrypted).toBe(true)
     await doc._liftSettled
     // The mark stays in the file, locked, and is never applied.
     expect(

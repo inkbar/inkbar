@@ -986,6 +986,7 @@ describe('applyRedactions with the engine', () => {
     realEngine()
     const password = manifest['redact-file-encrypted'].password
     const doc = await openBytes(await encryptedWithTamperedMark(), { password })
+    expect(doc.info.isEncrypted).toBe(true)
     // Lifting refused the mark: it stays in the file, locked.
     expect(session(doc)).toEqual([])
     expect(
@@ -1020,6 +1021,7 @@ describe('applyRedactions with the engine', () => {
     realEngine()
     const password = manifest['redact-file-encrypted'].password
     const doc = await openBytes(await encryptedWithTamperedMark(), { password })
+    expect(doc.info.isEncrypted).toBe(true)
     expect(doc.redactionPreview()).toEqual({
       marks: 0,
       pages: 0,

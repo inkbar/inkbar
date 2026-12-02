@@ -195,11 +195,12 @@ export interface EngineDocument {
    * document as it was opened. `save` then gives the result, always by rewriting the file.
    *
    * A mark with no area, or wholly outside its page's box, is skipped. Only the marks given are
-   * applied: Redact annotations already in the file are left in place and counted. Bad input rejects with a `RangeError` as `write` does, as
-   * does a mark that is not a `redact` annotation, has no appearance, or has neither quads of
-   * finite corners nor a finite `rect`. A mark or page that cannot be applied rejects with `redaction-failed`, naming the
-   * page and, when one mark was the cause, the mark; an annotation or field that cannot be
-   * written rejects with `write-failed`. The document is then as it was opened.
+   * applied: Redact annotations already in the file are left in place and counted. Bad input
+   * rejects with a `RangeError` as `write` does, as does a mark that is not a `redact`
+   * annotation, has no appearance, or has neither quads of finite corners nor a finite `rect`. A
+   * mark or page that cannot be applied rejects with `redaction-failed`, naming the page and,
+   * when one mark was the cause, the mark; an annotation or field that cannot be written rejects
+   * with `write-failed`. The document is then as it was opened.
    *
    * A second `redact` is allowed and starts again from the document as opened. A `write` after a
    * `redact` rejects with a `RangeError`.
