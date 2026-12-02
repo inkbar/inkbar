@@ -69,7 +69,7 @@ describe('canRedact', () => {
 })
 
 describe('canRedact in an encrypted file', () => {
-  it('counts the locked marks an earlier save left', async () => {
+  it('counts a mark an earlier save left once it lifts', async () => {
     const { doc } = await open('encrypted-aes', 'inkbar')
     // Over "Enc" of the file's one word, Encrypted, on the baseline y 700.
     doc.annotations.add({
@@ -85,8 +85,11 @@ describe('canRedact in an encrypted file', () => {
     })
     opened.push(back)
     await back.ready
-    // Nothing comes back editable: the mark is locked, and still applies.
-    expect(back.annotations.list.get().filter((a) => a.source !== 'pdf')).toEqual([])
+    await back._liftSettled
+    // The mark comes back as a session mark, as from a plain file.
+    expect(back.annotations.list.get()).toEqual([
+      expect.objectContaining({ type: 'redact', source: 'session' }),
+    ])
     expect(canRedact(back).get()).toBe(true)
   })
 })
@@ -107,7 +110,6 @@ describe('runRedaction', () => {
       pages: 1,
       overlapped: 0,
       signed: false,
-      lockedMarks: 0,
     })
     expect(apply).not.toHaveBeenCalled()
     expect(doc.annotations.get(mark.id)).toBeDefined()

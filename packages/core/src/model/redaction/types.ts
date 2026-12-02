@@ -4,7 +4,7 @@ import type { RedactionFindings, RedactionSanitised } from '../save/saver'
 
 /** What applying redactions did. Counts, ids of the session's own annotations, and places. */
 export interface RedactionResult {
-  /** Marks applied, Inkbar's earlier locked marks in an encrypted file included. */
+  /** Marks applied. */
   marks: number
   /** Pages where marks were applied. */
   pages: number
@@ -14,10 +14,11 @@ export interface RedactionResult {
     /** File annotations the marks removed, pop-ups included. */
     file: number
   }
-  /** Redact annotations from other programs, left in the file unapplied. */
+  /**
+   * Redact annotations left in the file unapplied: other programs' marks that stayed locked,
+   * and marks whose saved data was changed since Inkbar saved them.
+   */
   foreignMarks: number
-  /** Inkbar's own earlier marks applied where they came back locked, in an encrypted file. */
-  ownLockedMarks: number
   /**
    * The names of the changed form fields not written into the redacted file, because a mark
    * removed their widgets.
@@ -43,11 +44,4 @@ export interface RedactionPreview {
   overlapped: number
   /** Whether the file holds a digital signature, which would stop verifying. */
   signed: boolean
-  /**
-   * Locked Redact annotations in an encrypted file; 0 in any other file. Inkbar's own marks
-   * saved earlier come back locked in an encrypted file, and the engine applies those it can
-   * tell are Inkbar's. Marks from other programs are counted too, as core cannot tell them apart
-   * there; `RedactionResult.ownLockedMarks` says how many were applied.
-   */
-  lockedMarks: number
 }

@@ -314,21 +314,19 @@ A mark covers its Gloss `quads`, or its `rect` when it has none. Its appearance 
 4. Writes `fields`, skipping any field whose widgets a mark removed.
 5. Sanitises the file. It removes the document information dictionary and XMP metadata, attached files, JavaScript and script actions, page thumbnails, and private application data (`/PieceInfo`). A form's calculations and validation are scripts, so a redacted form no longer calculates.
 
-In an encrypted file, Inkbar's own earlier marks come back locked. The engine knows them by the data stored with them and applies them as well. Redact annotations from other programs stay in the file, unapplied.
+The engine applies only the marks you give it. Redact annotations already in the file stay there, unapplied, whoever made them.
 
 The result holds counts, flags and places, and no text from the file:
 
 - `pages`: for each page where marks were applied, the number of marks and the number of other annotations they removed, pop-ups included.
-- `ownLockedMarks`: Inkbar's earlier locked marks it applied.
-- `ownLockedRegions`: the page and quads of each of those marks, read before the apply, for `checkRedaction` to check beside the regions of `marks`.
-- `foreignMarks`: other programs' Redact annotations left in the file, counted on every page.
+- `foreignMarks`: the Redact annotations left in the file, counted on every page.
 - `fieldsSkipped`: the names of the `fields` it skipped.
 - `sanitised`: what sanitising found and removed: `metadata`, `attachments` (a count), `scripts`, `thumbnails` and `privateData`.
 - `hiddenLayers`: the file has layers that are hidden. Redacting does not clean them.
 - `signed`: the file holds a digital signature. The rewritten file's signature no longer verifies.
 - `missingFonts`: the fallback fonts the file's pages needed and did not get, by key (see [Fallback fonts](#fallback-fonts)). Text in such a font is measured with a substitute, so run `checkRedaction` on the saved bytes.
 
-Before it changes anything, `redact` looks under each mark, and under Inkbar's earlier marks in an encrypted file, for content the apply cannot remove. The apply removes text, blanks image samples and cuts paths. It cannot rewrite content that the file defines once and paints through a reference, so cutting the shape that paints it would leave that content in the file. The engine refuses a mark that touches a shape painted with a tiling pattern, a picture gradient (a mesh or function-based gradient, or a linear or radial gradient whose colour function is not a simple ramp), artwork under a soft mask that holds more than a simple fade, or a Type 3 glyph that paints outside the box it declares. A simple ramp blends from colour to colour in at most eight stretches. A simple fade is a soft mask made of at most four plain rectangles or simple-ramp gradients, which is how gradient transparency is drawn. Hatching and textures are tiling patterns, and drop shadows and feathered edges are usually drawn with soft masks that hold more than a fade. Covering the whole shape does not help. Content under a simple fade, and linear and radial gradients with a simple ramp, are redacted.
+Before it changes anything, `redact` looks under each mark for content the apply cannot remove. The apply removes text, blanks image samples and cuts paths. It cannot rewrite content that the file defines once and paints through a reference, so cutting the shape that paints it would leave that content in the file. The engine refuses a mark that touches a shape painted with a tiling pattern, a picture gradient (a mesh or function-based gradient, or a linear or radial gradient whose colour function is not a simple ramp), artwork under a soft mask that holds more than a simple fade, or a Type 3 glyph that paints outside the box it declares. A simple ramp blends from colour to colour in at most eight stretches. A simple fade is a soft mask made of at most four plain rectangles or simple-ramp gradients, which is how gradient transparency is drawn. Hatching and textures are tiling patterns, and drop shadows and feathered edges are usually drawn with soft masks that hold more than a fade. Covering the whole shape does not help. Content under a simple fade, and linear and radial gradients with a simple ramp, are redacted.
 
 A refusal rejects with `redaction-failed` and leaves the document as it was opened. The error's `reason` is `'unremovable-content'`, `marks` holds the ids of every mark over such content on every page, `kinds` lists what was found (`'pattern'`, `'shading'`, `'mask-group'`, `'glyph'`) and `page` is the first page with one. Inkbar's earlier marks have no id there; `page` names their page. Move or delete those marks, then redact again. When the engine cannot look under the marks, as when a page needs more work than the inspection allows, the `reason` is `'could-not-inspect'`.
 
@@ -437,6 +435,8 @@ It rejects with `password-required`, `password-incorrect`, `invalid-pdf` or `uns
 The build downloads a prebuilt PDFium archive and checks it against the SHA-256 in `pdfium.lock.json`. For offline builds, set `INKBAR_PDFIUM_ARCHIVE` to a local copy of that archive.
 
 To pin a newer release of the fork, run `pnpm run pin v<chromium branch>.<n>` in this package. It reads the release from GitHub and rewrites `pdfium.lock.json` with its version, URL and SHA-256; set `GITHUB_TOKEN` if you hit the API rate limit.
+
+The binary exports `INK_Redact_OwnLockedQuads` until the next release of the fork removes it. The engine binds it, so the export check passes, and never calls it.
 
 ## Licence
 

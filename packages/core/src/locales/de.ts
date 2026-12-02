@@ -30,11 +30,6 @@ export const de: InkMessages = {
         pages: { one: '{pages} Seite', other: '{pages} Seiten' },
       }
     ),
-    redactLocked: plural('de', 'count', {
-      one: '{count} früher in dieser Datei gespeicherte Markierung wird ebenfalls angewendet, sofern sie nicht aus einem anderen Programm stammt.',
-      other:
-        '{count} früher in dieser Datei gespeicherte Markierungen werden ebenfalls angewendet, sofern sie nicht aus einem anderen Programm stammen.',
-    }),
     redactPermanent: 'Dies kann nicht rückgängig gemacht werden.',
     redactOverlapped: plural('de', 'count', {
       one: '{count} weitere Anmerkung unter den Markierungen wird ebenfalls entfernt.',

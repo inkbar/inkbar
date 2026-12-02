@@ -22,11 +22,6 @@ export const en: InkMessages = {
       marks: { one: '{marks} mark', other: '{marks} marks' },
       pages: { one: '{pages} page', other: '{pages} pages' },
     }),
-    redactLocked: plural('en', 'count', {
-      one: '{count} mark saved in this file earlier will be applied too, unless another program made it.',
-      other:
-        '{count} marks saved in this file earlier will be applied too, unless another program made them.',
-    }),
     redactPermanent: 'It cannot be undone.',
     redactOverlapped: plural('en', 'count', {
       one: '{count} other annotation under the marks will be removed too.',

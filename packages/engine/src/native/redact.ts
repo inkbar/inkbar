@@ -7,7 +7,6 @@ import { groupByPage, inspectFile, isCount, isRecord, readReport } from './inspe
 import { withFloats, withInts, type Heap } from './strings.ts'
 
 import type { Rect, RedactInput, RedactResult, WriteAnnotation } from '../types.ts'
-import type { Quad } from 'gloss-format'
 
 /** What sanitising found, as the fork's flags. */
 const SANITISED = {
@@ -24,8 +23,6 @@ export interface RedactContext {
   data: number
   size: number
   pageCount: number
-  /** Whether the file is encrypted, so Inkbar's earlier marks in it came back locked. */
-  encrypted: boolean
   /** The page box of a loaded page, in PDF user space. */
   pageBox(page: number): Rect
   /** Writes annotations into the document as `write` does. */
@@ -95,44 +92,6 @@ function skipped(item: WriteAnnotation, box: Rect): boolean {
   return corners.every((c) => c.every(Number.isFinite) && !reaches(c, box))
 }
 
-/**
- * The most quads of earlier marks read from one page. The count comes from the file, and an
- * encrypted file is not ours to trust: each quad takes 32 bytes to read, so a count with no cap
- * could ask for hundreds of megabytes. No page Inkbar marked needs anywhere near this many.
- */
-const MAX_LOCKED_QUADS_PER_PAGE = 10_000
-
-/**
- * The quads of the Redact annotations on `page` that carry Inkbar's data: its earlier marks in
- * an encrypted file, read before the apply removes them. A failure, or more quads than
- * `MAX_LOCKED_QUADS_PER_PAGE`, is `redaction-failed` naming the page.
- */
-function ownLockedQuads(heap: Heap, doc: number, page: number, index: number): Quad[] {
-  const { fn } = heap
-  const failed = () =>
-    new EngineError(
-      'redaction-failed',
-      `The earlier marks on page ${index} could not be read.`,
-      { page: index }
-    )
-  const count = fn.INK_Redact_OwnLockedQuads(doc, page, 0, 0)
-  if (count < 0 || count > MAX_LOCKED_QUADS_PER_PAGE) throw failed()
-  if (count === 0) return []
-  return withFloats(heap, new Array<number>(count * 8).fill(0), (out) => {
-    if (fn.INK_Redact_OwnLockedQuads(doc, page, out, count) !== count) throw failed()
-    const floats = heap.native.HEAPF32.slice(out / 4, out / 4 + count * 8)
-    return Array.from({ length: count }, (_, i): Quad => {
-      const [x1, y1, x2, y2, x3, y3, x4, y4] = floats.subarray(i * 8, i * 8 + 8)
-      return {
-        p1: { x: x1!, y: y1! },
-        p2: { x: x2!, y: y2! },
-        p3: { x: x3!, y: y3! },
-        p4: { x: x4!, y: y4! },
-      }
-    })
-  })
-}
-
 /** The fork's counts, by the kind of content each one is. */
 const UNREMOVABLE: readonly [string, UnremovableKind][] = [
   ['patterns', 'pattern'],
@@ -179,9 +138,8 @@ function unremovableUnder(
 
 /**
  * Refuses, before anything changes, marks over content the apply cannot remove: on every page
- * with marks it applies, the marks' regions, and on every page of an encrypted file, Inkbar's
- * earlier locked marks. Every offending mark on every page is named in one `redaction-failed`
- * with `reason: 'unremovable-content'`.
+ * with marks it applies, the marks' regions. Every offending mark on every page is named in one
+ * `redaction-failed` with `reason: 'unremovable-content'`.
  */
 function refuseUnremovable(
   heap: Heap,
@@ -195,10 +153,10 @@ function refuseUnremovable(
   let first: number | undefined
   for (let index = 0; index < context.pageCount; index++) {
     const given = marksByPage.get(index) ?? []
-    if (given.length === 0 && !context.encrypted) continue
+    if (given.length === 0) continue
     const asked = withPage(index, (page) => {
       const box = context.pageBox(page)
-      const owners: (string | undefined)[] = []
+      const owners: string[] = []
       const quads: Corners[] = []
       for (const item of given) {
         if (skipped(item, box)) continue
@@ -207,11 +165,6 @@ function refuseUnremovable(
           quads.push(corners)
         }
       }
-      if (context.encrypted)
-        for (const q of ownLockedQuads(heap, doc, page, index)) {
-          owners.push(undefined)
-          quads.push([q.p1.x, q.p1.y, q.p2.x, q.p2.y, q.p3.x, q.p3.y, q.p4.x, q.p4.y])
-        }
       return { owners, quads }
     })
     if (asked.quads.length === 0) continue
@@ -220,16 +173,14 @@ function refuseUnremovable(
       if (under.size === 0) return
       first ??= index
       for (const kind of under) kinds.add(kind)
-      const id = asked.owners[i]
-      if (id !== undefined && !marks.includes(id)) marks.push(id)
+      const id = asked.owners[i]!
+      if (!marks.includes(id)) marks.push(id)
     })
   }
   if (first === undefined) return
   throw new EngineError(
     'redaction-failed',
-    marks.length > 0
-      ? `The marks ${marks.join(', ')} lie over content the redaction cannot remove.`
-      : `Earlier marks on page ${first} lie over content the redaction cannot remove.`,
+    `The marks ${marks.join(', ')} lie over content the redaction cannot remove.`,
     {
       page: first,
       reason: 'unremovable-content',
@@ -300,9 +251,9 @@ function writeMark(heap: Heap, doc: number, page: number, item: WriteAnnotation)
 /**
  * Applies the marks of `input` to `doc` and sanitises it, in order: removes `remove`, writes
  * the marks, applies them page by page, writes `annotations`, writes the `fields` whose widgets
- * survive, and sanitises. Every page is visited, to count other programs' marks and, in an
- * encrypted file, to apply Inkbar's earlier locked ones. A failure leaves the document partly
- * changed, so the caller discards it.
+ * survive, and sanitises. Only the marks given are applied. Every page is visited, to count the
+ * Redact annotations left in the file. A failure leaves the document partly changed, so the
+ * caller discards it.
  */
 export function applyRedactions(
   heap: Heap,
@@ -356,8 +307,11 @@ export function applyRedactions(
           )
     })
 
-  /** INK_Redact_ApplyPage: its result, the annotations it removed, the Redacts it left. */
-  const applyPage = (page: number, marks: readonly number[], ownLocked: boolean) =>
+  /**
+   * INK_Redact_ApplyPage: its result, the annotations it removed, the Redacts it left. It is
+   * given the marks written, never asked to apply a Redact annotation already in the file.
+   */
+  const applyPage = (page: number, marks: readonly number[]) =>
     withInts(heap, marks, (pointer, count) =>
       withOutputs(heap, (removed, left) =>
         fn.INK_Redact_ApplyPage(
@@ -365,7 +319,8 @@ export function applyRedactions(
           page,
           count === 0 ? 0 : pointer,
           count,
-          ownLocked ? 1 : 0,
+          // Never apply the file's own Redact annotations as well.
+          0,
           removed,
           left
         )
@@ -373,21 +328,16 @@ export function applyRedactions(
     )
 
   const pages: RedactResult['pages'] = []
-  let ownLockedMarks = 0
-  const ownLockedRegions: RedactResult['ownLockedRegions'] = []
   let foreignMarks = 0
   for (let index = 0; index < context.pageCount; index++)
     withPage(index, (page) => {
       const box = context.pageBox(page)
-      // Read before this call's marks are written, which carry Inkbar's data too.
-      const earlier = context.encrypted ? ownLockedQuads(heap, doc, page, index) : []
       const marks = (marksByPage.get(index) ?? []).filter((item) => !skipped(item, box))
       const handles: number[] = []
       try {
         for (const item of marks) handles.push(writeMark(heap, doc, page, item))
         // Applying nothing leaves the page as it is and counts its Redact annotations.
-        const before = context.encrypted ? applyPage(page, [], false).second : 0
-        const applied = applyPage(page, handles, context.encrypted)
+        const applied = applyPage(page, handles)
         // The marks of a page are applied together, so a failure names the page only.
         if (applied.value < 0)
           throw new EngineError(
@@ -396,23 +346,12 @@ export function applyRedactions(
             { page: index }
           )
         foreignMarks += applied.second
-        if (applied.value === 1) {
-          const own = context.encrypted ? before - applied.second - handles.length : 0
-          // Earlier marks applied with no regions read leave nothing to check them by.
-          if (own > 0 && earlier.length === 0)
-            throw new EngineError(
-              'redaction-failed',
-              `What the earlier marks on page ${index} removed could not be inspected.`,
-              { page: index, reason: 'could-not-inspect' }
-            )
-          ownLockedMarks += own
-          if (own > 0) ownLockedRegions.push({ page: index, quads: earlier })
+        if (applied.value === 1)
           pages.push({
             page: index,
-            marks: handles.length + own,
+            marks: handles.length,
             annotationsRemoved: applied.first,
           })
-        }
       } finally {
         if (!heap.stopped) for (const annot of handles) fn.FPDFPage_CloseAnnot(annot)
       }
@@ -440,8 +379,6 @@ export function applyRedactions(
   const flags = sanitised.first
   return {
     pages,
-    ownLockedMarks,
-    ownLockedRegions,
     foreignMarks,
     fieldsSkipped,
     sanitised: {

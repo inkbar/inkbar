@@ -3,8 +3,8 @@
  * styles both: a modal over an overlay, Tab kept inside it, focus on Cancel when it opens so
  * Enter does not apply by accident, Escape or a press on the overlay cancels, and focus goes back
  * where it came from (the control that opened it). It says what the apply will do, from
- * `doc.redactionPreview()`; the lines about overlapped annotations, a signed file and earlier
- * marks show only when they apply.
+ * `doc.redactionPreview()`; the lines about overlapped annotations and a signed file show only
+ * when they apply.
  */
 import { en, type InkMessages } from '../../messages'
 import { trapTab } from '../menu-keys'
@@ -46,7 +46,6 @@ function linesOf(m: InkMessages, preview: RedactionPreview): string[] {
   const out: string[] = []
   if (preview.marks > 0)
     out.push(v.redactSummary({ marks: preview.marks, pages: preview.pages }))
-  if (preview.lockedMarks > 0) out.push(v.redactLocked({ count: preview.lockedMarks }))
   out.push(v.redactPermanent)
   if (preview.overlapped > 0) out.push(v.redactOverlapped({ count: preview.overlapped }))
   if (preview.signed) out.push(v.redactSigned)

@@ -38,19 +38,16 @@ interface RedactionState {
 /** Each document's state, made on first use. */
 const stateByDoc = new WeakMap<InkDocument, RedactionState>()
 
-/** Whether a preview has anything to apply: marks, or earlier marks of an encrypted file. */
-const hasMarks = (p: RedactionPreview): boolean => p.marks > 0 || p.lockedMarks > 0
+/** Whether a preview has anything to apply. */
+const hasMarks = (p: RedactionPreview): boolean => p.marks > 0
 
 /**
- * Whether `doc` holds a mark, counted cheaply for a control that follows every change: a
- * session redaction mark, or in an encrypted file a locked one Inkbar may have saved earlier
- * (the ones `redactionPreview().lockedMarks` counts). The preview's overlap pass waits for the
- * press.
+ * Whether `doc` holds a session redaction mark, counted cheaply for a control that follows
+ * every change. A Redact annotation that stays in the file is never applied, so it does not
+ * count. The preview's overlap pass waits for the press.
  */
 const holdsMarks = (doc: InkDocument): boolean =>
-  doc.annotations.list
-    .get()
-    .some((a) => a.type === 'redact' && (a.source !== 'pdf' || doc.info.isEncrypted))
+  doc.annotations.list.get().some((a) => a.type === 'redact' && a.source !== 'pdf')
 
 function stateOf(doc: InkDocument): RedactionState {
   let found = stateByDoc.get(doc)
@@ -74,9 +71,8 @@ export function redactionBusy(doc: InkDocument): Readable<boolean> {
 }
 
 /**
- * True when `doc` has a redaction mark to apply (or, in an encrypted file, a locked one Inkbar
- * may have saved earlier). It follows the marks as they are
- * added and removed. The same store on every call.
+ * True when `doc` has a redaction mark to apply. It follows the marks as they are added and
+ * removed. The same store on every call.
  */
 export function canRedact(doc: InkDocument): Readable<boolean> {
   const state = stateOf(doc)

@@ -76,7 +76,7 @@ export class EngineError extends Error {
   readonly reason?: RefusalReason
   /**
    * For `reason: 'unremovable-content'`: the ids of the marks given that lie over such content,
-   * on every page. Inkbar's earlier locked marks have no id here; `page` names their page.
+   * on every page.
    */
   readonly marks?: string[]
   /** For `reason: 'unremovable-content'`: the kinds of content found under the marks. */
