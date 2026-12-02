@@ -12,6 +12,7 @@ import {
 import { InkError, isInkError } from '../model/errors'
 import { readonly, writable, type Readable } from '../model/readable'
 import { sandboxFieldObjects } from '../pdfjs/sandbox-fields'
+import { emptyFormExtras } from '../reader/file-extras'
 
 import { fileAnnotationsFromEngine } from './annotations'
 import {
@@ -22,11 +23,13 @@ import {
 } from './fields-draw'
 import { annotationId, textOf } from './file-values'
 import { fileFieldsFromEngine, widgetContexts } from './form'
+import { formExtrasOf } from './form-extras'
 import { linksFromFacts, outlineFromFacts } from './links'
 import { runsFromChars, type GenericFamily } from './runs'
+import { freeTextFieldsOf, savedAnnotationsOf, savedText, textIconOf } from './saved'
 import { fileScriptsFromEngine, pageScriptsFromEngine } from './scripts'
 import { createStopCount } from './stops'
-import { nameBytes, rawDestination, refKey, type RefPages } from './targets'
+import { latin1, nameBytes, rawDestination, refKey, type RefPages } from './targets'
 
 import type {
   FileDestinationShape,
@@ -36,11 +39,13 @@ import type {
   ReaderEngineDocument,
   ScriptFactsShape,
 } from './types'
+import type { EmbeddedFieldPatch } from '../model/annotations/embedded'
 import type { PageLink } from '../model/links'
 import type { OutlineItem } from '../model/outline'
 import type { PageInfo, PageRotation } from '../model/pages'
 import type { TextContent } from '../model/text'
 import type { FileAnnotation, FileFacts, FileField, FileScripts } from '../reader/file'
+import type { FormExtras, PdfRef, SavedAnnotations } from '../reader/file-extras'
 import type { DocumentReader, DrawRequest, FieldDrawRequest } from '../reader/types'
 
 /**
@@ -1151,7 +1156,7 @@ export async function createEngineReader(
   const placesOf = (page: number): Promise<FieldPlaces> => {
     let read = fieldReads.get(page)
     if (!read) {
-      const made = pageFacts(page).then(({ facts, form }) =>
+      const made = pageFacts(page, undefined, false).then(({ facts, form }) =>
         fieldPlaces(page, facts, form)
       )
       fieldReads.set(page, made)
@@ -1170,9 +1175,10 @@ export async function createEngineReader(
    */
   const engineAnnotations = async (
     page: number,
-    onGone: () => void
+    onGone: () => void,
+    keep: boolean
   ): Promise<FileAnnotation[]> => {
-    const { facts, form } = await pageFacts(page, onGone)
+    const { facts, form } = await pageFacts(page, onGone, keep)
     if (!fieldReads.has(page))
       fieldReads.set(page, Promise.resolve(fieldPlaces(page, facts, form)))
     let context
@@ -1184,14 +1190,39 @@ export async function createEngineReader(
   }
 
   /**
+   * A page's annotation facts from the engine, so the page's annotations, the saved annotations
+   * and the embedded fields share one read. A read is kept until `forgetAnnotations` unless
+   * `keep` is false, as with the sandbox's page reads, which are not kept; one already kept is
+   * reused. A read that rejects is not kept.
+   */
+  const factReads = new Map<number, Promise<PageAnnotationsShape>>()
+  const annotationFacts = (
+    page: number,
+    onGone?: () => void,
+    keep = true
+  ): Promise<PageAnnotationsShape> => {
+    const kept = factReads.get(page)
+    if (kept) return kept
+    const made = run((doc) => doc.pageAnnotations(page), { page, onGone })
+    if (keep) {
+      factReads.set(page, made)
+      made.catch(() => {
+        if (factReads.get(page) === made) factReads.delete(page)
+      })
+    }
+    return made
+  }
+
+  /**
    * A page's annotation facts and, for a page with a widget or a FreeText, the form's; a form a
    * working engine cannot read is left out.
    */
   const pageFacts = async (
     page: number,
-    onGone?: () => void
+    onGone?: () => void,
+    keep = true
   ): Promise<{ facts: PageAnnotationsShape; form: FormFactsShape | undefined }> => {
-    const facts = await run((doc) => doc.pageAnnotations(page), { page, onGone })
+    const facts = await annotationFacts(page, onGone, keep)
     const needsForm = facts.annotations.some(
       (a) => a.subtype === 'Widget' || a.subtype === 'FreeText'
     )
@@ -1215,19 +1246,20 @@ export async function createEngineReader(
    */
   const pageReads = new Map<number, Promise<FileAnnotation[]>>()
   /**
-   * A page's annotations from the engine, not kept. A page whose annotations a working engine
+   * A page's annotations from the engine, not kept (nor, without `keep`, the facts they are made
+   * from). A page whose annotations a working engine
    * cannot read has none, as PDF.js gives none for a page whose annotations it cannot parse.
    */
-  const readPage = (page: number): Promise<FileAnnotation[]> =>
+  const readPage = (page: number, keep = false): Promise<FileAnnotation[]> =>
     orElse(
-      (onGone) => engineAnnotations(page, onGone),
+      (onGone) => engineAnnotations(page, onGone, keep),
       (): FileAnnotation[] => []
     )
   /** A page's annotations from the engine, kept until `forgetAnnotations`. */
   const pageAnnotations = (page: number): Promise<FileAnnotation[]> => {
     let read = pageReads.get(page)
     if (!read) {
-      const made = readPage(page)
+      const made = readPage(page, true)
       pageReads.set(page, made)
       made.catch(() => {
         if (pageReads.get(page) === made) pageReads.delete(page)
@@ -1407,6 +1439,122 @@ export async function createEngineReader(
     return found
   }
 
+  /** What a page that cannot be read holds: no annotations. */
+  const noAnnotations = (): PageAnnotationsShape => ({
+    annotations: [],
+    truncated: false,
+  })
+  /**
+   * A page's annotation facts, or none for a page that is blocked or whose annotations a working
+   * engine cannot read, as `annotations` gives none for it. Rejects when no engine could answer.
+   */
+  const factsOrNone = async (page: number): Promise<PageAnnotationsShape> => {
+    try {
+      return await onEngine(
+        () =>
+          orElse(
+            (onGone) => annotationFacts(page, onGone),
+            () => noAnnotations()
+          ),
+        undefined,
+        page
+      )
+    } catch (error) {
+      if (!destroyed && !stoppedWith && stops.blocked(page) !== undefined)
+        return noAnnotations()
+      throw error
+    }
+  }
+  /** Every page's annotation facts, in page order. */
+  const allFacts = async (): Promise<PageAnnotationsShape[]> => {
+    const pages: PageAnnotationsShape[] = []
+    for (let page = 0; page < pageCount; page++) pages.push(await factsOrNone(page))
+    return pages
+  }
+
+  const savedAnnotations = (): Promise<SavedAnnotations> =>
+    ownCall(async () => savedAnnotationsOf(await allFacts()))
+
+  const savedData = (page: number, ref: PdfRef): Promise<string | undefined> =>
+    ownCall(async () => {
+      checkPage(page)
+      const data = await orElse(
+        (onGone) =>
+          run(
+            (doc) =>
+              doc.annotationData(page, { objectNumber: ref.num, generation: ref.gen }),
+            { page, onGone }
+          ),
+        () => undefined
+      )
+      return savedText(data)
+    }, page)
+
+  const embeddedFields = (
+    page: number,
+    ref: PdfRef,
+    rect: readonly number[]
+  ): Promise<EmbeddedFieldPatch | undefined> =>
+    ownCall(async () => {
+      checkPage(page)
+      const { annotations: listed } = await orElse(
+        (onGone) => annotationFacts(page, onGone),
+        () => noAnnotations()
+      )
+      const a = listed.find(
+        (e) => e.objectNumber === ref.num && (e.generation ?? 0) === ref.gen
+      )
+      if (!a) return undefined
+      if (a.subtype === 'Text') {
+        const icon = textIconOf(a)
+        return icon === undefined ? undefined : { icon }
+      }
+      if (a.subtype !== 'FreeText') return undefined
+      const form = await orElse<FormFactsShape | undefined>(
+        (gone) => formFacts(gone),
+        () => undefined
+      )
+      const fields = freeTextFieldsOf(a, rect, form?.defaultAppearance)
+      return Object.keys(fields).length > 0 ? fields : undefined
+    }, page)
+
+  /** The page a named destination goes to: an explicit one whose page is a page of the file. */
+  const namedPage = (name: Uint8Array): Promise<number | undefined> =>
+    orElse(
+      async (onGone) => {
+        const d = await run((doc) => doc.namedDestination(name), { onGone })
+        return d && !('name' in d) && d.pageRef && d.page >= 0 ? d.page : undefined
+      },
+      () => undefined
+    )
+
+  const formExtras = (widgetIds: readonly string[]): Promise<FormExtras> =>
+    ownCall(async () => {
+      const form = await orElse<FormFactsShape | undefined>(
+        (gone) => formFacts(gone),
+        () => undefined
+      )
+      if (!form || form.tooLarge) return emptyFormExtras()
+      const pages = await allFacts()
+      // Each named destination the widgets go to, resolved once.
+      const names = new Map<string, number | undefined>()
+      const note = async (d: FileDestinationShape | undefined) => {
+        if (d && 'name' in d) {
+          const key = latin1(d.name)
+          if (!names.has(key)) names.set(key, await namedPage(d.name))
+        }
+      }
+      for (const f of form.fields)
+        for (const w of f.widgets) {
+          await note(w.destination)
+          await note(w.action?.destination)
+          for (const next of w.action?.next ?? []) await note(next.destination)
+        }
+      return formExtrasOf(form, pages, widgetIds, (d) =>
+        'name' in d ? names.get(latin1(d.name)) : undefined
+      )
+    })
+
   /**
    * The file's JavaScript: `undefined` when, by PDF.js's rule, it has none. Each caller gets
    * objects of its own.
@@ -1536,8 +1684,13 @@ export async function createEngineReader(
     annotations,
     form,
     tabOrder,
+    savedAnnotations,
+    savedData,
+    embeddedFields,
+    formExtras,
     forgetAnnotations() {
       pageReads.clear()
+      factReads.clear()
       formRead = undefined
       contexts = undefined
       scriptsShare = undefined
@@ -1562,6 +1715,7 @@ export async function createEngineReader(
       scriptsShare = undefined
       contexts = undefined
       pageReads.clear()
+      factReads.clear()
       fieldReads.clear()
       const last = current
       current = undefined

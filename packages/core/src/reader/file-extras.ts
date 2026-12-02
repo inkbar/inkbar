@@ -3,13 +3,14 @@
 // form details a widget's dictionary adds. The shapes, and the helpers that name objects and fonts.
 import type { TabsOrder, WidgetAction } from '../model/form/types'
 
-/** An indirect reference such as `12 0 R`. */
+/** @internal An indirect reference such as `12 0 R`. */
 export interface PdfRef {
   kind: 'ref'
   num: number
   gen: number
 }
 
+/** @internal */
 export interface FontFields {
   fontFamily?: string
   fontWeight?: 'bold'
@@ -74,7 +75,7 @@ export function fontFromBaseName(
  */
 export const INKBAR_DATA_MAX_BYTES = 8 * 1024 * 1024
 
-/** An annotation that carries Inkbar's data, as the file has it now. */
+/** @internal An annotation that carries Inkbar's data, as the file has it now. */
 export interface SavedAnnotationPlace {
   /** Zero-based page index. */
   page: number
@@ -87,13 +88,13 @@ export interface SavedAnnotationPlace {
   popup: boolean
 }
 
-/** One annotation's `/IRT`: `from` replies to `to`. Both are references into the file. */
+/** @internal One annotation's `/IRT`: `from` replies to `to`. Both are references into the file. */
 export interface ReplyLink {
   from: PdfRef
   to: PdfRef
 }
 
-/** A Redact annotation with no Inkbar data: another program's unapplied mark. */
+/** @internal A Redact annotation with no Inkbar data: another program's unapplied mark. */
 export interface ForeignMarkPlace {
   /** Zero-based page index. */
   page: number
@@ -118,7 +119,7 @@ export interface ForeignMarkPlace {
   overlayText: string | undefined
 }
 
-/** What a file's pages hold that lifting reads. */
+/** @internal What a file's pages hold that lifting reads. */
 export interface SavedAnnotations {
   /** The annotations that carry Inkbar's data, in page order and then `/Annots` order. */
   places: SavedAnnotationPlace[]
@@ -128,7 +129,7 @@ export interface SavedAnnotations {
   marks: ForeignMarkPlace[]
 }
 
-/** What a widget's dictionary holds that PDF.js does not report. */
+/** @internal What a widget's dictionary holds that PDF.js does not report. */
 export interface WidgetExtras {
   /** A checkbox or radio widget's on state: the first `/AP /N` key that is not `Off`. */
   onState?: string
@@ -148,7 +149,7 @@ export interface WidgetExtras {
   tooltip?: string
 }
 
-/** Form details read from the file's own objects. */
+/** @internal Form details read from the file's own objects. */
 export interface FormExtras {
   /** SubmitForm actions, by widget id. */
   submits: Map<string, WidgetAction>

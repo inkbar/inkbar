@@ -72,6 +72,11 @@ export interface ReaderEngineDocument {
   documentFacts(): Promise<DocumentFactsShape>
   /** Every annotation dictionary of the page's `/Annots`, with its facts. */
   pageAnnotations(index: number): Promise<PageAnnotationsShape>
+  /**
+   * The inflated stream of the annotation's `/INKB_Gloss`, by its object; `undefined` when it is
+   * not a stream the engine can decode within its limit.
+   */
+  annotationData(index: number, ref: ObjectRefShape): Promise<Uint8Array | undefined>
   /** The form's fields with their widgets. */
   formFields(): Promise<FormFactsShape>
   /** The file's JavaScript outside its form fields, as source text. */
