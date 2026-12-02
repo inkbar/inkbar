@@ -18,6 +18,7 @@ import { deflateSync } from 'node:zlib'
 
 import { format, resolveConfig } from 'prettier'
 
+import { AES_256, writeEncryptedTwin } from './encrypt-file'
 import { here, manifestPath, out } from './generate-paths'
 
 import type { FixtureMeta, RedactionRegion } from './index'
@@ -242,29 +243,39 @@ function redactAnnotations() {
  */
 function redactForeignMark() {
   const [l, b, r, t] = OVER_WORD
-  write(
-    'redact-foreign-mark',
-    buildPdf([
-      '<< /Type /Catalog /Pages 2 0 R >>',
-      '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
-      page(4, 5),
-      stream('', line(50, 200, 'HIDDEN-DELTA') + line(300, 200, 'KEEP-BETA')),
-      HELVETICA,
-      page(7, 5, '', '/Annots [8 0 R] '),
-      stream('', line(50, 200, 'SECRET-GAMMA')),
-      `<< /Type /Annot /Subtype /Redact /Rect [${l} ${b} ${r} ${t}] /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /IC [0 0 0] /F 4 /NM (other-mark) /T (Another program) >>`,
-    ]),
-    {
-      pages: 2,
-      opens: true,
-      describes:
-        'Page 1: HIDDEN-DELTA under the region, KEEP-BETA beside it. Page 2: SECRET-GAMMA under an unapplied Redact annotation from another program, with no /INKB_Gloss',
-      annotations: { Redact: 1 },
-      secrets: ['HIDDEN', 'DELTA'],
-      keeps: ['KEEP-BETA', 'SECRET-GAMMA'],
-      regions: [region(0, OVER_WORD)],
-    }
-  )
+  const bytes = buildPdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    page(4, 5),
+    stream('', line(50, 200, 'HIDDEN-DELTA') + line(300, 200, 'KEEP-BETA')),
+    HELVETICA,
+    page(7, 5, '', '/Annots [8 0 R] '),
+    stream('', line(50, 200, 'SECRET-GAMMA')),
+    `<< /Type /Annot /Subtype /Redact /Rect [${l} ${b} ${r} ${t}] /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /IC [0 0 0] /F 4 /NM (other-mark) /T (Another program) >>`,
+  ])
+  write('redact-foreign-mark', bytes, {
+    pages: 2,
+    opens: true,
+    describes:
+      'Page 1: HIDDEN-DELTA under the region, KEEP-BETA beside it. Page 2: SECRET-GAMMA under an unapplied Redact annotation from another program, with no /INKB_Gloss',
+    annotations: { Redact: 1 },
+    secrets: ['HIDDEN', 'DELTA'],
+    keeps: ['KEEP-BETA', 'SECRET-GAMMA'],
+    regions: [region(0, OVER_WORD)],
+  })
+  writeEncryptedTwin(join(out, 'redact-foreign-mark-encrypted.pdf'), bytes, AES_256)
+  entries['redact-foreign-mark-encrypted'] = {
+    file: 'redact-foreign-mark-encrypted.pdf',
+    pages: 2,
+    opens: true,
+    password: 'inkbar',
+    describes:
+      'redact-foreign-mark (both pages, so page indices match) AES-256 encrypted by qpdf, user password "inkbar" and owner password "owner-secret"',
+    annotations: { Redact: 1 },
+    secrets: ['HIDDEN', 'DELTA'],
+    keeps: ['KEEP-BETA', 'SECRET-GAMMA'],
+    regions: [region(0, OVER_WORD)],
+  }
 }
 
 /**

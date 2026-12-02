@@ -688,6 +688,18 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: barcode-kid 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {
+      "Widget": 1,
+    },
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: border-dashes 1`] = `
 [
   {
@@ -1920,6 +1932,40 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: form-actions 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {
+      "Widget": 7,
+    },
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: form-actions-encrypted 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {
+      "Widget": 7,
+    },
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: form-bare-appearances 1`] = `
 [
   {
@@ -3028,6 +3074,43 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: redact-foreign-mark-encrypted 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+  {
+    "annotations": [
+      {
+        "color": "#000000",
+        "createdAt": "2026-10-12T00:00:00.000Z",
+        "hasAppearance": false,
+        "id": "pdf:1:7R",
+        "interiorColor": "#000000",
+        "locked": true,
+        "modifiedAt": "2026-10-12T00:00:00.000Z",
+        "opacity": 1,
+        "page": 1,
+        "rect": {
+          "height": 35,
+          "width": 170,
+          "x": 45,
+          "y": 190,
+        },
+        "source": "pdf",
+        "type": "redact",
+      },
+    ],
+    "counts": {
+      "Redact": 1,
+    },
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: redact-foreign-popup 1`] = `
 [
   {
@@ -3923,6 +4006,986 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-annotations-encrypted 1`] = `
+[
+  {
+    "annotations": [
+      {
+        "color": "#F2C230",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:9R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 0.4,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 714,
+            },
+            "p2": {
+              "x": 272,
+              "y": 714,
+            },
+            "p3": {
+              "x": 72,
+              "y": 700,
+            },
+            "p4": {
+              "x": 272,
+              "y": 700,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 200,
+          "x": 72,
+          "y": 700,
+        },
+        "source": "pdf",
+        "type": "highlight",
+      },
+      {
+        "color": "#2B5A9E",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:10R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 694,
+            },
+            "p2": {
+              "x": 272,
+              "y": 694,
+            },
+            "p3": {
+              "x": 72,
+              "y": 680,
+            },
+            "p4": {
+              "x": 272,
+              "y": 680,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 201,
+          "x": 71.5,
+          "y": 680,
+        },
+        "source": "pdf",
+        "type": "underline",
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:11R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 674,
+            },
+            "p2": {
+              "x": 272,
+              "y": 674,
+            },
+            "p3": {
+              "x": 72,
+              "y": 660,
+            },
+            "p4": {
+              "x": 272,
+              "y": 660,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 201,
+          "x": 71.5,
+          "y": 660,
+        },
+        "source": "pdf",
+        "type": "strikeout",
+      },
+      {
+        "color": "#1F7A4D",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:12R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 654,
+            },
+            "p2": {
+              "x": 272,
+              "y": 654,
+            },
+            "p3": {
+              "x": 72,
+              "y": 640,
+            },
+            "p4": {
+              "x": 272,
+              "y": 640,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 201,
+          "x": 71.5,
+          "y": 640,
+        },
+        "source": "pdf",
+        "type": "squiggly",
+      },
+      {
+        "author": "Sam",
+        "color": "#F2C230",
+        "contents": "A note",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "icon": "Note",
+        "id": "pdf:0:13R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 20,
+          "width": 20,
+          "x": 520,
+          "y": 700,
+        },
+        "source": "pdf",
+        "type": "text",
+      },
+      {
+        "color": "#F2C230",
+        "contents": "A reply",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": false,
+        "icon": "Note",
+        "id": "pdf:0:14R",
+        "inReplyTo": "pdf:0:13R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 22,
+          "width": 22,
+          "x": 520,
+          "y": 698,
+        },
+        "source": "pdf",
+        "type": "text",
+      },
+      {
+        "contents": "Saved by Inkbar",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "defaultStyle": {
+          "color": "#151820",
+          "fontFamily": "Helvetica",
+          "fontSize": 12,
+          "textAlign": "left",
+        },
+        "hasAppearance": true,
+        "id": "pdf:0:15R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 40,
+          "width": 160,
+          "x": 300,
+          "y": 560,
+        },
+        "source": "pdf",
+        "type": "freetext",
+        "width": 1,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:16R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 72,
+          "y": 540,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 2,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:17R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 180,
+          "y": 540,
+        },
+        "source": "pdf",
+        "type": "circle",
+        "width": 1,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "end": {
+          "x": 260,
+          "y": 520,
+        },
+        "hasAppearance": true,
+        "head": "OpenArrow",
+        "id": "pdf:0:18R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 27.348689999999976,
+          "width": 193.00024000000002,
+          "x": 71,
+          "y": 496.65155,
+        },
+        "source": "pdf",
+        "start": {
+          "x": 72,
+          "y": 500,
+        },
+        "tail": "Circle",
+        "type": "line",
+        "width": 2,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:19R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 41,
+          "width": 121,
+          "x": 299.5,
+          "y": 479.5,
+        },
+        "source": "pdf",
+        "type": "polyline",
+        "vertices": [
+          {
+            "x": 300,
+            "y": 480,
+          },
+          {
+            "x": 360,
+            "y": 520,
+          },
+          {
+            "x": 420,
+            "y": 480,
+          },
+        ],
+        "width": 1,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:20R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 51,
+          "width": 91,
+          "x": 449.5,
+          "y": 479.5,
+        },
+        "source": "pdf",
+        "type": "polygon",
+        "vertices": [
+          {
+            "x": 450,
+            "y": 480,
+          },
+          {
+            "x": 540,
+            "y": 480,
+          },
+          {
+            "x": 495,
+            "y": 530,
+          },
+        ],
+        "width": 1,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:21R",
+        "inklist": [
+          [
+            {
+              "x": 72,
+              "y": 400,
+            },
+            {
+              "x": 110,
+              "y": 450,
+            },
+            {
+              "x": 150,
+              "y": 400,
+            },
+            {
+              "x": 190,
+              "y": 450,
+            },
+          ],
+        ],
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 36.34186,
+          "width": 93.252385,
+          "x": 70.952965,
+          "y": 398.95108,
+        },
+        "source": "pdf",
+        "type": "ink",
+        "width": 3,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:25R",
+        "interiorColor": "#000000",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 41,
+          "width": 201,
+          "x": 299.5,
+          "y": 219.5,
+        },
+        "source": "pdf",
+        "type": "redact",
+      },
+    ],
+    "counts": {
+      "Circle": 1,
+      "FreeText": 1,
+      "Highlight": 1,
+      "Ink": 1,
+      "Line": 1,
+      "PolyLine": 1,
+      "Polygon": 1,
+      "Redact": 1,
+      "Square": 1,
+      "Squiggly": 1,
+      "Stamp": 3,
+      "StrikeOut": 1,
+      "Text": 2,
+      "Underline": 1,
+    },
+    "targets": [
+      {
+        "id": "pdf:0:13R",
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "subtype": "Text",
+      },
+      {
+        "daFont": "Helv",
+        "id": "pdf:0:15R",
+        "rect": [
+          300,
+          560,
+          460,
+          600,
+        ],
+        "subtype": "FreeText",
+      },
+    ],
+  },
+  {
+    "annotations": [
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:1:27R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 1,
+        "rect": {
+          "height": 80,
+          "width": 120,
+          "x": 100,
+          "y": 100,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 1,
+      },
+    ],
+    "counts": {
+      "Square": 1,
+    },
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-annotations-rc4 1`] = `
+[
+  {
+    "annotations": [
+      {
+        "color": "#F2C230",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:9R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 0.4,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 714,
+            },
+            "p2": {
+              "x": 272,
+              "y": 714,
+            },
+            "p3": {
+              "x": 72,
+              "y": 700,
+            },
+            "p4": {
+              "x": 272,
+              "y": 700,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 200,
+          "x": 72,
+          "y": 700,
+        },
+        "source": "pdf",
+        "type": "highlight",
+      },
+      {
+        "color": "#2B5A9E",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:10R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 694,
+            },
+            "p2": {
+              "x": 272,
+              "y": 694,
+            },
+            "p3": {
+              "x": 72,
+              "y": 680,
+            },
+            "p4": {
+              "x": 272,
+              "y": 680,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 201,
+          "x": 71.5,
+          "y": 680,
+        },
+        "source": "pdf",
+        "type": "underline",
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:11R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 674,
+            },
+            "p2": {
+              "x": 272,
+              "y": 674,
+            },
+            "p3": {
+              "x": 72,
+              "y": 660,
+            },
+            "p4": {
+              "x": 272,
+              "y": 660,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 201,
+          "x": 71.5,
+          "y": 660,
+        },
+        "source": "pdf",
+        "type": "strikeout",
+      },
+      {
+        "color": "#1F7A4D",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:12R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 654,
+            },
+            "p2": {
+              "x": 272,
+              "y": 654,
+            },
+            "p3": {
+              "x": 72,
+              "y": 640,
+            },
+            "p4": {
+              "x": 272,
+              "y": 640,
+            },
+          },
+        ],
+        "rect": {
+          "height": 14,
+          "width": 201,
+          "x": 71.5,
+          "y": 640,
+        },
+        "source": "pdf",
+        "type": "squiggly",
+      },
+      {
+        "author": "Sam",
+        "color": "#F2C230",
+        "contents": "A note",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "icon": "Note",
+        "id": "pdf:0:13R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 20,
+          "width": 20,
+          "x": 520,
+          "y": 700,
+        },
+        "source": "pdf",
+        "type": "text",
+      },
+      {
+        "color": "#F2C230",
+        "contents": "A reply",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": false,
+        "icon": "Note",
+        "id": "pdf:0:14R",
+        "inReplyTo": "pdf:0:13R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 22,
+          "width": 22,
+          "x": 520,
+          "y": 698,
+        },
+        "source": "pdf",
+        "type": "text",
+      },
+      {
+        "contents": "Saved by Inkbar",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "defaultStyle": {
+          "color": "#151820",
+          "fontFamily": "Helvetica",
+          "fontSize": 12,
+          "textAlign": "left",
+        },
+        "hasAppearance": true,
+        "id": "pdf:0:15R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 40,
+          "width": 160,
+          "x": 300,
+          "y": 560,
+        },
+        "source": "pdf",
+        "type": "freetext",
+        "width": 1,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:16R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 72,
+          "y": 540,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 2,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:17R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 180,
+          "y": 540,
+        },
+        "source": "pdf",
+        "type": "circle",
+        "width": 1,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "end": {
+          "x": 260,
+          "y": 520,
+        },
+        "hasAppearance": true,
+        "head": "OpenArrow",
+        "id": "pdf:0:18R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 27.348689999999976,
+          "width": 193.00024000000002,
+          "x": 71,
+          "y": 496.65155,
+        },
+        "source": "pdf",
+        "start": {
+          "x": 72,
+          "y": 500,
+        },
+        "tail": "Circle",
+        "type": "line",
+        "width": 2,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:19R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 41,
+          "width": 121,
+          "x": 299.5,
+          "y": 479.5,
+        },
+        "source": "pdf",
+        "type": "polyline",
+        "vertices": [
+          {
+            "x": 300,
+            "y": 480,
+          },
+          {
+            "x": 360,
+            "y": 520,
+          },
+          {
+            "x": 420,
+            "y": 480,
+          },
+        ],
+        "width": 1,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:20R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 51,
+          "width": 91,
+          "x": 449.5,
+          "y": 479.5,
+        },
+        "source": "pdf",
+        "type": "polygon",
+        "vertices": [
+          {
+            "x": 450,
+            "y": 480,
+          },
+          {
+            "x": 540,
+            "y": 480,
+          },
+          {
+            "x": 495,
+            "y": 530,
+          },
+        ],
+        "width": 1,
+      },
+      {
+        "color": "#151820",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:21R",
+        "inklist": [
+          [
+            {
+              "x": 72,
+              "y": 400,
+            },
+            {
+              "x": 110,
+              "y": 450,
+            },
+            {
+              "x": 150,
+              "y": 400,
+            },
+            {
+              "x": 190,
+              "y": 450,
+            },
+          ],
+        ],
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 36.34186,
+          "width": 93.252385,
+          "x": 70.952965,
+          "y": 398.95108,
+        },
+        "source": "pdf",
+        "type": "ink",
+        "width": 3,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:25R",
+        "interiorColor": "#000000",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 41,
+          "width": 201,
+          "x": 299.5,
+          "y": 219.5,
+        },
+        "source": "pdf",
+        "type": "redact",
+      },
+    ],
+    "counts": {
+      "Circle": 1,
+      "FreeText": 1,
+      "Highlight": 1,
+      "Ink": 1,
+      "Line": 1,
+      "PolyLine": 1,
+      "Polygon": 1,
+      "Redact": 1,
+      "Square": 1,
+      "Squiggly": 1,
+      "Stamp": 3,
+      "StrikeOut": 1,
+      "Text": 2,
+      "Underline": 1,
+    },
+    "targets": [
+      {
+        "id": "pdf:0:13R",
+        "rect": [
+          520,
+          700,
+          540,
+          720,
+        ],
+        "subtype": "Text",
+      },
+      {
+        "daFont": "Helv",
+        "id": "pdf:0:15R",
+        "rect": [
+          300,
+          560,
+          460,
+          600,
+        ],
+        "subtype": "FreeText",
+      },
+    ],
+  },
+  {
+    "annotations": [
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-11-17T09:30:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:1:27R",
+        "locked": true,
+        "modifiedAt": "2026-11-17T09:30:00.000Z",
+        "opacity": 1,
+        "page": 1,
+        "rect": {
+          "height": 80,
+          "width": 120,
+          "x": 100,
+          "y": 100,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 1,
+      },
+    ],
+    "counts": {
+      "Square": 1,
+    },
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-encrypted 1`] = `
 [
   {
@@ -4477,6 +5540,106 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-odd-data 1`] = `
+[
+  {
+    "annotations": [
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-12-02T09:00:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:11R",
+        "locked": true,
+        "modifiedAt": "2026-12-02T09:00:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 72,
+          "y": 600,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 1,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-12-02T09:00:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:14R",
+        "locked": true,
+        "modifiedAt": "2026-12-02T09:00:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 170,
+          "y": 600,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 1,
+      },
+      {
+        "color": "#C0392B",
+        "createdAt": "2026-12-02T09:00:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:17R",
+        "locked": true,
+        "modifiedAt": "2026-12-02T09:00:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 270,
+          "y": 600,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 1,
+      },
+      {
+        "color": "#C0392B",
+        "contents": "Not UTF-8: X",
+        "createdAt": "2026-12-02T09:00:00.000Z",
+        "hasAppearance": true,
+        "id": "pdf:0:20R",
+        "locked": true,
+        "modifiedAt": "2026-12-02T09:00:00.000Z",
+        "opacity": 1,
+        "page": 0,
+        "rect": {
+          "height": 60,
+          "width": 80,
+          "x": 370,
+          "y": 600,
+        },
+        "source": "pdf",
+        "type": "square",
+        "width": 1,
+      },
+    ],
+    "counts": {
+      "Square": 4,
+    },
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-replied 1`] = `
 [
   {
@@ -4920,6 +6083,18 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: toggle-two-states 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {
+      "Widget": 1,
+    },
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: unembedded-arial 1`] = `
 [
   {
@@ -5017,6 +6192,18 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   {
     "annotations": [],
     "counts": {},
+    "targets": [],
+  },
+]
+`;
+
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: widget-own-value 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {
+      "Widget": 3,
+    },
     "targets": [],
   },
 ]

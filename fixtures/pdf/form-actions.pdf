@@ -1,0 +1,93 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 3 0 R /Names << /Dests << /Names [(chapter-2) [7 0 R /Fit]] >> >> /AcroForm << /Fields [9 0 R 10 0 R 11 0 R 12 0 R 16 0 R 17 0 R 18 0 R] /DR << /Font << /Helv 6 0 R >> >> /DA (/Helv 12 Tf 0 g) /SigFlags 1 >> >>
+endobj
+2 0 obj
+<< /Title (Form edge fixture) /Producer (Inkbar fixtures) >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [4 0 R 7 0 R] /Count 2 >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 6 0 R >> >> /Annots [9 0 R 10 0 R 11 0 R 12 0 R 16 0 R 17 0 R 18 0 R] >>
+endobj
+5 0 obj
+<<  /Length 90 >>
+stream
+BT /F1 12 Tf 72 760 Td (Buttons with every action a form reads, and a locked field) Tj ET
+
+endstream
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Contents 8 0 R /Resources << /Font << /F1 6 0 R >> >> >>
+endobj
+8 0 obj
+<<  /Length 38 >>
+stream
+BT /F1 12 Tf 72 760 Td (Page 2) Tj ET
+
+endstream
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (submit) /Rect [72 700 192 724] /P 4 0 R /F 4 /MK << /CA (submit) /BG [0.9 0.9 0.9] /BC [0 0 0] >> /DA (/Helv 10 Tf 0 g) /A << /S /SubmitForm /F << /Type /Filespec /FS /URL /F (https://example.com/submit) /UF (https://example.com/submit-uf) >> /Fields [(amount)] /Flags 4 >> >>
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (goto-named) /Rect [72 660 192 684] /P 4 0 R /F 4 /MK << /CA (goto-named) /BG [0.9 0.9 0.9] /BC [0 0 0] >> /DA (/Helv 10 Tf 0 g) /A << /S /GoTo /D (chapter-2) >> >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (goto-page) /Rect [72 620 192 644] /P 4 0 R /F 4 /MK << /CA (goto-page) /BG [0.9 0.9 0.9] /BC [0 0 0] >> /DA (/Helv 10 Tf 0 g) /A << /S /GoTo /D [7 0 R /Fit] >> >>
+endobj
+12 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (chain) /Rect [72 580 192 604] /P 4 0 R /F 4 /MK << /CA (chain) /BG [0.9 0.9 0.9] /BC [0 0 0] >> /DA (/Helv 10 Tf 0 g) /A << /S /GoTo /D [7 0 R /Fit] /Next 13 0 R >> >>
+endobj
+13 0 obj
+<< /S /URI /URI (https://example.com/next) /Next 14 0 R >>
+endobj
+14 0 obj
+<< /S /Named /N /NextPage /Next 15 0 R >>
+endobj
+15 0 obj
+<< /S /ResetForm /Fields [(memo)] /Flags 1 >>
+endobj
+16 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (amount) /Rect [72 520 272 544] /P 4 0 R /F 4 /MK << /BC [0 0 0] >> >>
+endobj
+17 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (memo) /Rect [72 480 272 504] /P 4 0 R /F 4 /MK << /BC [0 0 0] >> >>
+endobj
+18 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Sig /T (approved) /Rect [72 400 272 440] /P 4 0 R /F 4 /V 19 0 R /Lock << /Type /SigFieldLock /Action /Include /Fields [(amount)] >> >>
+endobj
+19 0 obj
+<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 1000 9000 1000] /Contents <00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000> >>
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000260 00000 n 
+0000000336 00000 n 
+0000000399 00000 n 
+0000000583 00000 n 
+0000000724 00000 n 
+0000000821 00000 n 
+0000000947 00000 n 
+0000001036 00000 n 
+0000001384 00000 n 
+0000001620 00000 n 
+0000001855 00000 n 
+0000002095 00000 n 
+0000002170 00000 n 
+0000002228 00000 n 
+0000002290 00000 n 
+0000002421 00000 n 
+0000002550 00000 n 
+0000002740 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R /Info 2 0 R >>
+startxref
+3383
+%%EOF
