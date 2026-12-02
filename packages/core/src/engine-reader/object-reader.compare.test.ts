@@ -7,7 +7,6 @@ import { fixtureBytes, fixturePath, manifest, type FixtureName } from '@inkbar/f
 import { qpdfAvailable, qpdfQdf, requireQpdfInCi } from '@inkbar/fixtures/qpdf'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-import { readLifted, type LiftedAnnotation } from '../model/annotations/embedded-fields'
 import { liftable } from '../model/annotations/saved-data'
 import {
   readFreeTextFields,
@@ -195,7 +194,8 @@ async function engineSide(r: Read): Promise<Side> {
   const freeText: Side['freeText'] = {}
   const icons: Side['icons'] = {}
   for (const { a, id, rect } of notesOf(r)) {
-    if (a.subtype === 'FreeText') freeText[id] = freeTextFieldsOf(a, rect)
+    if (a.subtype === 'FreeText')
+      freeText[id] = freeTextFieldsOf(a, rect, r.form.defaultAppearance)
     else icons[id] = textIconOf(a)
   }
   const extras = formExtrasOf(r.form, r.pages, r.widgetIds, await namedPages(r))
@@ -336,12 +336,8 @@ describe('the engine reader and the object reader', () => {
 
     if (objs) {
       const objectRead = await objectSide(r, objs)
-      if (name === 'saved-odd-data') {
-        await expectOddDataAlike(name, r, objs, engineRead, objectRead)
-        return
-      }
       if (name === 'toggle-two-states') onStateTakenFromEngine(r, engineRead, objectRead)
-      expect(engineRead).toEqual(objectRead)
+      expect(engineRead).toStrictEqual(objectRead)
       return
     }
 
@@ -349,13 +345,15 @@ describe('the engine reader and the object reader', () => {
     if (twin === undefined)
       throw new Error(`The object reader cannot open ${name}, and it has no twin`)
     if (twin === 'json') {
-      expect(liftedOf(engineRead.saved, engineRead.texts)).toEqual(await written(name))
+      expect(liftedOf(engineRead.saved, engineRead.texts)).toStrictEqual(
+        await written(name)
+      )
       return
     }
     if (twin === 'empty') {
       expect(r.pages.every((p) => p.annotations.length === 0)).toBe(true)
       expect(r.form.kind).toBe('none')
-      expect(engineRead).toEqual(nothing())
+      expect(engineRead).toStrictEqual(nothing())
       return
     }
     let twinBytes: Uint8Array
@@ -370,7 +368,7 @@ describe('the engine reader and the object reader', () => {
     const t = await read(twinBytes, undefined)
     const twinObjs = await objectsOf(twinBytes)
     expect(twinObjs, `the object reader opens the twin of ${name}`).toBeDefined()
-    expect(byPlace(r, engineRead)).toEqual(
+    expect(byPlace(r, engineRead)).toStrictEqual(
       byPlace(
         t,
         await objectSide(t, twinObjs!),
@@ -400,51 +398,4 @@ function onStateTakenFromEngine(r: Read, engineRead: Side, objectRead: Side) {
   expect(engineRead.extras.widgets.get(id)?.onState).toBe('Alpha')
   expect(objectRead.extras.widgets.get(id)?.onState).toBe('Zed')
   objectRead.extras.widgets.get(id)!.onState = 'Alpha'
-}
-
-/**
- * `saved-odd-data`: the object reader lists a place for each annotation with the key
- * `/INKB_Gloss`; the engine flags only a stream. The second square's entry is a string, so only
- * the object reader lists it, and reads no data from it. Callers take the places only to lift
- * them, so the two must lift the same annotations, and agree on everything else.
- */
-async function expectOddDataAlike(
-  name: FixtureName,
-  r: Read,
-  objs: PdfObjects,
-  engineRead: Side,
-  objectRead: Side
-) {
-  const squares = r.pages.flatMap((p, page) =>
-    p.annotations.map((a) => ({
-      page,
-      id: refId({ objectNumber: a.objectNumber!, generation: 0 }),
-    }))
-  )
-  expect(squares).toHaveLength(4)
-  const stringEntry = squares[1]!.id
-  expect(objectRead.saved.places.map((p) => pdfjsIdOfRef(p.ref))).toEqual(
-    squares.map((s) => s.id)
-  )
-  expect(engineRead.saved.places.map((p) => pdfjsIdOfRef(p.ref))).toEqual(
-    squares.filter((s) => s.id !== stringEntry).map((s) => s.id)
-  )
-  expect(objectRead.texts[stringEntry]).toBeUndefined()
-  expect(engineRead.texts[squares[2]!.id]).toBeUndefined()
-  expect(engineRead.texts[squares[3]!.id]).toBeUndefined()
-
-  const { [stringEntry]: _gone, ...texts } = objectRead.texts
-  expect(engineRead).toEqual({
-    ...objectRead,
-    saved: {
-      ...objectRead.saved,
-      places: objectRead.saved.places.filter((p) => pdfjsIdOfRef(p.ref) !== stringEntry),
-    },
-    texts,
-  })
-
-  const lifted: LiftedAnnotation[] = await readLifted(() => Promise.resolve(objs))
-  const fromEngine = liftedOf(engineRead.saved, engineRead.texts)
-  expect(fromEngine).toEqual(lifted.map((l) => l.annotation))
-  expect(fromEngine.map((a) => a.id)).toEqual([(await written(name))[0]!.id])
 }

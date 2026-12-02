@@ -123,6 +123,12 @@ describe('savedAnnotationsOf', () => {
       expect(got.places.map((p) => p.ref)).toEqual([ref(11)])
     })
 
+    it('takes a Redact flagged with saved data for a place, not a mark, whatever its data', () => {
+      const got = savedAnnotationsOf([page(mark({ savedData: true }))])
+      expect(got.places.map((p) => p.ref)).toEqual([ref(10)])
+      expect(got.marks).toEqual([])
+    })
+
     it.each([
       ['empty', []],
       ['not in eights', [1, 2, 3, 4, 5, 6, 7]],
@@ -244,6 +250,29 @@ describe('freeTextFieldsOf', () => {
       head: 'OpenArrow',
       font: { fontFamily: 'Helvetica', fontWeight: 'bold', fontStyle: 'italic' },
     })
+  })
+
+  it('takes a callout of two points', () => {
+    expect(freeTextFieldsOf(freeText({ callout: [1, 2, 3, 4] }), RECT).callout).toEqual([
+      { x: 1, y: 2 },
+      { x: 3, y: 4 },
+    ])
+  })
+
+  it('reads /AcroForm /DA when the free text has no /DA of its own, as the import does', () => {
+    const form = '/Helv 9 Tf'
+    // The engine finds the base font through the form's /DA too.
+    expect(
+      freeTextFieldsOf(freeText({ defaultAppearanceFont: 'Times-Italic' }), RECT, form)
+        .font
+    ).toEqual({ fontFamily: 'Times', fontStyle: 'italic' })
+    expect(freeTextFieldsOf(freeText(), RECT, form).font).toEqual({
+      fontFamily: 'Helvetica',
+    })
+    expect(
+      freeTextFieldsOf(freeText({ defaultAppearance: '/F1 9 Tf' }), RECT, form).font
+    ).toBeUndefined()
+    expect(freeTextFieldsOf(freeText(), RECT).font).toBeUndefined()
   })
 
   it.each([[[1, 2]], [[1, 2, 3, 4, 5]], [[1, 2, null, 4]]])(

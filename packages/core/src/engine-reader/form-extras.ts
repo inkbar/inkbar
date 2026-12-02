@@ -16,6 +16,7 @@ import { fileText } from './saved'
 import type {
   FieldActionShape,
   FieldFactsShape,
+  FieldGroupFactsShape,
   FieldLockShape,
   FieldTreeEntryShape,
   FileDestinationShape,
@@ -38,19 +39,68 @@ const SUBMIT_GET = 8
 const SUBMIT_XFDF = 32
 const SUBMIT_PDF = 256
 
+/** How deep the engine walks the field tree, and how many dictionaries it takes. */
+const ENGINE_WALK_DEPTH = 1000
+const ENGINE_WALK_FIELDS = 50_000
+
 /**
- * The terminal fields `/AcroForm /Fields` reaches, each with its reference, and the full name of
- * every field object it reaches, by id. A kid is a field when it has `/T`; one that has none is a
- * widget. A field reached twice, or deeper than `MAX_DEPTH`, is not walked again.
+ * The group each entry of the field tree that has `/Kids` stands for. An entry written as a
+ * reference is found by its object; one written as a direct object has none, so it is found by
+ * its place in the engine's walk (`walkIndex`), which this walks again: `/Fields` depth first,
+ * each list in the file's order, every dictionary the first time it is reached.
+ */
+function treeOf(form: FormFactsShape) {
+  const byId = new Map<string, FieldGroupFactsShape>()
+  const byWalk = new Map<number, FieldGroupFactsShape>()
+  for (const g of form.groups) {
+    if (g.walkIndex !== undefined && !byWalk.has(g.walkIndex)) byWalk.set(g.walkIndex, g)
+    if (g.objectNumber === undefined) continue
+    const id = refId({ objectNumber: g.objectNumber, generation: g.generation ?? 0 })
+    if (!byId.has(id)) byId.set(id, g)
+  }
+  const walkIndex = new Map<FieldTreeEntryShape, number>()
+  const groupOf = (entry: FieldTreeEntryShape): FieldGroupFactsShape | undefined => {
+    if (!entry.dictionary || !entry.hasKids) return undefined
+    if (entry.ref) return byId.get(refId(entry.ref))
+    const at = walkIndex.get(entry)
+    const g = at === undefined ? undefined : byWalk.get(at)
+    // A group with an object is some other dictionary: the walks went apart.
+    return g?.objectNumber === undefined ? g : undefined
+  }
+  const seen = new Set<string>()
+  const stack = form.fieldsRoot.map((entry) => ({ entry, depth: 1 })).reverse()
+  let next = 0
+  for (let item = stack.pop(); item; item = stack.pop()) {
+    const { entry, depth } = item
+    if (!entry.dictionary) continue
+    if (entry.ref) {
+      const id = refId(entry.ref)
+      if (seen.has(id)) continue
+      seen.add(id)
+    }
+    if (next === ENGINE_WALK_FIELDS) break
+    walkIndex.set(entry, next++)
+    const kids = groupOf(entry)?.kids
+    if (kids && depth < ENGINE_WALK_DEPTH)
+      for (let i = kids.length - 1; i >= 0; i--)
+        stack.push({ entry: kids[i]!, depth: depth + 1 })
+  }
+  return { groupOf, walkIndex }
+}
+
+/**
+ * The terminal fields `/AcroForm /Fields` reaches, each with its place in the engine's walk and
+ * its reference, and the full name of every field object it reaches, by id. A kid is a field when
+ * it has `/T`; one that has none is a widget. A field reached twice, or deeper than `MAX_DEPTH`,
+ * is not walked again.
  */
 function walkFields(form: FormFactsShape) {
-  const groups = new Map<string, readonly FieldTreeEntryShape[]>()
-  for (const g of form.groups)
-    if (g.objectNumber !== undefined) {
-      const id = refId({ objectNumber: g.objectNumber, generation: g.generation ?? 0 })
-      if (!groups.has(id)) groups.set(id, g.kids)
-    }
-  const terminals: { name: string; id: string | undefined }[] = []
+  const { groupOf, walkIndex } = treeOf(form)
+  const terminals: {
+    name: string
+    id: string | undefined
+    walkIndex: number | undefined
+  }[] = []
   const names = new Map<string, string>()
   const seen = new Set<string>()
   const visit = (entry: FieldTreeEntryShape, prefix: string, depth: number) => {
@@ -67,10 +117,10 @@ function walkFields(form: FormFactsShape) {
         : fileText(entry.partialName)
     const name = part === undefined ? prefix : prefix ? `${prefix}.${part}` : part
     if (id !== undefined) names.set(id, name)
-    const kids = (id !== undefined && entry.hasKids && groups.get(id)) || []
+    const kids = groupOf(entry)?.kids ?? []
     const fieldKids = kids.filter((k) => k.dictionary && k.partialName !== undefined)
     if (fieldKids.length === 0) {
-      if (name) terminals.push({ name, id })
+      if (name) terminals.push({ name, id, walkIndex: walkIndex.get(entry) })
       return
     }
     for (const kid of fieldKids) visit(kid, name, depth + 1)
@@ -195,8 +245,11 @@ export function formExtrasOf(
   const all = terminals.map((t) => t.name)
 
   const fieldsById = new Map<string, FieldFactsShape>()
+  const fieldsByWalk = new Map<number, FieldFactsShape>()
   const widgets = new Map<string, { field: FieldFactsShape; widget: WidgetFactsShape }>()
   for (const field of form.fields) {
+    if (field.walkIndex !== undefined && !fieldsByWalk.has(field.walkIndex))
+      fieldsByWalk.set(field.walkIndex, field)
     if (field.objectNumber !== undefined) {
       const id = refId({
         objectNumber: field.objectNumber,
@@ -214,8 +267,17 @@ export function formExtrasOf(
     }
   }
 
-  for (const { name, id } of terminals) {
-    const field = id === undefined ? undefined : fieldsById.get(id)
+  for (const t of terminals) {
+    // The field whose own dictionary the terminal is: by its object, else, for one written as a
+    // direct object, by its place in the walk.
+    const byWalk = t.walkIndex === undefined ? undefined : fieldsByWalk.get(t.walkIndex)
+    const field =
+      t.id !== undefined
+        ? fieldsById.get(t.id)
+        : byWalk?.objectNumber === undefined
+          ? byWalk
+          : undefined
+    const { name } = t
     if (!field?.signature) continue
     extras.signed.add(name)
     const locks: FieldLockShape[] = field.signature.references.filter(

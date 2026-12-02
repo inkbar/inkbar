@@ -324,6 +324,8 @@ export interface FieldFactsShape {
   toggleOptions?: ToggleOptionsShape
   /** `/MaxLen`, when it is not 0. */
   maxLength?: number
+  /** The place of the field's dictionary in the walk `FieldGroupFactsShape.walkIndex` gives. */
+  walkIndex?: number
   /** The field's own `/TU`. */
   tooltip?: FileTextShape
   /** For a signature field whose own `/V` is a dictionary: its `/Reference` transforms. */
@@ -362,6 +364,11 @@ export interface FieldGroupFactsShape {
   name: string
   objectNumber?: number
   generation?: number
+  /**
+   * Its place in the walk of the field tree: `/Fields` depth first, each list in the file's order,
+   * every dictionary the first time it is reached, widgets and direct entries included.
+   */
+  walkIndex?: number
   /** `/Subtype`, when it is a name. */
   subtype?: string
   /** `/Kids` in the file's order. */

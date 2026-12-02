@@ -119,13 +119,15 @@ const pdfName = (name: string | null | undefined): string | undefined =>
 
 /**
  * A free text's `/CL`, `/RD`, `/LE` and `/DA` font. `rect` is its `/Rect` as `[x1, y1, x2, y2]`:
- * a fringe that leaves no box inside it is dropped. The font is the `/BaseFont` the engine found
- * for the annotation's own `/DA` font, else that font's resource name when it is a standard
- * family.
+ * a fringe that leaves no box inside it is dropped. The `/DA` is its own, else
+ * `formDefaultAppearance` (`/AcroForm /DA`), as the import reads it. When that names a font, the
+ * font is the `/BaseFont` the engine found for it, else the font's resource name when it is a
+ * standard family.
  */
 export function freeTextFieldsOf(
   a: AnnotationFactsShape,
-  rect: readonly number[]
+  rect: readonly number[],
+  formDefaultAppearance?: FileTextShape
 ): FreeTextFields {
   const fields: FreeTextFields = {}
 
@@ -149,7 +151,7 @@ export function freeTextFieldsOf(
   if (head !== undefined) fields.head = head
 
   const daFont = parseDefaultAppearance(
-    defaultAppearanceText(a.defaultAppearance, undefined)
+    defaultAppearanceText(a.defaultAppearance, formDefaultAppearance)
   ).fontName
   if (daFont) {
     const font =

@@ -17,6 +17,14 @@ import type {
 
 const objRef = (objectNumber: number, generation = 0) => ({ objectNumber, generation })
 
+/** An entry of `/Fields` or `/Kids` written as a direct object. */
+const direct = (partialName: string, hasKids = false): FieldTreeEntryShape => ({
+  ref: null,
+  dictionary: true,
+  hasKids,
+  partialName,
+})
+
 /** The widget of the field object `num`: object 100 + num, on page 0. */
 const widget = (num: number, over: Partial<WidgetFactsShape> = {}): WidgetFactsShape => ({
   page: 0,
@@ -215,6 +223,89 @@ describe('formExtrasOf locks', () => {
     expect([...extrasOf(facts).lockedFields].sort()).toEqual(['a', 'ab', 'b', 'sig'])
   })
 
+  it('takes a kid whose /T is no string for a field that adds no part to the name', () => {
+    const facts = signedWith([], lock('All'))
+    facts.groups[0]!.kids = [entry(2, null), entry(3, 'y')]
+    expect([...extrasOf(facts).lockedFields].sort()).toEqual([
+      'a',
+      'a.y',
+      'ab',
+      'b',
+      'sig',
+    ])
+  })
+
+  it('reads a signature field written as a direct object, with its /Lock', () => {
+    const facts = form()
+    // The walk: a 0, a.x 1, a.y 2, ab 3, b 4, sig 5.
+    facts.fieldsRoot[3] = direct('sig')
+    const { objectNumber: _n, generation: _g, ...sig } = facts.fields[4]!
+    facts.fields[4] = {
+      ...sig,
+      walkIndex: 5,
+      signature: { references: [] },
+      lock: lock('Include', ['b']),
+    }
+    const extras = extrasOf(facts)
+    expect([...extras.signed]).toEqual(['sig'])
+    expect([...extras.lockedFields]).toEqual(['b'])
+  })
+
+  it('walks the kids of a parent written as a direct object, counting widgets in the walk', () => {
+    const facts = signedWith([], lock('Include', ['p']))
+    // A field `w` above two widgets comes first, and the engine's walk counts the widgets.
+    facts.fieldsRoot.unshift(entry(30, 'w', true))
+    facts.groups.push({
+      name: 'w',
+      objectNumber: 30,
+      generation: 0,
+      walkIndex: 0,
+      kids: [entry(31, undefined), entry(32, undefined)],
+      scripts: {},
+    })
+    // The walk: w 0, its widgets 1 and 2, a 3, a.x 4, a.y 5, ab 6, b 7, sig 8, p 9.
+    facts.fieldsRoot.push(direct('p', true))
+    facts.groups.push({
+      name: 'p',
+      walkIndex: 9,
+      kids: [entry(40, 'k1'), entry(41, 'k2')],
+      scripts: {},
+    })
+    expect([...extrasOf(facts).lockedFields].sort()).toEqual(['p.k1', 'p.k2'])
+  })
+
+  it('takes no group for a direct parent whose place in the walk names an object', () => {
+    const facts = signedWith([], lock('All'))
+    facts.fieldsRoot.push(direct('p', true))
+    // Place 5 is `b` in the walk; a group there with an object is not the direct parent's.
+    facts.groups.push({
+      name: 'q',
+      objectNumber: 50,
+      generation: 0,
+      walkIndex: 5,
+      kids: [entry(40, 'k1')],
+      scripts: {},
+    })
+    expect([...extrasOf(facts).lockedFields].sort()).toEqual([...ALL, 'p'].sort())
+  })
+
+  it('tells objects apart by their generation', () => {
+    const facts = signedWith([], lock('Include', [], [5]))
+    facts.fieldsRoot[2] = { ...entry(5, 'b'), ref: objRef(5, 1) }
+    facts.fields[3] = field(
+      5,
+      'b',
+      { generation: 1, kind: 'checkbox' },
+      { generation: 2, onState: 'Yes' }
+    )
+    expect(extrasOf(facts).lockedFields.size).toBe(0)
+    facts.fields[4]!.lock = { ...lock('Include'), refs: [objRef(5, 1)] }
+    expect([...extrasOf(facts).lockedFields]).toEqual(['b'])
+    expect([...extrasOf(facts, ['105R2', '105R']).widgets]).toEqual([
+      ['105R2', { onState: 'Yes' }],
+    ])
+  })
+
   it.each<[string, TransformReferenceShape[], boolean]>([
     ['P 1 under DocMDP', [transform('DocMDP', lock(undefined), 1)], true],
     ['P 2 under DocMDP', [transform('DocMDP', lock(undefined), 2)], false],
@@ -398,7 +489,6 @@ describe('formExtrasOf actions', () => {
       { kind: 'URI', uri: bytes('https://example.com') },
       { kind: 'URI', uri: new Uint8Array() },
       { kind: 'Named', name: 'NextPage' },
-      { kind: 'Named', name: '' },
       { kind: 'ResetForm', reset: { fields: ['b'], refs: [objRef(1)], flags: 0 } },
       { kind: 'ResetForm', reset: { fields: [], refs: [], flags: 1 } },
       submit({ fileKind: 'string', file: 'u', flags: 32 }),
@@ -416,6 +506,26 @@ describe('formExtrasOf actions', () => {
       { kind: 'reset', fields: ['b', 'a'], include: true },
       { kind: 'reset', fields: [], include: false },
       { kind: 'submit', url: 'u', fields: [], include: true, format: 'xfdf' },
+    ])
+  })
+
+  it('drops a Named action with an empty name, a recorded difference: the object reader kept it', () => {
+    const next: FieldActionShape[] = [{ kind: 'Named', name: '' }]
+    expect(
+      extrasFor({ kind: 'URI', uri: new Uint8Array(), next }).next.get(widgetId(5))
+    ).toBeUndefined()
+  })
+
+  it('decodes /URI bytes by their byte-order mark', () => {
+    const next: FieldActionShape[] = [
+      { kind: 'URI', uri: Uint8Array.from([0xfe, 0xff, 0, 0x68, 0, 0x69]) },
+      { kind: 'URI', uri: Uint8Array.from([0xef, 0xbb, 0xbf, 0x68, 0xc3, 0xa9]) },
+    ]
+    expect(
+      extrasFor({ kind: 'URI', uri: new Uint8Array(), next }).next.get(widgetId(5))
+    ).toEqual([
+      { kind: 'uri', url: 'hi' },
+      { kind: 'uri', url: 'hé' },
     ])
   })
 
