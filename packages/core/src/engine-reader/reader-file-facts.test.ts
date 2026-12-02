@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { pdfjsIdOfRef, type PdfRef } from '../reader/file-extras'
 
+import { fileAnnotationsFromEngine } from './annotations'
 import { rectOf, refId } from './file-values'
 import { formExtrasOf } from './form-extras'
 import { createEngineReader, type EngineDocumentReader } from './reader'
@@ -216,4 +217,16 @@ describe('form details', () => {
       if (name === 'form-actions') expect(widgetIds.length).toBeGreaterThan(0)
     }
   )
+})
+
+describe('a free text read from a file', () => {
+  it('reports the size and colour its appearance draws with', async () => {
+    const { pages } = await factsOf('saved-annotations')
+    const freeTexts = pages.flatMap((facts, i) =>
+      fileAnnotationsFromEngine(i, facts).filter((a) => a.subtype === 'FreeText')
+    )
+    expect(freeTexts.map((a) => a.defaultAppearance)).toEqual([
+      { fontName: 'Helv', fontSize: 12, color: [21, 24, 32] },
+    ])
+  })
 })

@@ -160,6 +160,12 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   vertices?: (number | null)[]
   inkLists?: ((number | null)[] | null)[]
   defaultAppearance?: FileTextShape
+  /**
+   * What a FreeText's appearance stream draws its first text with: the font size, scaled by the
+   * text and form matrices, and the fill colour (1, 3 or 4 components) in force. Absent when
+   * the stream shows no text or could not be read; a key is absent when it gave no answer.
+   */
+  appearanceText?: { fontSize?: number; color?: number[] }
   paperMetadata?: true
   /** `/Parent`, when it is a reference: a popup's annotation. */
   parent?: ObjectRefShape
