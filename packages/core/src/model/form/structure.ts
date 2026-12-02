@@ -1,4 +1,4 @@
-import { fontFromBaseName } from '../../pdf/annotation-fields'
+import { fontFromBaseName } from '../../reader/file-extras'
 import { pdfColorToHex } from '../annotations/embedded'
 
 import { suits } from './values'
@@ -13,8 +13,8 @@ import type {
   WidgetAction,
   WidgetAppearance,
 } from './types'
-import type { FormExtras, WidgetExtras } from '../../pdf/form-fields'
 import type { FileField, FileWidget } from '../../reader/file'
+import type { FormExtras, WidgetExtras } from '../../reader/file-extras'
 
 // `/Ff` bits (PDF 32000-1, tables 221, 226, 228 and 230).
 const FF = {

@@ -1,6 +1,6 @@
 // Pieces of a reader's draw request that the page canvas, the loupe and the field appearances
 // build alike.
-import { refOfPdfjsId } from '../pdf/annotation-fields'
+import { refOfPdfjsId } from '../reader/file-extras'
 
 import { createPageTransform, normalizeRotation, type PageTransform } from './transform'
 

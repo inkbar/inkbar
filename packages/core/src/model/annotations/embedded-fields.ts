@@ -1,11 +1,10 @@
 import {
-  pdfjsIdOfRef,
   readFreeTextFields,
   readInkbarData,
   readSavedAnnotations,
   readTextIcon,
-  refOfPdfjsId,
 } from '../../pdf/annotation-fields'
+import { pdfjsIdOfRef, refOfPdfjsId } from '../../reader/file-extras'
 import { hasArea, normaliseQuad, quadsFromFlat, rectFromQuads } from '../geometry'
 
 import { importedId, pdfColorToHex } from './embedded'
@@ -13,9 +12,8 @@ import { liftable } from './saved-data'
 import { AnnotationSchema, type Annotation } from './types'
 
 import type { EmbeddedFieldPatch, EmbeddedTarget } from './embedded'
-import type { ForeignMarkPlace } from '../../pdf/annotation-fields'
-import type { PdfRef } from '../../pdf/lexer'
 import type { PdfObjects } from '../../pdf/objects'
+import type { ForeignMarkPlace, PdfRef } from '../../reader/file-extras'
 
 /**
  * `a` with `fields` merged in: `callout`, `fringe`, `head` and the font keys of `defaultStyle`

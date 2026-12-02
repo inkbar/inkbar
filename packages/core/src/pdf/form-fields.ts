@@ -1,4 +1,11 @@
-import { readFont, refOfPdfjsId, type FontFields } from './annotation-fields'
+import {
+  emptyFormExtras,
+  refOfPdfjsId,
+  type FormExtras,
+  type WidgetExtras,
+} from '../reader/file-extras'
+
+import { readFont } from './annotation-fields'
 import {
   dictGet,
   isDict,
@@ -11,73 +18,14 @@ import {
 import { walkPages } from './pages'
 
 import type { PdfObjects } from './objects'
-import type { TabsOrder, WidgetAction } from '../model/form/types'
+import type { WidgetAction } from '../model/form/types'
 
-/** What a widget's dictionary holds that PDF.js does not report. */
-export interface WidgetExtras {
-  /** A checkbox or radio widget's on state: the first `/AP /N` key that is not `Off`. */
-  onState?: string
-  /** A checkbox or radio widget's `/AP /N` has an `Off` appearance. */
-  offAppearance?: true
-  /** A checkbox or radio field's `/V` state name, which PDF.js reports as an export value. */
-  state?: string
-  /** A checkbox or radio field's `/DV` state name. */
-  defaultState?: string
-  /** The `/DA` font, resolved through `/DR` to its `/BaseFont`. */
-  font?: FontFields
-  /** `/MK /CA`. */
-  caption?: string
-  /** The field has `/PMD`, which marks a barcode field. */
-  barcode?: true
-  /** `/TU` from the widget or its terminal field; PDF.js reads only the widget's. */
-  tooltip?: string
-}
-
-/** Form details read from the file's own objects. */
-export interface FormExtras {
-  /** SubmitForm actions, by widget id. */
-  submits: Map<string, WidgetAction>
-  /** Names of fields holding a certificate signature. */
-  signed: Set<string>
-  /** Fields a signature's `/Lock` or FieldMDP transform makes read-only. */
-  lockedFields: Set<string>
-  /** DocMDP with P 1: no changes at all. */
-  lockAll: boolean
-  /** Page `/Tabs`, by page index, for pages that set one. */
-  tabs: Map<number, TabsOrder>
-  /** What each widget's own dictionary adds, by PDF.js widget id (`12R`). */
-  widgets: Map<string, WidgetExtras>
-  /**
-   * The page a widget's GoTo goes to, by widget id: from its `/A`, or its `/Dest` when it has no
-   * `/A`. Named destinations are in only when the reader was given a resolver.
-   */
-  destPages: Map<string, number>
-  /** Widgets whose own `/A` is a JavaScript action (not one that only has JavaScript in `/Next`). */
-  scriptActions: Set<string>
-  /**
-   * The GoTo, URI, Named, ResetForm and SubmitForm actions in each widget `/A`'s `/Next` chain,
-   * in order, by widget id.
-   */
-  next: Map<string, WidgetAction[]>
-}
+export { emptyFormExtras } from '../reader/file-extras'
+export type { FormExtras, WidgetExtras } from '../reader/file-extras'
 
 export interface ReadFormExtrasOptions {
   /** The page index a named destination points at, if any. */
   destinationPage?: (name: string) => Promise<number | undefined>
-}
-
-export function emptyFormExtras(): FormExtras {
-  return {
-    submits: new Map(),
-    signed: new Set(),
-    lockedFields: new Set(),
-    lockAll: false,
-    tabs: new Map(),
-    widgets: new Map(),
-    destPages: new Map(),
-    scriptActions: new Set(),
-    next: new Map(),
-  }
 }
 
 /** Deep enough for any real form; it also stops a /Parent or /Kids cycle. */
