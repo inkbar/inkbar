@@ -390,7 +390,10 @@ export interface AnnotationFacts extends AppearanceFacts {
   paperMetadata?: true
   /** `/Parent`, when it is a reference. */
   parent?: ObjectRef
-  /** Present, and true, when `/INKB_Gloss` is a stream: `annotationData` reads it. */
+  /**
+   * Present, and true, when the annotation has `/INKB_Gloss`, whatever it holds. `annotationData`
+   * gives its data when it is a stream the engine can decode.
+   */
   savedData?: true
   /** Present, and true, when the dictionary has the key `/Popup`, whatever it holds. */
   popup?: true
@@ -405,14 +408,17 @@ export interface AnnotationFacts extends AppearanceFacts {
   /** `/LE` when it is a single name (`lineEndings` gives it when it is a list). */
   lineEnding?: string
   /**
-   * The `/BaseFont` of the font the annotation's own `/DA` names in its first `Tf`, found in the
-   * annotation's `/DR /Font`, else in `/AcroForm /DR /Font`. Absent when neither has it.
+   * The `/BaseFont` of the font the annotation's `/DA` names in its first `Tf` (its own `/DA`,
+   * else `/AcroForm /DA` when it has none), found in the annotation's `/DR /Font`, else in
+   * `/AcroForm /DR /Font`. Absent when neither has it.
    */
   defaultAppearanceFont?: string
   /**
    * For a free text with a normal appearance stream that shows text: the font size and fill
    * colour in force where the first text is drawn. A key is absent when the stream gives no
-   * answer. The object is absent when the stream shows no text.
+   * answer. The object is absent when the stream shows no text, and when the engine does not
+   * read it: a stream stored in over 2 MB, one that decodes past 1 MB, or one with any filter but
+   * a single FlateDecode.
    */
   appearanceText?: { fontSize?: number; color?: number[] }
   /**

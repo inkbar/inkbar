@@ -1113,7 +1113,7 @@ describe('annotation saved data', () => {
     }
   )
 
-  test('saved-odd-data gives the good data and bytes for the stream that is not UTF-8, and nothing for the string and the oversized stream', async () => {
+  test('saved-odd-data flags all four, and gives the good data, bytes for the stream that is not UTF-8, and nothing for the string and the oversized stream', async () => {
     const squares = await fixture('saved-odd-data', async (doc) => {
       const out: { flagged: boolean; data: Uint8Array | undefined }[] = []
       for (let page = 0; page < doc.pageCount; page++) {
@@ -1132,8 +1132,8 @@ describe('annotation saved data', () => {
     expect(squares).toHaveLength(4)
     expect(squares[0]!.data).toBeInstanceOf(Uint8Array)
     JSON.parse(new TextDecoder().decode(squares[0]!.data))
-    // A string is no stream: not flagged, and no data.
-    expect(squares[1]).toEqual({ flagged: false, data: undefined })
+    // A string is flagged, as the key is there, and gives no data.
+    expect(squares[1]).toEqual({ flagged: true, data: undefined })
     // A stream past 8 MB inflated is flagged and gives no data.
     expect(squares[2]).toEqual({ flagged: true, data: undefined })
     // Bytes that are not UTF-8 are still bytes at this level.
