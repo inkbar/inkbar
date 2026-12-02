@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   emptyFormExtras,
   fontFromBaseName,
-  INKBAR_DATA_MAX_BYTES,
   pdfjsIdOfRef,
   refOfPdfjsId,
   type PdfRef,
@@ -63,12 +62,6 @@ describe('pdfjsIdOfRef', () => {
       num: 7,
       gen: 2,
     })
-  })
-})
-
-describe('INKBAR_DATA_MAX_BYTES', () => {
-  it('is 8 MB', () => {
-    expect(INKBAR_DATA_MAX_BYTES).toBe(8 * 1024 * 1024)
   })
 })
 

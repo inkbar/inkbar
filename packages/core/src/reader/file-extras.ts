@@ -69,12 +69,6 @@ export function fontFromBaseName(
   return font
 }
 
-/**
- * The most data read from one `/INKB_Gloss` entry: 8 MB. An annotation Inkbar wrote stores far
- * less, pictures included, and a file made to inflate past it is not read further.
- */
-export const INKBAR_DATA_MAX_BYTES = 8 * 1024 * 1024
-
 /** @internal An annotation that carries Inkbar's data, as the file has it now. */
 export interface SavedAnnotationPlace {
   /** Zero-based page index. */
