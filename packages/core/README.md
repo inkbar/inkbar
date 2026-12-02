@@ -365,7 +365,7 @@ Inkbar measures the text itself, from width tables for the standard character se
 
 Inkbar reads the annotations embedded in a PDF in two passes. The first, before `ready`, passes on only part of each one. Import keeps `intent` (`/IT`) for every type. Once the document is ready, Inkbar reads from the file itself the fields the first pass leaves out: a FreeText's `callout`, `fringe`, `head` and font, and a note's icon. They arrive as one `replace` change with `reason: 'embedded'`. That change adds no undo step and keeps the undo history.
 
-Inkbar does not read callout, icon or font fields from encrypted PDFs, from annotations stored as direct objects, or from a file with a broken cross-reference table.
+Inkbar does not read callout, icon or font fields from annotations stored as direct objects.
 
 One gap remains:
 
