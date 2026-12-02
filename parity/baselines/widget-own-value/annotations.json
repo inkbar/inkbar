@@ -1,0 +1,38 @@
+[
+  {
+    "annotations": [
+      {
+        "border": { "width": 0 },
+        "color": [0, 0, 0],
+        "contents": "",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "hasAppearance": true,
+        "id": "8R",
+        "rect": [72, 680, 92, 700],
+        "subtype": "Widget"
+      },
+      {
+        "border": { "width": 0 },
+        "color": [0, 0, 0],
+        "contents": "",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "hasAppearance": true,
+        "id": "9R",
+        "rect": [72, 650, 92, 670],
+        "subtype": "Widget"
+      },
+      {
+        "border": { "width": 0 },
+        "color": [0, 0, 0],
+        "contents": "",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "hasAppearance": true,
+        "id": "10R",
+        "rect": [72, 620, 92, 640],
+        "subtype": "Widget"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]
