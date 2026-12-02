@@ -5,8 +5,8 @@ import { fixtureBytes, fixturePath, manifest, type FixtureName } from '@inkbar/f
 import { qpdfAvailable, qpdfCheck, requireQpdfInCi } from '@inkbar/fixtures/qpdf'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import * as annotationFields from '../pdf/annotation-fields'
 import { openSecondReader } from '../pdfjs/second-reader'
+import * as fileExtras from '../reader/file-extras'
 import { drawn, FakeImageData, heldEngines } from '../test-support/held-engines'
 import { nodeAssets } from '../test-support/node-assets'
 
@@ -661,7 +661,7 @@ describe('save', () => {
     await doc._liftSettled
     const [square] = await written('saved-tampered')
     // As if the file's copy had been read with an id that names no object.
-    const copy = vi.spyOn(annotationFields, 'refOfPdfjsId').mockReturnValue(undefined)
+    const copy = vi.spyOn(fileExtras, 'refOfPdfjsId').mockReturnValue(undefined)
     doc.annotations.update(square!.id, { color: '#00AA00' })
     const failed = await doc.save().catch((e: unknown) => e)
     copy.mockRestore()
@@ -683,6 +683,32 @@ describe('save', () => {
     locked.destroy()
     const back = await openBytes(bytes, { password: 'inkbar' })
     expect(embedded(back).map((a) => a.type)).toEqual(['highlight'])
+  })
+
+  it('writes a lifted annotation moved in an encrypted file once, moved, and keeps it encrypted', async () => {
+    const doc = await open('saved-annotations-encrypted')
+    await doc._liftSettled
+    const expected = await written('saved-annotations-encrypted')
+    expect(doc.annotations.list.get()).toEqual(expected)
+    const square = expected.find((a) => a.type === 'square' && a.page === 0)!
+    const rect = { ...square.rect, x: square.rect.x + 30, y: square.rect.y - 20 }
+    doc.annotations.update(square.id, { rect })
+    const bytes = await save(doc, 'moved in encrypted', 'inkbar')
+
+    const locked = await openDocument(bytes.slice(), { assets: nodeAssets() })
+    await expect(locked.ready).rejects.toMatchObject({ code: 'PasswordRequired' })
+    locked.destroy()
+
+    const back = await reopen(bytes, { password: 'inkbar' })
+    expect(back.info.isEncrypted).toBe(true)
+    expect(embedded(back)).toEqual([])
+    const list = back.annotations.list.get()
+    expect(list.filter((a) => a.id === square.id)).toEqual([
+      expect.objectContaining({ rect }),
+    ])
+    expect(byId(list)).toEqual(
+      byId(expected.map((a) => (a.id === square.id ? back.annotations.get(a.id)! : a)))
+    )
   })
 
   it('rejects a save in flight when the document is destroyed', async () => {

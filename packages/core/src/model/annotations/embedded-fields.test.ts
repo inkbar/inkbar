@@ -1,9 +1,8 @@
 import { fixtureBytes, type FixtureName } from '@inkbar/fixtures'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { openPdfObjects } from '../../pdf/objects'
 import { nodeAssets } from '../../test-support/node-assets'
-import { openDocument } from '../document'
+import { openDocument, type InkDocument } from '../document'
 
 import sample from './__fixtures__/standard-callout.json'
 import { describeRedact } from './drawing/markup'
@@ -12,12 +11,43 @@ import { readEmbeddedFields, readLifted, withEmbeddedFields } from './embedded-f
 import { savedDataFor } from './saved-data'
 
 import type { Annotation, RedactAnnotation } from './types'
+import type {
+  PdfRef,
+  SavedAnnotationPlace,
+  SavedAnnotations,
+} from '../../reader/file-extras'
+import type { DocumentReader } from '../../reader/types'
 
 const NOW = '2026-10-20T00:00:00.000Z'
 
-/** The file's objects, read from the bytes `getData` gives. */
-const objectsOf = (getData: () => Promise<Uint8Array>) => () =>
-  getData().then(openPdfObjects)
+const opened: InkDocument[] = []
+afterEach(() => opened.splice(0).forEach((d) => d.destroy()))
+
+/** The reader of a document opened from `bytes`, destroyed after the test. */
+async function readerOf(bytes: Uint8Array): Promise<DocumentReader> {
+  const doc = await openDocument(bytes, { assets: nodeAssets() })
+  opened.push(doc)
+  await doc.ready
+  return doc._reader
+}
+
+/** What `readEmbeddedFields` reads each target with, from `reader`. */
+const fieldsFrom =
+  (reader: DocumentReader) => (page: number, ref: PdfRef, rect: readonly number[]) =>
+    reader.embeddedFields(page, ref, rect)
+
+/** `readLifted` reading the saved annotations and their data from `reader`. */
+const liftFrom = (
+  reader: DocumentReader,
+  inFile?: ReadonlySet<string>,
+  marks?: ReadonlyMap<string, Annotation>
+) =>
+  readLifted(
+    () => reader.savedAnnotations(),
+    (page, ref) => reader.savedData(page, ref),
+    inFile,
+    marks
+  )
 
 /** A classic-xref file whose object `n` is `objects[n - 1]`. */
 function buildPdf(objects: string[]): Uint8Array {
@@ -48,19 +78,16 @@ async function imported(name: FixtureName) {
 
 async function read(name: FixtureName) {
   const { annotations, targets } = await imported(name)
-  const patched = await readEmbeddedFields(
-    annotations,
-    targets,
-    objectsOf(() => fixtureBytes(name))
-  )
+  const reader = await readerOf(await fixtureBytes(name))
+  const patched = await readEmbeddedFields(annotations, targets, fieldsFrom(reader))
   return { annotations, targets, patched }
 }
 
 describe('readEmbeddedFields', () => {
-  it('does not call getData without targets', async () => {
-    const getData = vi.fn(() => fixtureBytes('standard-callout'))
-    expect(await readEmbeddedFields([], [], objectsOf(getData))).toEqual(new Map())
-    expect(getData).not.toHaveBeenCalled()
+  it('reads nothing without targets', async () => {
+    const fields = vi.fn(() => Promise.resolve(undefined))
+    expect(await readEmbeddedFields([], [], fields)).toEqual(new Map())
+    expect(fields).not.toHaveBeenCalled()
   })
 
   it('patches the standard callout with its callout, fringe, head and font', async () => {
@@ -124,11 +151,19 @@ describe('readEmbeddedFields', () => {
   })
 
   it.each(['callout-encrypted', 'callout-bad-xref'] as const)(
-    'leaves %s unchanged',
+    'patches %s as it patches the standard callout',
     async (name) => {
-      const { targets, patched } = await read(name)
-      expect(targets.length).toBeGreaterThan(0)
-      expect(patched.size).toBe(0)
+      const plain = await read('standard-callout')
+      const { annotations, targets, patched } = await read(name)
+      // Encrypting with qpdf numbered the objects afresh, so the ids differ.
+      expect(targets).toHaveLength(plain.targets.length)
+      expect(patched.get(annotations[0]!.id)).toEqual({
+        callout: twin.callout,
+        fringe: twin.fringe,
+        head: twin.head,
+        font: { fontFamily: 'Helvetica' },
+      })
+      expect([...patched.values()]).toEqual([...plain.patched.values()])
     }
   )
 
@@ -168,91 +203,74 @@ describe('readEmbeddedFields', () => {
 
     it('skips a target with an annot_N id', async () => {
       const id = 'pdf:0:annot_4'
-      const getData = vi.fn(() => fixtureBytes('standard-callout'))
-      const patched = await readEmbeddedFields(
-        [freetext(id)],
-        [target(id)],
-        objectsOf(getData)
-      )
+      const fields = vi.fn(() => Promise.resolve({ head: 'Slash' }))
+      const patched = await readEmbeddedFields([freetext(id)], [target(id)], fields)
       expect(patched.size).toBe(0)
+      expect(fields).not.toHaveBeenCalled()
+    })
+
+    it("reads each target by its page, its object and the reader's rect", async () => {
+      const fields = vi.fn(() => Promise.resolve({ head: 'Slash' }))
+      const patched = await readEmbeddedFields(
+        [freetext('pdf:2:12R'), freetext('pdf:0:7R3')],
+        [target('pdf:2:12R'), target('pdf:0:7R3')],
+        fields
+      )
+      expect(fields.mock.calls).toEqual([
+        [2, { kind: 'ref', num: 12, gen: 0 }, RECT],
+        [0, { kind: 'ref', num: 7, gen: 3 }, RECT],
+      ])
+      expect([...patched.keys()]).toEqual(['pdf:2:12R', 'pdf:0:7R3'])
     })
 
     it('patches the good targets when one ref is missing', async () => {
       const good = await realId()
       const missing = 'pdf:0:999R'
+      const reader = await readerOf(await fixtureBytes('standard-callout'))
       const patched = await readEmbeddedFields(
         [freetext(missing), freetext(good)],
         [target(missing), target(good)],
-        objectsOf(() => fixtureBytes('standard-callout'))
+        fieldsFrom(reader)
       )
       expect([...patched.keys()]).toEqual([good])
       expect(patched.get(good)).toMatchObject({ callout: twin.callout, head: twin.head })
     })
 
-    it('returns an empty map when getData rejects', async () => {
+    it('returns an empty map when every read rejects', async () => {
       const id = await realId()
       await expect(
-        readEmbeddedFields(
-          [freetext(id)],
-          [target(id)],
-          objectsOf(() => Promise.reject(new Error('gone')))
+        readEmbeddedFields([freetext(id)], [target(id)], () =>
+          Promise.reject(new Error('gone'))
         )
       ).resolves.toEqual(new Map())
     })
 
-    it('keeps a valid callout when /LE is not a valid name', async () => {
-      const bytes = buildPdf([
-        '<< /Type /Catalog >>',
-        '<< /Type /Annot /Subtype /FreeText /CL [10 10 20 20] /LE /a#20b >>',
-      ])
+    it('patches the others when the read of one rejects', async () => {
+      const patched = await readEmbeddedFields(
+        [freetext('pdf:0:2R'), freetext('pdf:0:3R')],
+        [target('pdf:0:2R'), target('pdf:0:3R')],
+        (_page, ref) =>
+          ref.num === 2
+            ? Promise.reject(new Error('stopped'))
+            : Promise.resolve({ head: 'Slash' })
+      )
+      expect([...patched.entries()]).toEqual([['pdf:0:3R', { head: 'Slash' }]])
+    })
+
+    it('leaves out fields that do not fit the annotation', async () => {
       const patched = await readEmbeddedFields(
         [freetext('pdf:0:2R')],
         [target('pdf:0:2R')],
-        objectsOf(() => Promise.resolve(bytes))
+        () => Promise.resolve({ icon: 'Key' })
       )
-      expect(patched.get('pdf:0:2R')?.callout).toEqual([
-        { x: 10, y: 10 },
-        { x: 20, y: 20 },
-      ])
-      expect(patched.get('pdf:0:2R')?.head).toBeUndefined()
-    })
-
-    it('drops an invalid line ending name and still patches the rest', async () => {
-      // `/a#20b` decodes to `a b`, which is not a valid name, so only the head is dropped.
-      const bytes = buildPdf([
-        '<< /Type /Catalog >>',
-        '<< /Type /Annot /Subtype /FreeText /LE /a#20b >>',
-        '<< /Type /Annot /Subtype /Text /Name /Key >>',
-      ])
-      const note: Annotation = {
-        id: 'pdf:0:3R',
-        type: 'text',
-        icon: 'Note',
-        page: 0,
-        rect: twin.rect,
-        color: '#FFD400',
-        opacity: 1,
-        createdAt: NOW,
-        modifiedAt: NOW,
-        source: 'pdf',
-        locked: true,
-      }
-      const patched = await readEmbeddedFields(
-        [freetext('pdf:0:2R'), note],
-        [target('pdf:0:2R'), { id: 'pdf:0:3R', subtype: 'Text', rect: RECT }],
-        objectsOf(() => Promise.resolve(bytes))
-      )
-      expect(patched.get('pdf:0:2R')).toEqual({ font: { fontFamily: 'Helvetica' } })
-      expect(patched.get('pdf:0:3R')).toEqual({ icon: 'Key' })
+      expect(patched.size).toBe(0)
     })
 
     it('leaves out a target whose annotation is not in the list', async () => {
       const id = await realId()
-      const getData = vi.fn(() => fixtureBytes('standard-callout'))
-      expect((await readEmbeddedFields([], [target(id)], objectsOf(getData))).size).toBe(
-        0
-      )
-      expect(getData).not.toHaveBeenCalled()
+      const fields = vi.fn(() => Promise.resolve({ head: 'Slash' }))
+      expect((await readEmbeddedFields([], [target(id)], fields)).size).toBe(0)
+      expect(fields).not.toHaveBeenCalled()
     })
   })
 })
@@ -290,8 +308,8 @@ describe('readLifted', () => {
   const saved = (a: Annotation) => savedDataFor(a, a.rect)
 
   it('lifts in file order, with the ids PDF.js and the import give the file copies', async () => {
-    const lifted = await readLifted(
-      objectsOf(() => Promise.resolve(fileWith([saved(note('a')), saved(note('b'))])))
+    const lifted = await liftFrom(
+      await readerOf(fileWith([saved(note('a')), saved(note('b'))]))
     )
     expect(lifted).toEqual([
       { annotation: note('a'), pdfjsId: '4R', embeddedId: 'pdf:0:4R' },
@@ -300,26 +318,86 @@ describe('readLifted', () => {
   })
 
   it('lifts the first of two with one id, and a reply only with its parent', async () => {
-    const lifted = await readLifted(
-      objectsOf(() =>
-        Promise.resolve(
-          fileWith([
-            saved(note('a')),
-            saved(note('a', { contents: 'again' })),
-            '{broken',
-            saved(note('r1', { inReplyTo: 'gone' })),
-            saved(note('r2', { inReplyTo: 'r1' })),
-            saved(note('r3', { inReplyTo: 'a' })),
-          ])
-        )
+    const lifted = await liftFrom(
+      await readerOf(
+        fileWith([
+          saved(note('a')),
+          saved(note('a', { contents: 'again' })),
+          '{broken',
+          saved(note('r1', { inReplyTo: 'gone' })),
+          saved(note('r2', { inReplyTo: 'r1' })),
+          saved(note('r3', { inReplyTo: 'a' })),
+        ])
       )
     )
     expect(lifted.map((l) => l.annotation.id)).toEqual(['a', 'r3'])
   })
 
-  it('lifts nothing without objects, or when reading them fails', async () => {
-    expect(await readLifted(() => Promise.resolve(undefined))).toEqual([])
-    expect(await readLifted(() => Promise.reject(new Error('gone')))).toEqual([])
+  it('lifts nothing when the saved annotations cannot be read', async () => {
+    const data = vi.fn(() => Promise.resolve(undefined))
+    expect(await readLifted(() => Promise.reject(new Error('gone')), data)).toEqual([])
+    expect(data).not.toHaveBeenCalled()
+  })
+
+  describe('with saved annotations given by hand', () => {
+    const place = (num: number, page = 0): SavedAnnotationPlace => ({
+      page,
+      ref: { kind: 'ref', num, gen: 0 },
+      rect: [10, 10, 30, 30],
+      modified: 'D:20261020000000Z',
+      popup: false,
+    })
+    const holding =
+      (places: SavedAnnotationPlace[]): (() => Promise<SavedAnnotations>) =>
+      () =>
+        Promise.resolve({ places, replies: [], marks: [] })
+
+    it("asks for each place's data by its page and object", async () => {
+      const data = vi.fn((page: number, ref: PdfRef) =>
+        Promise.resolve(saved(note(`${page}-${ref.num}`, { page })))
+      )
+      const lifted = await readLifted(holding([place(4), place(9, 2)]), data)
+      expect(data.mock.calls).toEqual([
+        [0, { kind: 'ref', num: 4, gen: 0 }],
+        [2, { kind: 'ref', num: 9, gen: 0 }],
+      ])
+      expect(lifted.map((l) => [l.annotation.id, l.embeddedId])).toEqual([
+        ['0-4', 'pdf:0:4R'],
+        ['2-9', 'pdf:2:9R'],
+      ])
+    })
+
+    it('lifts the others when the data of one cannot be read', async () => {
+      // As when the place's page is blocked, or the engine stops, during the read.
+      const lifted = await readLifted(
+        holding([place(4), place(6), place(8)]),
+        (_page, ref) =>
+          ref.num === 6
+            ? Promise.reject(new Error('stopped'))
+            : Promise.resolve(saved(note(`n${ref.num}`)))
+      )
+      expect(lifted.map((l) => l.annotation.id)).toEqual(['n4', 'n8'])
+    })
+
+    it('lifts nothing, and throws nothing, when no data can be read', async () => {
+      const lifted = await readLifted(holding([place(4), place(6)]), () =>
+        Promise.reject(new Error('stopped'))
+      )
+      expect(lifted).toEqual([])
+    })
+
+    it('asks for no data of a place with a pop-up or no rect', async () => {
+      const data = vi.fn(() => Promise.resolve(saved(note('a'))))
+      const lifted = await readLifted(
+        holding([
+          { ...place(4), popup: true },
+          { ...place(6), rect: undefined },
+        ]),
+        data
+      )
+      expect(lifted).toEqual([])
+      expect(data).not.toHaveBeenCalled()
+    })
   })
 
   describe("another program's redaction mark", () => {
@@ -354,12 +432,8 @@ describe('readLifted', () => {
         `<< /Type /Annot /Subtype /Redact /Rect [45 190 215 225] ${entries} >>`,
         ...more,
       ])
-    const lift = (bytes: Uint8Array, m?: ReadonlyMap<string, Annotation>) =>
-      readLifted(
-        objectsOf(() => Promise.resolve(bytes)),
-        undefined,
-        m
-      )
+    const lift = async (bytes: Uint8Array, m?: ReadonlyMap<string, Annotation>) =>
+      liftFrom(await readerOf(bytes), undefined, m)
 
     it('adopts it', async () => {
       const lifted = await lift(markFile(`${QUADS} /IC [1 0 0]`), marks())
@@ -551,10 +625,26 @@ describe('readLifted', () => {
       expect(await lift(markFile(QUADS))).toEqual([])
     })
 
-    it('adopts nothing when objects are unavailable', async () => {
+    it('adopts nothing when the saved annotations cannot be read', async () => {
       expect(
-        await readLifted(() => Promise.resolve(undefined), undefined, marks())
+        await readLifted(
+          () => Promise.reject(new Error('gone')),
+          () => Promise.resolve(undefined),
+          undefined,
+          marks()
+        )
       ).toEqual([])
+    })
+
+    it('adopts a mark when no saved data can be read', async () => {
+      const reader = await readerOf(markFile(QUADS))
+      const lifted = await readLifted(
+        () => reader.savedAnnotations(),
+        () => Promise.reject(new Error('stopped')),
+        undefined,
+        marks()
+      )
+      expect(lifted.map((l) => l.annotation.id)).toEqual(['redact-8R'])
     })
 
     it('lifts a saved annotation and an adopted mark together, saved first', async () => {

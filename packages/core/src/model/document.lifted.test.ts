@@ -3,12 +3,15 @@ import { readFile } from 'node:fs/promises'
 import { fixtureBytes, fixturePath, manifest, type FixtureName } from '@inkbar/fixtures'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { heldEngines } from '../test-support/held-engines'
 import { nodeAssets } from '../test-support/node-assets'
 
 import { openDocument, type InkDocument, type OpenOptions } from './document'
+import { setEngineFactory } from './engine-factory'
 
 import type { AnnotationChange } from './annotations/store'
 import type { Annotation } from './annotations/types'
+import type { Engine, EngineDocument } from '@inkbar/engine'
 
 const opened: InkDocument[] = []
 afterEach(() => opened.splice(0).forEach((d) => d.destroy()))
@@ -33,6 +36,8 @@ async function written(name: FixtureName): Promise<Annotation[]> {
 
 const embedded = (doc: InkDocument) =>
   doc.annotations.list.get().filter((a) => a.source === 'pdf')
+const byId = (list: readonly Annotation[]) =>
+  [...list].sort((a, b) => a.id.localeCompare(b.id))
 
 describe.each(['saved-annotations', 'saved-incremental'] as const)(
   'opening %s',
@@ -109,12 +114,25 @@ describe('lifting', () => {
     expect(doc._lifted.get().size).toBe(1)
   })
 
-  it('lifts nothing from an encrypted file', async () => {
+  it('lifts what Inkbar saved in an encrypted file', async () => {
     const doc = await open('saved-encrypted')
     await doc._liftSettled
-    expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([])
-    expect(embedded(doc).map((a) => a.type)).toEqual(['square', 'text'])
-    expect(doc._lifted.get().size).toBe(0)
+    expect(doc.annotations.list.get()).toEqual(await written('saved-encrypted'))
+    expect(embedded(doc)).toEqual([])
+    expect(doc._lifted.get().size).toBe(2)
+  })
+
+  it('lifts the one annotation whose saved data it can read, and leaves the others locked', async () => {
+    const doc = await open('saved-odd-data')
+    await doc._liftSettled
+    const [first] = await written('saved-odd-data')
+    expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([
+      first,
+    ])
+    const locked = embedded(doc)
+    expect(locked.map((a) => a.type)).toEqual(['square', 'square', 'square'])
+    expect(locked.every((a) => a.locked)).toBe(true)
+    expect(doc._lifted.get().size).toBe(1)
   })
 
   it('signs the signature field the saved signature signed, outside history', async () => {
@@ -142,6 +160,139 @@ describe('lifting', () => {
     gone.destroy()
     await expect(gone._liftSettled).resolves.toBeUndefined()
     expect(gone._lifted.get().size).toBe(0)
+  })
+})
+
+describe('an encrypted file', () => {
+  /** What `name` holds once lifting settles: its list, and the file copies it hides. */
+  async function liftedIn(name: FixtureName, password?: string) {
+    const doc = await open(name, password === undefined ? {} : { password })
+    await doc._liftSettled
+    return { list: doc.annotations.list.get(), copies: doc._lifted.get().size }
+  }
+
+  it.each([
+    ['saved-annotations-encrypted', 'inkbar'],
+    ['saved-annotations-encrypted', 'owner-secret'],
+    ['saved-annotations-rc4', 'inkbar'],
+    ['saved-annotations-rc4', 'owner-secret'],
+  ] as const)(
+    'lifts from %s, opened with %s, what its plain twin lifts',
+    async (name, password) => {
+      const plain = await liftedIn('saved-annotations')
+      expect(plain.list).toEqual(await written('saved-annotations'))
+      const encrypted = await liftedIn(name, password)
+      expect(encrypted).toEqual(plain)
+    }
+  )
+
+  it("adopts another program's mark as its plain twin does", async () => {
+    // A mark's id names its object, which encrypting with qpdf numbers afresh, and an adopted
+    // mark's times are when the file was opened.
+    const withoutIds = ({ list, copies }: Awaited<ReturnType<typeof liftedIn>>) => ({
+      list: list.map(({ id, createdAt: _c, modifiedAt: _m, ...a }) => ({
+        ...a,
+        id: /^redact-\d+R$/.test(id),
+      })),
+      copies,
+    })
+    const plain = await liftedIn('redact-foreign-mark')
+    expect(plain.list).toEqual([
+      expect.objectContaining({ type: 'redact', source: 'session', page: 1 }),
+    ])
+    for (const password of ['inkbar', 'owner-secret'])
+      expect(
+        withoutIds(await liftedIn('redact-foreign-mark-encrypted', password))
+      ).toEqual(withoutIds(plain))
+  })
+})
+
+describe('an engine that stops while saved data is read', () => {
+  afterEach(() => setEngineFactory(undefined))
+
+  /**
+   * Engines that stop, as a trap in PDFium stops one, at the `from`th request for an
+   * annotation's saved data and at every one after it, until `resume()`.
+   */
+  function stoppingAtData(from: number) {
+    const held = heldEngines()
+    let calls = 0
+    const counting = (doc: EngineDocument): EngineDocument =>
+      new Proxy(doc, {
+        get(d, key, r) {
+          const value = Reflect.get(d, key, r) as unknown
+          if (key !== 'annotationData') return value
+          return (...args: Parameters<EngineDocument['annotationData']>) => {
+            if (++calls === from) held.stopOnEvery('annotationData')
+            return (value as EngineDocument['annotationData'])(...args)
+          }
+        },
+      })
+    setEngineFactory(async () => {
+      const engine = await held.factory()
+      return new Proxy(engine, {
+        get(e, key, r) {
+          const value = Reflect.get(e, key, r) as unknown
+          if (key !== 'open') return value
+          return async (...args: Parameters<Engine['open']>) =>
+            counting(await (value as Engine['open'])(...args))
+        },
+      })
+    })
+    return { resume: () => held.stopOnEvery(undefined) }
+  }
+
+  const ids = (doc: InkDocument) => doc.annotations.list.get().map((a) => a.id)
+
+  it('keeps what it lifted, and after a restart and a save nothing is there twice', async () => {
+    const engines = stoppingAtData(2)
+    const doc = await open('saved-annotations')
+    await doc._liftSettled
+    expect(doc.status.get()).toEqual({ state: 'ready' })
+    const expected = await written('saved-annotations')
+    // The first place read lifts; the rest stay in the file, locked.
+    expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([
+      expected[0],
+    ])
+    const locked = embedded(doc)
+    expect(locked.length).toBeGreaterThan(0)
+    expect(locked.every((a) => a.locked)).toBe(true)
+    expect(new Set(ids(doc)).size).toBe(ids(doc).length)
+    expect(doc._lifted.get().size).toBe(1)
+
+    engines.resume()
+    await doc.restartEngine()
+    expect(doc.engineStopped.get()).toBe(false)
+    expect(new Set(ids(doc)).size).toBe(ids(doc).length)
+    expect(doc._lifted.get().size).toBe(1)
+
+    // The lifted one is changed, so the save writes it in place of its file copy.
+    doc.annotations.update(expected[0]!.id, { color: '#00AA00' })
+    const back = await openDocument(await doc.save(), { assets: nodeAssets() })
+    opened.push(back)
+    await back.ready
+    await back._liftSettled
+    expect(new Set(ids(back)).size).toBe(ids(back).length)
+    expect(embedded(back)).toEqual([])
+    expect(byId(back.annotations.list.get())).toEqual(
+      byId(
+        expected.map((a) =>
+          a.id === expected[0]!.id
+            ? { ...a, color: '#00AA00', modifiedAt: expect.any(String) as string }
+            : a
+        )
+      )
+    )
+  })
+
+  it('becomes ready and lifts nothing when every read of saved data stops it', async () => {
+    stoppingAtData(1)
+    const doc = await open('saved-annotations')
+    await doc._liftSettled
+    expect(doc.status.get()).toEqual({ state: 'ready' })
+    expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([])
+    expect(new Set(ids(doc)).size).toBe(ids(doc).length)
+    expect(doc._lifted.get().size).toBe(0)
   })
 })
 
@@ -210,7 +361,6 @@ describe("another program's redaction marks", () => {
 
   it('are adopted once lifting settles', async () => {
     const doc = await open('redact-foreign-mark')
-    expect(count(doc)).toEqual({ Redact: 1 })
     await doc._liftSettled
     const list = doc.annotations.list.get()
     expect(list).toHaveLength(1)
@@ -222,7 +372,6 @@ describe("another program's redaction marks", () => {
 
   it('take their pop-up along', async () => {
     const doc = await open('redact-foreign-popup')
-    expect(count(doc)).toEqual({ Redact: 1, Popup: 1 })
     await doc._liftSettled
     expect(doc.annotations.list.get().map((a) => a.source)).toEqual(['session'])
     expect(doc._lifted.get().size).toBe(2)
@@ -253,14 +402,15 @@ describe("another program's redaction marks", () => {
     expect(doc.changed.get()).toBe(false)
   })
 
-  it('stay locked in an encrypted file', async () => {
+  it('are adopted in an encrypted file', async () => {
     const doc = await open('redact-foreign-encrypted')
     await doc._liftSettled
     const list = doc.annotations.list.get()
     expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({ type: 'redact', source: 'pdf', locked: true })
-    expect(doc._lifted.get().size).toBe(0)
-    expect(count(doc)).toEqual({ Redact: 1 })
+    expect(list[0]).toMatchObject({ type: 'redact', source: 'session', page: 0 })
+    expect((list[0] as Annotation & { locked?: boolean }).locked).toBeUndefined()
+    expect(doc._lifted.get().size).toBe(1)
+    expect(count(doc)).toEqual({})
   })
 
   it('are proposed to a controlled host once', async () => {

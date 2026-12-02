@@ -800,9 +800,9 @@ describe('redactionPreview', () => {
     expect(doc.redactionPreview()).toMatchObject({ marks: 2, lockedMarks: 0 })
   })
 
-  it("counts another program's marks in an encrypted file as locked", async () => {
+  it("counts another program's mark in an encrypted file as a mark once adopted", async () => {
     const doc = await open('redact-foreign-encrypted')
-    expect(doc.redactionPreview()).toMatchObject({ marks: 0, lockedMarks: 1 })
+    expect(doc.redactionPreview()).toMatchObject({ marks: 1, lockedMarks: 0 })
   })
 
   it('says when the file is signed', async () => {
@@ -1016,13 +1016,13 @@ describe('applyRedactions with the engine', () => {
     markOver(doc, { x: 70, y: 695, width: 25, height: 20 })
     const saved = await doc.save()
 
-    // An encrypted file lifts nothing: the mark comes back locked.
+    // The mark lifts from the encrypted file as from a plain one.
     const reopened = await openBytes(saved, { password })
-    expect(session(reopened)).toEqual([])
-    expect(reopened.redactionPreview()).toMatchObject({ marks: 0, lockedMarks: 1 })
+    expect(session(reopened)).toEqual([expect.objectContaining({ type: 'redact' })])
+    expect(reopened.redactionPreview()).toMatchObject({ marks: 1, lockedMarks: 0 })
     const { bytes, result } = await reopened.applyRedactions()
 
-    expect(result.ownLockedMarks).toBe(1)
+    expect(result.ownLockedMarks).toBe(0)
     expect(result.marks).toBe(1)
     // The engine reports the region it applied, and the check covered it.
     expect(result.findings.candidates).toEqual([
