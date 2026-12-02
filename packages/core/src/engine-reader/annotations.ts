@@ -278,7 +278,7 @@ function fileAnnotationOf(
       if (
         typeof drawn?.fontSize === 'number' &&
         drawn.fontSize > 0 &&
-        isFinite(drawn.fontSize)
+        Number.isFinite(drawn.fontSize)
       )
         da.fontSize = drawn.fontSize
       const drawnColor = drawn?.color

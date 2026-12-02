@@ -229,4 +229,29 @@ describe('a free text read from a file', () => {
       { fontName: 'Helv', fontSize: 12, color: [21, 24, 32] },
     ])
   })
+
+  it("keeps the engine's drawn style over a /DA that disagrees", async () => {
+    const { pages } = await factsOf('saved-annotations')
+    const read: unknown[] = []
+    let checked = 0
+    for (const [i, facts] of pages.entries()) {
+      const changed = {
+        ...facts,
+        annotations: facts.annotations.map((a) => {
+          if (a.subtype !== 'FreeText') return a
+          checked++
+          expect(typeof a.appearanceText?.fontSize).toBe('number')
+          expect(Array.isArray(a.appearanceText?.color)).toBe(true)
+          return { ...a, defaultAppearance: '/Helv 10 Tf 1 0 0 rg' }
+        }),
+      }
+      read.push(
+        ...fileAnnotationsFromEngine(i, changed)
+          .filter((a) => a.subtype === 'FreeText')
+          .map((a) => a.defaultAppearance)
+      )
+    }
+    expect(checked).toBe(1)
+    expect(read).toEqual([{ fontName: 'Helv', fontSize: 12, color: [21, 24, 32] }])
+  })
 })
