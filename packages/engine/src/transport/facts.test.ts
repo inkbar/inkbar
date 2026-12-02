@@ -495,6 +495,72 @@ describe.each(['in-thread', 'worker'] as const)('over the %s transport', (transp
     }
   })
 
+  test("an annotation's saved data crosses as a copy the caller owns, and the module's block is freed", async () => {
+    const freed: number[] = []
+    const asked: number[][] = []
+    let block = 0
+    const engine = await engineWith(transport, (native) => ({
+      INK_Annot_SavedData: (
+        _doc: number,
+        page: number,
+        objectNumber: number,
+        generation: number,
+        size: number
+      ) => {
+        asked.push([page, objectNumber, generation])
+        const data = new Uint8Array([0, 255, 1, 2])
+        const pointer = native.fn.malloc(data.length)
+        native.HEAPU8.set(data, pointer)
+        new DataView(native.HEAPU8.buffer).setInt32(size, data.length, true)
+        block = pointer
+        return pointer
+      },
+      INK_Json_Free: (pointer: number) => {
+        freed.push(pointer)
+        native.fn.free(pointer)
+      },
+    }))
+    try {
+      const doc = await engine.open(bytes)
+      const data = await doc.annotationData(0, { objectNumber: 12, generation: 3 })
+      expect(data).toEqual(new Uint8Array([0, 255, 1, 2]))
+      expect(asked).toEqual([[0, 12, 3]])
+      expect(freed).toContain(block)
+    } finally {
+      await engine.destroy()
+    }
+  })
+
+  test('no saved data is undefined, and an empty stream is empty bytes', async () => {
+    let empty = false
+    const engine = await engineWith(transport, (native) => ({
+      INK_Annot_SavedData: (
+        _doc: number,
+        _page: number,
+        _objectNumber: number,
+        _generation: number,
+        size: number
+      ) => {
+        if (!empty) return 0
+        new DataView(native.HEAPU8.buffer).setInt32(size, 0, true)
+        return native.fn.malloc(1)
+      },
+      INK_Json_Free: (pointer: number) => {
+        native.fn.free(pointer)
+      },
+    }))
+    try {
+      const doc = await engine.open(bytes)
+      const ref = { objectNumber: 12, generation: 0 }
+      expect(await doc.annotationData(0, ref)).toBeUndefined()
+      empty = true
+      expect(await doc.annotationData(0, ref)).toEqual(new Uint8Array(0))
+      await expect(doc.annotationData(99, ref)).rejects.toBeInstanceOf(RangeError)
+    } finally {
+      await engine.destroy()
+    }
+  })
+
   test('font metrics, the standard font and the cut flag cross as the module gives them', async () => {
     const text = await textWith(JSON.stringify([FONT, { ...FONT, ...nulls }]), 1)
     expect(text.truncated).toBe(true)

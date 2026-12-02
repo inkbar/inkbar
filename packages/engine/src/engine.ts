@@ -13,6 +13,7 @@ import type {
   FormFacts,
   OpenOptions,
   Outline,
+  ObjectRef,
   PageAnnotations,
   PageInfo,
   PageLinks,
@@ -30,6 +31,10 @@ import type {
   StructureOrder,
   WriteInput,
 } from './types.ts'
+/** A whole number the module takes as an `int`. */
+const isInt32 = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 0x7fffffff
+
 /** Options for `createEngine`. */
 export interface EngineOptions {
   /**
@@ -93,6 +98,17 @@ export interface EngineDocument {
    * and does not change what `save` writes.
    */
   pageAnnotations(index: number): Promise<PageAnnotations>
+  /**
+   * The saved data of an annotation Inkbar wrote: its `/INKB_Gloss` stream, decoded. `ref` names
+   * an entry of the page's `/Annots` written as a reference, as `objectNumber` and `generation`
+   * of its `pageAnnotations` entry give it. Resolves `undefined` when the page has no such
+   * annotation, the entry is not a stream, it uses a filter or predictor the engine cannot
+   * undo, or it inflates to more than 8 MB (8,388,608 bytes). A stream with no filter gives its
+   * stored bytes, and one in an encrypted file is decrypted first. The bytes are not checked as
+   * text. `index` counts from 0; one that is not a whole number from 0 to `pageCount - 1`
+   * rejects with a `RangeError`. Reading does not change what `save` writes.
+   */
+  annotationData(index: number, ref: ObjectRef): Promise<Uint8Array | undefined>
   /**
    * The file's form: each field with its value, options and widgets, and each widget's place,
    * appearance states, look, actions and JavaScript sources, which are never run. A form of more
@@ -324,6 +340,21 @@ class Document implements EngineDocument {
 
   structureOrder(index: number): Promise<StructureOrder> {
     return this.#call({ op: 'structureOrder', doc: this.id, index })
+  }
+
+  async annotationData(index: number, ref: ObjectRef): Promise<Uint8Array | undefined> {
+    if (typeof ref !== 'object' || ref === null)
+      throw new ArgumentError('ref must be an ObjectRef')
+    const { objectNumber, generation } = ref
+    if (!isInt32(objectNumber) || !isInt32(generation))
+      throw new ArgumentError('ref must name an object by whole numbers from 0')
+    return this.#call({
+      op: 'annotationData',
+      doc: this.id,
+      index,
+      objectNumber,
+      generation,
+    })
   }
 
   outline(): Promise<Outline> {

@@ -237,6 +237,9 @@ export const FUNCTIONS = {
   INK_Annots_Page: { args: ['ptr', 'i32'], ret: 'ptr' },
   // (FPDF_DOCUMENT doc, int page_index) -> char* JSON, freed with INK_Json_Free; NULL on failure
   INK_Struct_Order: { args: ['ptr', 'i32'], ret: 'ptr' },
+  // (FPDF_DOCUMENT doc, int page_index, int object_number, int generation, int* out_size)
+  //  -> the decoded /INKB_Gloss stream, freed with INK_Json_Free; NULL when there is none
+  INK_Annot_SavedData: { args: ['ptr', 'i32', 'i32', 'i32', 'ptr'], ret: 'ptr' },
   // (FPDF_BITMAP bitmap, FPDF_PAGE page, int annot_index, const char* state,
   //  const float* matrix) -> 1 when it drew
   INK_Annot_Draw: { args: ['ptr', 'ptr', 'i32', 'ptr', 'ptr'], ret: 'i32' },

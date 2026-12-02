@@ -32,6 +32,13 @@ export function dispatch(
       return core.documentFacts(request.doc)
     case 'pageAnnotations':
       return core.pageAnnotations(request.doc, request.index)
+    case 'annotationData':
+      return core.annotationData(
+        request.doc,
+        request.index,
+        request.objectNumber,
+        request.generation
+      )
     case 'formFields':
       return core.formFields(request.doc)
     case 'scripts':

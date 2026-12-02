@@ -70,6 +70,7 @@ function realEngine() {
           namedDestination: (n) => d.namedDestination(n),
           documentFacts: () => d.documentFacts(),
           pageAnnotations: (i) => d.pageAnnotations(i),
+          annotationData: (i, ref) => d.annotationData(i, ref),
           formFields: () => d.formFields(),
           scripts: () => d.scripts(),
           structureOrder: (i) => d.structureOrder(i),

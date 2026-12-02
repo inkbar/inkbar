@@ -3,7 +3,7 @@ import { createFontLoader, keysOf, type FontSources } from '../fonts.ts'
 import { anySignal } from '../signals.ts'
 
 import { writeAnnotation } from './annotations.ts'
-import { readPageAnnotations, readStructureOrder } from './annots.ts'
+import { readAnnotationData, readPageAnnotations, readStructureOrder } from './annots.ts'
 import { checkAppearance } from './appearance.ts'
 import { hasSignature, writeFields } from './fields.ts'
 import { pageNeeds, registerFont } from './fonts.ts'
@@ -405,6 +405,19 @@ export class EngineCore {
     const entry = this.#get(id)
     this.#checkIndex(entry, index)
     return this.#guard(() => readPageAnnotations(this.#heap, entry.doc, index))
+  }
+
+  annotationData(
+    id: number,
+    index: number,
+    objectNumber: number,
+    generation: number
+  ): Uint8Array | undefined {
+    const entry = this.#get(id)
+    this.#checkIndex(entry, index)
+    return this.#guard(() =>
+      readAnnotationData(this.#heap, entry.doc, index, objectNumber, generation)
+    )
   }
 
   formFields(id: number): FormFacts {

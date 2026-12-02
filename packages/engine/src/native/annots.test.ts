@@ -217,3 +217,49 @@ test('text that is not JSON throws an EngineError', () => {
     expect.objectContaining({ code: 'engine-failure' }) as Error
   )
 })
+
+test('saved data, the pop-up, the callout and the draw facts are read, in their public names', () => {
+  const page = parsePageAnnotations(
+    report([
+      annot({
+        savedData: true,
+        popup: true,
+        popupRef: [14, 0],
+        overlayText: { bytes: 'ff41' },
+        callout: [1, 2, 3, null, 5, 6],
+        fringe: [1, 1, 1, 1],
+        lineEnding: 'OpenArrow',
+        defaultAppearanceFont: 'Helvetica',
+        appearanceText: { fontSize: 12, color: [0.5] },
+      }),
+      annot({ index: 1, popup: true, appearanceText: {} }),
+    ])
+  )
+  expect(page.annotations[0]).toMatchObject({
+    savedData: true,
+    popup: true,
+    popupRef: { objectNumber: 14, generation: 0 },
+    overlayText: { bytes: new Uint8Array([0xff, 0x41]) },
+    callout: [1, 2, 3, null, 5, 6],
+    fringe: [1, 1, 1, 1],
+    lineEnding: 'OpenArrow',
+    defaultAppearanceFont: 'Helvetica',
+    appearanceText: { fontSize: 12, color: [0.5] },
+  })
+  expect(page.annotations[1]).toMatchObject({ popup: true, appearanceText: {} })
+  expect(page.annotations[1]).not.toHaveProperty('popupRef')
+  expect(page.annotations[1]).not.toHaveProperty('savedData')
+})
+
+test.each([
+  ['savedData', false],
+  ['popup', 1],
+  ['popupRef', [14]],
+  ['callout', 'x'],
+  ['lineEnding', 5],
+  ['appearanceText', []],
+  ['appearanceText', { fontSize: 'big' }],
+  ['appearanceText', { color: 'red' }],
+])('%s written as %j is refused', (key, value) => {
+  expect(() => parsePageAnnotations(report([annot({ [key]: value })]))).toThrow()
+})

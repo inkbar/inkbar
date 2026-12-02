@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { fixtureBytes, type FixtureName } from '@inkbar/fixtures'
+import { fixtureBytes, manifest, type FixtureName } from '@inkbar/fixtures'
 import { qpdfAvailable, qpdfCheck, requireQpdfInCi } from '@inkbar/fixtures/qpdf'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
@@ -648,4 +648,94 @@ test.skipIf(!qpdfAvailable)('every saved file passes qpdf --check', async () => 
       name,
       result: { ok: true },
     })
+})
+
+describe('the facts a form reports for its actions, locks and widgets', () => {
+  const form = (name: FixtureName) =>
+    fixtureBytes(name).then(async (bytes) => {
+      const password = manifest[name].password
+      const doc = await engine.open(bytes, password ? { password } : {})
+      try {
+        return await doc.formFields()
+      } finally {
+        await doc.close()
+      }
+    })
+  const widgetOf = (facts: Awaited<ReturnType<typeof form>>, field: string) =>
+    facts.fields.find((f) => f.name === field)!.widgets[0]!
+
+  test('form-actions gives the submit, both destinations, the chain and the lock', async () => {
+    const facts = await form('form-actions')
+    const submit = widgetOf(facts, 'submit').action!
+    expect(submit.kind).toBe('SubmitForm')
+    expect(submit.submit?.fileKind).toBe('spec')
+    expect(submit.submit?.specFile).toBe('https://example.com/submit')
+    expect(submit.submit?.specUnicodeFile).toBe('https://example.com/submit-uf')
+    expect(submit.submit?.fields).toEqual(['amount'])
+    expect(submit.submit?.flags).toBe(4)
+
+    const named = widgetOf(facts, 'goto-named').action!
+    expect(named.kind).toBe('GoTo')
+    expect(named.destination).toEqual({ name: new TextEncoder().encode('chapter-2') })
+    const page = widgetOf(facts, 'goto-page').action!
+    expect(page.destination).toMatchObject({ page: 1 })
+
+    const chain = widgetOf(facts, 'chain').action!
+    expect(chain.kind).toBe('GoTo')
+    expect(chain.next).toHaveLength(3)
+    expect(chain.next!.map((a) => a.kind)).toEqual(['URI', 'Named', 'ResetForm'])
+
+    const lock = facts.fields.find((f) => f.name === 'approved')!.lock
+    expect(lock).toEqual({ action: 'Include', fields: ['amount'], refs: [] })
+    expect(facts.fields.find((f) => f.name === 'approved')!.signature).toEqual({
+      references: [],
+    })
+  })
+
+  test('form-actions-encrypted gives the same actions and lock', async () => {
+    const plain = await form('form-actions')
+    const locked = await form('form-actions-encrypted')
+    expect(locked.fields.map((f) => [f.name, f.lock])).toEqual(
+      plain.fields.map((f) => [f.name, f.lock])
+    )
+    // The page's reference is the file's own object number, which the two files number alike
+    // for nothing but this: leave it out and compare the rest.
+    const actions = (facts: typeof plain) =>
+      JSON.parse(
+        JSON.stringify(
+          facts.fields.map((f) => f.widgets.map((w) => w.action)),
+          (key, value: unknown) => (key === 'pageRef' ? undefined : value)
+        )
+      ) as unknown
+    expect(actions(locked)).toEqual(actions(plain))
+  })
+
+  test('barcode-kid gives the inherited /PMD and no own /PMD', async () => {
+    const widget = widgetOf(await form('barcode-kid'), 'barcode')
+    expect(widget.paperMetadataInherited).toBe(true)
+    expect(widget).not.toHaveProperty('paperMetadata')
+  })
+
+  test("widget-own-value gives each radio widget's own value name", async () => {
+    const facts = await form('widget-own-value')
+    const names = facts.fields[0]!.widgets.map((w) => w.valueName)
+    expect(names).toEqual(['two', 'three', 'four'])
+  })
+
+  test('toggle-two-states gives its on-state and value name', async () => {
+    const widget = widgetOf(await form('toggle-two-states'), 'toggle')
+    expect(widget.appearanceStates).toEqual(['Alpha', 'Off', 'Zed'])
+    expect(widget.onState).toBe('Alpha')
+    expect(widget.valueName).toBe('Alpha')
+    expect(widget.defaultValueName).toBe('Off')
+  })
+
+  test('a file with no signature, lock or permission gives none', async () => {
+    const facts = await form('form-fields')
+    expect(facts.docMdp).toBeUndefined()
+    for (const field of facts.fields) {
+      expect(field.lock).toBeUndefined()
+      expect(field.signature).toBeUndefined()
+    }
+  })
 })

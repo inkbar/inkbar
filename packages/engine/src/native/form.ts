@@ -1,6 +1,7 @@
 // The form, the document's scripts and its own facts, as the module's `INK_Form`, `INK_Scripts`
 // and `INK_Doc_Facts` reports give them.
 import { appearanceFacts, cutName } from './annots.ts'
+import { destination } from './links.ts'
 import {
   array,
   bad,
@@ -34,9 +35,11 @@ import type {
   FieldValue,
   FieldValueKind,
   FieldValueName,
+  FieldLock,
   FileText,
   FormFacts,
   ScriptFacts,
+  TransformReference,
   WidgetFacts,
 } from '../types.ts'
 import type { Heap } from './strings.ts'
@@ -161,7 +164,7 @@ function launchFile(item: Json, result: FieldAction, what: string, cut: boolean)
  * write a name as `null`, which is left out. The keys the fork writes for a kind are kept when
  * the kind itself was cut.
  */
-function action(raw: unknown, what: string, cut: boolean): FieldAction {
+function action(raw: unknown, what: string, cut: boolean, chained = false): FieldAction {
   const item = object(raw, what, 'action')
   const result: FieldAction = { kind: cutName(item, 's', what, cut) ?? '' }
   if (present(item.uriHex)) result.uri = hexBytes(item.uriHex, what, 'uriHex')
@@ -176,7 +179,79 @@ function action(raw: unknown, what: string, cut: boolean): FieldAction {
       refs: array(item.refs, what, 'refs').map((r) => ref(r, what, 'refs')),
       flags: number(item.flags, what, 'flags'),
     }
+  if (present(item.destination)) result.destination = destination(item.destination, what)
+  if ('submit' in item) {
+    const submit = submitFacts(item.submit, what, cut)
+    if (submit) result.submit = submit
+  }
+  if ('next' in item) {
+    if (chained) throw bad(what, 'next', 'no chain inside a chain')
+    result.next = array(item.next, what, 'next').map((a) => action(a, what, cut, true))
+  }
   return result
+}
+
+/** A SubmitForm action's `submit`: `null` is left out, and only in a cut entry. */
+function submitFacts(
+  raw: unknown,
+  what: string,
+  cut: boolean
+): FieldAction['submit'] | undefined {
+  if (raw === null) {
+    if (!cut) throw bad(what, 'submit', 'an object, or null in a cut entry')
+    return undefined
+  }
+  const item = object(raw, what, 'submit')
+  const submit: NonNullable<FieldAction['submit']> = {
+    fields: array(item.fields, what, 'fields').map((f) => fileText(f, what, 'fields')),
+    refs: array(item.refs, what, 'refs').map((r) => ref(r, what, 'refs')),
+    flags: number(item.flags, what, 'flags'),
+  }
+  if (!present(item.fileKind)) {
+    const stray = ['file', 'specFile', 'specUnicodeFile'].find((k) => k in item)
+    if (stray) throw bad(what, stray, 'no file without fileKind')
+    return submit
+  }
+  const kind = oneOf(FILE_KINDS, item.fileKind, what, 'fileKind')
+  submit.fileKind = kind
+  if (kind === 'string') submit.file = fileText(item.file, what, 'file')
+  else if ('file' in item) throw bad(what, 'file', 'text only for a string /F')
+  for (const key of ['specFile', 'specUnicodeFile'] as const) {
+    if (!(key in item)) continue
+    if (kind !== 'spec') throw bad(what, key, 'text only for a file specification')
+    submit[key] = fileText(item[key], what, key)
+  }
+  return submit
+}
+
+/** A `/Lock` or `/TransformParams` dictionary: its `action` name and `/Fields`. */
+function lockFacts(item: Json, what: string): FieldLock {
+  const lock: FieldLock = {
+    fields: array(item.fields, what, 'fields').map((f) => fileText(f, what, 'fields')),
+    refs: array(item.refs, what, 'refs').map((r) => ref(r, what, 'refs')),
+  }
+  if (present(item.action)) lock.action = name(item.action, what, 'action')
+  return lock
+}
+
+/** A signature's `references`, as `Signature` in the report writes them. */
+function signature(
+  raw: unknown,
+  what: string,
+  key: string
+): { references: TransformReference[] } {
+  const item = object(raw, what, key)
+  return {
+    references: array(item.references, what, 'references').map((r) => {
+      const reference = object(r, what, 'references')
+      const entry: TransformReference = {
+        method: present(reference.method) ? name(reference.method, what, 'method') : '',
+        ...lockFacts(reference, what),
+      }
+      if ('p' in reference) entry.p = numberOrNull(reference.p, what, 'p')
+      return entry
+    }),
+  }
 }
 
 /** Sources by key, the report's `Scripts`. */
@@ -294,7 +369,18 @@ function widget(raw: unknown, what: string): WidgetFacts {
   if ('q' in item) entry.alignment = numberOrNull(item.q, what, 'q')
   if (present(item.tooltip)) entry.tooltip = fileText(item.tooltip, what, 'tooltip')
   if (present(item.da)) entry.defaultAppearance = fileText(item.da, what, 'da')
+  if (present(item.defaultAppearanceFont))
+    entry.defaultAppearanceFont = name(
+      item.defaultAppearanceFont,
+      what,
+      'defaultAppearanceFont'
+    )
   if (onlyTrue(item.pmd, what, 'pmd')) entry.paperMetadata = true
+  if (onlyTrue(item.paperMetadataInherited, what, 'paperMetadataInherited'))
+    entry.paperMetadataInherited = true
+  for (const key of ['valueName', 'defaultValueName'] as const)
+    if (present(item[key])) entry[key] = name(item[key], what, key)
+  if (present(item.destination)) entry.destination = destination(item.destination, what)
   if (present(item.action))
     entry.action = action(item.action, what, item.truncated === true)
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
@@ -347,6 +433,9 @@ function field(raw: unknown, what: string): FieldFacts {
   if (present(item.maxLength)) entry.maxLength = count(item.maxLength, what, 'maxLength')
   if (present(item.topIndex)) entry.topIndex = number(item.topIndex, what, 'topIndex')
   if (present(item.tooltip)) entry.tooltip = fileText(item.tooltip, what, 'tooltip')
+  if (present(item.signature))
+    entry.signature = signature(item.signature, what, 'signature')
+  if (present(item.lock)) entry.lock = lockFacts(object(item.lock, what, 'lock'), what)
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
   return entry
 }
@@ -406,6 +495,7 @@ export function parseForm(text: string): FormFacts {
   }
   if (present(root.da)) form.defaultAppearance = fileText(root.da, what, 'da')
   if ('q' in root) form.alignment = numberOrNull(root.q, what, 'q')
+  if (present(root.docMdp)) form.docMdp = signature(root.docMdp, what, 'docMdp')
   return form
 }
 

@@ -51,6 +51,7 @@ function fakeEngine() {
       namedDestination: () => Promise.reject(new Error('unused')),
       documentFacts: () => Promise.reject(new Error('unused')),
       pageAnnotations: () => Promise.reject(new Error('unused')),
+      annotationData: () => Promise.reject(new Error('unused')),
       formFields: () => Promise.reject(new Error('unused')),
       scripts: () => Promise.reject(new Error('unused')),
       structureOrder: () => Promise.reject(new Error('unused')),

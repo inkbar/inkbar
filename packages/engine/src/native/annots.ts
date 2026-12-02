@@ -1,10 +1,13 @@
 // A page's annotations and their structure order, as the module's `INK_Annots_Page` and
 // `INK_Struct_Order` reports give them.
+import { EngineError } from '../errors.ts'
+
 import {
   array,
   bad,
   boolean,
   count,
+  fail,
   fileText,
   name,
   number,
@@ -121,8 +124,41 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
   if ('q' in item) entry.alignment = numberOrNull(item.q, what, 'q')
   if (onlyTrue(item.pmd, what, 'pmd')) entry.paperMetadata = true
   if (present(item.parent)) entry.parent = ref(item.parent, what, 'parent')
+  if (onlyTrue(item.savedData, what, 'savedData')) entry.savedData = true
+  if (onlyTrue(item.popup, what, 'popup')) entry.popup = true
+  if (present(item.popupRef)) entry.popupRef = ref(item.popupRef, what, 'popupRef')
+  if (present(item.overlayText))
+    entry.overlayText = fileText(item.overlayText, what, 'overlayText')
+  for (const key of ['callout', 'fringe'] as const)
+    if (present(item[key])) entry[key] = numbers(item[key], what, key)
+  if (present(item.lineEnding))
+    entry.lineEnding = name(item.lineEnding, what, 'lineEnding')
+  if (present(item.defaultAppearanceFont))
+    entry.defaultAppearanceFont = name(
+      item.defaultAppearanceFont,
+      what,
+      'defaultAppearanceFont'
+    )
+  if (present(item.appearanceText))
+    entry.appearanceText = appearanceText(item.appearanceText, what)
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
   return entry
+}
+
+/** `appearanceText`: a key is absent when the stream gave no answer. */
+function appearanceText(
+  raw: unknown,
+  what: string
+): NonNullable<AnnotationFacts['appearanceText']> {
+  const item = object(raw, what, 'appearanceText')
+  const text: NonNullable<AnnotationFacts['appearanceText']> = {}
+  if (present(item.fontSize))
+    text.fontSize = number(item.fontSize, what, 'appearanceText.fontSize')
+  if (present(item.color))
+    text.color = array(item.color, what, 'appearanceText.color').map((n) =>
+      number(n, what, 'appearanceText.color')
+    )
+  return text
 }
 
 /** The JSON `INK_Annots_Page` returns. */
@@ -171,4 +207,35 @@ export function readStructureOrder(
   return parseStructureOrder(
     takeJson(heap, heap.fn.INK_Struct_Order(doc, index), "A page's structure order")
   )
+}
+
+/**
+ * An annotation's saved data, as `INK_Annot_SavedData` returns it: the decoded `/INKB_Gloss`
+ * stream, copied out of engine memory, or `undefined` when the module gives none.
+ */
+export function readAnnotationData(
+  heap: Heap,
+  doc: number,
+  index: number,
+  objectNumber: number,
+  generation: number
+): Uint8Array | undefined {
+  const fn = heap.fn
+  const size = fn.malloc(4)
+  if (size === 0) throw new EngineError('out-of-memory', 'The engine ran out of memory.')
+  try {
+    new DataView(heap.native.HEAPU8.buffer).setInt32(size, 0, true)
+    const pointer = fn.INK_Annot_SavedData(doc, index, objectNumber, generation, size)
+    if (pointer === 0) return undefined
+    try {
+      const length = new DataView(heap.native.HEAPU8.buffer).getInt32(size, true)
+      if (length < 0) throw fail("An annotation's saved data")
+      // A copy: the view on engine memory is gone once the block is freed.
+      return heap.native.HEAPU8.slice(pointer, pointer + length)
+    } finally {
+      if (!heap.stopped) fn.INK_Json_Free(pointer)
+    }
+  } finally {
+    if (!heap.stopped) fn.free(size)
+  }
 }

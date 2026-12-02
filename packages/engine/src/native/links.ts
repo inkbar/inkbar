@@ -55,7 +55,7 @@ const FILE_KINDS = ['string', 'spec'] as const
 /** The fork reports the kinds of at most this many arguments. */
 const MAX_ARG_KINDS = 8
 
-function destination(value: unknown, what: string): FileDestination {
+export function destination(value: unknown, what: string): FileDestination {
   const item = object(value, what, 'dest')
   if (present(item.nameHex)) return { name: hexBytes(item.nameHex, what, 'nameHex') }
   const args = array(item.args, what, 'args').map((arg) =>
