@@ -1611,6 +1611,12 @@ describe('an annotation read back from the data Inkbar stored with it', () => {
         unsupportedBy(square, { restored: restored(type, { cornerRadius: 6 }) })
       ).toBe('border')
     }
+    // Not read back from data: a corner must be exactly 0, however near.
+    const near = withKeys(ordinary('Square', {}, { border: [0.005, 0.005, 1] }), 'Border')
+    expect(unsupportedBy(near)).toBe('border')
+    expect(
+      unsupportedBy(withKeys(ordinary('Square', {}, { border: [0, 0, 1] }), 'Border'))
+    ).toBe(undefined)
     // A circle holds no radius: one in /Border still locks it.
     const circle = withKeys(ordinary('Circle', {}, { border: [6, 6, 1] }), 'Border')
     expect(unsupportedBy(circle, { restored: restored('circle') })).toBe('border')

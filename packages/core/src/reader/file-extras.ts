@@ -84,6 +84,8 @@ export interface SavedAnnotationPlace {
    * that Inkbar changed in place keeps its pop-up, and its data is still read back in place.
    */
   popup: boolean
+  /** `/IC` as written, when it is a list. */
+  interior?: readonly (number | null)[]
 }
 
 /** @internal One annotation's `/IRT`: `from` replies to `to`. Both are references into the file. */

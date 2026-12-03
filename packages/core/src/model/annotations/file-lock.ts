@@ -140,7 +140,8 @@ export interface FileLockContext {
   unread?: boolean
   /**
    * The annotation as Inkbar's data, stored with it when Inkbar last changed it in place and
-   * still matching it, says it was saved (`restorable`): the model is read from that data, and
+   * still matching it and agreeing with the import's reading of its entries, says it was saved
+   * (`restorable`, `agrees`): the model is read from that data, and
    * the file holds what Inkbar's own redraw wrote. The rules that would lock Inkbar's own output
    * let it through (see `RESTORED_PASSES`).
    */
@@ -495,7 +496,9 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  *   their stroke colour and the update does not own a line's `/IC` (it writes a polyline's from
  *   the model, and a free text has none): after a recolour `/IC` is left behind, different from
  *   `/C`, or absent. The data holds the model the redraw drew from, so the next redraw draws the
- *   same.
+ *   same: it is read back only when its colour and endings agree with `/C` and `/LE` as the file
+ *   holds them, and a line's only when `/IC` is the one it recorded (`agrees`, `restorable`), so
+ *   another program's change to any of them since leaves the rule asked.
  *
  * Every other rule was checked against what an update with an appearance writes, and is still
  * asked: the keys it writes are on each type's list; `/C` and `/IC` are RGB; `/CA` is in 0..1 and
@@ -775,10 +778,13 @@ function borderRule(
     const b = w.border
     const radius =
       restored && (restored.type === 'square' || restored.type === 'freetext')
-        ? (restored.cornerRadius ?? 0)
-        : 0
+        ? restored.cornerRadius
+        : undefined
+    // No radius but the restored annotation's own, which the update wrote: else exactly 0.
     const corner = (n: number | null | undefined) =>
-      typeof n === 'number' && Math.abs(n - radius) <= EPSILON
+      radius === undefined
+        ? n === 0
+        : typeof n === 'number' && Math.abs(n - radius) <= EPSILON
     if (!b || b.length !== 3 || !corner(b[0]) || !corner(b[1])) return false
   }
   return true

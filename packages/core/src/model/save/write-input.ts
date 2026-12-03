@@ -216,9 +216,12 @@ export async function writeFileUpdate(
     ...(author !== undefined ? { author } : {}),
   } as GlossAnnotation
   const fileRect = facts.rect ?? original.rect
+  // A line's `/IC`, which the update leaves as it is, recorded so the data is read back only
+  // while the file still holds it.
+  const interior = a.type === 'line' ? (facts.interior ?? null) : undefined
   if (!redraw)
     return facts.savedData || customChanged(original, a)
-      ? { ref, annotation, data: savedDataFor(a, fileRect) }
+      ? { ref, annotation, data: savedDataFor(a, fileRect, undefined, interior) }
       : { ref, annotation }
   const drawing = describeDrawing(drawn, {
     page: options.page,
@@ -234,7 +237,12 @@ export async function writeFileUpdate(
       (a.rect.y + a.rect.height - (original.rect.y + original.rect.height)),
   }
   const appearance = { ...painted, bounds: anchored(painted.bounds, corner) }
-  return { ref, annotation, appearance, data: savedDataFor(drawn, appearance.bounds) }
+  return {
+    ref,
+    annotation,
+    appearance,
+    data: savedDataFor(drawn, appearance.bounds, undefined, interior),
+  }
 }
 
 /**

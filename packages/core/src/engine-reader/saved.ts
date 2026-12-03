@@ -102,6 +102,7 @@ export function savedAnnotationsOf(
           rect: a.rectOk ? rectOf(a) : undefined,
           modified: a.modified === undefined ? undefined : fileText(a.modified),
           popup: a.popup === true,
+          ...(a.interiorColor ? { interior: [...a.interiorColor] } : {}),
         })
       } else if (a.subtype === 'Redact') {
         const popup = a.popupRef && pdfRef(a.popupRef)

@@ -9227,6 +9227,11 @@ exports[`the file facts the engine gives for every fixture > read saved-annotati
         },
       },
       {
+        "interior": [
+          1,
+          0.93333334,
+          0.6666667,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -9355,6 +9360,11 @@ exports[`the file facts the engine gives for every fixture > read saved-annotati
         },
       },
       {
+        "interior": [
+          0,
+          0,
+          0,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -9597,6 +9607,11 @@ exports[`the file facts the engine gives for every fixture > read saved-annotati
         },
       },
       {
+        "interior": [
+          1,
+          0.93333334,
+          0.6666667,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -9725,6 +9740,11 @@ exports[`the file facts the engine gives for every fixture > read saved-annotati
         },
       },
       {
+        "interior": [
+          0,
+          0,
+          0,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -9967,6 +9987,11 @@ exports[`the file facts the engine gives for every fixture > read saved-annotati
         },
       },
       {
+        "interior": [
+          1,
+          0.93333334,
+          0.6666667,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -10095,6 +10120,11 @@ exports[`the file facts the engine gives for every fixture > read saved-annotati
         },
       },
       {
+        "interior": [
+          0,
+          0,
+          0,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -10415,6 +10445,11 @@ exports[`the file facts the engine gives for every fixture > read saved-incremen
         },
       },
       {
+        "interior": [
+          1,
+          0.93333334,
+          0.6666667,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,
@@ -10543,6 +10578,11 @@ exports[`the file facts the engine gives for every fixture > read saved-incremen
         },
       },
       {
+        "interior": [
+          0,
+          0,
+          0,
+        ],
         "modified": "D:20261117093000Z",
         "page": 0,
         "popup": false,

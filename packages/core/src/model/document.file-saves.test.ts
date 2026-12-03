@@ -398,6 +398,7 @@ describe('what the import keeps for a save', () => {
     expect(square).toEqual({
       popup: `${refNumber(before.get(37)!['/Popup'])}R`,
       rect: { x: 72, y: 340, width: 120, height: 90 },
+      interior: before.get(37)!['/IC'],
       savedData: false,
       contents: true,
       author: true,

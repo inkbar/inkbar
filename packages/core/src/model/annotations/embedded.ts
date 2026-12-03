@@ -108,6 +108,8 @@ export interface FileSaveFacts {
   rect?: Rect
   /** Whether it carries Inkbar's data (`/INKB_Gloss`). */
   savedData: boolean
+  /** `/IC` as written, when it is a list: a line's, which an update leaves, is recorded. */
+  interior?: readonly (number | null)[]
   /** Whether it has `/Contents`, empty or not. */
   contents: boolean
   /** Whether it has `/T`, empty or not. */
@@ -122,6 +124,7 @@ function saveFactsOf(d: FileAnnotation): FileSaveFacts {
     ...(w?.popup !== undefined ? { popup: w.popup } : {}),
     ...(w?.rect ? { rect: rectFromPdf(w.rect) } : {}),
     savedData: w?.savedData === true,
+    ...(w?.interiorColor ? { interior: w.interiorColor } : {}),
     contents: keys.has('Contents'),
     author: keys.has('T'),
   }

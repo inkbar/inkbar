@@ -84,23 +84,33 @@ function pdf(bodies: string[]): Uint8Array {
 const plain = (a: Annotation) => toGloss(a)
 
 /**
- * `bytes` with the first number of object `n`'s /Rect changed in its last digit, the bytes'
- * length kept: as if another program had moved it a little since.
+ * `bytes` with the first digit at or after `from` in object `n`'s dictionary, past the key `key`,
+ * changed to the next digit, the bytes' length kept: as if another program had changed that
+ * entry since, leaving `/M` alone.
  */
-function movedRect(bytes: Uint8Array, n: number): Uint8Array {
+function changedDigit(bytes: Uint8Array, n: number, key: RegExp): Uint8Array {
   const text = Buffer.from(bytes).toString('latin1')
   const start = text.search(new RegExp(`(^|\\s)${n} 0 obj`))
-  const rect = text.indexOf('/Rect', start)
-  const digits = /\[\s*-?[\d.]*\d/.exec(text.slice(rect))!
-  const at = rect + digits.index + digits[0].length - 1
+  const found = key.exec(text.slice(start))!
+  const after = start + found.index + found[0].length
+  const at = after + /\d/.exec(text.slice(after))!.index
   const out = new Uint8Array(bytes)
   out[at] = 0x30 + ((Number(text[at]) + 1) % 10)
   return out
 }
 
+/**
+ * `bytes` with the first number of object `n`'s /Rect changed in its first digit, in its whole
+ * part: as if another program had moved it since.
+ */
+const movedRect = (bytes: Uint8Array, n: number) =>
+  changedDigit(bytes, n, /\/Rect\s*\[\s*-?/)
+
 /** The edits that make Inkbar draw an annotation again. */
 const EDITS: readonly (readonly [string, (a: Annotation) => AnnotationPatch])[] = [
   ['recoloured', () => ({ color: '#22AA44' })],
+  // A dashed border, on what has a border.
+  ['dashed', (a) => ('width' in a ? { width: 3, dashes: [5, 3] } : { color: '#22AA44' })],
   ['moved', (a) => translated(a, 7, -5)],
   // An opacity whose graphics state the appearance writes as a rounded number.
   ['faded', () => ({ opacity: 0.373 })],
@@ -176,6 +186,11 @@ describe.skipIf(!qpdfAvailable).each([
         expect(back.annotations._fileOriginal(id), type).toBe(again)
         expect(back.changed.get(), type).toBe(false)
         expect(back._redrawn.get().size, type).toBe(0)
+        // Saved again untouched: it is written as it was.
+        const untouched = await objects(await back.save(), password)
+        expect(untouched.get(num(id)), type).toEqual(
+          (await objects(first, password)).get(num(id))
+        )
 
         // Edited again and saved: still the one object, and nothing else of the file's own
         // changed. (The mark adopted at the first open is Inkbar's now: lifted, and written anew
@@ -232,6 +247,8 @@ describe.skipIf(!qpdfAvailable)(
       back.annotations.update(SQUARE, { color: '#00AA00' })
       const again = await back.save()
       expect(annots(await objects(again)).filter((n) => n === 37)).toHaveLength(1)
+      // The free text, untouched by that save, is written as it was.
+      expect((await objects(again)).get(34)).toEqual(after.get(34))
       const last = await openBytes(again)
       expect(byId(last, SQUARE)).toMatchObject({ cornerRadius: 6, color: '#00AA00' })
       expect(byId(last, FREE_TEXT)).toMatchObject({
@@ -309,7 +326,7 @@ describe("Inkbar's data under an annotation's own id", () => {
       type: 'square',
       page: 0,
       rect: { x: 10, y: 10, width: 50, height: 50 },
-      color: '#FF0000',
+      color: '#0000FF',
       opacity: 1,
       width: 1,
       cornerRadius: 4,
@@ -342,7 +359,219 @@ describe("Inkbar's data under an annotation's own id", () => {
       `<< /Length ${json.length} >>\nstream\n${json}\nendstream`,
     ])
     const back = await openBytes(own)
-    expect(byId(back, 'pdf:0:4R')).toMatchObject({ color: '#FF0000', cornerRadius: 4 })
+    expect(byId(back, 'pdf:0:4R')).toMatchObject({ color: '#0000FF', cornerRadius: 4 })
     expect(byId(back, 'pdf:0:4R').locked).toBeUndefined()
+  })
+})
+
+describe.skipIf(!qpdfAvailable)('a free text Inkbar redrew, end to end', () => {
+  const FREE_TEXT = 'pdf:0:34R'
+  const cases: [string, AnnotationPatch][] = [
+    ['a corner radius and a border', { cornerRadius: 5, width: 2 }],
+    [
+      'a callout with a closed ending',
+      {
+        callout: [
+          { x: 250, y: 380 },
+          { x: 320, y: 450 },
+        ],
+        head: 'ClosedArrow',
+        intent: 'FreeTextCallout',
+      },
+    ],
+  ]
+  it.each(cases)('comes back with %s, editable and as it was saved', async (_, patch) => {
+    const doc = await openBytes(await fixtureBytes('other-a'))
+    expect(doc.annotations.update(FREE_TEXT, patch)).toBeDefined()
+    const saved = byId(doc, FREE_TEXT)
+    const back = await openBytes(await doc.save())
+    const again = byId(back, FREE_TEXT)
+    expect(again.locked).toBeUndefined()
+    expect(again.source).toBe('pdf')
+    expect(plain(again)).toEqual(plain(saved))
+    expect(back.changed.get()).toBe(false)
+  })
+})
+
+/** A one-page file of `annotations`, objects 4 onwards, each body as given. */
+const page = (...annotations: string[]) =>
+  pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [${annotations
+      .map((body, i) => (body.startsWith('<< /Type /Annot') ? `${i + 4} 0 R` : ''))
+      .filter(Boolean)
+      .join(' ')}] >>`,
+    ...annotations,
+  ])
+
+/** The stream an annotation's `/INKB_Gloss` names. */
+const dataStream = (json: string) =>
+  `<< /Length ${json.length} >>\nstream\n${json}\nendstream`
+
+const AT = '2026-12-03T10:00:00.000Z'
+const M = '/M (D:20261203100000Z)'
+
+describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", () => {
+  /** A note at the top left, as a reply's parent. */
+  const NOTE =
+    '<< /Type /Annot /Subtype /Text /Rect [20 150 42 172] /C [1 1 0] /Contents (Question) /Name /Comment >>'
+  /** What the data claims of the reply 5R, with no `inReplyTo`. */
+  const unthreaded = savedDataFor(
+    {
+      id: 'pdf:0:5R',
+      type: 'text',
+      page: 0,
+      rect: { x: 20, y: 150, width: 22, height: 22 },
+      color: '#FFFF00',
+      opacity: 1,
+      contents: 'Yes',
+      icon: 'Comment',
+      createdAt: AT,
+      modifiedAt: AT,
+      source: 'pdf',
+    },
+    { x: 20, y: 150, width: 22, height: 22 }
+  )
+
+  it.each([
+    ['hidden', '/F 2', []],
+    [
+      'with two appearance states',
+      '/AP << /N << /On 7 0 R /Off 7 0 R >> >> /AS /On',
+      [
+        '<< /Type /XObject /Subtype /Form /BBox [0 0 22 22] /Length 7 >>\nstream\n0 0 m S\nendstream',
+      ],
+    ],
+  ] as const)(
+    'leaves a %s reply a reply when the data drops its thread',
+    async (_, entries, more) => {
+      const doc = await openBytes(
+        page(
+          NOTE,
+          `<< /Type /Annot /Subtype /Text /IRT 4 0 R ${entries} /Rect [20 150 42 172] /C [1 1 0] /Contents (Yes) /Name /Comment ${M} /INKB_Gloss 6 0 R >>`,
+          dataStream(unthreaded),
+          ...more
+        )
+      )
+      const reply = byId(doc, 'pdf:0:5R')
+      expect(reply.inReplyTo).toBe('pdf:0:4R')
+      doc.annotations.update(reply.id, { rect: { ...reply.rect, x: 120 } })
+      expect(byId(doc, reply.id).rect).toEqual(reply.rect)
+      expect(doc._redrawn.get().size).toBe(0)
+    }
+  )
+
+  /** A blue square 4R with data saying `over` of it. */
+  const square = (
+    over: Partial<Annotation>,
+    written = { x: 10, y: 10, width: 50, height: 50 }
+  ) =>
+    page(
+      `<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [0 0 1] /Border [0 0 1] ${M} /INKB_Gloss 5 0 R >>`,
+      dataStream(
+        savedDataFor(
+          {
+            id: 'pdf:0:4R',
+            type: 'square',
+            page: 0,
+            rect: { x: 10, y: 10, width: 50, height: 50 },
+            color: '#0000FF',
+            opacity: 1,
+            width: 1,
+            cornerRadius: 3,
+            createdAt: AT,
+            modifiedAt: AT,
+            source: 'pdf',
+            ...over,
+          } as Annotation,
+          written
+        )
+      ),
+      NOTE
+    )
+
+  it('reads back data that agrees, and ignores it once it adds a thread or moves the square', async () => {
+    expect(byId(await openBytes(square({})), 'pdf:0:4R')).toMatchObject({
+      cornerRadius: 3,
+    })
+    const threaded = byId(await openBytes(square({ inReplyTo: 'pdf:0:6R' })), 'pdf:0:4R')
+    expect(threaded).not.toHaveProperty('inReplyTo')
+    expect(threaded).not.toHaveProperty('cornerRadius')
+    const elsewhere = byId(
+      await openBytes(square({ rect: { x: 120, y: 120, width: 30, height: 30 } })),
+      'pdf:0:4R'
+    )
+    expect(elsewhere.rect).toEqual({ x: 10, y: 10, width: 50, height: 50 })
+    expect(elsewhere).not.toHaveProperty('cornerRadius')
+  })
+
+  describe('a line Inkbar gave closed endings, changed since by another program', () => {
+    const LINE = 'pdf:0:43R'
+    async function saved() {
+      const doc = await openBytes(await fixtureBytes('other-a'))
+      doc.annotations.update(LINE, {
+        head: 'ClosedArrow',
+        tail: 'Circle',
+        color: '#22AA44',
+      })
+      const bytes = await doc.save()
+      expect(byId(await openBytes(bytes), LINE).locked).toBeUndefined()
+      return bytes
+    }
+    /** `bytes` with `from` replaced by `to`, of the same length, inside object `n`. */
+    function renamed(bytes: Uint8Array, n: number, from: string, to: string): Uint8Array {
+      const text = Buffer.from(bytes).toString('latin1')
+      const start = text.search(new RegExp(`(^|\\s)${n} 0 obj`))
+      const at = text.indexOf(from, start)
+      return new Uint8Array(
+        Buffer.from(text.slice(0, at) + to + text.slice(at + from.length), 'latin1')
+      )
+    }
+
+    it.each([
+      ['its colour', (b: Uint8Array) => changedDigit(b, 43, /\/C\s*\[\s*/)],
+      ['an ending', (b: Uint8Array) => renamed(b, 43, '/Circle', '/Square')],
+      ['its fill', (b: Uint8Array) => changedDigit(b, 43, /\/IC\s*\[\s*/)],
+    ] as const)('is read from its entries once %s changed', async (_, change) => {
+      const back = await openBytes(change(await saved()))
+      const line = byId(back, LINE)
+      // The data is not used: the ordinary rules judge it, and its fill no longer is /C.
+      expect(line).toMatchObject({ locked: true, lockReason: 'unsupported' })
+    })
+
+    it('is read from its entries once a fill is added', async () => {
+      const at = '2026-12-03T10:00:00.000Z'
+      const json = savedDataFor(
+        {
+          id: 'pdf:0:4R',
+          type: 'line',
+          page: 0,
+          rect: { x: 10, y: 10, width: 100, height: 50 },
+          start: { x: 20, y: 20 },
+          end: { x: 100, y: 50 },
+          head: 'ClosedArrow',
+          color: '#FF0000',
+          opacity: 1,
+          width: 1,
+          createdAt: at,
+          modifiedAt: at,
+          source: 'pdf',
+        },
+        { x: 10, y: 10, width: 100, height: 50 },
+        undefined,
+        null
+      )
+      const line = (fill: string) =>
+        page(
+          `<< /Type /Annot /Subtype /Line /Rect [10 10 110 60] /L [20 20 100 50] /C [1 0 0] /BS << /W 1 >> /LE [/ClosedArrow /None] ${fill} ${M} /INKB_Gloss 5 0 R >>`,
+          dataStream(json)
+        )
+      expect(byId(await openBytes(line('')), 'pdf:0:4R').locked).toBeUndefined()
+      expect(byId(await openBytes(line('/IC [0 0 1]')), 'pdf:0:4R')).toMatchObject({
+        locked: true,
+        lockReason: 'unsupported',
+      })
+    })
   })
 })

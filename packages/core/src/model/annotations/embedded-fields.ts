@@ -146,7 +146,9 @@ export async function readLifted(
       const file = { rect: place.rect, modified: place.modified, page: place.page }
       const pdfjsId = pdfjsIdOfRef(place.ref)
       const embeddedId = importedId(place.page, pdfjsId)
-      const own = restored && restorable(json, { ...file, id: embeddedId })
+      const own =
+        restored &&
+        restorable(json, { ...file, id: embeddedId, interior: place.interior })
       if (own) {
         restored.set(embeddedId, own)
         continue

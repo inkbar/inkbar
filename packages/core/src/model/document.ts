@@ -22,6 +22,7 @@ import {
   type ImportOptions,
   type ImportResult,
 } from './annotations/json'
+import { agrees } from './annotations/saved-data'
 import {
   createAnnotationStore,
   type AnnotationStore,
@@ -875,11 +876,15 @@ export async function openDocument(
         if (lock) fileLocks.set(id, lock)
       }
       // One read back from its data is judged with what the data holds: the fields read after
-      // `ready` come from it too. Data of another type than the file's object is not its own.
+      // `ready` come from it too. The data is used only where it agrees with the import's
+      // reading of the entries an update owns (`agrees`); otherwise the annotation stays as
+      // the import read it and is judged with no exemption.
       const imported = new Map(store.list.get().map((a) => [a.id, a]))
       for (const [id, annotation] of restored) {
         const lock = restoredLocks.get(id)
-        if (lock && imported.get(id)?.type === annotation.type)
+        const read = imported.get(id)
+        const written = saveFacts.get(id)?.rect
+        if (lock && read && written && agrees(annotation, read, written))
           fileLocks.set(id, lock(annotation))
         else restored.delete(id)
       }
