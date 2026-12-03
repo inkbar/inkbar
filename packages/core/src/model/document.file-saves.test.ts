@@ -694,6 +694,33 @@ describe('an object listed twice', () => {
   })
 })
 
+describe('text holding a language code', () => {
+  it('locks an annotation whose /Contents or /T holds one, not one whose /Subj does', async () => {
+    // UTF-16BE: an escape, the code "en", an escape, then "Hi".
+    const coded = '<FEFF001B0065006E001B00480069>'
+    const square = (n: number, entry: string) =>
+      `<< /Type /Annot /Subtype /Square /Rect [${n} 10 ${n + 40} 50] /C [1 0 0] /Border [0 0 1] ${entry} >>`
+    const bytes = pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R 5 0 R 6 0 R] >>',
+      square(10, `/Contents ${coded}`),
+      square(60, `/T ${coded}`),
+      square(110, `/Subj ${coded}`),
+    ])
+    const doc = await openBytes(bytes)
+    expect(byId(doc, 'pdf:0:4R')).toMatchObject({
+      contents: 'Hi',
+      locked: true,
+      lockReason: 'unsupported',
+      textLocked: true,
+    })
+    expect(doc.annotations.update('pdf:0:4R', { contents: 'Hello' })).toBeUndefined()
+    expect(byId(doc, 'pdf:0:5R')).toMatchObject({ author: 'Hi', locked: true })
+    expect(byId(doc, 'pdf:0:6R').locked).toBeUndefined()
+  })
+})
+
 describe('the engine stopped while a file annotation was edited', () => {
   it('writes the edits made before the stop once it restarts', async () => {
     vi.stubGlobal('ImageData', FakeImageData)

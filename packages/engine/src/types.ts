@@ -458,6 +458,14 @@ export interface AnnotationFacts extends AppearanceFacts {
    */
   appearanceBlend?: string[]
   /**
+   * The names, among `Contents`, `T`, `Subj`, `RC` and `DS` and in that order, of the
+   * annotation's own text strings whose bytes hold a language escape (ISO 32000-2, 7.9.2.2): the
+   * code unit U+001B in UTF-16, the byte 0x1B in UTF-8 or PDFDocEncoding. The text the report
+   * gives has those escapes and the codes they hold taken out, so writing it back would drop
+   * them. Absent when none holds one.
+   */
+  textEscapes?: string[]
+  /**
    * The names of the dictionary's own keys, in byte order, at most 256 (the entry says
    * `truncated` when it has more). A key is listed whatever it holds. The keys of `/AP` and of
    * other dictionaries inside it are not listed.

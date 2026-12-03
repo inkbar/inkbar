@@ -153,6 +153,10 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     entry.appearanceBlend = array(item.appearanceBlend, what, 'appearanceBlend').map(
       (n) => name(n, what, 'appearanceBlend')
     )
+  if (present(item.textEscapes))
+    entry.textEscapes = array(item.textEscapes, what, 'textEscapes').map((n) =>
+      name(n, what, 'textEscapes')
+    )
   entry.keys = array(item.keys, what, 'keys').map((key) => name(key, what, 'keys'))
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
   return entry

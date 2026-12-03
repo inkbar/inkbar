@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { fileLock } from '../model/annotations/file-lock'
 import { normaliseQuad, type Quad } from '../model/geometry'
 
 import { fileAnnotationsFromEngine } from './annotations'
@@ -262,6 +263,36 @@ describe('fileAnnotationsFromEngine', () => {
     expect(contents).toMatchObject({ contents: 'Hello', written: { textEscape: true } })
     expect(author).toMatchObject({ author: 'Anne', written: { textEscape: true } })
     expect(bytes!.written).not.toHaveProperty('textEscape')
+  })
+
+  it('locks the text of one whose /Contents or /T held a language code, as the engine reports', () => {
+    const square = (textEscapes?: string[]) =>
+      annot(0, {
+        contents: 'Hello',
+        author: 'Anne',
+        color: [1, 0, 0],
+        keys: ['C', 'Contents', 'F', 'Rect', 'Subj', 'Subtype', 'T', 'Type'],
+        ...(textEscapes ? { textEscapes } : {}),
+      })
+    const lockOf = (textEscapes?: string[]) =>
+      fileLock(read([square(textEscapes)])[0]!, { cut: false, host: 'editable' })
+    expect(lockOf()).toEqual({ locked: false, deletable: true, textLocked: false })
+    const locked = {
+      locked: true,
+      reason: 'unsupported',
+      deletable: true,
+      textLocked: true,
+    }
+    expect(lockOf(['Contents'])).toEqual(locked)
+    expect(lockOf(['T'])).toEqual(locked)
+    expect(lockOf(['Contents', 'T', 'RC'])).toEqual(locked)
+    // A subject is never written back, nor are rich text and its style without being removed.
+    expect(lockOf(['Subj'])).toEqual({
+      locked: false,
+      deletable: true,
+      textLocked: false,
+    })
+    expect(read([square(['Subj', 'DS'])])[0]!.written).not.toHaveProperty('textEscape')
   })
 
   it("reads a popup's text, dates and colour from its parent", () => {
