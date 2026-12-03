@@ -14,8 +14,8 @@
 // attribute with the same inline style, or a theme hook.
 import { freeTextBox } from '../model/annotations/callout'
 import {
+  asRedrawn,
   dimmingMask,
-  paintedByCanvas,
   readingOrder,
 } from '../model/annotations/drawing/describe'
 import {
@@ -28,7 +28,6 @@ import {
   resizedRect,
   translated,
 } from '../model/annotations/edit'
-import { withoutReplies } from '../model/annotations/threads'
 import { isProduction } from '../model/env'
 
 import { canEditFreeText, editFreeTextIn, editorFor } from './freetext-editor'
@@ -45,6 +44,8 @@ import {
   syncHandles,
   type HandleSpec,
 } from './overlay-render'
+import { onPage, paintedOnCanvas } from './painted'
+import { fileLockSentence } from './ui'
 import { createUndrawnGuard } from './undrawn'
 
 import type { InkMessages } from '../messages'
@@ -81,20 +82,25 @@ export interface OverlayOptions {
   /** The words the elements are labelled with; English when omitted. */
   messages?: Readable<MessageState>
   /**
-   * Annotations the page canvas paints for now besides the file's own: a lifted annotation
-   * whose file copy is still on the canvas until a render without it lands. Like an embedded
-   * annotation, each gets a hit area and no paint (and dims nothing) while `onCanvas` holds; the
-   * overlay draws again when `subscribe` calls back. A loupe's lens renders out of sight
-   * meanwhile, so it shows with its rim.
+   * What the page canvas on screen paints besides what the file's annotations say. `onCanvas`:
+   * a lifted annotation whose file copy is still on the canvas until a render without it lands.
+   * Like an embedded annotation, each gets a hit area and no paint (and dims nothing) while it
+   * holds; a loupe's lens renders out of sight meanwhile, so it shows with its rim. `leftOut`: a
+   * file annotation whose copy the canvas on screen leaves out, which the overlay draws until a
+   * render that paints it lands. The overlay draws again when `subscribe` calls back.
    */
   canvasCopies?: CanvasCopies
 }
 
-/** @internal What the page canvas still paints of the annotations lifted from the file. */
+/** @internal What the page canvas on screen paints, and leaves out, of the file's annotations. */
 export interface CanvasCopies {
   onCanvas(a: Annotation): boolean
+  leftOut?(a: Annotation): boolean
   subscribe(fn: () => void): () => void
 }
+
+/** No annotation drawn in place of the file's copy. */
+const NONE: ReadonlySet<string> = new Set()
 
 /**
  * Data attributes, classes and a description an app adds to an annotation's element, to style
@@ -249,9 +255,13 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     : undefined
   /** What each element's content was last drawn from; absent when it has none of ours. */
   const drawn = new Map<string, { a: Annotation; t: PageTransform; canvas: boolean }>()
+  /** The file's annotations Inkbar draws in place of the file's copy (`_takenOver`). */
+  const takenOver = (): ReadonlySet<string> => opts.document?._takenOver.get() ?? NONE
   /** Whether the page canvas paints `a`, so the overlay gives it only a hit area. */
   const onCanvas = (a: Annotation): boolean =>
-    paintedByCanvas(a) || opts.canvasCopies?.onCanvas(a) === true
+    paintedOnCanvas(a, takenOver(), opts.canvasCopies)
+  /** `a` as the overlay places and draws it: a file note it draws, in its icon box. */
+  const drawnAs = (a: Annotation): Annotation => (onCanvas(a) ? a : asRedrawn(a))
   const hovered = new Set<string>()
   /** The decoration each element last got, so a later one can drop what it no longer has. */
   const decorated = new WeakMap<HTMLElement, Applied>()
@@ -361,7 +371,20 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     setFlag(node, 'locked', store._editsRefused(a))
     setFlag(node, 'inkPinned', store._isPinned(a.id))
     node.setAttribute('aria-label', ariaLabel(a, messages.get().messages))
+    applyLockSentence(node, a, messages.get().messages)
     applyDecoration(node, a)
+  }
+
+  /**
+   * A file annotation the viewer will not move or restyle says why as its title, which pointer
+   * users see on hover and screen readers announce as its description. Nothing for the others.
+   */
+  function applyLockSentence(node: HTMLElement, a: Annotation, m: InkMessages): void {
+    const sentence = store._editsRefused(a)
+      ? fileLockSentence(a, m, !store._removalRefused(a))
+      : undefined
+    if (sentence === undefined) node.removeAttribute('title')
+    else if (node.title !== sentence) node.title = sentence
   }
 
   /** The app's data attributes, classes and description, from `decorate`; a throw adds none. */
@@ -401,7 +424,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     const box =
       opts.isCustom?.(a) === true
         ? transform.toCssRect(a.rect)
-        : annotationBox(a, transform)
+        : annotationBox(drawnAs(a), transform)
     node.style.left = `${box.left}px`
     node.style.top = `${box.top}px`
     node.style.width = `${box.width}px`
@@ -430,7 +453,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         // Annotations the page canvas already shows (the file's own, which the engine draws)
         // get only an invisible hit area.
         if (canvas) renderHitArea(node, a, transform)
-        else renderAnnotationContent(node, a, transform)
+        else renderAnnotationContent(node, asRedrawn(a), transform)
         // A loupe the canvas still paints renders its lens out of sight meanwhile, so that
         // rim and lens show together when the overlay takes it over.
         if (a.type === 'loupe') loupes?.attach(node, a, transform, canvas)
@@ -447,13 +470,14 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   }
 
   /**
-   * Opens the in-place editor on a free-text box this overlay draws. False when it cannot be
-   * edited: not free text, locked, embedded or host-rendered.
+   * Opens the in-place editor on a free-text box. False when it cannot be edited: not free text,
+   * its text locked (`canEditFreeText`), or host-rendered.
    */
   function edit(id: string): boolean {
     const a = store.get(id)
     const node = elements.get(id)
-    if (!node || !canEditFreeText(a, node) || opts.isCustom?.(a) === true) return false
+    if (!node || !canEditFreeText(a, node, store) || opts.isCustom?.(a) === true)
+      return false
     if (editorFor(node)) return true
     return (
       editFreeTextIn(store, node, id, transform, {
@@ -678,10 +702,11 @@ export function createOverlay(opts: OverlayOptions): Overlay {
 
   function render(): void {
     if (destroyed) return
-    // Replies show in the thread popover only: no element, hit area or tab stop here.
-    const current = withoutReplies(store.list.get())
-      .filter((a) => a.page === page)
-      .sort(readingOrder)
+    // Replies show in the thread popover only: no element, hit area or tab stop here, but for
+    // one the overlay draws in place of the file's copy.
+    const current = onPage(store.list.get(), page, takenOver(), opts.canvasCopies).sort(
+      readingOrder
+    )
     const ids = new Set(current.map((a) => a.id))
     const active = doc.activeElement
     let focusId = [...elements].find(([, n]) => n === active)?.[0]
@@ -761,6 +786,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
 
   const offList = store.list.subscribe(render)
   const offCopies = opts.canvasCopies?.subscribe(render)
+  const offTakenOver = opts.document?._takenOver.subscribe(render)
   const offSelection = store.selection.subscribe(() => {
     for (const [id, node] of elements) applyState(node, id)
   })
@@ -776,7 +802,9 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     if (destroyed) return
     for (const [id, node] of elements) {
       const a = store.get(id)
-      if (a) node.setAttribute('aria-label', ariaLabel(a, m))
+      if (!a) continue
+      node.setAttribute('aria-label', ariaLabel(a, m))
+      applyLockSentence(node, a, m)
     }
     for (const field of root.querySelectorAll('[data-ink-editor]'))
       field.setAttribute('aria-label', m.annotations.freetext)
@@ -808,6 +836,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       markupPress?.()
       offList()
       offCopies?.()
+      offTakenOver?.()
       offSelection()
       offPinned()
       offMessages()

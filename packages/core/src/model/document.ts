@@ -7,6 +7,7 @@ import {
 
 import { staticDefaults, type AnnotationDefaults } from './annotations/defaults'
 import {
+  fileCopyOfId,
   importEmbeddedPage,
   summarise,
   type EmbeddedSummary,
@@ -350,6 +351,20 @@ export interface InkDocument {
    */
   readonly _redrawn: Readable<ReadonlySet<string>>
   /**
+   * @internal Ids of the file's annotations Inkbar draws in place of the file's copy now: those in
+   * `_redrawn`, and those a gesture or an editor holds (`_holdDrawing` on the store). What
+   * `paintedByCanvas` is asked with.
+   */
+  readonly _takenOver: Readable<ReadonlySet<string>>
+  /**
+   * @internal What every render of each page leaves out, by page: the file copies of the
+   * annotations lifted into the session (and the pop-ups of adopted marks), of those in
+   * `_takenOver` and of those removed this session (`_fileRemoved` on the store), as the renders
+   * name them. A page whose set did not change keeps the same set object, so a page's renders
+   * follow their own page alone.
+   */
+  readonly _hiddenCopies: Readable<ReadonlyMap<number, ReadonlySet<string>>>
+  /**
    * @internal The PDF.js id of the file copy of `a`, when `a` is an annotation lifted from the
    * file and unchanged since: the canvas may still paint that copy until a render leaves it out.
    * Undefined for anything else, an edited lifted annotation included.
@@ -363,6 +378,10 @@ export interface InkDocument {
   /** @internal Page facts and pixels for the DOM layer. Not part of the public contract. */
   readonly _reader: EngineDocumentReader
 }
+
+/** Whether two sets hold the same ids. */
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+  a.size === b.size && [...a].every((id) => b.has(id))
 
 /** The PDF.js ids of a lifted annotation's file copies: its own, and its pop-up's if it has one. */
 const fileCopies = (f: { pdfjsId: string; popupId?: string }): string[] =>
@@ -880,6 +899,41 @@ export async function openDocument(
     const now = redrawn.get()
     if (next.size !== now.size || [...next].some((id) => !now.has(id))) redrawn.set(next)
   }
+  const takenOver = writable<ReadonlySet<string>>(new Set())
+  const followTakenOver = (): void => {
+    const next = new Set([...redrawn.get(), ...store._held.get()])
+    if (!sameIds(next, takenOver.get())) takenOver.set(next)
+  }
+  const hiddenCopies = writable<ReadonlyMap<number, ReadonlySet<string>>>(new Map())
+  /** Brings each page's set up to date, keeping the set of a page that did not change. */
+  const followHidden = (): void => {
+    const byPage = new Map<number, Set<string>>()
+    const add = (page: number, copy: string): void => {
+      let ids = byPage.get(page)
+      if (!ids) byPage.set(page, (ids = new Set()))
+      ids.add(copy)
+    }
+    const liftedNow = lifted.get()
+    for (const f of liftedFrom.values())
+      for (const copy of fileCopies(f))
+        if (liftedNow.has(copy)) add(f.annotation.page, copy)
+    for (const id of [...takenOver.get(), ...store._fileRemoved.get()]) {
+      const copy = fileCopyOfId(id)
+      if (copy) add(copy.page, copy.pdfjsId)
+    }
+    const now = hiddenCopies.get()
+    const next = new Map<number, ReadonlySet<string>>()
+    let changed = byPage.size !== now.size
+    for (const [page, ids] of byPage) {
+      const was = now.get(page)
+      if (was && sameIds(was, ids)) next.set(page, was)
+      else {
+        next.set(page, ids)
+        changed = true
+      }
+    }
+    if (changed) hiddenCopies.set(next)
+  }
   /**
    * The text each field shows now that `ready` has resolved, taken as the file's own: nothing
    * runs between `ready` and here, so a host has had no turn to set a value yet.
@@ -947,12 +1001,20 @@ export async function openDocument(
   // The host's first push after the lift is its answer: from then on its list is the session.
   const unwatch: (() => void)[] = [
     store.list.subscribe(followRedrawn),
+    redrawn.subscribe(followTakenOver),
+    store._held.subscribe(followTakenOver),
+    lifted.subscribe(followHidden),
+    takenOver.subscribe(followHidden),
+    store._fileRemoved.subscribe(followHidden),
     store.on('change', (c) => {
       if (!liftPending || c.kind !== 'replace' || c.reason !== 'sync') return
       liftPending = false
       update()
     }),
   ]
+  // Whatever landed before these were followed.
+  followTakenOver()
+  followHidden()
   /**
    * The file's own values, where they differ from what its fields record: what its scripts
    * calculated at open. Taken now, as `ready` resolves, so whatever is set from here on (by
@@ -1300,6 +1362,8 @@ export async function openDocument(
     _lifted: readonly(lifted),
     _embedded: readonly(embedded),
     _redrawn: readonly(redrawn),
+    _takenOver: readonly(takenOver),
+    _hiddenCopies: readonly(hiddenCopies),
     _fileCopyOf(a) {
       const from = liftedFrom.get(a.id)
       if (!from) return undefined

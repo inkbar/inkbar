@@ -560,6 +560,34 @@ export function threadDeleteLabel(
   return root.type === 'text' ? m.notes.delete : m.notes.deleteHighlight
 }
 
+/**
+ * @internal Why one of the file's own annotations cannot be changed, in one sentence; undefined
+ * for one that can, and for one of the session's. `deletable`: the removal rule lets it go now
+ * (the store's `_removalRefused`), so the sentence offers Delete only where Delete works. One
+ * locked for what Inkbar cannot draw again whose text may still change says so. An annotation
+ * written inline, on a page whose report was cut short, or another program's redaction mark Inkbar
+ * did not adopt, is told as one with features Inkbar cannot change: a user can do nothing more
+ * about it than about that.
+ */
+export function fileLockSentence(
+  a: Pick<Annotation, 'source' | 'locked' | 'lockReason' | 'textLocked'>,
+  m: InkMessages,
+  deletable: boolean
+): string | undefined {
+  if (a.source !== 'pdf' || a.lockReason === undefined) return undefined
+  if (a.locked !== true && a.textLocked !== true) return undefined
+  const t = m.fileAnnotationLocked
+  switch (a.lockReason) {
+    case 'host':
+      return t.host
+    case 'author':
+      return t.author
+    default:
+      if (!deletable) return t.unsupported
+      return a.textLocked === true ? t.unsupportedDeletable : t.unsupportedComment
+  }
+}
+
 /** What a host-rendered comment thread receives: a note's, or text markup's. */
 export interface ThreadPopoverSlotProps {
   root: NoteAnnotation | TextMarkupAnnotation

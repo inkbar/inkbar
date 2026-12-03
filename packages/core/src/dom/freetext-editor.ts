@@ -61,6 +61,11 @@ export interface FreeTextEditorOptions {
    * editor opened on.
    */
   latest?(): FreeTextAnnotation | undefined
+  /**
+   * The box keeps its size whatever the text needs: for one whose author forbids moving and
+   * resizing it while its text may change. `commit` is then given no growth.
+   */
+  fixed?: boolean | undefined
 }
 
 /**
@@ -205,7 +210,7 @@ export function editFreeText(
     field.style.left = `${at.x - box.left}px`
     field.style.top = `${at.y - box.top}px`
   }
-  const grow = (): void => sync(grownTo(height() - areaHeight))
+  const grow = (): void => sync(opts.fixed ? a : grownTo(height() - areaHeight))
   // In place before the caret is: a click's point is read against the editor where it will be.
   sync(a)
   const Observer = view?.ResizeObserver
@@ -220,7 +225,7 @@ export function editFreeText(
   /** How far the box grew, CSS px; 0 within `SAME_PX`. */
   const growth = (): number => {
     // Text left as it was leaves the box as it was: opening and closing is no edit.
-    if (read() === a.contents) return 0
+    if (opts.fixed || read() === a.contents) return 0
     const grown = height() - areaHeight
     return Math.abs(grown) < SAME_PX ? 0 : grown
   }
@@ -305,19 +310,20 @@ export function editFreeText(
 }
 
 /**
- * True when `a` can be edited in place on its overlay element `el`: an unlocked free-text box
- * the overlay draws itself. Embedded boxes (painted on the canvas, with only a hit area here)
- * and host-rendered (`data-custom`) elements are not. Every edit path asks this.
+ * True when `a` can be edited in place on its overlay element `el`: a free-text box whose text
+ * `store` lets change (`_textRefused`): one of the session's that is not locked, or one of the
+ * file's whose text is not locked, its author's lock against moving it included. Host-rendered
+ * (`data-custom`) elements are not. Every edit path asks this.
  */
 export function canEditFreeText(
   a: Annotation | undefined,
-  el: Element | null | undefined
+  el: Element | null | undefined,
+  store: Pick<AnnotationStore, '_textRefused'>
 ): a is FreeTextAnnotation {
   return (
     a !== undefined &&
     a.type === 'freetext' &&
-    !a.locked &&
-    a.source !== 'pdf' &&
+    !store._textRefused(a) &&
     !!el &&
     !el.hasAttribute('data-custom')
   )
@@ -326,10 +332,15 @@ export function canEditFreeText(
 /**
  * Opens an editor on the overlay element `el` for the free-text box `id`, wired to the store: a
  * commit is one `update` with the text and the grown rect (none when neither changed), and an
- * empty box is removed, as an abandoned note is. A speech bubble is the exception: its outline
- * shows without text, so it is kept. `onClose` runs after the store change, with what closed
- * the editor; `caret` is a client point to put the caret at (`editFreeText`). Returns
- * undefined when the box cannot be edited (`canEditFreeText`).
+ * empty box of the session's is removed, as an abandoned note is. A speech bubble is the
+ * exception: its outline shows without text, so it is kept. One from the file is kept too, with
+ * no text: deleting another program's annotation is Delete's to do, not an emptied editor's.
+ * While the editor is open on one from the file, the overlay draws it and the page leaves the
+ * file's copy out (`_holdDrawing`), so its text does not show twice; closed with its text as it
+ * was, it goes back to the page. One its author forbids moving and resizing keeps its box
+ * (`fixed`). `onClose` runs after the store change, with what closed the editor; `caret` is a
+ * client point to put the caret at (`editFreeText`). Returns undefined when the box cannot be
+ * edited (`canEditFreeText`).
  */
 export function editFreeTextIn(
   store: AnnotationStore,
@@ -343,15 +354,18 @@ export function editFreeTextIn(
   } = {}
 ): FreeTextEditor | undefined {
   const a = store._getProposed(id) ?? store.get(id)
-  if (!canEditFreeText(a, el)) return undefined
+  if (!canEditFreeText(a, el, store)) return undefined
   const current = (): FreeTextAnnotation | undefined => {
     const now = store._getProposed(id) ?? store.get(id)
     return now?.type === 'freetext' ? now : undefined
   }
+  /** Whether an empty box goes: one of the session's that is not a bubble. */
+  const dropsEmpty = (now: FreeTextAnnotation): boolean =>
+    now.source !== 'pdf' && !isBubble(now)
   const write = (contents: string, grown: number): void => {
     const now = current()
     if (!now) return
-    if (contents.trim() === '' && !isBubble(now)) {
+    if (contents.trim() === '' && dropsEmpty(now)) {
       store.remove(id)
       return
     }
@@ -362,18 +376,23 @@ export function editFreeTextIn(
     }
     store.update(id, { contents, ...grownFreeText(now, grown, transform) })
   }
+  // Released after the close's own change, so an edit that keeps it drawn here renders nothing.
+  const release = store._holdDrawing(id)
   return editFreeText(el, a, {
     transform,
     caret: opts.caret,
     label: opts.label,
     latest: current,
+    fixed: store._editsRefused(a),
     commit(contents, _rect, grown, how) {
       write(contents, grown)
+      release()
       opts.onClose?.(how)
     },
     cancel() {
       const now = current()
-      if (now && now.contents.trim() === '' && !isBubble(now)) store.remove(id)
+      if (now && now.contents.trim() === '' && dropsEmpty(now)) store.remove(id)
+      release()
       opts.onClose?.('api')
     },
   })

@@ -94,8 +94,21 @@ describe('needsRedraw', () => {
         defaultStyle: { ...freeText.defaultStyle, fontSize: 14 },
       })
     ).toBe(true)
-    // Data the drawing does not show, but the rule is strict: only text, author and the date.
-    expect(needsRedraw(square, { ...square, subject: 'Area' })).toBe(true)
+  })
+
+  it('is false for a change of subject or custom data, which the drawing does not show', () => {
+    for (const a of [note, freeText, square, highlight, ink]) {
+      const subject = { ...a, subject: 'Area', modifiedAt: stamp }
+      expect(needsRedraw(a, subject), a.type).toBe(false)
+      expect(edited(a, subject), a.type).toBe(true)
+      const custom = { ...a, custom: { acme: { ticket: 42 } }, modifiedAt: stamp }
+      expect(needsRedraw(a, custom), a.type).toBe(false)
+      expect(edited(a, custom), a.type).toBe(true)
+    }
+    // With anything the drawing shows, it still needs one.
+    expect(needsRedraw(square, { ...square, subject: 'Area', color: '#0000FF' })).toBe(
+      true
+    )
   })
 
   it('is false for a reply the viewer never draws, whatever changed', () => {

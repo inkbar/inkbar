@@ -226,6 +226,15 @@ export const en: InkMessages = {
     delete: 'Delete',
     deleteHighlight: 'Delete highlight',
   },
+  fileAnnotationLocked: {
+    unsupported: 'Made in another program with features Inkbar cannot change.',
+    unsupportedDeletable:
+      'Made in another program with features Inkbar cannot change. You can delete it.',
+    unsupportedComment:
+      'Made in another program with features Inkbar cannot change. You can still edit its comment or delete it.',
+    author: 'Locked by its author.',
+    host: 'Annotations in this file cannot be changed here.',
+  },
   signature: {
     sign: 'Sign',
     trigger: 'Choose signature',

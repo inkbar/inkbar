@@ -1,3 +1,5 @@
+import { fileCopyOfId } from '../model/annotations/embedded'
+
 import { createFormLayer, type FormLayer, type SignFieldRequest } from './form-layer'
 import { pageStopOrder } from './form-order'
 import {
@@ -265,8 +267,10 @@ export function createPageMount(opts: PageMountOptions): PageMount {
 }
 
 /**
- * The lifted annotations whose file copies `renderer`'s canvas still paints: each shows once,
- * from the canvas until the render that leaves it out lands, from the overlay after.
+ * What `renderer`'s canvas on screen paints and leaves out of the file's annotations. Each shows
+ * once. A lifted annotation shows from the canvas until the render that leaves its file copy out
+ * lands, from the overlay after (`onCanvas`). A file annotation whose copy the canvas on screen
+ * leaves out shows from the overlay until a render that paints it lands (`leftOut`).
  *
  * @internal
  */
@@ -278,6 +282,18 @@ export function canvasCopies(doc: InkDocument, renderer: PageRenderer): CanvasCo
       const id = doc._fileCopyOf(a)
       return id !== undefined && copies.has(id)
     },
-    subscribe: (fn) => renderer.fileCopies.subscribe(() => fn()),
+    leftOut(a) {
+      const out = renderer.leftOut.get()
+      if (out.size === 0 || a.source !== 'pdf') return false
+      const copy = fileCopyOfId(a.id)
+      return copy !== undefined && out.has(copy.pdfjsId)
+    },
+    subscribe(fn) {
+      const stops = [
+        renderer.fileCopies.subscribe(() => fn()),
+        renderer.leftOut.subscribe(() => fn()),
+      ]
+      return () => stops.forEach((stop) => stop())
+    },
   }
 }

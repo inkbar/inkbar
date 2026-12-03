@@ -33,6 +33,7 @@ import { createPageMount } from './page-mount'
 import { getSelectionQuads } from './selection'
 import {
   mountContainer,
+  nextFrame,
   openFixtureInBrowser,
   settle,
   TEXT_LAYER_CSS,
@@ -84,7 +85,8 @@ async function setup(
     | 'text-simple'
     | 'cropbox-offset'
     | 'text-rotated-90'
-    | 'mixed-page-sizes' = 'text-simple',
+    | 'mixed-page-sizes'
+    | 'other-a' = 'text-simple',
   {
     controlled = false,
     refuseAdds = false,
@@ -3050,18 +3052,25 @@ describe('freetext tool', () => {
     expect(doc.annotations.get(a.id)).toMatchObject({ contents: 'Hi!' })
   })
 
-  it('an embedded freetext stays read-only: neither Enter nor double-click edits it', async () => {
+  it('an embedded freetext whose text is locked stays read-only; an editable one opens', async () => {
     const { doc, container, tools } = await setup()
     tools.set('select')
-    // Embedded boxes are painted on the canvas; the overlay draws only a hit area. Unlocked
-    // here so the embedded check alone has to refuse it.
     const a = doc.annotations.completeInput({
       type: 'freetext',
       page: 0,
       rect: { x: 100, y: 600, width: 144, height: 20 },
       contents: 'From the file',
     })
-    doc.annotations._setEmbedded([{ ...a, id: 'pdf:0:9R', source: 'pdf' }])
+    const file = { ...a, id: 'pdf:0:9R', source: 'pdf' as const }
+    doc.annotations._setEmbedded([{ ...file, locked: true }])
+    doc.annotations._setFileLocks(
+      new Map([
+        [
+          file.id,
+          { locked: true, reason: 'unsupported', deletable: true, textLocked: true },
+        ],
+      ])
+    )
     await settle()
     container.tabIndex = 0
     container.focus()
@@ -3077,6 +3086,16 @@ describe('freetext tool', () => {
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
     )
     expect(editorIn(container)).toBeNull()
+
+    doc.annotations._setEmbedded([{ ...file, locked: true }])
+    doc.annotations._setFileLocks(
+      new Map([[file.id, { locked: false, deletable: true, textLocked: false }]])
+    )
+    await settle()
+    doc.annotations.select(['pdf:0:9R'])
+    container.focus()
+    enter(container)
+    expect(editorIn(container)).not.toBeNull()
   })
 
   it('a new box over an existing annotation keeps its editor on top', async () => {
@@ -3558,11 +3577,64 @@ describe('resize handles', () => {
     expect(doc.annotations.get('pdf:0:9R')!.rect).toEqual(file.rect)
   })
 
-  // Core does not draw an edited file annotation yet: the engine still paints the file's copy
-  // where it was. The drawing of the edited one in its place is asserted where it is added.
-  it.todo(
-    'draws an annotation from the file where a drag left it, and the page no longer paints it'
-  )
+  describe('a drag of an annotation the page paints', () => {
+    /** `other-a`'s square, pressed at its centre and dragged `steps` times by 20 px. */
+    async function dragSquare(steps: number) {
+      const s = await setup('other-a')
+      await s.doc._liftSettled
+      const page = s.mounts.get(0)!
+      await page.renderer.rendered
+      const draw = vi.spyOn(s.doc._reader, 'draw')
+      cleanup.push(() => draw.mockRestore())
+      const hiding = () =>
+        draw.mock.calls.filter(
+          ([req]) => req.page === 0 && req.hide.some((h) => h.id === '37R')
+        ).length
+      s.tools.set('select')
+      const el = page.overlay.elementFor('pdf:0:37R')!
+      expect(el.querySelector('[data-ink-hit]')).not.toBeNull()
+      const r = el.getBoundingClientRect()
+      const from = { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      const at = document.elementFromPoint(from.x, from.y)!
+      expect(el.contains(at)).toBe(true)
+      pointer(at, 'pointerdown', from.x, from.y)
+      for (let i = 1; i <= steps; i++)
+        pointer(s.container, 'pointermove', from.x + 20 * i, from.y)
+      return { ...s, page, el, draw, hiding, from }
+    }
+
+    it('draws it where a drag leaves it, and the page no longer paints it', async () => {
+      const { doc, container, page, el, draw, hiding, from } = await dragSquare(2)
+      const square = doc.annotations.get('pdf:0:37R')!
+      // While it moves the overlay draws it, moving with the pointer, and the page re-renders
+      // without the file's copy.
+      expect(el.querySelector('[data-ink-hit]')).toBeNull()
+      expect(el.querySelector('svg')).not.toBeNull()
+      expect(el.style.transform).toContain('translate(40px')
+      await page.renderer.rendered
+      expect(hiding()).toBe(1)
+      pointer(container, 'pointerup', from.x + 40, from.y)
+      const moved = doc.annotations.get('pdf:0:37R')!
+      expect(moved.rect.x).toBeCloseTo(square.rect.x + 40, 5)
+      expect(doc._redrawn.get()).toEqual(new Set(['pdf:0:37R']))
+      // The page's set is as the drag left it: no render on the release.
+      await nextFrame()
+      expect(draw.mock.calls.filter(([req]) => req.page === 0)).toHaveLength(1)
+      expect(el.querySelector('[data-ink-hit]')).toBeNull()
+      expect(el.style.transform).toBe('')
+    })
+
+    it('hands it back to the page when the drag is cancelled', async () => {
+      const { container, page, el, hiding, from } = await dragSquare(1)
+      await page.renderer.rendered
+      expect(hiding()).toBe(1)
+      pointer(container, 'pointercancel', from.x + 20, from.y)
+      // Still drawn here until the page paints it again.
+      expect(el.querySelector('[data-ink-hit]')).toBeNull()
+      await page.renderer.rendered
+      await until(() => el.querySelector('[data-ink-hit]') !== null)
+    })
+  })
 
   describe('the preview of an annotation from the file', () => {
     /** Presses the handle `name` of the embedded annotation `id` and moves it 40 px right. */

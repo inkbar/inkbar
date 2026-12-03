@@ -251,6 +251,16 @@ export const fr: InkMessages = {
     delete: 'Supprimer',
     deleteHighlight: 'Supprimer le surlignage',
   },
+  fileAnnotationLocked: {
+    unsupported:
+      'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier.',
+    unsupportedDeletable:
+      'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier. Vous pouvez la supprimer.',
+    unsupportedComment:
+      'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier. Vous pouvez encore modifier son commentaire ou la supprimer.',
+    author: 'Verrouillée par son auteur.',
+    host: 'Les annotations de ce fichier ne peuvent pas être modifiées ici.',
+  },
   signature: {
     sign: 'Signer',
     trigger: 'Choisir une signature',

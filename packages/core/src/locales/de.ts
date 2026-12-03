@@ -247,6 +247,16 @@ export const de: InkMessages = {
     delete: 'Löschen',
     deleteHighlight: 'Hervorhebung löschen',
   },
+  fileAnnotationLocked: {
+    unsupported:
+      'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann.',
+    unsupportedDeletable:
+      'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können sie löschen.',
+    unsupportedComment:
+      'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können ihren Kommentar noch bearbeiten oder sie löschen.',
+    author: 'Von der verfassenden Person gesperrt.',
+    host: 'Die Anmerkungen in dieser Datei können hier nicht geändert werden.',
+  },
   signature: {
     sign: 'Unterschreiben',
     trigger: 'Unterschrift wählen',
