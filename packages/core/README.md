@@ -363,12 +363,13 @@ Inkbar measures the text itself, from width tables for the standard character se
 
 ## Limits of PDF import
 
-Inkbar reads the annotations embedded in a PDF in two passes. The first, before `ready`, reads each one's place and the values it holds as the file writes them: `color`, a fill (`interiorColor`, from `/IC`), `opacity` (`/CA`), `width` and `dashes` (from `/BS`, else `/Border`), the quads of text markup and redactions, the line endings of lines and polylines (`/LE`), and `intent` (`/IT`). A note with no appearance of its own keeps its `/Rect`. Once the document is ready, Inkbar reads from the file itself the fields the first pass leaves out: a FreeText's `callout`, `fringe`, `head` and font, and a note's icon. A FreeText's font size and colour are those its appearance is drawn with, when they differ from its default appearance string. They arrive as one `replace` change with `reason: 'embedded'`. That change adds no undo step and keeps the undo history.
+Inkbar reads the annotations embedded in a PDF in two passes. The first, before `ready`, reads each one's place and the values it holds as the file writes them: `color`, a fill (`interiorColor`, from `/IC`), `opacity` (`/CA`), `width` and `dashes` (from `/BS`, else `/Border`), the quads of text markup and redactions, the line endings of lines and polylines (`/LE`), and `intent` (`/IT`). A note with no appearance of its own keeps its `/Rect`, and is drawn as before: its icon 22 points square at the rectangle's top-left, at full opacity. Once the document is ready, Inkbar reads from the file itself the fields the first pass leaves out: a FreeText's `callout`, `fringe`, `head` and font, and a note's icon. A FreeText's font size and colour are those its appearance is drawn with, when they differ from its default appearance string. They arrive as one `replace` change with `reason: 'embedded'`. That change adds no undo step and keeps the undo history.
 
 A border drawn dashed with no dash pattern of its own takes the PDF default of 3 points on, 3 off. Some values have no place in an imported annotation, which is imported without them:
 
 - A border style other than solid or dashed, such as beveled or inset. Inkbar draws solid and dashed strokes only.
-- A fill on a line. Inkbar has no fill for a line's endings.
+- A dash pattern Inkbar cannot draw: empty, all zero, or with a negative length. The border imports solid.
+- A fill on a type that has none in Inkbar, such as a line, whose fill colours its endings.
 - An opacity outside 0 to 1. The annotation imports at full opacity.
 - A line ending whose name is not a valid PDF name. That end imports as `None`. A valid name that Inkbar does not draw is kept.
 

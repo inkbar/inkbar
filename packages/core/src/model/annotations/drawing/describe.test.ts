@@ -4,7 +4,7 @@ import { oneOfEveryType } from '../../../test-support/annotations'
 import { staticDefaults } from '../defaults'
 import { createAnnotationStore } from '../store'
 
-import { describeAnnotation, describeDrawing, paintedByCanvas } from './describe'
+import { asDrawn, describeAnnotation, describeDrawing, paintedByCanvas } from './describe'
 import { standardMeasure } from './text/measure'
 
 import type { Annotation } from '../types'
@@ -56,5 +56,50 @@ describe('describeAnnotation', () => {
     expect(
       describeAnnotation({ ...embedded, hasAppearance: true }, context)
     ).toBeUndefined()
+  })
+
+  describe("a file's note with no appearance of its own", () => {
+    const fileNote = (over: Partial<Annotation> = {}): Annotation => {
+      const note = store().add(drawn.find((i) => i.type === 'text')!)
+      return {
+        ...note,
+        source: 'pdf',
+        hasAppearance: false,
+        rect: { x: 10, y: 10, width: 30, height: 40 },
+        opacity: 0.2,
+        ...over,
+      } as Annotation
+    }
+
+    test('is drawn in a 22-point box at the top-left of its rect, opaque', () => {
+      const a = fileNote()
+      const d = describeAnnotation(a, context)!
+      expect(d.bounds).toEqual({ x: 10, y: 28, width: 22, height: 22 })
+      expect(d.items).toMatchObject([{ kind: 'group', opacity: 1 }])
+      expect(asDrawn(a)).toMatchObject({
+        rect: { x: 10, y: 28, width: 22, height: 22 },
+        opacity: 1,
+      })
+      // The model keeps the file's rect.
+      expect(a.rect).toEqual({ x: 10, y: 10, width: 30, height: 40 })
+    })
+
+    test('is drawn the same whatever its /CA, so one at 0 still shows', () => {
+      const d = describeAnnotation(fileNote({ opacity: 0 }), context)!
+      expect(d.items).toMatchObject([{ kind: 'group', opacity: 1 }])
+    })
+
+    test("leaves Inkbar's own notes, and a file note with an appearance, as they are", () => {
+      const own = fileNote({ source: 'session' })
+      expect(asDrawn(own)).toBe(own)
+      expect(describeAnnotation(own, context)!.bounds).toEqual(own.rect)
+      const drawnByFile = fileNote({ hasAppearance: true })
+      expect(asDrawn(drawnByFile)).toBe(drawnByFile)
+    })
+
+    test('gives the same drawn copy each time, so drawings cached by object are reused', () => {
+      const a = fileNote()
+      expect(asDrawn(a)).toBe(asDrawn(a))
+    })
   })
 })

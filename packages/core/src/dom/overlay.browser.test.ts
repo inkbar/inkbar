@@ -1369,6 +1369,28 @@ describe('createOverlay', () => {
     expect(doc.annotations.selection.get()).toEqual([target.id])
   })
 
+  it("draws a file's note with no appearance in a 22-point box at its rect's top-left", async () => {
+    const doc = await openFixtureInBrowser('annotated-notes-threaded')
+    const transform = createPageTransform(doc.pages[0]!, 1, 0)
+    const host = mountContainer(transform.cssWidth, transform.cssHeight)
+    const overlay = createOverlay({ host, page: 0, store: doc.annotations, transform })
+    cleanup.push(() => (overlay.destroy(), host.remove(), doc.destroy()))
+    const note = doc.annotations.get('pdf:0:7R')!
+    expect(note).toMatchObject({ type: 'text', source: 'pdf', hasAppearance: false })
+    // The model holds the file's /Rect [400 700 420 720].
+    expect(note.rect).toEqual({ x: 400, y: 700, width: 20, height: 20 })
+    // On screen it sits where it always has: 22 points square from the rect's top-left.
+    const el = overlay.elementFor(note.id)!
+    const box = transform.toCssRect({ x: 400, y: 698, width: 22, height: 22 })
+    expect(parseFloat(el.style.left)).toBeCloseTo(box.left)
+    expect(parseFloat(el.style.top)).toBeCloseTo(box.top)
+    expect(parseFloat(el.style.width)).toBeCloseTo(22)
+    expect(parseFloat(el.style.height)).toBeCloseTo(22)
+    const icon = el.querySelector('path.ink-note-icon')!.getBoundingClientRect()
+    expect(icon.width).toBeCloseTo(22, 0)
+    expect(icon.height).toBeCloseTo(22, 0)
+  })
+
   it('hit-tests by shape: a press between the lines of a highlight reaches the page', async () => {
     const doc = await openFixtureInBrowser('text-simple')
     const transform = createPageTransform(doc.pages[0]!, 1, 0)

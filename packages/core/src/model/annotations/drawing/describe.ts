@@ -20,6 +20,38 @@ export function paintedByCanvas(a: Annotation): boolean {
   return a.source === 'pdf' && !(a.type === 'text' && a.hasAppearance === false)
 }
 
+/** The size of the icon a note with no appearance of its own is drawn at, in points. */
+const BARE_NOTE_ICON = 22
+
+/** The drawn copy of each file note with no appearance, so drawings cached by object are reused. */
+const bareNotes = new WeakMap<Annotation, Annotation>()
+
+/**
+ * `a` as the overlay and thumbnails draw it, place it and hit-test it. A note the file gives no
+ * appearance of its own is drawn as readers draw one (ISO 32000-1, 12.5.6.4): its icon at a fixed
+ * size, in a 22-point box at its rect's top-left, and opaque, whatever its rect and `/CA` say.
+ * Its `rect` and `opacity` in the model stay the file's. Any other annotation is `a` itself.
+ */
+export function asDrawn(a: Annotation): Annotation {
+  if (a.type !== 'text' || a.source !== 'pdf' || a.hasAppearance !== false) return a
+  let drawn = bareNotes.get(a)
+  if (!drawn) {
+    const top = a.rect.y + a.rect.height
+    drawn = {
+      ...a,
+      rect: {
+        x: a.rect.x,
+        y: top - BARE_NOTE_ICON,
+        width: BARE_NOTE_ICON,
+        height: BARE_NOTE_ICON,
+      },
+      opacity: 1,
+    }
+    bareNotes.set(a, drawn)
+  }
+  return drawn
+}
+
 /** Reading order in user space: top edge first (y grows upwards), then left edge. */
 export function readingOrder(a: Annotation, b: Annotation): number {
   return b.rect.y + b.rect.height - (a.rect.y + a.rect.height) || a.rect.x - b.rect.x
@@ -69,7 +101,7 @@ export function describeDrawing(
     case 'polygon':
       return describeLine(a)
     case 'text':
-      return describeNote(a, context)
+      return describeNote(asDrawn(a) as typeof a, context)
     case 'freetext':
       return describeFreeText(a, context)
     case 'ink':

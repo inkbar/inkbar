@@ -182,7 +182,7 @@ function withParents(
 
 /**
  * Another program's Redact annotation as a session mark: the imported one with its quads, fill
- * and overlay text read from the file, unlocked. Its quads have their corners put in `Quad`'s
+ * and overlay text read from the file, unlocked, and opaque. Its quads have their corners put in `Quad`'s
  * order, and its `rect` is then their bounding box, as a mark Inkbar makes from text has it.
  * Undefined when `marks` lacks the imported annotation, its pop-up cannot go with it (see
  * `ForeignMarkPlace.popupListed`), or the result fails the schema.
@@ -204,6 +204,8 @@ function adoptedMark(
     ...rest,
     id: `redact-${pdfjsId}`,
     source: 'session',
+    // A mark is drawn opaque, as Inkbar's own are, whatever the file's `/CA`.
+    opacity: 1,
     ...(quads.length > 0 ? { quads, rect: rectFromQuads(quads) } : {}),
     ...(m.fill ? { interiorColor: fillHex(m.fill, imported) } : {}),
   }
