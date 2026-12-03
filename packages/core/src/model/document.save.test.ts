@@ -950,7 +950,7 @@ describe('save', () => {
       const doc = await open('cropbox-offset')
       await doc._liftSettled
       const [square] = embedded(doc)
-      expect(square).toMatchObject({ type: 'square', locked: true })
+      expect(square).toMatchObject({ type: 'square', source: 'pdf' })
       doc.annotations.add({
         type: 'text',
         page: 0,
@@ -962,7 +962,7 @@ describe('save', () => {
       // A square roots no thread, so the note is not lifted as a reply to it.
       expect(session(back)).toEqual([])
       expect(embedded(back).map((a) => a.type)).toEqual(['square', 'text'])
-      expect(embedded(back).every((a) => a.locked)).toBe(true)
+      expect(embedded(back).every((a) => a.id.startsWith('pdf:'))).toBe(true)
     })
   })
 

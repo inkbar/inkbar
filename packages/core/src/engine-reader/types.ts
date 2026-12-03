@@ -191,6 +191,12 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
    * `/AcroForm /DR`.
    */
   defaultAppearanceFont?: string
+  /** `/Q`, the annotation's own; `null` when it is not a number. */
+  alignment?: number | null
+  /** `/RC`, when it is a string or a stream the engine reads (`keys` still names it when not). */
+  richText?: FileTextShape
+  /** The names of the dictionary's own keys, at most 256 (`truncated` when it has more). */
+  keys?: readonly string[]
   truncated?: true
 }
 

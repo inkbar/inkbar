@@ -101,16 +101,16 @@ describe('lifting', () => {
     expect(doc.annotations.list.get()).toEqual([mine, ...expected])
   })
 
-  it('leaves the annotations another program changed as locked file annotations', async () => {
+  it('leaves the annotations another program changed as file annotations', async () => {
     const doc = await open('saved-tampered')
     await doc._liftSettled
     const [square] = await written('saved-tampered')
     expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([
       square,
     ])
-    const locked = embedded(doc)
-    expect(locked.map((a) => a.type)).toEqual(['circle', 'line'])
-    expect(locked.every((a) => a.locked)).toBe(true)
+    const inFile = embedded(doc)
+    expect(inFile.map((a) => a.type)).toEqual(['circle', 'line'])
+    expect(inFile.every((a) => a.id.startsWith('pdf:'))).toBe(true)
     expect(doc._lifted.get().size).toBe(1)
   })
 
@@ -122,16 +122,16 @@ describe('lifting', () => {
     expect(doc._lifted.get().size).toBe(2)
   })
 
-  it('lifts the one annotation whose saved data it can read, and leaves the others locked', async () => {
+  it('lifts the one annotation whose saved data it can read, and leaves the others in the file', async () => {
     const doc = await open('saved-odd-data')
     await doc._liftSettled
     const [first] = await written('saved-odd-data')
     expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([
       first,
     ])
-    const locked = embedded(doc)
-    expect(locked.map((a) => a.type)).toEqual(['square', 'square', 'square'])
-    expect(locked.every((a) => a.locked)).toBe(true)
+    const inFile = embedded(doc)
+    expect(inFile.map((a) => a.type)).toEqual(['square', 'square', 'square'])
+    expect(inFile.every((a) => a.id.startsWith('pdf:'))).toBe(true)
     expect(doc._lifted.get().size).toBe(1)
   })
 
@@ -250,13 +250,13 @@ describe('an engine that stops while saved data is read', () => {
     await doc._liftSettled
     expect(doc.status.get()).toEqual({ state: 'ready' })
     const expected = await written('saved-annotations')
-    // The first place read lifts; the rest stay in the file, locked.
+    // The first place read lifts; the rest stay in the file.
     expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([
       expected[0],
     ])
-    const locked = embedded(doc)
-    expect(locked.length).toBeGreaterThan(0)
-    expect(locked.every((a) => a.locked)).toBe(true)
+    const inFile = embedded(doc)
+    expect(inFile.length).toBeGreaterThan(0)
+    expect(inFile.every((a) => a.id.startsWith('pdf:'))).toBe(true)
     expect(new Set(ids(doc)).size).toBe(ids(doc).length)
     expect(doc._lifted.get().size).toBe(1)
 
@@ -306,17 +306,17 @@ describe('an annotation Inkbar saved that another program has linked to', () => 
       square,
     ])
     expect(doc._lifted.get().size).toBe(1)
-    const locked = embedded(doc)
+    const inFile = embedded(doc)
     // Inkbar's own reply to the first note stays with it, as the file has it.
-    expect(locked.map((a) => a.contents)).toEqual([
+    expect(inFile.map((a) => a.contents)).toEqual([
       replied!.contents,
       'A reply Inkbar saved',
       popped!.contents,
       'A reply from another program',
     ])
-    expect(locked.every((a) => a.locked && a.type === 'text')).toBe(true)
-    expect(locked[1]!.inReplyTo).toBe(locked[0]!.id)
-    expect(locked[3]!.inReplyTo).toBe(locked[0]!.id)
+    expect(inFile.every((a) => a.id.startsWith('pdf:') && a.type === 'text')).toBe(true)
+    expect(inFile[1]!.inReplyTo).toBe(inFile[0]!.id)
+    expect(inFile[3]!.inReplyTo).toBe(inFile[0]!.id)
   })
 })
 

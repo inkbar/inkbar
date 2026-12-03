@@ -65,6 +65,7 @@ import { resolveSource, sourceFileName, type DocumentSource } from './source'
 
 import type { TextPicture, ToPng } from './annotations/drawing/pdf/pictures'
 import type { TextMeasure } from './annotations/drawing/types'
+import type { FileLock } from './annotations/file-lock'
 import type {
   Annotation,
   AnnotationDocument,
@@ -132,6 +133,14 @@ export interface OpenOptions {
   /** Colour defaults. Pass `cssVariableDefaults(element)` from the DOM layer to read theme variables. */
   defaults?: AnnotationDefaults | undefined
   /**
+   * The lock state the file's own annotations (`source: 'pdf'`) take. `'editable'`, the default:
+   * each is locked until the reads after `ready` have settled, and then stays locked only when it
+   * carries something Inkbar could not draw again, its author locked it, or Inkbar cannot address
+   * it, with `lockReason` saying which; the others have no `locked`. `'locked'`: every one stays
+   * locked, with `lockReason: 'host'`, and none is `deletable`.
+   */
+  fileAnnotations?: 'editable' | 'locked' | undefined
+  /**
    * Undo history, on by default. `false` disables it. In controlled mode history is always
    * inert: the host owns the list, so it owns undo too. Field values join it only while both
    * annotations and fields are uncontrolled.
@@ -181,7 +190,10 @@ export interface InkDocument {
   /**
    * Annotations embedded in the file arrive here as `source: 'pdf'`, `locked: true` before
    * `ready` resolves. They stay in `list` in both modes and cannot be removed; in controlled
-   * mode they never reach `onChange`. Fields that first read leaves out (a FreeText's callout,
+   * mode they never reach `onChange`. Once the reads after `ready` have settled they take their
+   * lock state (see `OpenOptions.fileAnnotations`) in one `{ kind: 'replace', reason: 'file' }`
+   * change that lifts and removes nothing and is not an undo step: `locked` stays only on those
+   * that cannot be changed. Use `source`, not `locked`, to tell the file's own. Fields that first read leaves out (a FreeText's callout,
    * fringe, head and font, a note's icon) are read from the file after `ready` and fill in later, as a
    * `{ kind: 'replace', reason: 'embedded', fields }` change.
    *
@@ -417,6 +429,11 @@ export async function openDocument(
    * `ready`.
    */
   const targets: EmbeddedTarget[] = []
+  /**
+   * Whether each embedded annotation can be changed, by id, worked out at import. They take it
+   * once the reads after `ready` have settled; until then every one is locked.
+   */
+  const fileLocks = new Map<string, FileLock>()
   /** The file's form fields and the form details read for them, filled before `ready`. */
   const formData: {
     fields: FormField[]
@@ -573,7 +590,12 @@ export async function openDocument(
             : []
         )
         return {
-          ...importEmbeddedPage(i, annotations, importedAt),
+          ...importEmbeddedPage(
+            i,
+            annotations,
+            importedAt,
+            options.fileAnnotations ?? 'editable'
+          ),
           hasWidgets,
           links,
           others,
@@ -606,6 +628,7 @@ export async function openDocument(
     embedded.set(summarise(fileCounts))
     const fromFile = perPage.flatMap((r) => r.annotations)
     targets.push(...perPage.flatMap((r) => r.targets))
+    for (const r of perPage) for (const [id, lock] of r.locks) fileLocks.set(id, lock)
     if (fromFile.length > 0) store._setEmbedded(fromFile)
 
     // A file with widgets reads its page `/Tabs`, which order its links too, whether or not any
@@ -778,6 +801,9 @@ export async function openDocument(
         await fields.catch(() => undefined)
         from.forgetAnnotations()
       }
+      // With nothing more to arrive from the file, its annotations take their lock state: an
+      // edit made before a late field landed would be overwritten by it.
+      if (!destroyed) store._setFileLocks(fileLocks)
     },
     () => undefined
   )

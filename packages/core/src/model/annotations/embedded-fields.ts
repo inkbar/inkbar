@@ -195,7 +195,14 @@ function adoptedMark(
   const embeddedId = importedId(m.page, pdfjsId)
   const imported = marks.get(embeddedId)
   if (!imported || (m.popup && !m.popupListed)) return undefined
-  const { locked: _locked, hasAppearance: _appearance, ...withQuads } = imported
+  const {
+    locked: _locked,
+    lockReason: _reason,
+    deletable: _deletable,
+    textLocked: _textLocked,
+    hasAppearance: _appearance,
+    ...withQuads
+  } = imported
   const { quads: _quads, ...rest } = withQuads as typeof withQuads & { quads?: unknown }
   const quads = m.quadPoints
     ? quadsFromFlat(m.quadPoints.flat()).filter(hasArea).map(normaliseQuad)

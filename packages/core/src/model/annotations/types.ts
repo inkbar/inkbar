@@ -59,8 +59,24 @@ const Base = {
   modifiedAt: commonFields.modifiedAt.unwrap(),
   /** Created in this session, or imported from the file. Viewer state, never exported. */
   source: z.enum(['session', 'pdf']),
-  /** Embedded annotations are locked until the engine can rewrite the file. Viewer state, never exported. */
+  /**
+   * An embedded annotation that cannot be changed: each is locked until the reads after `ready`
+   * have settled, and then stays locked only when it carries something Inkbar cannot draw, its
+   * author locked it, or the host keeps the file's annotations locked. Viewer state, never
+   * exported.
+   */
   locked: z.boolean().optional(),
+  /** Why a locked embedded annotation cannot be changed; absent when it can. Viewer state. */
+  lockReason: z
+    .enum(['unsupported', 'author', 'inline', 'cut', 'host', 'mark'])
+    .optional(),
+  /** A locked embedded annotation that may still be deleted. Viewer state, never exported. */
+  deletable: z.boolean().optional(),
+  /**
+   * An embedded annotation whose text may not be changed: locked, other than by its author's
+   * Locked flag alone. Viewer state, never exported.
+   */
+  textLocked: z.boolean().optional(),
   /**
    * Embedded annotations only: whether the file carries its own appearance stream for it. PDF.js
    * paints the page with it; without one, it paints a stand-in for most types but nothing for a
@@ -242,7 +258,14 @@ export const AnnotationSchema = z.discriminatedUnion('type', [
 ])
 
 /** The viewer's own state on an annotation, left out of exports. */
-const VIEWER_STATE = { source: true, locked: true, hasAppearance: true } as const
+const VIEWER_STATE = {
+  source: true,
+  locked: true,
+  lockReason: true,
+  deletable: true,
+  textLocked: true,
+  hasAppearance: true,
+} as const
 
 /** One exported annotation: the stored annotation without its viewer state. */
 export const ExportedAnnotationSchema = z.discriminatedUnion('type', [
@@ -290,7 +313,15 @@ export type AnnotationPatch = Annotation extends infer A
 // Point, Rect and Quad types come from ../geometry; the zod schemas above match them structurally.
 
 /** Keys the store fills in; callers never supply them (except an optional `id`). */
-type Generated = 'id' | 'createdAt' | 'modifiedAt' | 'source' | 'locked'
+type Generated =
+  | 'id'
+  | 'createdAt'
+  | 'modifiedAt'
+  | 'source'
+  | 'locked'
+  | 'lockReason'
+  | 'deletable'
+  | 'textLocked'
 /** Keys the store derives or defaults when absent. */
 type Defaulted = 'rect' | 'color' | 'opacity'
 

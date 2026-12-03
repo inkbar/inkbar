@@ -6,7 +6,8 @@ import { nodeAssets } from '../../test-support/node-assets'
 import { openDocument } from '../document'
 
 import sample from './__fixtures__/standard-callout.json'
-import { importEmbeddedPage, pdfColorToHex, summarise } from './embedded'
+import { importedId, importEmbeddedPage, pdfColorToHex, summarise } from './embedded'
+import { unsupportedBy } from './file-lock'
 
 import type { AnnotationFactsShape } from '../../engine-reader/types'
 import type { FileAnnotation } from '../../reader/file'
@@ -211,12 +212,27 @@ describe('embedded import across the fixtures', () => {
       try {
         await doc.ready
         const pages = []
+        /** Whether each can be changed, and if not why, with the rule that fails. */
+        const locks: Record<string, string> = {}
         for (let i = 0; i < doc.pages.length; i++) {
           // As the document reads them: a page whose annotations cannot be read has none.
           const raw = await doc._reader.annotations(i).catch(() => [])
-          pages.push(importEmbeddedPage(i, raw, NOW))
+          const { locks: byId, ...page } = importEmbeddedPage(i, raw, NOW)
+          pages.push(page)
+          for (const [id, lock] of byId) {
+            const rule = unsupportedBy(raw.find((d) => importedId(i, d.id) === id)!)
+            locks[id] = lock.locked
+              ? [
+                  lock.reason,
+                  lock.deletable ? 'deletable' : 'not deletable',
+                  lock.textLocked ? 'text locked' : 'text may change',
+                  ...(rule ? [rule] : []),
+                ].join(', ')
+              : 'editable'
+          }
         }
         expect(pages).toMatchSnapshot()
+        expect(locks).toMatchSnapshot('locks')
       } finally {
         doc.destroy()
       }

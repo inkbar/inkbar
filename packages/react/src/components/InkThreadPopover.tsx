@@ -53,7 +53,9 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     [annotations, note]
   )
   /** True while the default form writes the root's own text rather than a reply. */
-  const editingRoot = note !== null && !note.locked && !note.contents?.trim()
+  /** Locked, or from the file: the file's own annotations take no edits here yet. */
+  const fixed = note !== null && (note.locked === true || note.source === 'pdf')
+  const editingRoot = note !== null && !fixed && !note.contents?.trim()
 
   /**
    * Roots this popover wrote text or a reply for. In controlled mode the write is a proposal
@@ -112,14 +114,14 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     ctx.setActivated(null)
   }
   function updateContents(contents: string): void {
-    if (!note || note.locked) return
+    if (!note || fixed) return
     if (contents.trim()) written.current.add(note.id)
     update(note.id, { contents })
   }
   /** Locked roots cannot be removed: removing one does nothing and keeps the popover. */
   function removeThread(): void {
     const root = note
-    if (!root || root.locked) return
+    if (!root || fixed) return
     focusReturn.beforeRemove(anchor)
     // Under a slow controlled host the root stays listed for a while; it is not asked for again.
     dropped.current.add(root.id)
@@ -177,7 +179,7 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
                   // Keyed by root: moving to another thread starts with an empty draft at once.
                   key={note.id}
                   editingRoot={editingRoot}
-                  locked={!!note.locked}
+                  locked={fixed}
                   deleteLabel={threadDeleteLabel(note, ctx.messages)}
                   messages={ctx.messages}
                   onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}

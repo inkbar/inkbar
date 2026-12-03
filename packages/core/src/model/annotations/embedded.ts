@@ -8,6 +8,7 @@ import {
 import { parsePdfDate } from '../pdf-date'
 
 import { staticDefaults } from './defaults'
+import { fileLock, type FileLock } from './file-lock'
 import { PDF_NAME } from './pdf-names'
 import { AnnotationSchema, type Annotation } from './types'
 
@@ -118,31 +119,37 @@ export interface EmbeddedFieldPatch {
 }
 
 /**
- * Imports one page's annotations as the reader lists them. `targets` is @internal: the
- * annotations whose missing fields the document reads from the file after `ready`.
+ * Imports one page's annotations as the reader lists them, each locked. `targets` is @internal:
+ * the annotations whose missing fields the document reads from the file after `ready`. `locks`
+ * is @internal: whether each can be changed (see `fileLock`), by id, which the document gives
+ * them once those reads have settled. `host` is the host's `fileAnnotations` option.
  */
 export function importEmbeddedPage(
   page: number,
   raw: readonly FileAnnotation[],
-  importedAt: string
+  importedAt: string,
+  host: 'editable' | 'locked' = 'editable'
 ): {
   annotations: Annotation[]
   counts: Record<string, number>
   targets: EmbeddedTarget[]
+  locks: Map<string, FileLock>
 } {
   const counts: Record<string, number> = {}
   const annotations: Annotation[] = []
   const targets: EmbeddedTarget[] = []
+  const locks = new Map<string, FileLock>()
   for (const data of raw) {
     counts[data.subtype] = (counts[data.subtype] ?? 0) + 1
     if (!SUPPORTED_SUBTYPES.has(data.subtype)) continue
     const converted = convert(page, data, importedAt)
     if (!converted) continue
     annotations.push(converted)
+    locks.set(converted.id, fileLock(data, { cut: data.written?.pageCut === true, host }))
     const target = targetOf(converted.id, data)
     if (target) targets.push(target)
   }
-  return { annotations, counts, targets }
+  return { annotations, counts, targets, locks }
 }
 
 function targetOf(id: string, d: FileAnnotation): EmbeddedTarget | undefined {

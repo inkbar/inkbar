@@ -5,6 +5,7 @@
 // a mouse, or a device that always reports 0 or 0.5, leaves it out.
 import { PenLine } from '@inkbar/icons'
 
+import { editsRefused } from '../../model/annotations/file-lock'
 import { deriveRect } from '../../model/annotations/store'
 import { JOIN_GAP_MS } from '../ink-stroke'
 
@@ -59,7 +60,7 @@ export function drawTool(): Tool {
         joined && joined.page === s.page && s.startedAt - joined.endedAt <= JOIN_GAP_MS
           ? (c.store._getProposed(joined.id) ?? c.store.get(joined.id))
           : undefined
-      if (current?.type === 'ink' && !current.locked) {
+      if (current?.type === 'ink' && !editsRefused(current)) {
         join(c, current, s.points, s.pressure)
         session = { id: current.id, page: current.page, endedAt: Date.now() }
         return

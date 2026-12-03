@@ -52,7 +52,8 @@ const slotProps = computed<AnnotationSlotProps>(() => {
   return {
     annotation: props.annotation,
     state: observed.value ?? (ctx.selection.value.includes(id) ? 'selected' : 'idle'),
-    locked: props.annotation.locked === true,
+    // The file's own annotations take no edits here yet, whether or not they are locked.
+    locked: props.annotation.locked === true || props.annotation.source === 'pdf',
     select: () => store()?.select([id]),
     remove: () => void store()?.remove(id),
   }
