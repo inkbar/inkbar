@@ -213,6 +213,57 @@ describe('a page whose structure order stops every engine it is read on', () => 
   })
 })
 
+describe('a named destination whose lookup stops every engine it is asked on', () => {
+  afterEach(() => {
+    setEngineFactory(undefined)
+  })
+
+  it('opens, with that widget going to no page and the others where they go', async () => {
+    const bytes = await fixtureBytes('form-goto')
+    setEngineFactory(
+      trapsOn(
+        (method, args) =>
+          method === 'namedDestination' &&
+          new TextDecoder().decode(args[0] as Uint8Array) === 'chapter-3'
+      )
+    )
+    const doc = await openDocument(bytes.slice(), { assets: nodeAssets() })
+    await doc.ready
+    expect(doc.status.get()).toEqual({ state: 'ready' })
+    const action = (name: string) =>
+      doc.form.fields.get().find((f) => f.name === name)?.widgets[0]?.action
+    expect(action('explicit')).toEqual({ kind: 'goto', page: 2 })
+    expect(action('legacy')).toEqual({ kind: 'goto', page: 1 })
+    expect(action('named')).not.toEqual({ kind: 'goto', page: 2 })
+    doc.destroy()
+  })
+})
+
+describe('the reads the open keeps', () => {
+  afterEach(() => {
+    setEngineFactory(undefined)
+  })
+
+  it('are let go once the embedded fields and the lift have settled', async () => {
+    const reads: number[] = []
+    setEngineFactory(
+      trapsOn((method, args) => {
+        if (method === 'pageAnnotations') reads.push(args[0] as number)
+        return false
+      })
+    )
+    const doc = await openDocument(await fixtureBytes('freetext-fonts'), {
+      assets: nodeAssets(),
+    })
+    await doc.ready
+    await doc._liftSettled
+    const before = reads.length
+    await doc._reader.annotations(0)
+    expect(reads.length).toBe(before + 1)
+    doc.destroy()
+  })
+})
+
 describe('form fields', () => {
   it("reads a button's GoTo destinations as it did before", async () => {
     const doc = await openDocument(await fixtureBytes('form-goto'), {

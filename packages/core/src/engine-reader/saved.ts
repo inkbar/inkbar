@@ -68,7 +68,9 @@ function quadPoints(quads: readonly (number | null)[] | undefined) {
  * and then `/Annots` order, with its `/Rect`, its `/M` and whether it has the key `/Popup`; every
  * `/IRT`; and every Redact annotation without saved data, as a mark. A mark's pop-up is listed
  * when the same page's `/Annots` holds a Popup under that reference whose `/Parent` is the mark.
- * An annotation written as a direct object has no id to hide it by and is left out.
+ * An annotation written as a direct object has no id to hide it by and is left out. A page whose
+ * report was cut short gives its replies and no place or mark: a reply past the cut could name
+ * any of its annotations.
  */
 export function savedAnnotationsOf(
   pages: readonly PageAnnotationsShape[]
@@ -88,6 +90,7 @@ export function savedAnnotationsOf(
       const ref = refOf(a)
       if (!ref) continue
       if (a.inReplyTo) replies.push({ from: ref, to: pdfRef(a.inReplyTo) })
+      if (facts.truncated) continue
       if (a.savedData) {
         places.push({
           page,

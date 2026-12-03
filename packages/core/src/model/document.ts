@@ -771,7 +771,14 @@ export async function openDocument(
         })
       })
       void fields.catch(() => undefined)
-      await lift
+      try {
+        await lift
+      } finally {
+        // Nothing reads the pages and the form these passes asked for after them, so the reader
+        // does not hold them: a later read asks again.
+        await fields.catch(() => undefined)
+        from.forgetAnnotations()
+      }
     },
     () => undefined
   )

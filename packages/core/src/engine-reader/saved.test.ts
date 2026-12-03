@@ -91,6 +91,35 @@ describe('savedAnnotationsOf', () => {
     ])
   })
 
+  it('takes no place and no mark from a cut page report, but keeps its replies', () => {
+    const cut: PageAnnotationsShape = {
+      annotations: [
+        annot(0, { savedData: true }),
+        annot(1, { subtype: 'Redact' }),
+        annot(2, { subtype: 'Text', inReplyTo: { objectNumber: 10, generation: 0 } }),
+      ],
+      truncated: true,
+    }
+    const got = savedAnnotationsOf([
+      cut,
+      page(
+        annot(0, { objectNumber: 30, savedData: true }),
+        annot(1, { objectNumber: 31, subtype: 'Redact' }),
+        annot(2, {
+          objectNumber: 32,
+          subtype: 'Text',
+          inReplyTo: { objectNumber: 30, generation: 0 },
+        })
+      ),
+    ])
+    expect(got.places.map((p) => [p.page, p.ref])).toEqual([[1, ref(30)]])
+    expect(got.marks.map((m) => [m.page, m.ref])).toEqual([[1, ref(31)]])
+    expect(got.replies).toEqual([
+      { from: ref(12), to: ref(10) },
+      { from: ref(32), to: ref(30) },
+    ])
+  })
+
   describe('marks', () => {
     const mark = (over: Partial<AnnotationFactsShape> = {}) =>
       annot(0, { subtype: 'Redact', ...over })
