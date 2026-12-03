@@ -6719,6 +6719,76 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-a 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-a-encrypted 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-b 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-c 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-locked 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-locked-encrypted 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-replies 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on outline 1`] = `
 {
   "fields": null,

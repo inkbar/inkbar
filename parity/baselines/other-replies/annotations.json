@@ -1,0 +1,66 @@
+[
+  {
+    "annotations": [
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Can this paragraph be shorter?",
+        "created": "D:20261201090000Z",
+        "hasAppearance": true,
+        "icon": "NoIcon",
+        "id": "7R",
+        "modified": "D:20261201090000Z",
+        "opacity": 1,
+        "rect": [450, 684, 470, 704],
+        "subtype": "Text"
+      },
+      {
+        "author": "Second reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Yes, by half.",
+        "created": "D:20261201100000Z",
+        "hasAppearance": true,
+        "icon": "NoIcon",
+        "id": "9R",
+        "inReplyTo": "7R",
+        "modified": "D:20261201100000Z",
+        "opacity": 1,
+        "rect": [450, 684, 470, 704],
+        "subtype": "Text"
+      },
+      {
+        "author": "Second reviewer",
+        "border": { "width": 0 },
+        "color": [26, 153, 51],
+        "contents": "Approved",
+        "created": "D:20261201101500Z",
+        "hasAppearance": true,
+        "id": "11R",
+        "inReplyTo": "7R",
+        "modified": "D:20261201101500Z",
+        "opacity": 1,
+        "rect": [400, 600, 540, 650],
+        "subtype": "Stamp"
+      },
+      {
+        "author": "Second reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Accepted set by Second reviewer",
+        "created": "D:20261201102000Z",
+        "hasAppearance": true,
+        "icon": "NoIcon",
+        "id": "13R",
+        "inReplyTo": "7R",
+        "modified": "D:20261201102000Z",
+        "opacity": 1,
+        "rect": [450, 684, 470, 704],
+        "subtype": "Text"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]

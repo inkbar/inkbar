@@ -5373,6 +5373,538 @@ exports[`the file facts the engine gives for every fixture > read object-streams
 }
 `;
 
+exports[`the file facts the engine gives for every fixture > read other-a 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "25R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0,
+      },
+    },
+    "28R": {
+      "callout": [
+        {
+          "x": 326,
+          "y": 476,
+        },
+        {
+          "x": 350,
+          "y": 520,
+        },
+        {
+          "x": 380,
+          "y": 520,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 10,
+        "left": 60,
+        "right": 10,
+        "top": 30,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {
+    "22R": "Comment",
+  },
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 20,
+        },
+        "popupListed": true,
+        "quadPoints": [
+          [
+            225.832,
+            598.6,
+            283.554,
+            598.6,
+            225.832,
+            582.5,
+            283.554,
+            582.5,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 19,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-a-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "17R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "top": 0,
+      },
+    },
+    "19R": {
+      "callout": [
+        {
+          "x": 326,
+          "y": 476,
+        },
+        {
+          "x": 350,
+          "y": 520,
+        },
+        {
+          "x": 380,
+          "y": 520,
+        },
+      ],
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+      "fringe": {
+        "bottom": 10,
+        "left": 60,
+        "right": 10,
+        "top": 30,
+      },
+      "head": "OpenArrow",
+    },
+  },
+  "icons": {
+    "15R": "Comment",
+  },
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 14,
+        },
+        "popupListed": true,
+        "quadPoints": [
+          [
+            225.832,
+            598.6,
+            283.554,
+            598.6,
+            225.832,
+            582.5,
+            283.554,
+            582.5,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 13,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-b 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "18R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {
+    "16R": "Note",
+  },
+  "saved": {
+    "marks": [
+      {
+        "fill": [
+          0,
+          0,
+          0,
+        ],
+        "overlayText": undefined,
+        "page": 0,
+        "popup": undefined,
+        "popupListed": false,
+        "quadPoints": [
+          [
+            225.832,
+            598.6,
+            283.554,
+            598.6,
+            225.832,
+            582.5,
+            283.554,
+            582.5,
+          ],
+        ],
+        "ref": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 15,
+        },
+      },
+    ],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-c 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "15R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-locked 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "10R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+    "29R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-locked-encrypted 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "16R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+    "7R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-replies 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {
+    "13R": "Comment",
+    "7R": "Comment",
+    "9R": "Comment",
+  },
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 9,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 11,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 13,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 7,
+        },
+      },
+    ],
+  },
+  "savedIds": {},
+}
+`;
+
 exports[`the file facts the engine gives for every fixture > read outline 1`] = `
 {
   "extras": {

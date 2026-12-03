@@ -1,0 +1,429 @@
+[
+  {
+    "annotations": [
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Worth keeping",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "5R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 100.014, "y": 702.6 },
+            "p2": { "x": 174.214, "y": 702.6 },
+            "p3": { "x": 100.014, "y": 686.5 },
+            "p4": { "x": 174.214, "y": 686.5 }
+          }
+        ],
+        "rect": [99.014, 685.5, 175.214, 703.6],
+        "subtype": "Highlight"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [0, 76, 204],
+        "contents": "Check this figure",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "7R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 183.342, "y": 676.6 },
+            "p2": { "x": 246.594, "y": 676.6 },
+            "p3": { "x": 183.342, "y": 660.5 },
+            "p4": { "x": 246.594, "y": 660.5 }
+          }
+        ],
+        "rect": [182.342, 659.5, 247.594, 677.6],
+        "subtype": "Underline"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [217, 26, 26],
+        "contents": "Remove these words",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "9R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 193.66, "y": 650.6 },
+            "p2": { "x": 262.568, "y": 650.6 },
+            "p3": { "x": 193.66, "y": 634.5 },
+            "p4": { "x": 262.568, "y": 634.5 }
+          }
+        ],
+        "rect": [192.66, 633.5, 263.568, 651.6],
+        "subtype": "StrikeOut"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [26, 153, 51],
+        "contents": "Spelling?",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "11R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 134.258, "y": 624.6 },
+            "p2": { "x": 209.732, "y": 624.6 },
+            "p3": { "x": 134.258, "y": 608.5 },
+            "p4": { "x": 209.732, "y": 608.5 }
+          }
+        ],
+        "rect": [133.258, 607.5, 210.732, 625.6],
+        "subtype": "Squiggly"
+      },
+      {
+        "border": { "width": 0 },
+        "color": [217, 26, 26],
+        "contents": "Private name",
+        "hasAppearance": true,
+        "id": "13R",
+        "interiorColor": [0, 0, 0],
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 225.832, "y": 598.6 },
+            "p2": { "x": 283.554, "y": 598.6 },
+            "p3": { "x": 225.832, "y": 582.5 },
+            "p4": { "x": 283.554, "y": 582.5 }
+          }
+        ],
+        "rect": [224.832, 581.5, 284.554, 599.6],
+        "subtype": "Redact"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Please confirm the date",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "icon": "NoIcon",
+        "id": "15R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [480, 676, 500, 696],
+        "subtype": "Text"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "style": "S", "width": 1 },
+        "color": [217, 26, 26],
+        "contents": "Approved for the second draft",
+        "created": "D:20261201093000Z",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
+        "hasAppearance": true,
+        "id": "17R",
+        "intent": "FreeText",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [72, 490, 272, 540],
+        "subtype": "FreeText"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "style": "S", "width": 1 },
+        "color": [0, 76, 204],
+        "contents": "Move this line up",
+        "created": "D:20261201093000Z",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
+        "hasAppearance": true,
+        "id": "19R",
+        "intent": "FreeTextCallout",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [320, 470, 560, 550],
+        "subtype": "FreeText"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "dash": [4, 2], "style": "D", "width": 2 },
+        "color": [217, 26, 26],
+        "contents": "Box around the figure",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "21R",
+        "interiorColor": [255, 255, 204],
+        "modified": "D:20261201093512Z",
+        "opacity": 0.7,
+        "rect": [72, 340, 192, 430],
+        "subtype": "Square"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "style": "S", "width": 2 },
+        "color": [0, 76, 204],
+        "contents": "Ring this",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "23R",
+        "interiorColor": [217, 230, 255],
+        "modified": "D:20261201093512Z",
+        "opacity": 0.8,
+        "rect": [220, 340, 340, 430],
+        "subtype": "Circle"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "style": "S", "width": 2 },
+        "color": [26, 153, 51],
+        "contents": "Points at the total",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "25R",
+        "intent": "LineArrow",
+        "interiorColor": [26, 153, 51],
+        "line": [370, 360, 540, 420],
+        "lineEndings": ["None", "ClosedArrow"],
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [360, 350, 550, 430],
+        "subtype": "Line"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "dash": [6, 3], "style": "D", "width": 2 },
+        "color": [128, 51, 178],
+        "contents": "This area",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "27R",
+        "interiorColor": [235, 224, 255],
+        "modified": "D:20261201093512Z",
+        "opacity": 0.9,
+        "rect": [88, 168, 252, 302],
+        "subtype": "Polygon",
+        "vertices": [90, 200, 170, 300, 250, 220, 180, 170]
+      },
+      {
+        "author": "Reviewer",
+        "border": { "dash": [3, 3], "style": "D", "width": 2 },
+        "color": [242, 128, 26],
+        "contents": "Follow this path",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "29R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [298, 188, 502, 292],
+        "subtype": "PolyLine",
+        "vertices": [300, 200, 360, 290, 420, 190, 500, 280]
+      },
+      {
+        "author": "Reviewer",
+        "border": { "style": "S", "width": 3 },
+        "color": [26, 26, 128],
+        "contents": "Signed off",
+        "created": "D:20261201093000Z",
+        "hasAppearance": true,
+        "id": "31R",
+        "inkLists": [
+          [90, 100, 120, 130, 150, 95, 180, 135, 210, 100],
+          [230, 80, 260, 120, 290, 80]
+        ],
+        "modified": "D:20261201093512Z",
+        "opacity": 0.9,
+        "rect": [87, 77, 293, 138],
+        "subtype": "Ink"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Worth keeping",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "6R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 583.6, 792, 703.6],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [0, 76, 204],
+        "contents": "Check this figure",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "8R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 557.6, 792, 677.6],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [217, 26, 26],
+        "contents": "Remove these words",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "10R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 531.6, 792, 651.6],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [26, 153, 51],
+        "contents": "Spelling?",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "12R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 505.6, 792, 625.6],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [217, 26, 26],
+        "contents": "Private name",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "14R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 479.6, 792, 599.6],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "Please confirm the date",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "16R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 576, 792, 696],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [217, 26, 26],
+        "contents": "Approved for the second draft",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "18R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 420, 792, 540],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [0, 76, 204],
+        "contents": "Move this line up",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "20R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 430, 792, 550],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [217, 26, 26],
+        "contents": "Box around the figure",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "22R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 310, 792, 430],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [0, 76, 204],
+        "contents": "Ring this",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "24R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 310, 792, 430],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [26, 153, 51],
+        "contents": "Points at the total",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "26R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 310, 792, 430],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [128, 51, 178],
+        "contents": "This area",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "28R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 182, 792, 302],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [242, 128, 26],
+        "contents": "Follow this path",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "30R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 172, 792, 292],
+        "subtype": "Popup"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [26, 26, 128],
+        "contents": "Signed off",
+        "created": "D:20261201093000Z",
+        "hasAppearance": false,
+        "id": "32R",
+        "modified": "D:20261201093512Z",
+        "opacity": 1,
+        "rect": [612, 18, 792, 138],
+        "subtype": "Popup"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]
