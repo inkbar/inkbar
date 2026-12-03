@@ -23,6 +23,13 @@ export type Request =
   | { op: 'pageLinks'; doc: number; index: number }
   | { op: 'documentFacts'; doc: number }
   | { op: 'pageAnnotations'; doc: number; index: number }
+  | {
+      op: 'annotationData'
+      doc: number
+      index: number
+      objectNumber: number
+      generation: number
+    }
   | { op: 'formFields'; doc: number }
   | { op: 'scripts'; doc: number }
   | { op: 'structureOrder'; doc: number; index: number }

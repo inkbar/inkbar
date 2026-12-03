@@ -798,3 +798,190 @@ test.each([
     }) as Error
   )
 })
+
+const dest = {
+  page: 1,
+  fit: 'XYZ',
+  args: [0, 0, null],
+  argCount: 3,
+  argKinds: ['number', 'number', 'null'],
+  argIndirect: false,
+  fitKind: 'name',
+  pageKind: 'ref',
+  pageRef: [5, 0],
+}
+
+const only = (extra: object) => {
+  const parsed = parseForm(form([field({ widgets: [widget(extra)] })]))
+  return parsed.fields[0]!.widgets[0]!
+}
+
+test("a widget's inherited facts, own value names and destination are read", () => {
+  const w = only({
+    defaultAppearanceFont: 'Helvetica',
+    paperMetadataInherited: true,
+    valueName: 'Yes',
+    defaultValueName: 'Off',
+    destination: dest,
+  })
+  expect(w).toMatchObject({
+    defaultAppearanceFont: 'Helvetica',
+    paperMetadataInherited: true,
+    valueName: 'Yes',
+    defaultValueName: 'Off',
+    destination: { page: 1, fit: 'XYZ', pageRef: { objectNumber: 5, generation: 0 } },
+  })
+  expect(only({ destination: { nameHex: '6162' } }).destination).toEqual({
+    name: new Uint8Array([0x61, 0x62]),
+  })
+})
+
+test("a widget's action reads its submit, destination and next chain", () => {
+  const w = only({
+    action: {
+      s: 'SubmitForm',
+      submit: {
+        fileKind: 'spec',
+        specFile: 'a.fdf',
+        specUnicodeFile: { bytes: 'ff' },
+        fields: ['amount'],
+        refs: [[7, 0]],
+        flags: 4,
+      },
+      next: [
+        { s: 'GoTo', destination: dest },
+        {
+          s: 'SubmitForm',
+          submit: { fileKind: 'string', file: 'x', fields: [], refs: [], flags: 0 },
+        },
+        { s: 'ResetForm', fields: [], refs: [], flags: 1 },
+      ],
+    },
+  })
+  expect(w.action?.submit).toEqual({
+    fileKind: 'spec',
+    specFile: 'a.fdf',
+    specUnicodeFile: { bytes: new Uint8Array([0xff]) },
+    fields: ['amount'],
+    refs: [{ objectNumber: 7, generation: 0 }],
+    flags: 4,
+  })
+  expect(w.action?.next).toHaveLength(3)
+  expect(w.action?.next?.[0]?.destination).toMatchObject({ page: 1 })
+  expect(w.action?.next?.[1]?.submit).toMatchObject({ fileKind: 'string', file: 'x' })
+  expect(w.action?.next?.[2]?.reset).toEqual({ fields: [], refs: [], flags: 1 })
+})
+
+test('a submit with no file has no kind or file', () => {
+  const w = only({
+    action: { s: 'SubmitForm', submit: { fields: [], refs: [], flags: 0 } },
+  })
+  expect(w.action?.submit).toEqual({ fields: [], refs: [], flags: 0 })
+})
+
+test('a submit the budget cut is null and left out, only in a cut widget', () => {
+  const w = only({ truncated: true, action: { s: 'SubmitForm', submit: null } })
+  expect(w.action).toEqual({ kind: 'SubmitForm' })
+  expect(() => only({ action: { s: 'SubmitForm', submit: null } })).toThrow()
+})
+
+test.each([
+  ['a submit that is not an object', { s: 'SubmitForm', submit: 5 }],
+  [
+    'a submit file of the wrong kind',
+    { s: 'SubmitForm', submit: { fileKind: 'x', fields: [], refs: [], flags: 0 } },
+  ],
+  [
+    'a string file with no file',
+    { s: 'SubmitForm', submit: { fileKind: 'string', fields: [], refs: [], flags: 0 } },
+  ],
+  [
+    'a file with no kind',
+    { s: 'SubmitForm', submit: { file: 'a', fields: [], refs: [], flags: 0 } },
+  ],
+  [
+    'a spec file beside a string kind',
+    {
+      s: 'SubmitForm',
+      submit: {
+        fileKind: 'string',
+        file: 'a',
+        specFile: 'b',
+        fields: [],
+        refs: [],
+        flags: 0,
+      },
+    },
+  ],
+  ['a submit with no flags', { s: 'SubmitForm', submit: { fields: [], refs: [] } }],
+  ['a next that is not a list', { s: 'GoTo', next: 3 }],
+  ['a next holding a next', { s: 'GoTo', next: [{ s: 'GoTo', next: [] }] }],
+])('%s is refused', (_, action) => {
+  expect(() => only({ action })).toThrow()
+})
+
+test('signatures, locks and the document permission are read', () => {
+  const reference = {
+    method: 'FieldMDP',
+    action: 'Include',
+    fields: ['a', { bytes: 'ff' }],
+    refs: [[3, 0]],
+    p: 1,
+  }
+  const parsed = parseForm(
+    form(
+      [
+        field({
+          kind: 'signature',
+          signature: {
+            references: [reference, { method: 'UR3', fields: [], refs: [], p: null }],
+          },
+          lock: { action: 'Exclude', fields: [], refs: [[4, 0]] },
+        }),
+        field({ name: 'g', lock: { fields: ['x'], refs: [] } }),
+      ],
+      { docMdp: { references: [{ method: 'DocMDP', fields: [], refs: [], p: 2 }] } }
+    )
+  )
+  expect(parsed.fields[0]?.signature).toEqual({
+    references: [
+      {
+        method: 'FieldMDP',
+        action: 'Include',
+        fields: ['a', { bytes: new Uint8Array([0xff]) }],
+        refs: [{ objectNumber: 3, generation: 0 }],
+        p: 1,
+      },
+      { method: 'UR3', fields: [], refs: [], p: null },
+    ],
+  })
+  expect(parsed.fields[0]?.lock).toEqual({
+    action: 'Exclude',
+    fields: [],
+    refs: [{ objectNumber: 4, generation: 0 }],
+  })
+  expect(parsed.fields[1]?.lock).toEqual({ fields: ['x'], refs: [] })
+  expect(parsed.docMdp).toEqual({
+    references: [{ method: 'DocMDP', fields: [], refs: [], p: 2 }],
+  })
+  expect(parsed.fields[1]).not.toHaveProperty('signature')
+})
+
+test('a reference with no method names none', () => {
+  const parsed = parseForm(
+    form([field({ signature: { references: [{ fields: [], refs: [] }] } })])
+  )
+  expect(parsed.fields[0]?.signature?.references[0]?.method).toBe('')
+})
+
+test.each([
+  ['a signature with no references', { signature: {} }],
+  ['a lock with no fields', { lock: { refs: [] } }],
+  ['a lock action that is not a name', { lock: { action: 5, fields: [], refs: [] } }],
+  [
+    'a p that is not a number',
+    { signature: { references: [{ method: 'a', fields: [], refs: [], p: 'x' }] } },
+  ],
+])('%s is refused', (_, extra) => {
+  expect(() => parseForm(form([field(extra)]))).toThrow()
+})

@@ -391,6 +391,37 @@ export interface AnnotationFacts extends AppearanceFacts {
   /** `/Parent`, when it is a reference. */
   parent?: ObjectRef
   /**
+   * Present, and true, when the annotation has `/INKB_Gloss`, whatever it holds. `annotationData`
+   * gives its data when it is a stream the engine can decode.
+   */
+  savedData?: true
+  /** Present, and true, when the dictionary has the key `/Popup`, whatever it holds. */
+  popup?: true
+  /** `/Popup`, when it is a reference. */
+  popupRef?: ObjectRef
+  /** `/OverlayText`. */
+  overlayText?: FileText
+  /** `/CL`, as written; an entry that is not a number is `null`. */
+  callout?: (number | null)[]
+  /** `/RD`, as written; an entry that is not a number is `null`. */
+  fringe?: (number | null)[]
+  /** `/LE` when it is a single name (`lineEndings` gives it when it is a list). */
+  lineEnding?: string
+  /**
+   * The `/BaseFont` of the font the annotation's `/DA` names in its first `Tf` (its own `/DA`,
+   * else `/AcroForm /DA` when it has none), found in the annotation's `/DR /Font`, else in
+   * `/AcroForm /DR /Font`. Absent when neither has it.
+   */
+  defaultAppearanceFont?: string
+  /**
+   * For a free text with a normal appearance stream that shows text: the font size and fill
+   * colour in force where the first text is drawn. A key is absent when the stream gives no
+   * answer. The object is absent when the stream shows no text, and when the engine does not
+   * read it: a stream stored in over 2 MB, one that decodes past 1 MB, or one with any filter but
+   * a single FlateDecode.
+   */
+  appearanceText?: { fontSize?: number; color?: number[] }
+  /**
    * Present, and true, when this entry was cut: a string past its cap, `/QuadPoints`,
    * `/Vertices` and `/InkList` past 1,000,000 numbers in all, or the report's 16 MB spent.
    */
@@ -406,7 +437,7 @@ export interface PageAnnotations {
   truncated: boolean
 }
 
-/** A widget's own `/A`, its first action only. */
+/** A widget's own `/A` and the actions of its `/Next` chain. */
 export interface FieldAction {
   /** `/S`. */
   kind: string
@@ -430,6 +461,52 @@ export interface FieldAction {
   specFile?: Uint8Array
   /** The file specification's `/UF`, when `/F` is one and its `/UF` is a string. */
   specUnicodeFile?: Uint8Array
+  /** A GoTo action's `/D`: an explicit destination, or a named one by its bytes. */
+  destination?: FileDestination
+  /**
+   * A SubmitForm action's `/F`, `/Fields` and `/Flags`. Absent when the report's budget ran
+   * out in the action (the widget says `truncated`). Nothing builds an address from the file.
+   */
+  submit?: {
+    /** What `/F` is; absent when `/F` is absent or null. */
+    fileKind?: 'string' | 'spec' | 'other'
+    /** `/F`, when it is a string. */
+    file?: FileText
+    /** The file specification's `/F`, when `/F` is one and its `/F` is a string. */
+    specFile?: FileText
+    /** The file specification's `/UF`, when `/F` is one and its `/UF` is a string. */
+    specUnicodeFile?: FileText
+    /** `/Fields` entries written as strings. */
+    fields: FileText[]
+    /** `/Fields` entries written as references, whatever they refer to. */
+    refs: ObjectRef[]
+    /** `/Flags`, 0 when it is not a number. */
+    flags: number
+  }
+  /**
+   * The actions of the `/Next` chain, depth first (an action, then its own `/Next`, then the
+   * next entry of the array that held it), each dictionary once, at most 1,000, each without a
+   * `next` of its own. Absent when the chain holds no action.
+   */
+  next?: FieldAction[]
+}
+
+/** A `/Lock` or `/TransformParams` dictionary. Which fields it covers is the caller's to work out. */
+export interface FieldLock {
+  /** `/Action`, when it is a name. */
+  action?: string
+  /** `/Fields` entries written as strings. */
+  fields: FileText[]
+  /** `/Fields` entries written as references. */
+  refs: ObjectRef[]
+}
+
+/** One entry of a signature dictionary's `/Reference`: a transform and its parameters. */
+export interface TransformReference extends FieldLock {
+  /** `/TransformMethod`; empty when it is not a name. */
+  method: string
+  /** `/TransformParams /P`, when it is a number; `null` when the report wrote it as null. */
+  p?: number | null
 }
 
 /**
@@ -478,8 +555,22 @@ export interface WidgetFacts extends AppearanceFacts {
   tooltip?: FileText
   /** `/DA`, inherited along `/Parent`. */
   defaultAppearance?: FileText
+  /**
+   * The `/BaseFont` of the font the widget's `/DA` names in its first `Tf` (read along
+   * `/Parent`, then `/AcroForm`), found in the widget's own `/DR /Font`, else `/AcroForm /DR
+   * /Font`. Absent when neither has it.
+   */
+  defaultAppearanceFont?: string
   /** Present, and true, when the widget has `/PMD`. */
   paperMetadata?: true
+  /** Present, and true, when the widget or a dictionary along `/Parent` has `/PMD`. */
+  paperMetadataInherited?: true
+  /** `/V` when it is a name, from the nearest dictionary along `/Parent` that has the key. */
+  valueName?: string
+  /** `/DV` when it is a name, from the nearest dictionary along `/Parent` that has the key. */
+  defaultValueName?: string
+  /** `/Dest`, when `/A` is not a dictionary and the widget has one. */
+  destination?: FileDestination
   /**
    * JavaScript sources by additional-action key (`K`, `F`, `V`, `C`, `Fo`, `Bl`, `D`, `U`, …),
    * each in the order its action chain gives them, and `A` for the widget's own `/A`. A key is
@@ -579,6 +670,13 @@ export interface FieldFacts {
   partialName?: FileText | null
   /** As `FieldTreeEntry.otherParent`, for the entry the walk reached it through. */
   otherParent?: true
+  /**
+   * For a signature field (`/FT /Sig`, inherited) whose own `/V` is a dictionary: that
+   * dictionary's `/Reference` transforms.
+   */
+  signature?: { references: TransformReference[] }
+  /** The field's own `/Lock`, when it is a dictionary, whatever the field's kind. */
+  lock?: FieldLock
   /** The widgets, in the order the field lists them. */
   widgets: WidgetFacts[]
   /** Present, and true, when this entry or one of its widgets was cut. */
@@ -670,6 +768,11 @@ export interface FormFacts {
   defaultAppearance?: FileText
   /** `/AcroForm /Q`. */
   alignment?: number | null
+  /**
+   * The catalog's `/Perms /DocMDP`, when it is a dictionary: its `/Reference` transforms, as a
+   * signature field's are.
+   */
+  docMdp?: { references: TransformReference[] }
   /**
    * The fields: the `/Fields` tree merged by full name, then fields whose widgets only a page's
    * `/Annots` reaches. A field with no name is left out. Empty when `tooLarge`.

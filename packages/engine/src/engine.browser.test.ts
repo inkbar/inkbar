@@ -212,6 +212,22 @@ test("a file's facts, annotations and form cross from the worker", async () => {
   expect(agree).toMatchObject({ appearanceStates: ['Off', 'Yes'], onState: 'Yes' })
 })
 
+test("an annotation's saved data crosses from the worker as the caller's own bytes", async () => {
+  const engine = await start()
+  const doc = await engine.open(await fixture('saved-annotations'))
+  const { annotations } = await doc.pageAnnotations(0)
+  const saved = annotations.find((a) => a.savedData)
+  expect(saved).toBeDefined()
+  const ref = { objectNumber: saved!.objectNumber!, generation: saved!.generation! }
+  const data = await doc.annotationData(0, ref)
+  expect(data).toBeInstanceOf(Uint8Array)
+  expect(JSON.parse(new TextDecoder().decode(data))).toBeTypeOf('object')
+  expect(
+    await doc.annotationData(0, { objectNumber: 99999, generation: 0 })
+  ).toBeUndefined()
+  await expect(doc.annotationData(99, ref)).rejects.toBeInstanceOf(RangeError)
+})
+
 test('scripts, structure order and annotations drawn alone cross from the worker', async () => {
   const engine = await start()
   const scripted = await engine.open(await fixture('script-page-only'))

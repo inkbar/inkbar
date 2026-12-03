@@ -1051,3 +1051,210 @@ describe('hide by place in /Annots', () => {
     }
   )
 })
+
+describe('annotation saved data', () => {
+  /** Each flagged annotation's data, by page and place in `/Annots`. */
+  async function savedData(name: FixtureName) {
+    return fixture(name, async (doc) => {
+      const found: { page: number; index: number; data: Uint8Array | undefined }[] = []
+      for (let page = 0; page < doc.pageCount; page++) {
+        const { annotations } = await doc.pageAnnotations(page)
+        for (const a of annotations) {
+          if (!a.savedData) continue
+          const ref = { objectNumber: a.objectNumber!, generation: a.generation! }
+          found.push({ page, index: a.index, data: await doc.annotationData(page, ref) })
+        }
+      }
+      return found
+    })
+  }
+
+  test.each(openable.filter(([name]) => name !== 'saved-odd-data'))(
+    '%s resolves data for every flagged annotation',
+    async (name) => {
+      await fixture(name, async (doc) => {
+        for (let page = 0; page < doc.pageCount; page++) {
+          const { annotations } = await doc.pageAnnotations(page)
+          for (const a of annotations) {
+            if (!a.savedData) continue
+            await expect(
+              doc.annotationData(page, {
+                objectNumber: a.objectNumber!,
+                generation: a.generation!,
+              })
+            ).resolves.toBeDefined()
+          }
+        }
+      })
+    }
+  )
+
+  test('saved-annotations gives bytes of JSON for each annotation', async () => {
+    const found = await savedData('saved-annotations')
+    expect(found.length).toBeGreaterThan(0)
+    for (const { data } of found) {
+      expect(data).toBeInstanceOf(Uint8Array)
+      const parsed = JSON.parse(new TextDecoder().decode(data)) as { type?: string }
+      expect(typeof parsed).toBe('object')
+    }
+  })
+
+  test.each(['saved-annotations-encrypted', 'saved-annotations-rc4'] as const)(
+    '%s gives the same bytes as saved-annotations',
+    async (name) => {
+      const plain = await savedData('saved-annotations')
+      const locked = await savedData(name)
+      expect(locked.length).toBe(plain.length)
+      locked.forEach((entry, i) => {
+        expect(entry.page).toBe(plain[i]!.page)
+        expect(entry.index).toBe(plain[i]!.index)
+        expect(entry.data).toEqual(plain[i]!.data)
+      })
+    }
+  )
+
+  test('saved-odd-data flags all four, and gives the good data, bytes for the stream that is not UTF-8, and nothing for the string and the oversized stream', async () => {
+    const squares = await fixture('saved-odd-data', async (doc) => {
+      const out: { flagged: boolean; data: Uint8Array | undefined }[] = []
+      for (let page = 0; page < doc.pageCount; page++) {
+        const { annotations } = await doc.pageAnnotations(page)
+        for (const a of annotations) {
+          if (a.subtype !== 'Square') continue
+          const ref = { objectNumber: a.objectNumber!, generation: a.generation! }
+          out.push({
+            flagged: a.savedData === true,
+            data: await doc.annotationData(page, ref),
+          })
+        }
+      }
+      return out
+    })
+    expect(squares).toHaveLength(4)
+    expect(squares[0]!.data).toBeInstanceOf(Uint8Array)
+    JSON.parse(new TextDecoder().decode(squares[0]!.data))
+    // A string is flagged, as the key is there, and gives no data.
+    expect(squares[1]).toEqual({ flagged: true, data: undefined })
+    // A stream past 8 MB inflated is flagged and gives no data.
+    expect(squares[2]).toEqual({ flagged: true, data: undefined })
+    // Bytes that are not UTF-8 are still bytes at this level.
+    expect(squares[3]!.flagged).toBe(true)
+    expect(squares[3]!.data).toBeInstanceOf(Uint8Array)
+    expect(() =>
+      new TextDecoder('utf-8', { fatal: true }).decode(squares[3]!.data)
+    ).toThrow()
+  })
+
+  test('a ref that is not on the page resolves undefined', async () => {
+    await fixture('saved-annotations', async (doc) => {
+      await expect(
+        doc.annotationData(0, { objectNumber: 99999, generation: 0 })
+      ).resolves.toBeUndefined()
+    })
+  })
+
+  test('a ref on another page resolves undefined', async () => {
+    await fixture('saved-annotations', async (doc) => {
+      const found = await savedData('saved-annotations')
+      const other = found.find((f) => f.page !== found[0]!.page)!
+      const { annotations } = await doc.pageAnnotations(other.page)
+      const a = annotations.find((x) => x.index === other.index)!
+      await expect(
+        doc.annotationData(found[0]!.page, {
+          objectNumber: a.objectNumber!,
+          generation: a.generation!,
+        })
+      ).resolves.toBeUndefined()
+    })
+  })
+
+  test('an annotation with no saved data resolves undefined', async () => {
+    await fixture('saved-annotations', async (doc) => {
+      const { annotations } = await doc.pageAnnotations(0)
+      const plain = annotations.find((a) => !a.savedData && a.objectNumber !== undefined)
+      if (!plain) return
+      await expect(
+        doc.annotationData(0, {
+          objectNumber: plain.objectNumber!,
+          generation: plain.generation!,
+        })
+      ).resolves.toBeUndefined()
+    })
+  })
+
+  test.each([-1, 3, 0.5, Number.NaN])(
+    'a page index of %s rejects with a RangeError',
+    async (index) => {
+      await fixture('saved-annotations', async (doc) => {
+        await expect(
+          doc.annotationData(index, { objectNumber: 1, generation: 0 })
+        ).rejects.toBeInstanceOf(RangeError)
+      })
+    }
+  )
+
+  test('a ref that is not a reference rejects', async () => {
+    await fixture('saved-annotations', async (doc) => {
+      await expect(
+        doc.annotationData(0, { objectNumber: -1, generation: 0 })
+      ).rejects.toBeInstanceOf(Error)
+      await expect(
+        doc.annotationData(0, { objectNumber: 1.5, generation: 0 })
+      ).rejects.toBeInstanceOf(Error)
+    })
+  })
+
+  test('the data it returns is the caller to keep: a second read is equal', async () => {
+    await fixture('saved-annotations', async (doc) => {
+      const { annotations } = await doc.pageAnnotations(0)
+      const a = annotations.find((x) => x.savedData)!
+      const ref = { objectNumber: a.objectNumber!, generation: a.generation! }
+      const first = await doc.annotationData(0, ref)
+      const second = await doc.annotationData(0, ref)
+      expect(second).toEqual(first)
+      expect(first).not.toBe(second)
+    })
+  })
+
+  test('reading saved data changes nothing a later save writes', async () => {
+    const bytes = await fixtureBytes('saved-annotations')
+    const unread = await opened(bytes, (doc) => doc.save())
+    const read = await opened(bytes, async (doc) => {
+      for (let page = 0; page < doc.pageCount; page++) {
+        const { annotations } = await doc.pageAnnotations(page)
+        for (const a of annotations)
+          if (a.objectNumber !== undefined)
+            await doc.annotationData(page, {
+              objectNumber: a.objectNumber,
+              generation: a.generation!,
+            })
+      }
+      return doc.save()
+    })
+    expect(withoutId(read)).toBe(withoutId(unread))
+  })
+})
+
+describe('the facts a page reports for an annotation', () => {
+  test('standard-callout gives its line ending and callout', async () => {
+    const { annotations } = await fixture('standard-callout', (doc) =>
+      doc.pageAnnotations(0)
+    )
+    const callout = annotations.find((a) => a.subtype === 'FreeText')!
+    expect(callout.lineEnding).toBe('OpenArrow')
+    expect(callout.callout).toEqual([60, 520, 80, 560, 100, 620])
+    expect(callout.fringe).toEqual([43.5, 3.5, 3.5, 83.5])
+    expect(callout.appearanceText).toEqual({ fontSize: 12, color: [0.816, 0, 0] })
+  })
+
+  test('saved-annotations flags the annotations that carry saved data', async () => {
+    const flagged = await fixture('saved-annotations', async (doc) => {
+      const out: number[] = []
+      for (let page = 0; page < doc.pageCount; page++)
+        out.push(
+          (await doc.pageAnnotations(page)).annotations.filter((a) => a.savedData).length
+        )
+      return out
+    })
+    expect(flagged.reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
+  })
+})
