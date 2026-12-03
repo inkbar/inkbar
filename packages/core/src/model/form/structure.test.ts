@@ -1,8 +1,7 @@
 import { fixtureBytes, manifest, type FixtureName } from '@inkbar/fixtures'
 import { describe, expect, it } from 'vitest'
 
-import { emptyFormExtras, readFormExtras } from '../../pdf/form-fields'
-import { openPdfObjects } from '../../pdf/objects'
+import { emptyFormExtras } from '../../reader/file-extras'
 import { formFieldsOf } from '../../test-support/form'
 import { nodeAssets } from '../../test-support/node-assets'
 import { openDocument } from '../document'
@@ -40,6 +39,30 @@ const field = (
 /** Fields built from fields given as a reader reads them. */
 const build = (fields: FileField[], extras = emptyFormExtras()) =>
   buildFormFields(fields, extras)
+
+/** The fields a document opened from `name` has once ready. */
+async function documentFields(
+  name: FixtureName,
+  password: string | undefined = manifest[name].password
+): Promise<readonly FormField[]> {
+  const doc = await openDocument(await fixtureBytes(name), {
+    assets: nodeAssets(),
+    ...(password === undefined ? {} : { password }),
+  })
+  try {
+    await doc.ready
+    return doc.form.fields.get()
+  } finally {
+    doc.destroy()
+  }
+}
+
+/**
+ * `fields` without their widgets' ids, which name the widgets' objects: encrypting a file with
+ * qpdf numbers its objects afresh.
+ */
+const withoutIds = (fields: readonly FormField[]) =>
+  fields.map((f) => ({ ...f, widgets: f.widgets.map(({ id: _id, ...w }) => w) }))
 
 /** Fields built from the fields the engine reader reads in a fixture, by name. */
 async function fieldsOf(name: FixtureName): Promise<Map<string, FormField>> {
@@ -259,6 +282,40 @@ describe('buildFormFields', () => {
     expect(fields.get('memo')!.locked).toBe(false)
   })
 
+  it('builds the fields of form-actions encrypted as it builds those of the plain file', async () => {
+    const plain = await formFieldsOf('form-actions')
+    expect(plain.find((f) => f.name === 'submit')!.widgets[0]!.action).toMatchObject({
+      kind: 'submit',
+    })
+    for (const password of ['inkbar', 'owner-secret'])
+      expect(withoutIds(await formFieldsOf('form-actions-encrypted', password))).toEqual(
+        withoutIds(plain)
+      )
+    expect(withoutIds(await documentFields('form-actions-encrypted'))).toEqual(
+      withoutIds(await documentFields('form-actions'))
+    )
+  })
+
+  it.each([
+    ['the empty user password', undefined],
+    ['the owner password', 'owner-secret'],
+  ] as const)(
+    'locks the fields of signed encrypted, opened with %s, as it locks those of signed',
+    async (_, password) => {
+      const plain = await formFieldsOf('signed')
+      expect(plain.find((f) => f.name === 'sig')).toMatchObject({
+        signed: 'certificate',
+        locked: true,
+      })
+      expect(withoutIds(await formFieldsOf('signed-encrypted', password))).toEqual(
+        withoutIds(plain)
+      )
+      expect(withoutIds(await documentFields('signed-encrypted', password))).toEqual(
+        withoutIds(await documentFields('signed'))
+      )
+    }
+  )
+
   it('opens a document with fields', async () => {
     const doc = await openDocument(await fixtureBytes('form-fields'), {
       assets: nodeAssets(),
@@ -397,18 +454,9 @@ describe('form building across the fixtures', () => {
           expect(buildFormFields(fields, emptyFormExtras())).toEqual([])
           return
         }
-        // As the document builds them: the extras read from the file's objects, a named
-        // destination's page through the reader.
-        const extras = await readFormExtras(
-          await openPdfObjects(await fixtureBytes(name)),
-          fields.flatMap((f) => f.widgets.map((w) => w.id)),
-          {
-            destinationPage: (dest) =>
-              reader.resolveDestination(dest).then(
-                (d) => d?.page,
-                () => undefined
-              ),
-          }
+        // As the document builds them: the extras the reader gives for the widgets it listed.
+        const extras = await reader.formExtras(
+          fields.flatMap((f) => f.widgets.map((w) => w.id))
         )
         expect(buildFormFields(fields, extras)).toMatchSnapshot()
       } finally {

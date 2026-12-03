@@ -1,9 +1,3 @@
-import {
-  readFreeTextFields,
-  readInkbarData,
-  readSavedAnnotations,
-  readTextIcon,
-} from '../../pdf/annotation-fields'
 import { pdfjsIdOfRef, refOfPdfjsId } from '../../reader/file-extras'
 import { hasArea, normaliseQuad, quadsFromFlat, rectFromQuads } from '../geometry'
 
@@ -12,8 +6,7 @@ import { liftable } from './saved-data'
 import { AnnotationSchema, type Annotation } from './types'
 
 import type { EmbeddedFieldPatch, EmbeddedTarget } from './embedded'
-import type { PdfObjects } from '../../pdf/objects'
-import type { ForeignMarkPlace, PdfRef } from '../../reader/file-extras'
+import type { ForeignMarkPlace, PdfRef, SavedAnnotations } from '../../reader/file-extras'
 
 /**
  * `a` with `fields` merged in: `callout`, `fringe`, `head` and the font keys of `defaultStyle`
@@ -48,53 +41,35 @@ export function withEmbeddedFields(
 }
 
 /**
- * Reads every target once, calling `objects` only if a target names an annotation in
- * `annotations` by an object reference, and returns the fields read, by id. A target the file
- * adds nothing to, or whose fields would fail the schema, is left out. Never throws: any
- * failure, or no objects (an encrypted or unreadable file), leaves the annotations as they are.
+ * Reads every target once with `read`, by its page, its object and its `/Rect`, and returns the
+ * fields read, by id. A target that names no annotation in `annotations`, or names none by an
+ * object reference, is not read. A target the file adds nothing to, or whose fields would fail
+ * the schema, is left out. Never throws: a read that fails leaves its annotation as it is.
  */
 export async function readEmbeddedFields(
   annotations: readonly Annotation[],
   targets: readonly EmbeddedTarget[],
-  objects: () => Promise<PdfObjects | undefined>
+  read: (
+    page: number,
+    ref: PdfRef,
+    rect: readonly number[]
+  ) => Promise<EmbeddedFieldPatch | undefined>
 ): Promise<Map<string, EmbeddedFieldPatch>> {
-  const read = new Map<string, EmbeddedFieldPatch>()
-  if (targets.length === 0) return read
-  try {
-    const byId = new Map(annotations.map((a) => [a.id, a]))
-    const work = targets.flatMap((target) => {
-      const current = byId.get(target.id)
-      const ref = refOfPdfjsId(target.id.split(':')[2] ?? '')
-      return current && ref ? [{ target, current, ref }] : []
-    })
-    if (work.length === 0) return read
-    const objs = await objects()
-    if (!objs) return read
-    for (const { target, current, ref } of work) {
-      try {
-        const fields = await readFields(objs, target, ref)
-        if (fields && withEmbeddedFields(current, fields)) read.set(current.id, fields)
-      } catch {
-        // One unreadable annotation does not stop the others.
-      }
+  const patched = new Map<string, EmbeddedFieldPatch>()
+  const byId = new Map(annotations.map((a) => [a.id, a]))
+  for (const target of targets) {
+    const current = byId.get(target.id)
+    const [, page, pdfjsId] = target.id.split(':')
+    const ref = refOfPdfjsId(pdfjsId ?? '')
+    if (!current || !ref) continue
+    try {
+      const fields = await read(Number(page), ref, target.rect)
+      if (fields && withEmbeddedFields(current, fields)) patched.set(current.id, fields)
+    } catch {
+      // One annotation that cannot be read does not stop the others.
     }
-  } catch {
-    // Unreadable bytes leave every annotation as PDF.js imported it.
   }
-  return read
-}
-
-async function readFields(
-  objs: PdfObjects,
-  target: EmbeddedTarget,
-  ref: PdfRef
-): Promise<EmbeddedFieldPatch | undefined> {
-  if (target.subtype === 'Text') {
-    const icon = await readTextIcon(objs, ref)
-    return icon === undefined ? undefined : { icon }
-  }
-  const fields = await readFreeTextFields(objs, ref, target.rect, target.daFont)
-  return Object.keys(fields).length > 0 ? fields : undefined
+  return patched
 }
 
 /** A file annotation that joins the session: one Inkbar wrote, or another program's mark. */
@@ -114,10 +89,11 @@ export interface LiftedAnnotation {
 /**
  * The annotations the file holds that Inkbar wrote and nothing has changed since, in file
  * order: page by page, each in `/Annots` order, followed by the file's other Redact annotations
- * that `marks` holds, adopted as session marks. Calls `objects` once; none comes back for an
- * encrypted or unreadable file, which lifts nothing. When two carry the same id, the first is
- * lifted. A reply is lifted only with the annotation it replies to, or when it replies to one
- * of `inFile`: the ids of the file's own annotations that take replies, which stay in the list
+ * that `marks` holds, adopted as session marks. Calls `saved` once, then `data` for each place
+ * that may lift; a place whose data cannot be read, its page blocked or the engine stopped,
+ * lifts nothing, and the places read before and after it stand. When two carry the same id, the
+ * first is lifted. A reply is lifted only with the annotation it replies to, or when it replies to
+ * one of `inFile`: the ids of the file's own annotations that take replies, which stay in the list
  * locked.
  *
  * A save removes a lifted annotation's object and writes a new one, so an annotation that
@@ -130,7 +106,9 @@ export interface LiftedAnnotation {
  * for a mark, it stays in the file.
  */
 export async function readLifted(
-  objects: () => Promise<PdfObjects | undefined>,
+  saved: () => Promise<SavedAnnotations>,
+  /** The saved text of the annotation `ref` names on `page`. */
+  data: (page: number, ref: PdfRef) => Promise<string | undefined>,
   inFile: ReadonlySet<string> = new Set(),
   /** The file's Redact annotations as imported (`source: 'pdf'`), by id. */
   marks: ReadonlyMap<string, Annotation> = new Map()
@@ -139,15 +117,13 @@ export async function readLifted(
   /** Every `/IRT` in the file, as PDF.js ids. */
   let links: { from: string; to: string }[] = []
   try {
-    const objs = await objects()
-    if (!objs) return found
     const ids = new Set<string>()
-    const { places, replies, marks: foreign } = await readSavedAnnotations(objs)
+    const { places, replies, marks: foreign } = await saved()
     links = replies.map((r) => ({ from: pdfjsIdOfRef(r.from), to: pdfjsIdOfRef(r.to) }))
     for (const place of places) {
       // Another program's pop-up names this object as its parent.
       if (!place.rect || place.popup) continue
-      const json = await readInkbarData(objs, place.ref)
+      const json = await data(place.page, place.ref).catch(() => undefined)
       const lifted =
         json === undefined
           ? undefined

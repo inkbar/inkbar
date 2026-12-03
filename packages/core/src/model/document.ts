@@ -1,8 +1,9 @@
-// The save test replaces `refOfPdfjsId` through this module.
-import { refOfPdfjsId } from '../pdf/annotation-fields'
-import { readFormExtras } from '../pdf/form-fields'
-import { openPdfObjects, type PdfObjects } from '../pdf/objects'
-import { emptyFormExtras, type FormExtras } from '../reader/file-extras'
+import {
+  emptyFormExtras,
+  refOfPdfjsId,
+  type FormExtras,
+  type SavedAnnotations,
+} from '../reader/file-extras'
 
 import { staticDefaults, type AnnotationDefaults } from './annotations/defaults'
 import {
@@ -365,7 +366,7 @@ export async function openDocument(
   let destroyed = false
   /**
    * The engine reader. Its engine has a copy of the file; core keeps the one below for
-   * `getData()`, the object reader, a save and a restart.
+   * `getData()`, a save and a restart.
    */
   let reader: EngineDocumentReader | undefined
   /** The bytes the file was opened from. */
@@ -403,8 +404,8 @@ export async function openDocument(
   /** Resolves when the document is destroyed. */
   let markDestroyed!: () => void
   const destroyedSignal = new Promise<void>((resolve) => (markDestroyed = resolve))
-  /** Whether the file has annotations other than widgets and links, which Inkbar may have saved. */
-  let mayHaveSaved = false
+  /** What lifting reads of the pages: listed at the open, from its page reads. */
+  let savedListed: Promise<SavedAnnotations> | undefined
   const linksByPage = new Map<number, PageLink[]>()
   const destinationCache = new Map<string, Promise<Destination | undefined>>()
   /** Each page's searchable text. */
@@ -417,7 +418,7 @@ export async function openDocument(
    * `ready`.
    */
   const targets: EmbeddedTarget[] = []
-  /** The file's form fields and what was read for them from its objects, filled before `ready`. */
+  /** The file's form fields and the form details read for them, filled before `ready`. */
   const formData: {
     fields: FormField[]
     extras: FormExtras
@@ -544,12 +545,6 @@ export async function openDocument(
       ? Promise.resolve(fileBytes.slice())
       : Promise.reject(statusError(status.get()))
 
-  /** The file's objects, read from the bytes it was opened from; `undefined` when unreadable. */
-  const readObjects = (): Promise<PdfObjects | undefined> =>
-    fileBytes
-      ? openPdfObjects(fileBytes).catch(() => undefined)
-      : Promise.resolve(undefined)
-
   const load = (async () => {
     const opening = await openWithEngine()
     const pageCount = opening.pageCount
@@ -585,20 +580,27 @@ export async function openDocument(
           others,
         }
       })
-      // The form is read from the same page reads, before they are let go.
-      const fileFields = perPage.some((r) => r.hasWidgets)
-        ? await opened.form()
-        : undefined
-      return { perPage, fileFields }
+      // What lifting needs of the pages is taken from the same page reads, before they are let
+      // go; the saved data itself is read after `ready`. A failure here lifts nothing.
+      const listed = opened.savedAnnotations()
+      await listed.catch(() => undefined)
+      // The form and its details are read from those page reads too.
+      if (!perPage.some((r) => r.hasWidgets))
+        return { perPage, listed, fileFields: undefined }
+      const fileFields = await opened.form()
+      const extras = await opened.formExtras(
+        fileFields.flatMap((f) => f.widgets.map((w) => w.id))
+      )
+      return { perPage, listed, fileFields, extras }
     })()
-    const { perPage, fileFields } = await read.finally(() => {
+    const { perPage, listed, fileFields, extras } = await read.finally(() => {
       // Nothing reads them after the open, so they are not held: a later read asks again.
       opening.forgetAnnotations()
     })
+    savedListed = listed
     perPage.forEach((r, i) => {
       if (r.links.length > 0) linksByPage.set(i, r.links)
     })
-    mayHaveSaved = perPage.some((r) => r.others.length > 0)
     for (const r of perPage)
       for (const [id, subtype] of r.others) fileSubtypes.set(id, subtype)
     fileCounts = perPage.map((r) => r.counts)
@@ -609,19 +611,8 @@ export async function openDocument(
 
     // A file with widgets reads its page `/Tabs`, which order its links too, whether or not any
     // widget makes a field.
-    if (fileFields) {
-      const objs = await readObjects()
-      formData.extras = await readFormExtras(
-        objs,
-        fileFields.flatMap((f) => f.widgets.map((w) => w.id)),
-        {
-          destinationPage: (name) =>
-            opened.resolveDestination(name).then(
-              (dest) => dest?.page,
-              () => undefined
-            ),
-        }
-      )
+    if (fileFields && extras) {
+      formData.extras = extras
       formData.fields = buildFormFields(fileFields, formData.extras)
       // A page whose `/Tabs` is `S` and that holds fields is read in its structure tree's
       // order. Tagged files often set S on every page, so pages without fields are skipped.
@@ -707,19 +698,18 @@ export async function openDocument(
   form._linkAnnotations({ store, react: (fn) => history.react(fn), replays })
 
   // Fills in fields the reader leaves out of the file's annotations, and lifts the annotations
-  // Inkbar saved and other programs' redaction marks, read from the file's own bytes. It runs
+  // Inkbar saved and other programs' redaction marks, all read through the reader. It runs
   // after `ready` so it never delays it, and a failure leaves the annotations as the open
-  // imported them. Both read one copy of the file's objects.
+  // imported them.
   const liftSettled = ready.then(
     async () => {
       if (destroyed || !reader) return
-      let objs: Promise<PdfObjects | undefined> | undefined
-      const objects = () => (objs ??= readObjects())
-      const fields = readEmbeddedFields(store.list.get(), targets, objects).then(
-        (patched) => {
-          if (!destroyed && patched.size > 0) store._patchEmbedded(patched)
-        }
-      )
+      const from = reader
+      const fields = readEmbeddedFields(store.list.get(), targets, (page, ref, rect) =>
+        from.embeddedFields(page, ref, rect)
+      ).then((patched) => {
+        if (!destroyed && patched.size > 0) store._patchEmbedded(patched)
+      })
       // A reply Inkbar saved to one of the file's own annotations lifts with that one in place.
       // Only a note or text markup takes replies, as when a save writes one.
       const inFile = new Set(
@@ -735,8 +725,14 @@ export async function openDocument(
           .filter((a) => a.source === 'pdf' && a.type === 'redact')
           .map((a) => [a.id, a])
       )
-      const lift = (
-        mayHaveSaved ? readLifted(objects, inFile, marks) : Promise.resolve([])
+      // Not held once lifting has it.
+      const listed = savedListed ?? from.savedAnnotations()
+      savedListed = undefined
+      const lift = readLifted(
+        () => listed,
+        (page, ref) => from.savedData(page, ref),
+        inFile,
+        marks
       ).then((found) => {
         if (destroyed || found.length === 0) return
         for (const f of found)

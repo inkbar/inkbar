@@ -108,10 +108,11 @@ function appearanceOf(
   return appearance
 }
 
-/** Whether the widget's own `/A` is JavaScript: read from the file's objects, else the reader's. */
+/** Whether the widget's own `/A` is JavaScript: from its form details, else the reader's scripts. */
 function scriptAction(w: FileWidget, extras: FormExtras): boolean {
   // The reader's `Action` scripts are those of the whole `/A` chain, `/Next` included, so they
-  // are only the answer when the file's own objects could not be read.
+  // are only the answer for a widget with no form details: one written as a direct object, which
+  // has no reference to find them by.
   return extras.widgets.has(w.id)
     ? extras.scriptActions.has(w.id)
     : 'Action' in (w.actions.scripts ?? {})

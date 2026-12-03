@@ -896,9 +896,20 @@ exports[`form building across the fixtures > builds every fixture's fields from 
     "type": "button",
     "widgets": [
       {
+        "action": {
+          "fields": [
+            "amount",
+          ],
+          "format": "html",
+          "include": true,
+          "kind": "submit",
+          "method": "POST",
+          "url": "https://example.com/submit-uf",
+        },
         "appearance": {
           "align": "left",
           "background": "#E6E6E6",
+          "caption": "submit",
           "color": "#000000",
           "fileAppearance": false,
           "font": {
@@ -943,9 +954,14 @@ exports[`form building across the fixtures > builds every fixture's fields from 
     "type": "button",
     "widgets": [
       {
+        "action": {
+          "kind": "goto",
+          "page": 1,
+        },
         "appearance": {
           "align": "left",
           "background": "#E6E6E6",
+          "caption": "goto-named",
           "color": "#000000",
           "fileAppearance": false,
           "font": {
@@ -990,9 +1006,14 @@ exports[`form building across the fixtures > builds every fixture's fields from 
     "type": "button",
     "widgets": [
       {
+        "action": {
+          "kind": "goto",
+          "page": 1,
+        },
         "appearance": {
           "align": "left",
           "background": "#E6E6E6",
+          "caption": "goto-page",
           "color": "#000000",
           "fileAppearance": false,
           "font": {
@@ -1037,9 +1058,14 @@ exports[`form building across the fixtures > builds every fixture's fields from 
     "type": "button",
     "widgets": [
       {
+        "action": {
+          "kind": "goto",
+          "page": 1,
+        },
         "appearance": {
           "align": "left",
           "background": "#E6E6E6",
+          "caption": "chain",
           "color": "#000000",
           "fileAppearance": false,
           "font": {
@@ -1050,6 +1076,23 @@ exports[`form building across the fixtures > builds every fixture's fields from 
         "hasScripts": false,
         "hidden": false,
         "id": "7R",
+        "next": [
+          {
+            "kind": "uri",
+            "url": "https://example.com/next",
+          },
+          {
+            "kind": "named",
+            "name": "NextPage",
+          },
+          {
+            "fields": [
+              "memo",
+            ],
+            "include": false,
+            "kind": "reset",
+          },
+        ],
         "order": 3,
         "page": 0,
         "printOnly": false,
@@ -1078,7 +1121,7 @@ exports[`form building across the fixtures > builds every fixture's fields from 
       "readOnly": false,
       "required": false,
     },
-    "locked": false,
+    "locked": true,
     "name": "amount",
     "options": [],
     "type": "text",
@@ -1172,9 +1215,10 @@ exports[`form building across the fixtures > builds every fixture's fields from 
       "readOnly": false,
       "required": false,
     },
-    "locked": false,
+    "locked": true,
     "name": "approved",
     "options": [],
+    "signed": "certificate",
     "type": "signature",
     "widgets": [
       {
@@ -3545,8 +3589,8 @@ exports[`form building across the fixtures > builds every fixture's fields from 
           "color": "#000000",
           "fileAppearance": true,
           "fontSize": 0,
-          "offAppearance": false,
-          "onAppearance": false,
+          "offAppearance": true,
+          "onAppearance": true,
         },
         "hasScripts": false,
         "hidden": false,
@@ -8628,9 +8672,10 @@ exports[`form building across the fixtures > builds every fixture's fields from 
       "readOnly": false,
       "required": false,
     },
-    "locked": false,
+    "locked": true,
     "name": "sig",
     "options": [],
+    "signed": "certificate",
     "type": "signature",
     "widgets": [
       {
@@ -8685,7 +8730,7 @@ exports[`form building across the fixtures > builds every fixture's fields from 
     "options": [
       {
         "label": "Alpha",
-        "value": "Zed",
+        "value": "Alpha",
       },
     ],
     "type": "checkbox",
@@ -8703,7 +8748,7 @@ exports[`form building across the fixtures > builds every fixture's fields from 
         "hasScripts": false,
         "hidden": false,
         "id": "7R",
-        "onState": "Zed",
+        "onState": "Alpha",
         "order": 0,
         "page": 0,
         "printOnly": false,
