@@ -111,6 +111,11 @@ export interface FileAnnotationWritten {
    */
   font?: { fontFamily?: string; fontWeight?: 'bold'; fontStyle?: 'italic' }
   /**
+   * A FreeText's: the name of the font its `/DA` names, as written: the `/BaseFont` found for it
+   * in `/DR`, else the font's resource name in the `/DA`. Absent when the `/DA` names no font.
+   */
+  fontName?: string
+  /**
    * Whether `/Rect` is four numbers, and every entry of `/L`, `/Vertices` and `/InkList` (and of
    * each `/InkList` path) is a number.
    */

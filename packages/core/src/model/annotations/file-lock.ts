@@ -10,8 +10,6 @@
 //
 // Tables are ISO 32000-2:2020's. The keys an update owns are listed per type in the engine's
 // `src/native/annotation-entries.ts`.
-import { fontFromBaseName } from '../../reader/file-extras'
-
 import { FILLED_ENDINGS } from './drawing/lines'
 import { GLYPHS } from './drawing/note'
 import { isKnown, LINE_ENDINGS, PDF_NAME } from './pdf-names'
@@ -158,7 +156,7 @@ export const SAFE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   FreeText: new Set([
     ...COMMON,
     // Read for the text's size, colour and font; owned. Only what the model holds (see
-    // `defaultAppearanceRule`).
+    // `defaultAppearanceRule` and `fontRule`).
     'DA',
     // The text's alignment: read into the style's `textAlign`; owned (see the `alignment` rule).
     'Q',
@@ -372,13 +370,7 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   ['line-fill', 'drawing', lineFillRule],
   ['fringe', 'drawing', fringeRule],
   ['default-appearance', 'drawing', defaultAppearanceRule],
-  // A free text's `/DA` font one Inkbar maps to a family: any other (a custom or embedded font)
-  // would be drawn in Helvetica on the first redraw.
-  [
-    'font',
-    'drawing',
-    (a, w) => a.subtype !== 'FreeText' || w.font?.fontFamily !== undefined,
-  ],
+  ['font', 'drawing', fontRule],
   // `/Q` as the import reads it: 0, 1 or 2.
   [
     'alignment',
@@ -400,8 +392,11 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * 32000 does not define, lock. A reply is not judged by this: it is never drawn.
  */
 function flagsRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
-  // Read unsigned, a negative `/F` sets bits ISO 32000 does not define, and locks.
-  if (!Number.isInteger(w.flags)) return false
+  // `/F` is 32 bits. A whole number of 32 bits written negative is read unsigned: it sets the
+  // top bit, which ISO 32000 does not define, and locks. Any other number has no 32 bits to read
+  // (`>>> 0` would drop what lies past them), and locks.
+  if (!Number.isInteger(w.flags) || w.flags < -(2 ** 31) || w.flags > 2 ** 32 - 1)
+    return false
   return ((w.flags >>> 0) & ~HARMLESS_FLAGS) === 0
 }
 
@@ -413,65 +408,147 @@ function flagsRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
 function richTextRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (!has(w, 'RC')) return true
   if (w.richText === undefined) return false
-  const style = readPlainRichText(w.richText, a.contents ?? '')
+  const freeText = a.subtype === 'FreeText'
+  const style = readPlainRichText(w.richText, a.contents ?? '', freeText)
   if (style === false) return false
   // As written, so a later declaration overrides an earlier one, as CSS reads them.
   const set = declarations(style)
-  return set !== undefined && (a.subtype !== 'FreeText' || fitsFreeText(a, w, set))
+  return set !== undefined && (!freeText || fitsFreeText(a, w, set))
 }
 
 /**
  * A free text's `/DS`, the CSS default style its rich text inherits: read as text, every
  * declaration one a plain style may set (the `font` shorthand read as its style, weight, size
- * and family), and its font and size the model's. A redraw removes it.
+ * and family), and its face and size the model's. A redraw removes it.
  */
 function defaultStyleRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (!has(w, 'DS')) return true
   if (w.defaultStyle === undefined) return false
+  const freeText = a.subtype === 'FreeText'
   const set = declarations(w.defaultStyle)
-  if (!set || !plainDeclarations(set)) return false
-  return a.subtype !== 'FreeText' || fitsFreeText(a, w, set)
+  if (!set || !plainDeclarations(set, freeText)) return false
+  return !freeText || fitsFreeText(a, w, set)
 }
 
-/** Words in a family name that set a weight or a slant, as the name's suffix would. */
-const BOLD_WORDS =
-  /^(bold|black|heavy|semibold|demibold|demi|extrabold|ultrabold|ultra)$/i
-const ITALIC_WORDS = /^(italic|oblique|slanted|inclined)$/i
-/** Words that set a weight, width or style the model cannot hold: the family is refused. */
-const REFUSED_WORDS =
-  /^(light|thin|hairline|extralight|ultralight|medium|book|regular|roman|condensed|narrow|compressed|extended|expanded|wide|cond|semi|extra)$/i
+/** One of the twelve faces the model holds: a family, upright or slanted, regular or bold. */
+interface Face {
+  family: 'Helvetica' | 'Times' | 'Courier'
+  bold: boolean
+  italic: boolean
+}
+
+/** A table of names, each lower case, for the face it stands for. */
+const faces = (
+  rows: readonly (readonly [Face['family'], boolean, boolean, readonly string[]])[]
+): ReadonlyMap<string, Face> =>
+  new Map(
+    rows.flatMap(([family, bold, italic, names]) =>
+      names.map((name) => [name.toLowerCase(), { family, bold, italic }] as const)
+    )
+  )
 
 /**
- * The font a CSS family name stands for, as the import maps a `/DA` font (`fontFromBaseName`),
- * with words such as `Bold` or `Oblique` after a space read as the suffix after a hyphen would be.
- * Undefined for a name it cannot map, or one with a word for a weight, width or style the model
- * does not hold.
+ * The names a `/DA` font may have: the PostScript names of the twelve standard faces of
+ * Helvetica, Times and Courier (ISO 32000-2, 9.6.2.2), and the three resource names programs
+ * give the regular ones in `/AcroForm /DR`. A redraw writes `/DA` with the standard face, so the
+ * drawn font is the same one only when it is one of these. A name is matched whole, whatever its
+ * case: one that only starts as a standard one does (`HelveticaNeue-Light`, `TimesTen-Roman`), a
+ * subset of an embedded font (`ABCDEF+Helvetica`) and any other font are not on it.
  */
-function cssFont(name: string): ReturnType<typeof fontFromBaseName> {
-  const words = name.split(/\s+/).filter((word) => word !== '')
-  const family: string[] = []
-  let bold = false
-  let italic = false
-  for (const word of words) {
-    if (BOLD_WORDS.test(word)) bold = true
-    else if (ITALIC_WORDS.test(word)) italic = true
-    else if (REFUSED_WORDS.test(word)) return undefined
-    else family.push(word)
-  }
-  if (family.length === 0) return undefined
-  const font = fontFromBaseName(family.join(' '))
-  if (!font) return undefined
-  return {
-    ...font,
-    ...(bold || font.fontWeight ? { fontWeight: 'bold' as const } : {}),
-    ...(italic || font.fontStyle ? { fontStyle: 'italic' as const } : {}),
-  }
+const STANDARD_FACES = faces([
+  ['Helvetica', false, false, ['Helvetica', 'Helv']],
+  ['Helvetica', true, false, ['Helvetica-Bold']],
+  ['Helvetica', false, true, ['Helvetica-Oblique']],
+  ['Helvetica', true, true, ['Helvetica-BoldOblique']],
+  ['Times', false, false, ['Times-Roman', 'TiRo']],
+  ['Times', true, false, ['Times-Bold']],
+  ['Times', false, true, ['Times-Italic']],
+  ['Times', true, true, ['Times-BoldItalic']],
+  ['Courier', false, false, ['Courier', 'Cour']],
+  ['Courier', true, false, ['Courier-Bold']],
+  ['Courier', false, true, ['Courier-Oblique']],
+  ['Courier', true, true, ['Courier-BoldOblique']],
+])
+
+/**
+ * The names a CSS family (in `/RC` or `/DS`) may have: those of `STANDARD_FACES`, the families'
+ * plain names, and the names of Arial, Times New Roman and Courier New, which stand in for the
+ * standard three. Matched whole after `familyName` tidies it; any other family is refused.
+ */
+const CSS_FACES: ReadonlyMap<string, Face> = new Map([
+  ...STANDARD_FACES,
+  ...faces([
+    ['Helvetica', false, false, ['Arial', 'ArialMT']],
+    ['Helvetica', true, false, ['Arial-BoldMT']],
+    ['Helvetica', false, true, ['Arial-ItalicMT']],
+    ['Helvetica', true, true, ['Arial-BoldItalicMT']],
+    [
+      'Times',
+      false,
+      false,
+      ['Times', 'Times New Roman', 'TimesNewRomanPS', 'TimesNewRomanPSMT'],
+    ],
+    ['Times', true, false, ['TimesNewRomanPS-BoldMT']],
+    ['Times', false, true, ['TimesNewRomanPS-ItalicMT']],
+    ['Times', true, true, ['TimesNewRomanPS-BoldItalicMT']],
+    ['Courier', false, false, ['Courier New', 'CourierNew', 'CourierNewPSMT']],
+    ['Courier', true, false, ['CourierNewPS-BoldMT']],
+    ['Courier', false, true, ['CourierNewPS-ItalicMT']],
+    ['Courier', true, true, ['CourierNewPS-BoldItalicMT']],
+  ]),
+])
+
+/** The `font-weight` and `font-style` values a face may be written with; any other is refused. */
+const WEIGHTS: Readonly<Record<string, boolean>> = {
+  normal: false,
+  '400': false,
+  bold: true,
+  '700': true,
+}
+const SLANTS: Readonly<Record<string, boolean>> = {
+  normal: false,
+  italic: true,
+  oblique: true,
+}
+
+/** Whether `face` is the font the model holds, in family, weight and slant. */
+const sameFace = (face: Face, model: FileAnnotationWritten['font']): boolean =>
+  model !== undefined &&
+  model.fontFamily === face.family &&
+  (model.fontWeight === 'bold') === face.bold &&
+  (model.fontStyle === 'italic') === face.italic
+
+/**
+ * A free text's `/DA` font one of the twelve standard faces by its exact name (see
+ * `STANDARD_FACES`), and the model's font that same face. Any other (a custom or embedded font,
+ * a lighter or narrower cut of a standard family) would be drawn in a standard face on the first
+ * redraw, which rewrites `/DA`.
+ */
+function fontRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+  if (a.subtype !== 'FreeText') return true
+  const face =
+    w.fontName === undefined ? undefined : STANDARD_FACES.get(w.fontName.toLowerCase())
+  return face !== undefined && sameFace(face, w.font)
 }
 
 /**
- * Whether a plain style's font and size are the free text's: the first family it names, mapped
- * as `cssFont` maps it, the model's family, weight and style; and its size, when it gives one,
- * the model's within 0.01. The colour need not be: the drawn one is read from the appearance.
+ * The first family of a CSS `font-family` value, as it is looked up in `CSS_FACES`: without the
+ * quotes around it when they match, its spaces single, lower case.
+ */
+function familyName(value: string): string {
+  const first = value.split(',')[0]!.trim()
+  const quoted = /^(["'])(.*)\1$/.exec(first)
+  return (quoted ? quoted[2]! : first).trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/**
+ * Whether a plain style's face and size are the free text's. The first family it names must be
+ * on `CSS_FACES`, and the model's family; a generic family, or one not on the list, is refused,
+ * and what follows the first is a fallback that is not read. Its weight and slant are those of
+ * the face named, or of `font-weight` and `font-style` (bold, or slanted, when either says so),
+ * and must be the model's whenever the style names a family, a weight or a slant. Its size, when
+ * it gives one, is the model's within 0.01. The colour need not be the model's: the drawn one is
+ * read from the appearance.
  */
 function fitsFreeText(
   a: FileAnnotation,
@@ -479,27 +556,28 @@ function fitsFreeText(
   set: ReadonlyMap<string, string>
 ): boolean {
   const family = set.get('font-family')
-  if (family !== undefined) {
-    const first = family
-      .split(',')[0]!
-      .trim()
-      .replace(/^["']|["']$/g, '')
-    const font = cssFont(first)
+  const weight = set.get('font-weight')
+  const slant = set.get('font-style')
+  if (family !== undefined || weight !== undefined || slant !== undefined) {
     const model = w.font
-    if (
-      !font ||
-      !model ||
-      (font.fontFamily ?? '').toLowerCase() !== (model.fontFamily ?? '').toLowerCase() ||
-      font.fontWeight !== model.fontWeight ||
-      font.fontStyle !== model.fontStyle
-    )
+    if (!model) return false
+    const named = family === undefined ? undefined : CSS_FACES.get(familyName(family))
+    if (family !== undefined && (!named || named.family !== model.fontFamily))
       return false
+    if (weight !== undefined && !Object.hasOwn(WEIGHTS, weight)) return false
+    if (slant !== undefined && !Object.hasOwn(SLANTS, slant)) return false
+    const bold = named?.bold === true || (weight !== undefined && WEIGHTS[weight]!)
+    const italic = named?.italic === true || (slant !== undefined && SLANTS[slant]!)
+    if (bold !== (model.fontWeight === 'bold')) return false
+    if (italic !== (model.fontStyle === 'italic')) return false
   }
   const size = set.get('font-size')
   if (size !== undefined) {
     const points = /^([\d.]+)\s*(pt)?$/.exec(size)
     const model = a.defaultAppearance?.fontSize
-    if (!points || !model || Math.abs(Number(points[1]) - model) > EPSILON) return false
+    const given = points ? Number(points[1]) : Number.NaN
+    if (!model || !Number.isFinite(given) || Math.abs(given - model) > EPSILON)
+      return false
   }
   return true
 }
@@ -776,6 +854,15 @@ const PLAIN_STYLE: Readonly<Record<string, RegExp>> = {
   'text-decoration': /^none$/,
 }
 
+/**
+ * What a free text's one plain style may set beside those: bold, and a slant, which the model
+ * holds for the whole text. `fitsFreeText` then holds them against the model's.
+ */
+const FACE_STYLE: Readonly<Record<string, RegExp>> = {
+  'font-weight': /^(normal|400|bold|700)$/,
+  'font-style': /^(normal|italic|oblique)$/,
+}
+
 /** Attributes plain markup may carry, by element; any other makes it not plain. */
 const PLAIN_ATTRIBUTES: Readonly<
   Record<string, (name: string, value: string) => boolean>
@@ -824,11 +911,22 @@ function unescaped(text: string): string | undefined {
   return bad ? undefined : out
 }
 
+/** A size the `font` shorthand may give: a number, in points or pixels or bare. */
+const SHORTHAND_SIZE = /^[\d.]+(pt|px)?$/
+/** A word that is not part of a family: one the shorthand's other values are written with. */
+const SHORTHAND_WORD =
+  /^(normal|italic|oblique|bold|bolder|lighter|[1-9]00|[\d.]+(pt|px|em|%)?|small-caps|.*condensed|.*expanded|.*\/.*)$/
+
 /**
  * A CSS style's declarations, by property, lower case, with the `font` shorthand read as the
- * `font-style`, `font-weight`, `font-size` and `font-family` it sets (in either order of size and
- * family, as writers put them). Undefined when a declaration cannot be read, or the shorthand sets
- * something else, such as a line height or small capitals.
+ * `font-style`, `font-weight`, `font-size` and `font-family` it sets. The shorthand is read as
+ * CSS writes it: `normal`, a slant (`italic`, `oblique`) and a weight (`bold`, `400`, `700`) in
+ * any order, then a size, then a family. Undefined when a declaration cannot be read, or the
+ * shorthand has no size or no family, puts the family first, or holds anything else: small
+ * capitals, a width, another weight, a line height after a slash, a system font such as
+ * `caption`, or one of those words after the size, where CSS reads none. Undefined too when the shorthand follows a `font-weight` or `font-style` that is not
+ * normal and does not give its own: CSS would reset it, and this does not guess which a writer
+ * meant.
  */
 function declarations(style: string): Map<string, string> | undefined {
   const out = new Map<string, string>()
@@ -843,33 +941,53 @@ function declarations(style: string): Map<string, string> | undefined {
       out.set(name, value.toLowerCase())
       continue
     }
-    const family: string[] = []
-    for (const token of value.split(/\s+/)) {
-      const t = token.toLowerCase()
+    const tokens = value.toLowerCase().split(/\s+/)
+    let at = 0
+    let slant: string | undefined
+    let weight: string | undefined
+    for (; at < tokens.length; at++) {
+      const t = tokens[at]!
       if (t === 'normal') continue
-      if (t === 'italic' || t === 'oblique') out.set('font-style', t)
-      else if (/^(bold|bolder|lighter|[1-9]00)$/.test(t)) out.set('font-weight', t)
-      else if (/^[\d.]+(pt|px|em|%)?$/.test(t)) out.set('font-size', t)
-      else if (t.includes('/') || /^(small-caps|.*condensed|.*expanded)$/.test(t))
-        return undefined
-      else family.push(token)
+      if (t === 'italic' || t === 'oblique') slant = t
+      else if (t === 'bold' || t === '400' || t === '700') weight = t
+      else break
     }
-    if (family.length > 0) out.set('font-family', family.join(' ').toLowerCase())
+    const size = tokens[at]
+    const words = tokens.slice(at + 1)
+    const family = words.join(' ')
+    if (size === undefined || !SHORTHAND_SIZE.test(size) || family === '')
+      return undefined
+    if (words.some((word) => SHORTHAND_WORD.test(word))) return undefined
+    const earlier = (property: string, plain: RegExp) => {
+      const set = out.get(property)
+      return set !== undefined && !plain.test(set)
+    }
+    if (weight === undefined && earlier('font-weight', /^(normal|400)$/)) return undefined
+    if (slant === undefined && earlier('font-style', /^normal$/)) return undefined
+    if (slant !== undefined) out.set('font-style', slant)
+    if (weight !== undefined) out.set('font-weight', weight)
+    out.set('font-size', size)
+    out.set('font-family', family)
   }
   return out
 }
 
-/** Whether every declaration is one a plain style may set (see `PLAIN_STYLE`). */
-function plainDeclarations(set: ReadonlyMap<string, string>): boolean {
-  return [...set].every(
-    ([name, value]) => Object.hasOwn(PLAIN_STYLE, name) && PLAIN_STYLE[name]!.test(value)
-  )
+/**
+ * Whether every declaration is one a plain style may set (see `PLAIN_STYLE`); with `face`, a
+ * free text's, which may also be bold or slanted (see `FACE_STYLE`).
+ */
+function plainDeclarations(set: ReadonlyMap<string, string>, face = false): boolean {
+  return [...set].every(([name, value]) => {
+    const allowed =
+      face && Object.hasOwn(FACE_STYLE, name) ? FACE_STYLE[name] : PLAIN_STYLE[name]
+    return Object.hasOwn(PLAIN_STYLE, name) && allowed!.test(value)
+  })
 }
 
 /** Whether a style attribute sets only what one plain style may. */
-function plainStyle(style: string): boolean {
+function plainStyle(style: string, face = false): boolean {
   const set = declarations(style)
-  return set !== undefined && plainDeclarations(set)
+  return set !== undefined && plainDeclarations(set, face)
 }
 
 /** Whitespace as markup shows it: every run one space, none at the ends. */
@@ -894,9 +1012,14 @@ export function plainRichText(richText: string, contents: string): boolean {
 /**
  * `plainRichText`, giving the one style the text is in as its first paragraph writes it (`''`
  * for none), or false when the rich text is not plain. Paragraphs are in the same style when they
- * set the same declarations, in any order.
+ * set the same declarations, in any order. With `face`, for a free text, that one style may also
+ * be bold or slanted, which the caller holds against the model's font.
  */
-function readPlainRichText(richText: string, contents: string): string | false {
+function readPlainRichText(
+  richText: string,
+  contents: string,
+  face = false
+): string | false {
   let rest = richText.trim().replace(/^<\?xml[^?]*\?>\s*/, '')
   /** Open elements, outermost first. */
   const open: string[] = []
@@ -950,7 +1073,7 @@ function readPlainRichText(richText: string, contents: string): string | false {
         const value = unescaped(attr[2] ?? attr[3] ?? '')
         if (value === undefined || !PLAIN_ATTRIBUTES[tag]!(name, value)) return false
         if (name === 'style') {
-          if (!plainStyle(value)) return false
+          if (!plainStyle(value, face)) return false
           style = value
         }
       }

@@ -18,7 +18,7 @@ import {
   type Rgb,
 } from './file-values'
 import { listed } from './links'
-import { freeTextFieldsOf } from './saved'
+import { freeTextFieldsOf, freeTextFontNameOf } from './saved'
 
 import type { AnnotationFactsShape, FileTextShape, PageAnnotationsShape } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../reader/file'
@@ -247,6 +247,8 @@ function writtenOf(
     a.subtype === 'FreeText'
       ? freeTextFieldsOf(a, rectOf(a), form?.defaultAppearance).font
       : undefined
+  const fontName =
+    a.subtype === 'FreeText' ? freeTextFontNameOf(a, form?.defaultAppearance) : undefined
   return {
     keys: a.keys ?? [],
     ...(a.truncated || a.keys === undefined ? { truncated: true as const } : {}),
@@ -302,6 +304,7 @@ function writtenOf(
       : {}),
     ...(a.appearanceBlend ? { appearanceBlend: [...a.appearanceBlend] } : {}),
     ...(font ? { font } : {}),
+    ...(fontName !== undefined ? { fontName } : {}),
   }
 }
 

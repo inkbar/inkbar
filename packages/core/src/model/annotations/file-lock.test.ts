@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { fontFromBaseName } from '../../reader/file-extras'
+
 import { fileLock, plainRichText, SAFE_KEYS, unsupportedBy } from './file-lock'
 
 import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
@@ -54,7 +56,11 @@ function ordinary(
       appearanceStates: [],
       ...(subtype === 'Text' ? { name: 'Comment' } : {}),
       ...(subtype === 'FreeText'
-        ? { defaultAppearanceOperators: ['Tf', 'rg'], font: { fontFamily: 'Helvetica' } }
+        ? {
+            defaultAppearanceOperators: ['Tf', 'rg'],
+            font: { fontFamily: 'Helvetica' },
+            fontName: 'Helvetica',
+          }
         : {}),
       ...(['Square', 'Circle', 'Line', 'Polygon', 'PolyLine', 'Ink', 'FreeText'].includes(
         subtype
@@ -65,6 +71,34 @@ function ordinary(
     },
   }
 }
+
+/** What a free text in each face has written: the `/DA` font's name, and the model's font. */
+const BOLD = {
+  fontName: 'Helvetica-Bold',
+  font: { fontFamily: 'Helvetica', fontWeight: 'bold' },
+} as const
+const ITALIC = {
+  fontName: 'Helvetica-Oblique',
+  font: { fontFamily: 'Helvetica', fontStyle: 'italic' },
+} as const
+const BOLD_ITALIC = {
+  fontName: 'Helvetica-BoldOblique',
+  font: { fontFamily: 'Helvetica', fontWeight: 'bold', fontStyle: 'italic' },
+} as const
+const TIMES = { fontName: 'Times-Roman', font: { fontFamily: 'Times' } } as const
+const TIMES_BOLD = {
+  fontName: 'Times-Bold',
+  font: { fontFamily: 'Times', fontWeight: 'bold' },
+} as const
+const TIMES_ITALIC = {
+  fontName: 'Times-Italic',
+  font: { fontFamily: 'Times', fontStyle: 'italic' },
+} as const
+const COURIER = { fontName: 'Courier', font: { fontFamily: 'Courier' } } as const
+const COURIER_BOLD = {
+  fontName: 'Courier-Bold',
+  font: { fontFamily: 'Courier', fontWeight: 'bold' },
+} as const
 
 /** `a` with `keys` added to what its dictionary holds. */
 function withKeys(a: FileAnnotation, ...keys: string[]): FileAnnotation {
@@ -506,13 +540,80 @@ describe('fileLock', () => {
         ).toBe(undefined)
     })
 
-    it('locks a free text whose /DA font Inkbar maps to no family', () => {
-      const { font: _, ...written } = ordinary('FreeText').written!
-      const custom = { ...ordinary('FreeText'), written }
-      expect(unsupportedBy(custom)).toBe('font')
-      expect(fileLock(custom, EDITABLE)).toEqual(UNSUPPORTED)
-      // Not a free text: the model's font is not drawn.
-      expect(unsupportedBy(ordinary('Square'))).toBe(undefined)
+    describe('a free text’s /DA font', () => {
+      /** A free text whose `/DA` names `fontName`, with the font the import gives the model. */
+      const named = (fontName: string, known = false) => {
+        const { font: _, fontName: __, ...written } = ordinary('FreeText').written!
+        const font = fontFromBaseName(fontName, known)
+        return {
+          ...ordinary('FreeText'),
+          written: { ...written, fontName, ...(font ? { font } : {}) },
+        }
+      }
+      it('leaves one of the standard faces, by its exact name', () => {
+        for (const name of [
+          'Helv',
+          'Helvetica',
+          'Helvetica-Bold',
+          'Helvetica-Oblique',
+          'Helvetica-BoldOblique',
+          'Times-Roman',
+          'Times-Bold',
+          'Times-Italic',
+          'Times-BoldItalic',
+          'TiRo',
+          'Courier',
+          'Courier-Bold',
+          'Courier-Oblique',
+          'Courier-BoldOblique',
+          'Cour',
+        ])
+          expect(unsupportedBy(named(name)), name).toBe(undefined)
+        // A resource name with no /BaseFont found is mapped the same way.
+        expect(unsupportedBy(named('Helv', true))).toBe(undefined)
+      })
+      it('locks any other font, and a name that only starts as a standard one does', () => {
+        for (const name of [
+          'ABCDEF+Calibri',
+          'Calibri',
+          'HelveticaNeue-Light',
+          'HelveticaNeue',
+          'HelveticaRounded',
+          'Helvetica-Light',
+          'Helvetica-Narrow',
+          'TimesTen-Roman',
+          'Times-Phonetic',
+          'CourierStd-Light',
+          'ArialNarrow',
+          'ArialMT',
+          'TimesNewRomanPSMT',
+          'ABCDEF+Helvetica',
+          'F1',
+        ]) {
+          expect(unsupportedBy(named(name)), name).toBe('font')
+          expect(fileLock(named(name), EDITABLE), name).toEqual(UNSUPPORTED)
+        }
+      })
+      it('locks a free text with no base font, or a model that holds another face', () => {
+        const { font: _, fontName: __, ...written } = ordinary('FreeText').written!
+        const custom = { ...ordinary('FreeText'), written }
+        expect(unsupportedBy(custom)).toBe('font')
+        expect(fileLock(custom, EDITABLE)).toEqual(UNSUPPORTED)
+        // The model's font without the name it came from.
+        expect(
+          unsupportedBy({
+            ...custom,
+            written: { ...written, font: { fontFamily: 'Helvetica' } },
+          })
+        ).toBe('font')
+        // The name is bold and the model is not, or holds another family.
+        expect(
+          unsupportedBy(ordinary('FreeText', {}, { fontName: 'Helvetica-Bold' }))
+        ).toBe('font')
+        expect(unsupportedBy(ordinary('FreeText', {}, { font: TIMES.font }))).toBe('font')
+        // Not a free text: the model's font is not drawn.
+        expect(unsupportedBy(ordinary('Square'))).toBe(undefined)
+      })
     })
 
     it('locks a callout whose filled ending /IC would draw otherwise', () => {
@@ -744,37 +845,198 @@ describe('fileLock', () => {
         )
       })
 
-      it('reads a weight or slant written as a word of the family', () => {
-        const styled = (family: string, font?: object) =>
+      describe('a free text’s family, weight and slant', () => {
+        const styled = (style: string, face: Partial<FileAnnotationWritten> = {}) =>
           withKeys(
             ordinary(
               'FreeText',
               { contents: 'Box around the figure' },
               {
-                ...(font ? { font } : {}),
-                richText: `<body style="font-family:${family}"><p>Box around the figure</p></body>`,
+                ...face,
+                richText: `<body style="${style}"><p>Box around the figure</p></body>`,
               }
             ),
             'RC'
           )
-        expect(unsupportedBy(styled('Helvetica Bold'))).toBe('rich-text')
-        expect(unsupportedBy(styled('Helvetica Oblique'))).toBe('rich-text')
-        expect(unsupportedBy(styled('Helvetica Light'))).toBe('rich-text')
-        // Against a bold model, the bold name is the model's font.
-        expect(
-          unsupportedBy(
-            styled('Helvetica Bold', { fontFamily: 'Helvetica', fontWeight: 'bold' })
+        const family = (name: string, face?: Partial<FileAnnotationWritten>) =>
+          styled(`font-family:${name}`, face)
+        it('leaves a family that is exactly a name of the model’s face', () => {
+          for (const name of [
+            'Helvetica',
+            "'Helvetica'",
+            'HELVETICA',
+            'Arial',
+            'ArialMT',
+            'Helv',
+            'Helvetica, sans-serif',
+            "'Helvetica', Arial, sans-serif",
+          ])
+            expect(unsupportedBy(family(name)), name).toBe(undefined)
+          for (const name of ['Times New Roman', "'Times  New Roman', serif", 'Times'])
+            expect(unsupportedBy(family(name, TIMES)), name).toBe(undefined)
+          for (const name of ['Courier New', 'Courier', 'CourierNewPSMT, monospace'])
+            expect(unsupportedBy(family(name, COURIER)), name).toBe(undefined)
+        })
+        it('locks a family that is not on the list, whatever it starts with', () => {
+          for (const name of [
+            'Helvetica BoldOblique',
+            'Helvetica BoldItalic',
+            'Helvetica ExtraBlack',
+            'Helvetica Bold-Italic',
+            'Helvetica Bold',
+            'Helvetica Oblique',
+            'Helvetica Light',
+            'Helvetica-Light',
+            'Helvetica-Narrow',
+            'Helvetica Neue',
+            'HelveticaNeue',
+            'Arial Narrow',
+            'sans-serif',
+            'serif',
+            'monospace',
+            'Calibri',
+            'Calibri, Helvetica',
+            "'Helvetica",
+            "&quot;Helvetica'",
+          ])
+            expect(unsupportedBy(family(name)), name).toBe('rich-text')
+          // On the list, and another family than the model’s.
+          expect(unsupportedBy(family('Times New Roman'))).toBe('rich-text')
+          expect(unsupportedBy(family('Courier New'))).toBe('rich-text')
+          expect(unsupportedBy(family('Helvetica', TIMES))).toBe('rich-text')
+        })
+        it('reads a weight or slant from a face’s exact name', () => {
+          expect(unsupportedBy(family('Helvetica-Bold'))).toBe('rich-text')
+          expect(unsupportedBy(family('Helvetica-Bold', BOLD))).toBe(undefined)
+          expect(unsupportedBy(family('Arial-BoldMT', BOLD))).toBe(undefined)
+          expect(unsupportedBy(family('Helvetica-Oblique'))).toBe('rich-text')
+          expect(unsupportedBy(family('Helvetica-BoldOblique', BOLD_ITALIC))).toBe(
+            undefined
           )
-        ).toBe(undefined)
-        expect(
-          unsupportedBy(
-            styled('Helvetica Bold Oblique', {
-              fontFamily: 'Helvetica',
-              fontWeight: 'bold',
-              fontStyle: 'italic',
-            })
+          expect(unsupportedBy(family('Helvetica-BoldOblique', BOLD))).toBe('rich-text')
+          expect(unsupportedBy(family('TimesNewRomanPS-ItalicMT', TIMES_ITALIC))).toBe(
+            undefined
           )
-        ).toBe(undefined)
+          expect(unsupportedBy(family('CourierNewPS-BoldMT', COURIER_BOLD))).toBe(
+            undefined
+          )
+          // A regular name does not pass for a bold model.
+          expect(unsupportedBy(family('Helvetica', BOLD))).toBe('rich-text')
+        })
+        it('reads a weight or slant from font-weight and font-style, and no other value', () => {
+          expect(unsupportedBy(styled('font-family:Helvetica;font-weight:bold'))).toBe(
+            'rich-text'
+          )
+          for (const weight of ['bold', '700'])
+            expect(
+              unsupportedBy(styled(`font-family:Helvetica;font-weight:${weight}`, BOLD)),
+              weight
+            ).toBe(undefined)
+          for (const weight of ['normal', '400'])
+            expect(
+              unsupportedBy(styled(`font-family:Helvetica;font-weight:${weight}`)),
+              weight
+            ).toBe(undefined)
+          for (const weight of ['600', '500', '300', 'bolder', 'lighter', '900', '1000'])
+            for (const face of [undefined, BOLD])
+              expect(
+                unsupportedBy(
+                  styled(`font-family:Helvetica;font-weight:${weight}`, face)
+                ),
+                weight
+              ).toBe('rich-text')
+          const italic = ITALIC
+          for (const slant of ['italic', 'oblique']) {
+            expect(
+              unsupportedBy(styled(`font-family:Helvetica;font-style:${slant}`, italic)),
+              slant
+            ).toBe(undefined)
+            expect(
+              unsupportedBy(styled(`font-family:Helvetica;font-style:${slant}`)),
+              slant
+            ).toBe('rich-text')
+          }
+          expect(
+            unsupportedBy(
+              styled('font-family:Helvetica;font-style:oblique 10deg', italic)
+            )
+          ).toBe('rich-text')
+          // With no family, a weight or slant is still held against the model’s.
+          expect(unsupportedBy(styled('font-weight:bold'))).toBe('rich-text')
+          expect(unsupportedBy(styled('font-weight:bold', BOLD))).toBe(undefined)
+          expect(unsupportedBy(styled('font-weight:normal', BOLD))).toBe('rich-text')
+          expect(unsupportedBy(styled('font-style:italic'))).toBe('rich-text')
+        })
+        it('takes the stricter reading when a face’s name and a declaration disagree', () => {
+          const bold = styled('font-family:Helvetica-Bold;font-weight:normal', BOLD)
+          expect(unsupportedBy(bold)).toBe(undefined)
+          expect(
+            unsupportedBy(styled('font-family:Helvetica-Bold;font-weight:normal'))
+          ).toBe('rich-text')
+          expect(
+            unsupportedBy(styled('font-family:Helvetica-Oblique;font-style:normal'))
+          ).toBe('rich-text')
+        })
+        it('reads the font shorthand only as style, weight, size and family, in that order', () => {
+          expect(unsupportedBy(styled('font: 12pt Helvetica'))).toBe(undefined)
+          expect(unsupportedBy(styled('font: 12pt Helvetica, sans-serif'))).toBe(
+            undefined
+          )
+          expect(unsupportedBy(styled('font: normal 12pt Helvetica'))).toBe(undefined)
+          expect(unsupportedBy(styled('font: bold 12pt Helvetica', BOLD))).toBe(undefined)
+          expect(unsupportedBy(styled('font: 700 12pt Helvetica', BOLD))).toBe(undefined)
+          expect(unsupportedBy(styled('font: bold 12pt Helvetica'))).toBe('rich-text')
+          expect(
+            unsupportedBy(styled('font: italic bold 12pt Helvetica', BOLD_ITALIC))
+          ).toBe(undefined)
+          for (const style of [
+            'font: Helvetica',
+            'font: 12pt',
+            'font: Helvetica 12pt',
+            'font: small-caps 12pt Helvetica',
+            'font: condensed 12pt Helvetica',
+            'font: 12pt/14pt Helvetica',
+            'font: 12pt / 14pt Helvetica',
+            'font: caption',
+            'font: 600 12pt Helvetica',
+            'font: bolder 12pt Helvetica',
+            'font: 12em Helvetica',
+            'font: 1.2.3pt Helvetica',
+            'font-family: Times; font: Helvetica',
+            'font-weight: bold; font: 12pt Helvetica',
+            'font-style: italic; font: 12pt Helvetica',
+          ])
+            for (const face of [undefined, BOLD])
+              expect(unsupportedBy(styled(style, face)), style).toBe('rich-text')
+        })
+        it('locks a size that is not a number', () => {
+          expect(unsupportedBy(styled('font-size: 1.2.3pt'))).toBe('rich-text')
+          expect(unsupportedBy(styled('font-size: .'))).toBe('rich-text')
+          expect(unsupportedBy(styled('font-size: 12.00pt'))).toBe(undefined)
+        })
+        it('keeps bold and italic rich text locked on any other type', () => {
+          const square = (style: string) =>
+            rich(`<body style="${style}"><p>Box around the figure</p></body>`)
+          expect(unsupportedBy(square('font-weight:bold'))).toBe('rich-text')
+          expect(unsupportedBy(square('font-style:italic'))).toBe('rich-text')
+          expect(unsupportedBy(square('font: bold 12pt Helvetica'))).toBe('rich-text')
+          // Words after the size are not read as a family.
+          for (const style of [
+            'font: 12pt bold Helvetica',
+            'font: 12pt italic Helvetica',
+            'font: 12pt small-caps Helvetica',
+            'font: 12pt 14pt Helvetica',
+            'font: 12pt normal Helvetica',
+            'font: 12pt/14pt Helvetica',
+            'font: Helvetica',
+            'font: caption',
+          ])
+            expect(unsupportedBy(square(style)), style).toBe('rich-text')
+          expect(unsupportedBy(square('font: 12pt Calibri'))).toBe(undefined)
+          expect(
+            plainRichText('<body style="font-weight:bold"><p>a</p></body>', 'a')
+          ).toBe(false)
+        })
       })
 
       it('locks a free text whose plain rich text is in a font or size the model is not', () => {
@@ -806,7 +1068,7 @@ describe('fileLock', () => {
             'FreeText',
             { contents: 'Box around the figure' },
             {
-              font: { fontFamily: 'Times', fontWeight: 'bold' },
+              ...TIMES_BOLD,
               richText:
                 '<body style="font-family:Times-Bold"><p>Box around the figure</p></body>',
             }
@@ -818,9 +1080,13 @@ describe('fileLock', () => {
     })
 
     describe('a free text’s /DS', () => {
-      const styled = (defaultStyle?: string) =>
+      const styled = (defaultStyle?: string, face: Partial<FileAnnotationWritten> = {}) =>
         withKeys(
-          ordinary('FreeText', {}, defaultStyle === undefined ? {} : { defaultStyle }),
+          ordinary(
+            'FreeText',
+            {},
+            { ...(defaultStyle === undefined ? {} : { defaultStyle }), ...face }
+          ),
           'DS'
         )
       it('reads a later declaration over an earlier one, in /DS as CSS does', () => {
@@ -835,12 +1101,48 @@ describe('fileLock', () => {
       it('leaves a plain default style in the model’s font and size, the shorthand read', () => {
         expect(
           unsupportedBy(
-            styled('font: Helvetica,sans-serif 12.0pt; text-align:left; color:#000000')
+            styled('font: 12.0pt Helvetica,sans-serif; text-align:left; color:#000000')
           )
         ).toBe(undefined)
         expect(unsupportedBy(styled('font-family: Helvetica; font-size: 12pt'))).toBe(
           undefined
         )
+      })
+      it('leaves a family that is exactly a name of the model’s face', () => {
+        for (const name of ['Helvetica', "'Helvetica'", 'Arial', 'Helvetica, sans-serif'])
+          expect(unsupportedBy(styled(`font-family: ${name}`)), name).toBe(undefined)
+        expect(unsupportedBy(styled('font-family: Times New Roman', TIMES))).toBe(
+          undefined
+        )
+        expect(unsupportedBy(styled('font-family: Courier New', COURIER))).toBe(undefined)
+        expect(unsupportedBy(styled('font-family: Helvetica-Bold', BOLD))).toBe(undefined)
+        expect(unsupportedBy(styled('font: bold 12pt Helvetica', BOLD))).toBe(undefined)
+        expect(unsupportedBy(styled('font: 12pt Helvetica'))).toBe(undefined)
+      })
+      it('locks a family that is not on the list, or is another face than the model’s', () => {
+        for (const name of [
+          'Helvetica BoldOblique',
+          'Helvetica BoldItalic',
+          'Helvetica ExtraBlack',
+          'Helvetica Bold-Italic',
+          'Helvetica-Light',
+          'Helvetica-Narrow',
+          'Helvetica Neue',
+          'Arial Narrow',
+          'sans-serif',
+          'Calibri',
+          'Helvetica-Bold',
+          'Times New Roman',
+        ])
+          expect(unsupportedBy(styled(`font-family: ${name}`)), name).toBe(
+            'default-style'
+          )
+        expect(unsupportedBy(styled('font-family: Helvetica; font-weight: 600'))).toBe(
+          'default-style'
+        )
+        expect(
+          unsupportedBy(styled('font-family: Helvetica; font-weight: 600', BOLD))
+        ).toBe('default-style')
       })
       it('locks bold, italic, centred, another face or size, and one it could not read', () => {
         for (const ds of [
@@ -849,10 +1151,15 @@ describe('fileLock', () => {
           'font-weight: bold',
           'font-style: italic',
           'text-align:center',
+          'font: 12pt Times',
+          'font: 14pt Helvetica',
+          'font: Helvetica',
+          'font: Helvetica,sans-serif 12.0pt',
           'font: Times 12pt',
-          'font: Helvetica 14pt',
           'font: 12pt/14pt Helvetica',
           'font: small-caps 12pt Helvetica',
+          'font: caption',
+          'font-family: Times; font: Helvetica',
           'line-height: 14pt',
           'nonsense',
         ])
@@ -936,6 +1243,26 @@ describe('fileLock', () => {
         expect(unsupportedBy(ordinary('Square', {}, { flags })), String(flags)).toBe(
           'flags'
         )
+    })
+
+    it('locks a /F that is not a whole number of 32 bits', () => {
+      for (const flags of [
+        4294967296,
+        4294967296 + 4,
+        2 ** 40,
+        1.5,
+        -4294967292,
+        -(2 ** 32),
+        Number.NaN,
+        Infinity,
+      ]) {
+        expect(unsupportedBy(ordinary('Square', {}, { flags })), String(flags)).toBe(
+          'flags'
+        )
+        expect(fileLock(ordinary('Square', {}, { flags }), EDITABLE).locked).toBe(true)
+      }
+      expect(unsupportedBy(ordinary('Square', {}, { flags: 4 }))).toBe(undefined)
+      expect(unsupportedBy(ordinary('Square', {}, { flags: 4294967295 }))).toBe('flags')
     })
   })
 

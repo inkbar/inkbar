@@ -133,10 +133,12 @@ describe('which file annotations can be changed', () => {
         'Spelling?': 'editable',
         'Please confirm the date': 'editable',
         'Confirmed for the third': 'editable',
-        // Its /DA gives the border colour with RG, which the model does not hold.
+        // Each free text's /DS writes the `font` shorthand with the family before the size
+        // (`font: Helvetica,sans-serif 12.0pt`), which CSS does not read. The first two also
+        // give the border colour with RG in /DA, which the model does not hold.
         'Approved for the second draft': whole,
         'Move this line up': whole,
-        'Typed straight onto the page': 'editable',
+        'Typed straight onto the page': whole,
         'Box around the figure': 'editable',
         'Ring this': 'editable',
         'Points at the total': 'editable',
@@ -146,8 +148,9 @@ describe('which file annotations can be changed', () => {
       })
       const rules = await rulesOf(doc)
       expect(rules['Worth keeping']).toBe(undefined)
-      expect(rules['Approved for the second draft']).toBe('default-appearance')
-      expect(rules['Move this line up']).toBe('default-appearance')
+      expect(rules['Approved for the second draft']).toBe('default-style')
+      expect(rules['Move this line up']).toBe('default-style')
+      expect(rules['Typed straight onto the page']).toBe('default-style')
     }
   )
 
