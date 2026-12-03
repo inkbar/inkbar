@@ -10,7 +10,10 @@
 //
 // Tables are ISO 32000-2:2020's. The keys an update owns are listed per type in the engine's
 // `src/native/annotation-entries.ts`.
+import { fontFromBaseName } from '../../reader/file-extras'
+
 import { FILLED_ENDINGS } from './drawing/lines'
+import { GLYPHS } from './drawing/note'
 import { isKnown, LINE_ENDINGS, PDF_NAME } from './pdf-names'
 
 import type { Annotation } from './types'
@@ -30,7 +33,10 @@ export type LockReason = 'unsupported' | 'author' | 'inline' | 'cut' | 'host' | 
 /** Whether a file annotation can be changed, and if not, why and what is still allowed. */
 export interface FileLock {
   locked: boolean
-  /** Present exactly when `locked`. */
+  /**
+   * Why it, or part of it, cannot be changed: present when `locked`, and on an annotation whose
+   * author locked only its text (LockedContents), which is not `locked` but `textLocked`.
+   */
   reason?: LockReason
   /** Whether it may be deleted. True for every annotation that is not locked. */
   deletable: boolean
@@ -44,6 +50,11 @@ export interface FileLockContext {
   cut: boolean
   /** The host's `fileAnnotations` option. */
   host: 'editable' | 'locked'
+  /**
+   * The fields only the read after `ready` gives (a free text's callout, inset, ending and font,
+   * a note's icon) were not read: a redraw would lose them.
+   */
+  unread?: boolean
 }
 
 /**
@@ -149,10 +160,11 @@ export const SAFE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
     // Read for the text's size, colour and font; owned. Only what the model holds (see
     // `defaultAppearanceRule`).
     'DA',
-    // Owned; the import does not read it, so only left alignment (see `alignmentRule`).
+    // The text's alignment: read into the style's `textAlign`; owned (see the `alignment` rule).
     'Q',
-    // The default style of the rich text: removed with it, so let through only beside plain
-    // rich text (see `richTextRule`).
+    // The default style of the rich text, CSS, which the free text's text takes: removed by a
+    // redraw, so let through only when it sets nothing the model does not hold (see
+    // `defaultStyleRule`).
     'DS',
     // The callout line, read after `ready`; owned (see `calloutRule`).
     'CL',
@@ -193,7 +205,30 @@ export const SAFE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
 // - `/BE` (border effect, Table 169), `/Measure`, `/LL`, `/LLE`, `/LLO`, `/Cap`, `/CP`, `/CO`,
 //   `/Path`, `/OC`, `/AF`, `/ca`, `/BM`, `/Lang`, `/ExData` (Table 173), `/A`, `/AA`,
 //   `/PMD`: the model holds none of them, and a redraw would contradict or drop what they draw
-//   or say.
+//   or say. Those in `FEATURE_KEYS` say nothing about the text, so a text-only update leaves
+//   them true.
+
+/**
+ * Keys ISO 32000 defines that the model does not hold, and that a change of the annotation's text
+ * alone leaves true: they lock a redraw, but not its text (see `fileLock`). Any other key outside
+ * `SAFE_KEYS` may say something about the text (a private key may mirror it, `/Cap` repeats it as
+ * a caption, `/Lang` names its language) and locks the text too.
+ */
+const FEATURE_KEYS: ReadonlySet<string> = new Set([
+  'BE', // Table 169
+  'Measure', // Tables 178, 181
+  'LL', // Table 178
+  'LLE', // Table 178
+  'LLO', // Table 178
+  'CP', // Table 178
+  'CO', // Table 178
+  'Path', // Tables 181, 185
+  'OC', // Table 166
+  'AF', // Table 166
+  'ca', // Table 166
+  'BM', // Table 166
+  'PMD', // ISO 32000-2 paper metadata
+])
 
 /** Table 167's flags. */
 const F = {
@@ -240,6 +275,14 @@ const BORDERED = new Set([
   'Ink',
 ])
 
+/**
+ * The blend modes Inkbar's drawing matches. Inkbar draws every type, highlights included, in the
+ * normal blend mode (`model/annotations/drawing/markup.ts` paints a highlight as plain filled
+ * polygons; only the search layer multiplies, in the theme), so a highlight drawn with
+ * `Multiply` would change on a redraw like any other.
+ */
+const DRAWN_BLENDS: ReadonlySet<string> = new Set(['Normal', 'Compatible'])
+
 /** How far a written number may be from the one the import keeps and still count as it. */
 const EPSILON = 0.01
 
@@ -248,9 +291,11 @@ type Rule = (a: FileAnnotation, w: FileAnnotationWritten) => boolean
 
 const has = (w: FileAnnotationWritten, key: string) => w.keys.includes(key)
 
-/** A colour the model holds: three numbers in 0..1. */
+/** A colour the model holds: three numbers in 0..1, or one, a grey, which is RGB of equal parts. */
 const rgb = (c: readonly (number | null)[] | undefined): boolean =>
-  c !== undefined && c.length === 3 && c.every((n) => n !== null && n >= 0 && n <= 1)
+  c !== undefined &&
+  (c.length === 3 || c.length === 1) &&
+  c.every((n) => n !== null && n >= 0 && n <= 1)
 
 /** A list of exactly `lengths` numbers. */
 const numbers = (
@@ -260,81 +305,174 @@ const numbers = (
   list !== undefined && lengths.includes(list.length) && list.every((n) => n !== null)
 
 /**
+ * What a rule that fails holds back. `text`: what it guards may say something about the text, or
+ * be lost by a change of the text alone, so the text is locked too, and a reply, never redrawn,
+ * is judged by it. `drawing`: it guards only what a redraw would lose, so a reply is not judged
+ * by it, and the text of any annotation but a free text may still change.
+ */
+type RuleKind = 'text' | 'drawing'
+
+/**
  * The rules, in the order they are tried. Each returns true when the annotation passes it;
  * `unsupportedBy` names the first that fails.
  */
-const RULES: readonly (readonly [string, Rule])[] = [
+const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   // The facts were cut, so the keys or a value may be missing.
-  ['cut', (_, w) => !w.truncated],
-  ['key', (a, w) => w.keys.every((k) => SAFE_KEYS[a.subtype]?.has(k) === true)],
-  ['flags', flagsRule],
-  ['geometry', (_, w) => w.geometryWhole],
-  ['text', (_, w) => !w.contentsBytes && !w.authorBytes],
-  ['rich-text', richTextRule],
-  ['appearance', appearanceRule],
-  ['colour', colourRule],
+  ['cut', 'text', (_, w) => !w.truncated],
+  [
+    'key',
+    'text',
+    (a, w) =>
+      w.keys.every((k) => SAFE_KEYS[a.subtype]?.has(k) === true || FEATURE_KEYS.has(k)),
+  ],
+  ['text', 'text', (_, w) => !w.contentsBytes && !w.authorBytes],
+  ['rich-text', 'text', richTextRule],
+  ['default-style', 'text', defaultStyleRule],
+  // `/RT` a reply (`R`). `Group` makes the annotation one of a group, not a reply in a thread,
+  // which Inkbar does not model; one that is not a name cannot be told.
+  ['reply-type', 'text', (_, w) => !has(w, 'RT') || w.replyType === 'R'],
+  [
+    'feature',
+    'drawing',
+    (a, w) =>
+      w.keys.every((k) => SAFE_KEYS[a.subtype]?.has(k) === true || !FEATURE_KEYS.has(k)),
+  ],
+  ['flags', 'drawing', flagsRule],
+  ['geometry', 'drawing', (_, w) => w.geometryWhole],
+  ['appearance', 'drawing', appearanceRule],
+  ['colour', 'drawing', colourRule],
   [
     'opacity',
+    'drawing',
     (_, w) =>
       !has(w, 'CA') ||
       (typeof w.opacity === 'number' && w.opacity >= 0 && w.opacity <= 1),
   ],
-  ['border', borderRule],
-  ['line-endings', lineEndingsRule],
-  ['intent', intentRule],
-  // `/RT` a reply (`R`). `Group` makes the annotation one of a group, not a reply in a thread,
-  // which Inkbar does not model; one that is not a name cannot be told.
-  ['reply-type', (_, w) => !has(w, 'RT') || w.replyType === 'R'],
+  [
+    'blend',
+    'drawing',
+    (_, w) => (w.appearanceBlend ?? []).every((b) => DRAWN_BLENDS.has(b)),
+  ],
+  ['alpha', 'drawing', alphaRule],
+  ['border', 'drawing', borderRule],
+  ['line-endings', 'drawing', lineEndingsRule],
+  ['intent', 'drawing', intentRule],
   // `/Rotate` 0, which a redraw drawn upright does not contradict; any other, or one that is not
   // a number, locks.
-  ['rotate', (_, w) => !has(w, 'Rotate') || w.rotate === 0],
-  ['line-fill', lineFillRule],
-  ['fringe', fringeRule],
-  ['default-appearance', defaultAppearanceRule],
-  ['alignment', (a, w) => a.subtype !== 'FreeText' || !has(w, 'Q') || w.alignment === 0],
-  ['callout', calloutRule],
+  ['rotate', 'drawing', (_, w) => !has(w, 'Rotate') || w.rotate === 0],
+  ['line-fill', 'drawing', lineFillRule],
+  ['fringe', 'drawing', fringeRule],
+  ['default-appearance', 'drawing', defaultAppearanceRule],
+  // `/Q` as the import reads it: 0, 1 or 2.
   [
-    'icon',
+    'alignment',
+    'drawing',
     (a, w) =>
-      a.subtype !== 'Text' ||
-      !has(w, 'Name') ||
-      (w.name !== undefined && PDF_NAME.test(w.name)),
+      a.subtype !== 'FreeText' ||
+      !has(w, 'Q') ||
+      w.alignment === 0 ||
+      w.alignment === 1 ||
+      w.alignment === 2,
   ],
+  ['callout', 'drawing', calloutRule],
+  ['icon', 'drawing', iconRule],
 ]
 
 /**
  * Flags Table 167 defines and the model can live with. Hidden locks an annotation (Inkbar's
- * drawing would show what the file hides) but not a reply, which Inkbar never draws and whose
- * review state another program writes hidden. NoView is never imported; ToggleNoView, and bits
- * ISO 32000 does not define, lock.
+ * drawing would show what the file hides). NoView is never imported; ToggleNoView, and bits ISO
+ * 32000 does not define, lock. A reply is not judged by this: it is never drawn.
  */
-function flagsRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+function flagsRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (!Number.isInteger(w.flags) || w.flags < 0) return false
-  const allowed = HARMLESS_FLAGS | (a.inReplyTo !== undefined ? F.HIDDEN : 0)
-  return (w.flags & ~allowed) === 0
+  return ((w.flags >>> 0) & ~HARMLESS_FLAGS) === 0
 }
 
 /**
- * `/RC` only when it is the contents in one plain style; `/DS` only beside such an `/RC`. A
- * redraw, and an update that changes the text, remove both.
+ * `/RC` only when it is the contents in one plain style (see `plainRichText`). A redraw, and an
+ * update that changes the text, remove it. On a free text, whose drawing the style sets, that
+ * style must also be the model's font and size (see `fitsFreeText`).
  */
 function richTextRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
-  if (!has(w, 'RC')) return !has(w, 'DS')
-  return w.richText !== undefined && plainRichText(w.richText, a.contents ?? '')
+  if (!has(w, 'RC')) return true
+  if (w.richText === undefined) return false
+  const style = readPlainRichText(w.richText, a.contents ?? '')
+  if (style === false) return false
+  return a.subtype !== 'FreeText' || fitsFreeText(a, w, declarations(style)!)
 }
 
-/** One normal appearance: a stream, or a dictionary of one state. */
+/**
+ * A free text's `/DS`, the CSS default style its rich text inherits: read as text, every
+ * declaration one a plain style may set (the `font` shorthand read as its style, weight, size
+ * and family), and its font and size the model's. A redraw removes it.
+ */
+function defaultStyleRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+  if (!has(w, 'DS')) return true
+  if (w.defaultStyle === undefined) return false
+  const set = declarations(w.defaultStyle)
+  if (!set || !plainDeclarations(set)) return false
+  return a.subtype !== 'FreeText' || fitsFreeText(a, w, set)
+}
+
+/**
+ * Whether a plain style's font and size are the free text's: the first family it names, mapped
+ * as the import maps a `/DA` font, the model's family, weight and style; and its size, when it
+ * gives one, the model's within 0.01. The colour need not be: the drawn one is read from the
+ * appearance.
+ */
+function fitsFreeText(
+  a: FileAnnotation,
+  w: FileAnnotationWritten,
+  set: ReadonlyMap<string, string>
+): boolean {
+  const family = set.get('font-family')
+  if (family !== undefined) {
+    const first = family
+      .split(',')[0]!
+      .trim()
+      .replace(/^["']|["']$/g, '')
+    const font = fontFromBaseName(first)
+    const model = w.font
+    if (
+      !font ||
+      (font.fontFamily ?? '').toLowerCase() !==
+        (model?.fontFamily ?? DEFAULT_FAMILY).toLowerCase() ||
+      font.fontWeight !== model?.fontWeight ||
+      font.fontStyle !== model?.fontStyle
+    )
+      return false
+  }
+  const size = set.get('font-size')
+  if (size !== undefined) {
+    const points = /^([\d.]+)\s*(pt)?$/.exec(size)
+    const model = a.defaultAppearance?.fontSize
+    if (!points || !model || Math.abs(Number(points[1]) - model) > EPSILON) return false
+  }
+  return true
+}
+
+/** The family a free text is drawn in when its `/DA` names none Inkbar maps. */
+const DEFAULT_FAMILY = 'Helvetica'
+
+/**
+ * One normal appearance: a stream, or a dictionary of one state that `/AS` selects. With `/AS`
+ * missing, or naming another state, nothing is drawn, and a redraw would draw it.
+ */
 function appearanceRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (!has(w, 'AP')) return true
+  if (w.appearance === 'stream') return true
   return (
-    w.appearance === 'stream' || (w.appearance === 'states' && w.appearanceStates === 1)
+    w.appearance === 'states' &&
+    w.appearanceStates.length === 1 &&
+    w.appearanceState === w.appearanceStates[0]
   )
 }
 
 /**
- * `/C` in RGB, as the update writes it; a grey or CMYK colour, or a count a reader refuses,
- * locks. With no `/C` the model gives the type's default colour, so only a free text, whose `/C`
- * is its background, may have none (or an empty one). `/IC` in RGB, or empty for no fill.
+ * `/C` in RGB or grey, as the update writes it (a grey converts exactly to RGB of equal parts);
+ * CMYK, or a count a reader refuses, locks. With no `/C` the model gives the type's default
+ * colour, so only a free text, whose `/C` is its background, may have none (or an empty one).
+ * `/IC` in RGB or grey, or empty for no fill.
  */
 function colourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   const freeText = a.subtype === 'FreeText'
@@ -346,25 +484,29 @@ function colourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 }
 
 /**
+ * The opacities the appearance's own graphics states set (`/ca` for fills, `/CA` for strokes),
+ * each the annotation's `/CA` (1 when absent) within 0.001: Inkbar draws fill and stroke at that
+ * one opacity. A graphics state inside a form the appearance paints is not seen.
+ */
+function alphaRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
+  const opacity = typeof w.opacity === 'number' ? w.opacity : 1
+  const all = [...(w.appearanceAlpha?.fill ?? []), ...(w.appearanceAlpha?.stroke ?? [])]
+  return all.every((n) => Math.abs(n - opacity) <= 0.001)
+}
+
+/**
  * The border as the model holds it: a solid or dashed `/BS /S`; the width other readers draw
  * (as written, else ISO 32000's default of 1) read as it is (the import reads a width over half
- * the rect as 1, one with a dash it refuses as 0, and none at all where neither `/BS` nor
- * `/Border` is written, where a free text has none but a shape's default is 1); and a `/Border`
- * of three entries with no corner radius.
+ * the rect as 1, and one with a dash it refuses as 0); and a `/Border` of three entries with no
+ * corner radius. Where neither `/BS` nor `/Border` is written, the import gives a shape, line or
+ * ink the default width of 1 and a free text none, as other readers draw them.
  */
 function borderRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   const style = a.border?.style
   if (style !== undefined && style !== 'S' && style !== 'D') return false
-  if (BORDERED.has(a.subtype)) {
-    const drawn =
-      typeof w.borderWidth === 'number'
-        ? w.borderWidth
-        : w.borderWidth === null || has(w, 'BS') || has(w, 'Border')
-          ? 1
-          : undefined
-    if (drawn === undefined) {
-      if (a.subtype !== 'FreeText') return false
-    } else if (Math.abs(drawn - (a.border?.width ?? 1)) > EPSILON) return false
+  if (BORDERED.has(a.subtype) && (has(w, 'BS') || has(w, 'Border'))) {
+    const drawn = typeof w.borderWidth === 'number' ? w.borderWidth : 1
+    if (Math.abs(drawn - (a.border?.width ?? 1)) > EPSILON) return false
   }
   if (has(w, 'Border')) {
     const b = w.border
@@ -392,21 +534,23 @@ function intentRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 }
 
 /**
- * A line's or polyline's filled endings. ISO 32000 fills a closed ending with `/IC`; Inkbar
- * fills it with `/C`. Where they differ and an ending is filled, the first redraw would change
- * the fill, so it locks. A line Inkbar has redrawn already fills with `/C`, so one whose stored
- * data still matches it must not lock again after Inkbar's own recolour leaves `/IC` behind:
- * that exemption comes with the test that reads such data back in place.
+ * A line's or polyline's filled endings. ISO 32000 fills a closed ending with `/IC`, and leaves
+ * it hollow without one; Inkbar fills it with `/C`. So with a filled ending the first redraw
+ * would change the fill unless `/IC` is there and the same as `/C`: absent, empty or different,
+ * it locks. With no filled ending, `/IC` draws nothing. A line Inkbar has redrawn already fills
+ * with `/C`, so one whose stored data still matches it must not lock again after Inkbar's own
+ * recolour leaves `/IC` behind or without one: that exemption, for both cases, comes with the
+ * test that reads such data back in place.
  */
 function lineFillRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'Line' && a.subtype !== 'PolyLine') return true
-  if (!has(w, 'IC') || !a.interiorColor) return true
   const filled = (w.lineEndings ?? []).some(
     (e) => typeof e === 'string' && (FILLED_ENDINGS as ReadonlySet<string>).has(e)
   )
-  const same = (x: readonly number[], y: readonly number[] | undefined) =>
-    !!y && x.every((n, i) => Math.round(n) === Math.round(y[i]!))
-  return !filled || same(a.interiorColor, a.color)
+  if (!filled) return true
+  if (!has(w, 'IC') || !a.interiorColor || !a.color) return false
+  const color = a.color
+  return a.interiorColor.every((n, i) => Math.round(n) === Math.round(color[i]!))
 }
 
 /**
@@ -454,48 +598,96 @@ function calloutRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 }
 
 /**
- * @internal The first rule of what the model must hold that `a` fails, by name: `key` for a
- * key outside its type's `SAFE_KEYS`, and so on (see `RULES`). Undefined when it passes them
- * all. The reasons that are not about the model (the host, the author's flags, an inline or cut
- * annotation, a Redact annotation) are `fileLock`'s.
+ * A note's `/Name`: one Inkbar's note drawing has a glyph for (`GLYPHS`). Any other would be
+ * drawn as the bare square on the first redraw, as an unknown line ending is drawn as none.
  */
-export function unsupportedBy(a: FileAnnotation): string | undefined {
+function iconRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+  if (a.subtype !== 'Text' || !has(w, 'Name')) return true
+  return w.name !== undefined && PDF_NAME.test(w.name) && Object.hasOwn(GLYPHS, w.name)
+}
+
+/** The rules `a` fails, each with what it holds back; a reply is judged by text rules alone. */
+function failing(
+  a: FileAnnotation,
+  context: Pick<FileLockContext, 'unread'> = {}
+): { name: string; kind: RuleKind }[] {
   const w = a.written
-  if (!w) return 'facts'
-  return RULES.find(([, rule]) => !rule(a, w))?.[0]
+  if (!w) return [{ name: 'facts', kind: 'text' }]
+  const reply = a.inReplyTo !== undefined
+  const out = RULES.filter(
+    ([, kind, rule]) => !(reply && kind === 'drawing') && !rule(a, w)
+  ).map(([name, kind]) => ({ name, kind }))
+  // Fields read only after `ready` that did not arrive: a redraw would lose them.
+  if (context.unread && !reply) out.push({ name: 'unread', kind: 'drawing' })
+  return out
+}
+
+/**
+ * @internal The first rule of what the model must hold that `a` fails, by name: `key` for a
+ * key outside its type's `SAFE_KEYS` that ISO 32000 gives no meaning Inkbar can leave,
+ * `feature` for one it can, and so on (see `RULES`), and `unread` for a target of the read after
+ * `ready` that was not read. Undefined when it passes them all. A reply is judged only by the
+ * rules about its text. The reasons that are not about the model (the host, the author's flags,
+ * an inline or cut annotation, a Redact annotation) are `fileLock`'s.
+ */
+export function unsupportedBy(
+  a: FileAnnotation,
+  context: Pick<FileLockContext, 'unread'> = {}
+): string | undefined {
+  return failing(a, context)[0]?.name
 }
 
 /**
  * Whether `a` can be changed, given its page and the host's option. A reason that holds is one
  * of the design's: the host locks every annotation; a page whose report was cut and an annotation
- * written inline cannot be addressed by the update; the author's ReadOnly locks it fully, Locked
- * forbids moving, resizing and deleting it but not changing its text, LockedContents forbids
- * changing its text but not deleting it; a Redact annotation still in the list was not adopted as
- * a mark (editing it would make a mark "Apply redactions" never applies); and one that fails
- * `unsupportedBy` carries something a redraw would lose. When several hold, `reason` is the
- * first of host, cut, inline, author, mark, unsupported, and each of `deletable` and `textLocked`
- * takes the strictest answer among them. Every locked annotation's text is locked, but for the
- * author's Locked alone.
+ * written inline cannot be addressed by the update; the author's ReadOnly locks it fully and its
+ * text, Locked forbids moving, resizing and deleting it but not changing its text, and
+ * LockedContents forbids changing its text and nothing else (`locked` stays false then, with
+ * `reason: 'author'` and `textLocked`); a Redact annotation still in the list was not adopted as
+ * a mark (editing it would make a mark "Apply redactions" never applies); and one that fails a
+ * rule of `unsupportedBy` carries something a redraw would lose. When several hold, `reason` is
+ * the first of host, cut, inline, author, mark, unsupported, and each of `deletable` and
+ * `textLocked` takes the strictest answer among them.
  *
- * A reply (`inReplyTo`) is judged like any annotation, but for Hidden, which its review state is
- * written with. It is never redrawn: an unlocked reply takes text-only updates, and the tasks
- * that edit must read `inReplyTo` to keep it so.
+ * An `unsupported` lock locks the text too when the annotation is a free text (its text is its
+ * drawing), or when a rule about the text fails: a key that may mirror it, contents or author as
+ * bytes, formatted rich text, a cut report. Any other annotation locked only for what a redraw
+ * would lose may still take a change of its text, which never redraws it.
+ *
+ * A reply (`inReplyTo`) is never redrawn, so it is judged only by its text: the cut report, its
+ * keys, the author's flags, its contents and author, its rich text and its reply type; not by
+ * its colour, border, endings, flags such as Hidden, or drawing. A reply that passes is not
+ * locked, which does not mean it may be drawn: every task that edits a file annotation must
+ * branch on `inReplyTo` and send a reply, hidden or not and of whatever type, text-only updates.
  */
 export function fileLock(a: FileAnnotation, context: FileLockContext): FileLock {
-  const holds: { reason: LockReason; deletable: boolean; textLocked: boolean }[] = []
-  const hold = (reason: LockReason, deletable: boolean, textLocked = true) =>
-    holds.push({ reason, deletable, textLocked })
+  /** Each reason that holds; `full` when it locks the annotation, not only its text. */
+  const holds: {
+    reason: LockReason
+    full: boolean
+    deletable: boolean
+    textLocked: boolean
+  }[] = []
+  const hold = (reason: LockReason, deletable: boolean, textLocked = true, full = true) =>
+    holds.push({ reason, full, deletable, textLocked })
   if (context.host === 'locked') hold('host', false)
   if (context.cut || a.written?.pageCut) hold('cut', false)
   if (a.written?.direct) hold('inline', false)
-  const flags = a.written?.flags ?? 0
-  if (Number.isInteger(flags) && flags > 0) {
+  const raw = a.written?.flags ?? 0
+  if (Number.isInteger(raw)) {
+    const flags = raw >>> 0
     if (flags & F.READ_ONLY) hold('author', false)
     if (flags & F.LOCKED) hold('author', false, false)
-    if (flags & F.LOCKED_CONTENTS) hold('author', true)
+    if (flags & F.LOCKED_CONTENTS) hold('author', true, true, false)
   }
   if (a.subtype === 'Redact') hold('mark', true)
-  if (unsupportedBy(a) !== undefined) hold('unsupported', true)
+  const failed = failing(a, context)
+  if (failed.length > 0)
+    hold(
+      'unsupported',
+      true,
+      a.subtype === 'FreeText' || failed.some((f) => f.kind === 'text')
+    )
   if (holds.length === 0) return { locked: false, deletable: true, textLocked: false }
   const order: readonly LockReason[] = [
     'host',
@@ -505,9 +697,12 @@ export function fileLock(a: FileAnnotation, context: FileLockContext): FileLock 
     'mark',
     'unsupported',
   ]
-  const first = order.find((r) => holds.some((h) => h.reason === r))!
+  const locked = holds.some((h) => h.full)
+  const first = order.find((r) =>
+    holds.some((h) => h.reason === r && (h.full || !locked))
+  )!
   return {
-    locked: true,
+    locked,
     reason: first,
     deletable: holds.every((h) => h.deletable),
     textLocked: holds.some((h) => h.textLocked),
@@ -574,22 +769,52 @@ function unescaped(text: string): string | undefined {
   return bad ? undefined : out
 }
 
+/**
+ * A CSS style's declarations, by property, lower case, with the `font` shorthand read as the
+ * `font-style`, `font-weight`, `font-size` and `font-family` it sets (in either order of size and
+ * family, as writers put them). Undefined when a declaration cannot be read, or the shorthand sets
+ * something else, such as a line height or small capitals.
+ */
+function declarations(style: string): Map<string, string> | undefined {
+  const out = new Map<string, string>()
+  for (const raw of style.split(';')) {
+    const declaration = raw.trim()
+    if (declaration === '') continue
+    const colon = declaration.indexOf(':')
+    if (colon < 0) return undefined
+    const name = declaration.slice(0, colon).trim().toLowerCase()
+    const value = declaration.slice(colon + 1).trim()
+    if (name !== 'font') {
+      out.set(name, value.toLowerCase())
+      continue
+    }
+    const family: string[] = []
+    for (const token of value.split(/\s+/)) {
+      const t = token.toLowerCase()
+      if (t === 'normal') continue
+      if (t === 'italic' || t === 'oblique') out.set('font-style', t)
+      else if (/^(bold|bolder|lighter|[1-9]00)$/.test(t)) out.set('font-weight', t)
+      else if (/^[\d.]+(pt|px|em|%)?$/.test(t)) out.set('font-size', t)
+      else if (t.includes('/') || /^(small-caps|.*condensed|.*expanded)$/.test(t))
+        return undefined
+      else family.push(token)
+    }
+    if (family.length > 0) out.set('font-family', family.join(' ').toLowerCase())
+  }
+  return out
+}
+
+/** Whether every declaration is one a plain style may set (see `PLAIN_STYLE`). */
+function plainDeclarations(set: ReadonlyMap<string, string>): boolean {
+  return [...set].every(
+    ([name, value]) => Object.hasOwn(PLAIN_STYLE, name) && PLAIN_STYLE[name]!.test(value)
+  )
+}
+
 /** Whether a style attribute sets only what one plain style may. */
 function plainStyle(style: string): boolean {
-  return style
-    .split(';')
-    .map((d) => d.trim())
-    .filter((d) => d !== '')
-    .every((declaration) => {
-      const colon = declaration.indexOf(':')
-      if (colon < 0) return false
-      const name = declaration.slice(0, colon).trim().toLowerCase()
-      const value = declaration
-        .slice(colon + 1)
-        .trim()
-        .toLowerCase()
-      return Object.hasOwn(PLAIN_STYLE, name) && PLAIN_STYLE[name]!.test(value)
-    })
+  const set = declarations(style)
+  return set !== undefined && plainDeclarations(set)
 }
 
 /** Whitespace as markup shows it: every run one space, none at the ends. */
@@ -622,6 +847,14 @@ const styleKey = (style: string): string =>
  * a link, a comment, an unknown element, attribute or entity) is formatting, and not plain.
  */
 export function plainRichText(richText: string, contents: string): boolean {
+  return readPlainRichText(richText, contents) !== false
+}
+
+/**
+ * `plainRichText`, giving the one style the text is in (its declarations in one order, `''` for
+ * none), or false when the rich text is not plain.
+ */
+function readPlainRichText(richText: string, contents: string): string | false {
   let rest = richText.trim().replace(/^<\?xml[^?]*\?>\s*/, '')
   /** Open elements, outermost first. */
   const open: string[] = []
@@ -631,7 +864,10 @@ export function plainRichText(richText: string, contents: string): boolean {
   const paragraphs: { style: string | undefined; spans: number; text: string }[] = []
   let closed = false
   while (rest.length > 0) {
-    if (closed) return /^\s*$/.test(rest)
+    if (closed) {
+      if (!/^\s*$/.test(rest)) return false
+      break
+    }
     if (rest.startsWith('<')) {
       const end =
         /^<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/.exec(
@@ -706,8 +942,8 @@ export function plainRichText(richText: string, contents: string): boolean {
   if (!closed || paragraphs.length === 0) return false
   if (paragraphs.some((p) => p.style !== paragraphs[0]!.style)) return false
   const lines = contents.replace(/\r\n?/g, '\n').split('\n')
-  return (
+  const same =
     lines.length === paragraphs.length &&
     lines.every((line, i) => collapsed(line) === collapsed(paragraphs[i]!.text))
-  )
+  return same ? (paragraphs[0]!.style ?? '') : false
 }

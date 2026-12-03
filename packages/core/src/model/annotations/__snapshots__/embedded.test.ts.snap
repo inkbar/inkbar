@@ -16,8 +16,8 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: annot-direct > locks 1`] = `
 {
-  "pdf:0:7R": "unsupported, deletable, text locked, border",
-  "pdf:0:p0i1": "inline, not deletable, text locked, border",
+  "pdf:0:7R": "editable",
+  "pdf:0:p0i1": "inline, not deletable, text locked",
   "pdf:0:p0i2": "inline, not deletable, text locked",
 }
 `;
@@ -44,7 +44,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         },
         "source": "pdf",
         "type": "square",
-        "width": 0,
+        "width": 1,
       },
       {
         "color": "#0000FF",
@@ -64,7 +64,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         },
         "source": "pdf",
         "type": "square",
-        "width": 0,
+        "width": 1,
       },
       {
         "color": "#FFFF00",
@@ -296,10 +296,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: annotated-notes-threaded > locks 1`] = `
 {
-  "pdf:0:10R": "unsupported, deletable, text locked, colour",
-  "pdf:0:7R": "unsupported, deletable, text locked, colour",
-  "pdf:0:8R": "unsupported, deletable, text locked, colour",
-  "pdf:0:9R": "unsupported, deletable, text locked, colour",
+  "pdf:0:10R": "unsupported, deletable, text may change, colour",
+  "pdf:0:7R": "unsupported, deletable, text may change, colour",
+  "pdf:0:8R": "editable",
+  "pdf:0:9R": "editable",
 }
 `;
 
@@ -802,10 +802,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: border-dashes > locks 1`] = `
 {
-  "pdf:0:10R": "unsupported, deletable, text locked, border",
+  "pdf:0:10R": "unsupported, deletable, text may change, border",
   "pdf:0:7R": "editable",
   "pdf:0:8R": "editable",
-  "pdf:0:9R": "unsupported, deletable, text locked, border",
+  "pdf:0:9R": "unsupported, deletable, text may change, border",
 }
 `;
 
@@ -1207,9 +1207,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-annots > locks 1`] = `
 {
-  "pdf:0:19R": "editable",
-  "pdf:0:20R": "editable",
-  "pdf:0:22R": "editable",
+  "pdf:0:19R": "unsupported, deletable, text may change, blend",
+  "pdf:0:20R": "unsupported, deletable, text may change, blend",
+  "pdf:0:22R": "unsupported, deletable, text may change, blend",
   "pdf:1:26R": "editable",
 }
 `;
@@ -1509,14 +1509,14 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-bug-1883 > locks 1`] = `
 {
-  "pdf:0:7R": "unsupported, deletable, text locked, colour",
-  "pdf:0:8R": "unsupported, deletable, text locked, colour",
-  "pdf:1:7R": "unsupported, deletable, text locked, colour",
-  "pdf:1:8R": "unsupported, deletable, text locked, colour",
-  "pdf:2:7R": "unsupported, deletable, text locked, colour",
-  "pdf:2:8R": "unsupported, deletable, text locked, colour",
-  "pdf:3:7R": "unsupported, deletable, text locked, colour",
-  "pdf:3:8R": "unsupported, deletable, text locked, colour",
+  "pdf:0:7R": "unsupported, deletable, text may change, colour",
+  "pdf:0:8R": "unsupported, deletable, text may change, colour",
+  "pdf:1:7R": "unsupported, deletable, text may change, colour",
+  "pdf:1:8R": "unsupported, deletable, text may change, colour",
+  "pdf:2:7R": "unsupported, deletable, text may change, colour",
+  "pdf:2:8R": "unsupported, deletable, text may change, colour",
+  "pdf:3:7R": "unsupported, deletable, text may change, colour",
+  "pdf:3:8R": "unsupported, deletable, text may change, colour",
 }
 `;
 
@@ -1549,7 +1549,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
       {
         "color": "#151820",
@@ -1576,7 +1576,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
     ],
     "counts": {
@@ -1611,7 +1611,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
       {
         "color": "#151820",
@@ -1638,7 +1638,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
     ],
     "counts": {
@@ -1673,7 +1673,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
       {
         "color": "#151820",
@@ -1700,7 +1700,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
     ],
     "counts": {
@@ -1735,7 +1735,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
       {
         "color": "#151820",
@@ -1762,7 +1762,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
           "y": 50,
         },
         "type": "line",
-        "width": 0,
+        "width": 1,
       },
     ],
     "counts": {
@@ -2733,7 +2733,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: link-order > locks 1`] = `
 {
-  "pdf:0:7R": "unsupported, deletable, text locked, flags",
+  "pdf:0:7R": "unsupported, deletable, text may change, flags",
 }
 `;
 
@@ -2758,7 +2758,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         },
         "source": "pdf",
         "type": "square",
-        "width": 0,
+        "width": 1,
       },
     ],
     "counts": {
@@ -2862,7 +2862,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: note-icon-ap > locks 1`] = `
 {
-  "pdf:0:8R": "unsupported, deletable, text locked, colour",
+  "pdf:0:8R": "unsupported, deletable, text may change, colour",
 }
 `;
 
@@ -2939,7 +2939,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:46R": "editable",
   "pdf:0:49R": "editable",
   "pdf:0:52R": "editable",
-  "pdf:0:7R": "editable",
+  "pdf:0:7R": "unsupported, deletable, text may change, blend",
 }
 `;
 
@@ -3586,7 +3586,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:31R": "editable",
   "pdf:0:33R": "editable",
   "pdf:0:35R": "editable",
-  "pdf:0:5R": "editable",
+  "pdf:0:5R": "unsupported, deletable, text may change, blend",
   "pdf:0:7R": "editable",
   "pdf:0:9R": "editable",
 }
@@ -4745,8 +4745,8 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:11R": "editable",
   "pdf:0:13R": "editable",
   "pdf:0:15R": "editable",
-  "pdf:0:7R": "editable",
-  "pdf:0:9R": "editable",
+  "pdf:0:7R": "unsupported, deletable, text may change, blend",
+  "pdf:0:9R": "unsupported, deletable, text may change, blend",
 }
 `;
 
@@ -4998,7 +4998,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: other-d > locks 1`] = `
 {
   "pdf:0:11R": "editable",
-  "pdf:0:7R": "editable",
+  "pdf:0:7R": "unsupported, deletable, text may change, blend",
   "pdf:0:9R": "editable",
 }
 `;
@@ -5138,22 +5138,22 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: other-locked > locks 1`] = `
 {
   "pdf:0:10R": "unsupported, deletable, text locked, rich-text",
-  "pdf:0:12R": "unsupported, deletable, text locked, key",
-  "pdf:0:14R": "unsupported, deletable, text locked, key",
+  "pdf:0:12R": "unsupported, deletable, text may change, feature",
+  "pdf:0:14R": "unsupported, deletable, text may change, feature",
   "pdf:0:16R": "unsupported, deletable, text locked, key",
-  "pdf:0:18R": "unsupported, deletable, text locked, intent",
-  "pdf:0:20R": "unsupported, deletable, text locked, key",
-  "pdf:0:23R": "unsupported, deletable, text locked, appearance",
+  "pdf:0:18R": "unsupported, deletable, text may change, intent",
+  "pdf:0:20R": "unsupported, deletable, text may change, feature",
+  "pdf:0:23R": "unsupported, deletable, text may change, appearance",
   "pdf:0:25R": "author, not deletable, text locked",
   "pdf:0:27R": "author, not deletable, text may change",
-  "pdf:0:29R": "author, deletable, text locked",
-  "pdf:0:32R": "unsupported, deletable, text locked, line-endings",
-  "pdf:0:34R": "unsupported, deletable, text locked, border",
-  "pdf:0:36R": "unsupported, deletable, text locked, line-fill",
-  "pdf:0:38R": "unsupported, deletable, text locked, opacity",
-  "pdf:0:40R": "unsupported, deletable, text locked, border",
-  "pdf:0:42R": "unsupported, deletable, text locked, key",
-  "pdf:0:44R": "unsupported, deletable, text locked, key",
+  "pdf:0:29R": "text only, author, deletable, text locked",
+  "pdf:0:32R": "unsupported, deletable, text may change, line-endings",
+  "pdf:0:34R": "unsupported, deletable, text may change, border",
+  "pdf:0:36R": "unsupported, deletable, text may change, line-fill",
+  "pdf:0:38R": "unsupported, deletable, text may change, opacity",
+  "pdf:0:40R": "unsupported, deletable, text may change, border",
+  "pdf:0:42R": "unsupported, deletable, text may change, feature",
+  "pdf:0:44R": "unsupported, deletable, text may change, feature",
   "pdf:0:8R": "unsupported, deletable, text locked, key",
   "pdf:0:p0i11": "inline, not deletable, text locked",
 }
@@ -5693,23 +5693,23 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: other-locked-encrypted > locks 1`] = `
 {
   "pdf:0:10R": "unsupported, deletable, text locked, key",
-  "pdf:0:11R": "unsupported, deletable, text locked, intent",
-  "pdf:0:12R": "unsupported, deletable, text locked, key",
-  "pdf:0:13R": "unsupported, deletable, text locked, appearance",
+  "pdf:0:11R": "unsupported, deletable, text may change, intent",
+  "pdf:0:12R": "unsupported, deletable, text may change, feature",
+  "pdf:0:13R": "unsupported, deletable, text may change, appearance",
   "pdf:0:14R": "author, not deletable, text locked",
   "pdf:0:15R": "author, not deletable, text may change",
-  "pdf:0:16R": "author, deletable, text locked",
-  "pdf:0:18R": "unsupported, deletable, text locked, line-endings",
-  "pdf:0:19R": "unsupported, deletable, text locked, border",
-  "pdf:0:20R": "unsupported, deletable, text locked, line-fill",
-  "pdf:0:21R": "unsupported, deletable, text locked, opacity",
-  "pdf:0:22R": "unsupported, deletable, text locked, border",
-  "pdf:0:23R": "unsupported, deletable, text locked, key",
-  "pdf:0:24R": "unsupported, deletable, text locked, key",
+  "pdf:0:16R": "text only, author, deletable, text locked",
+  "pdf:0:18R": "unsupported, deletable, text may change, line-endings",
+  "pdf:0:19R": "unsupported, deletable, text may change, border",
+  "pdf:0:20R": "unsupported, deletable, text may change, line-fill",
+  "pdf:0:21R": "unsupported, deletable, text may change, opacity",
+  "pdf:0:22R": "unsupported, deletable, text may change, border",
+  "pdf:0:23R": "unsupported, deletable, text may change, feature",
+  "pdf:0:24R": "unsupported, deletable, text may change, feature",
   "pdf:0:6R": "unsupported, deletable, text locked, key",
   "pdf:0:7R": "unsupported, deletable, text locked, rich-text",
-  "pdf:0:8R": "unsupported, deletable, text locked, key",
-  "pdf:0:9R": "unsupported, deletable, text locked, key",
+  "pdf:0:8R": "unsupported, deletable, text may change, feature",
+  "pdf:0:9R": "unsupported, deletable, text may change, feature",
   "pdf:0:p0i11": "inline, not deletable, text locked",
 }
 `;
@@ -6402,7 +6402,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: redact-annotation-loupe > locks 1`] = `
 {
-  "pdf:0:8R": "unsupported, deletable, text locked, border",
+  "pdf:0:8R": "editable",
 }
 `;
 
@@ -6427,7 +6427,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         },
         "source": "pdf",
         "type": "square",
-        "width": 0,
+        "width": 1,
       },
     ],
     "counts": {
@@ -6480,7 +6480,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: redact-annotations > locks 1`] = `
 {
-  "pdf:0:10R": "unsupported, deletable, text locked, colour",
+  "pdf:0:10R": "unsupported, deletable, text may change, colour",
 }
 `;
 
@@ -7546,7 +7546,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:32R": "editable",
   "pdf:0:38R": "editable",
   "pdf:0:42R": "editable",
-  "pdf:0:46R": "editable",
+  "pdf:0:46R": "unsupported, deletable, text may change, line-fill",
   "pdf:0:50R": "editable",
   "pdf:0:54R": "editable",
   "pdf:0:58R": "editable",
@@ -8055,7 +8055,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:15R": "editable",
   "pdf:0:16R": "editable",
   "pdf:0:17R": "editable",
-  "pdf:0:18R": "editable",
+  "pdf:0:18R": "unsupported, deletable, text may change, line-fill",
   "pdf:0:19R": "editable",
   "pdf:0:20R": "editable",
   "pdf:0:21R": "editable",
@@ -8565,7 +8565,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:15R": "editable",
   "pdf:0:16R": "editable",
   "pdf:0:17R": "editable",
-  "pdf:0:18R": "editable",
+  "pdf:0:18R": "unsupported, deletable, text may change, line-fill",
   "pdf:0:19R": "editable",
   "pdf:0:20R": "editable",
   "pdf:0:21R": "editable",
@@ -9147,7 +9147,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:32R": "editable",
   "pdf:0:38R": "editable",
   "pdf:0:42R": "editable",
-  "pdf:0:46R": "editable",
+  "pdf:0:46R": "unsupported, deletable, text may change, line-fill",
   "pdf:0:50R": "editable",
   "pdf:0:54R": "editable",
   "pdf:0:58R": "editable",
@@ -9761,7 +9761,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:14R": "editable",
   "pdf:0:16R": "editable",
   "pdf:0:19R": "editable",
-  "pdf:0:22R": "unsupported, deletable, text locked, colour",
+  "pdf:0:22R": "editable",
 }
 `;
 

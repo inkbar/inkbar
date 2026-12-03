@@ -256,6 +256,32 @@ describe('readEmbeddedFields', () => {
       expect([...patched.entries()]).toEqual([['pdf:0:3R', { head: 'Slash' }]])
     })
 
+    it('says which targets it could not read: a read that rejects or gives nothing', async () => {
+      const unread = new Set<string>()
+      await readEmbeddedFields(
+        [
+          freetext('pdf:0:2R'),
+          freetext('pdf:0:3R'),
+          freetext('pdf:0:4R'),
+          freetext('pdf:0:annot_5'),
+        ],
+        [
+          target('pdf:0:2R'),
+          target('pdf:0:3R'),
+          target('pdf:0:4R'),
+          target('pdf:0:annot_5'),
+        ],
+        (_page, ref) =>
+          ref.num === 2
+            ? Promise.reject(new Error('stopped'))
+            : ref.num === 3
+              ? Promise.resolve(undefined)
+              : Promise.resolve({ head: 'Slash' }),
+        unread
+      )
+      expect([...unread]).toEqual(['pdf:0:2R', 'pdf:0:3R', 'pdf:0:annot_5'])
+    })
+
     it('leaves out fields that do not fit the annotation', async () => {
       const patched = await readEmbeddedFields(
         [freetext('pdf:0:2R')],

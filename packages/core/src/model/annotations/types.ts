@@ -61,20 +61,27 @@ const Base = {
   source: z.enum(['session', 'pdf']),
   /**
    * An embedded annotation that cannot be changed: each is locked until the reads after `ready`
-   * have settled, and then stays locked only when it carries something Inkbar cannot draw, its
-   * author locked it, or the host keeps the file's annotations locked. Viewer state, never
-   * exported.
+   * have settled, and then stays locked when the host keeps the file's annotations locked
+   * (`lockReason: 'host'`), its page's report was cut short (`'cut'`), it is written inline
+   * (`'inline'`), its author made it read-only or locked (`'author'`), it is another program's
+   * Redact annotation that did not open as a mark (`'mark'`), or it carries something Inkbar could
+   * not draw again or did not read (`'unsupported'`). Viewer state, never exported.
    */
   locked: z.boolean().optional(),
-  /** Why a locked embedded annotation cannot be changed; absent when it can. Viewer state. */
+  /**
+   * Why an embedded annotation, or part of it, cannot be changed: present on every locked one,
+   * and on one whose author locked only its text (`'author'`, with `textLocked` and no `locked`).
+   * Absent when all of it can. Viewer state, never exported.
+   */
   lockReason: z
     .enum(['unsupported', 'author', 'inline', 'cut', 'host', 'mark'])
     .optional(),
   /** A locked embedded annotation that may still be deleted. Viewer state, never exported. */
   deletable: z.boolean().optional(),
   /**
-   * An embedded annotation whose text may not be changed: locked, other than by its author's
-   * Locked flag alone. Viewer state, never exported.
+   * An embedded annotation whose text may not be changed: its author locked the text, or the
+   * annotation is locked for a reason that reaches its text (any lock of a free text, whose text
+   * is its drawing). Viewer state, never exported.
    */
   textLocked: z.boolean().optional(),
   /**

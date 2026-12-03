@@ -434,6 +434,8 @@ export async function openDocument(
    * once the reads after `ready` have settled; until then every one is locked.
    */
   const fileLocks = new Map<string, FileLock>()
+  /** The lock each target of the read after `ready` takes when its fields were not read. */
+  const unreadLocks = new Map<string, FileLock>()
   /** The file's form fields and the form details read for them, filled before `ready`. */
   const formData: {
     fields: FormField[]
@@ -628,7 +630,10 @@ export async function openDocument(
     embedded.set(summarise(fileCounts))
     const fromFile = perPage.flatMap((r) => r.annotations)
     targets.push(...perPage.flatMap((r) => r.targets))
-    for (const r of perPage) for (const [id, lock] of r.locks) fileLocks.set(id, lock)
+    for (const r of perPage) {
+      for (const [id, lock] of r.locks) fileLocks.set(id, lock)
+      for (const [id, lock] of r.unreadLocks) unreadLocks.set(id, lock)
+    }
     if (fromFile.length > 0) store._setEmbedded(fromFile)
 
     // A file with widgets reads its page `/Tabs`, which order its links too, whether or not any
@@ -727,9 +732,16 @@ export async function openDocument(
     async () => {
       if (destroyed || !reader) return
       const from = reader
-      const fields = readEmbeddedFields(store.list.get(), targets, (page, ref, rect) =>
-        from.embeddedFields(page, ref, rect)
+      /** Targets whose fields the model may lack: every one until the pass says otherwise. */
+      let unread: ReadonlySet<string> = new Set(targets.map((t) => t.id))
+      const missed = new Set<string>()
+      const fields = readEmbeddedFields(
+        store.list.get(),
+        targets,
+        (page, ref, rect) => from.embeddedFields(page, ref, rect),
+        missed
       ).then((patched) => {
+        unread = missed
         if (!destroyed && patched.size > 0) store._patchEmbedded(patched)
       })
       // A reply Inkbar saved to one of the file's own annotations lifts with that one in place.
@@ -803,6 +815,11 @@ export async function openDocument(
       }
       // With nothing more to arrive from the file, its annotations take their lock state: an
       // edit made before a late field landed would be overwritten by it.
+      // One whose late fields did not arrive stays locked: a redraw would lose them.
+      for (const id of unread) {
+        const lock = unreadLocks.get(id)
+        if (lock) fileLocks.set(id, lock)
+      }
       if (!destroyed) store._setFileLocks(fileLocks)
     },
     () => undefined

@@ -219,7 +219,14 @@ describe('createViewer', () => {
     const fromFile = (d: typeof open) =>
       d.annotations.list.get().filter((a) => a.source === 'pdf')
     expect(fromFile(open)).toHaveLength(5)
-    expect(fromFile(open).every((a) => a.locked === undefined)).toBe(true)
+    // Its highlights, drawn with Multiply, stay locked; the inks and the free text do not.
+    expect(fromFile(open).map((a) => a.locked)).toEqual([
+      true,
+      true,
+      undefined,
+      undefined,
+      undefined,
+    ])
     const locked = make('other-c', { fileAnnotations: 'locked' })
     const { doc } = await ready(locked.viewer)
     await doc._liftSettled

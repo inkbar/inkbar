@@ -199,6 +199,15 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   alignment?: number | null
   /** `/RC`, when it is a string or a stream the engine reads (`keys` still names it when not). */
   richText?: FileTextShape
+  /** `/DS`, when it is a text string. */
+  defaultStyle?: FileTextShape
+  /**
+   * The distinct `/ca` (`fill`) and `/CA` (`stroke`) of the graphics states in the normal
+   * appearance stream's own resources; a nested form's are not seen.
+   */
+  appearanceAlpha?: { fill?: number[]; stroke?: number[] }
+  /** The distinct `/BM` names of those graphics states. */
+  appearanceBlend?: string[]
   /** The names of the dictionary's own keys, at most 256 (`truncated` when it has more). */
   keys?: readonly string[]
   truncated?: true

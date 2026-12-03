@@ -220,7 +220,10 @@ const FILE_STATE = ['locked', 'lockReason', 'deletable', 'textLocked', 'hasAppea
  */
 const fixed = editsRefused
 
-/** `a` with the lock state `lock` gives it: each key absent when it does not hold. */
+/**
+ * `a` with the lock state `lock` gives it: each key absent when it does not hold. A lock on its
+ * text alone gives `lockReason` and `textLocked` without `locked`.
+ */
 function withLock(a: Annotation, lock: FileLockState): Annotation {
   const {
     locked: _locked,
@@ -229,12 +232,11 @@ function withLock(a: Annotation, lock: FileLockState): Annotation {
     textLocked: _textLocked,
     ...rest
   } = a
-  if (!lock.locked) return rest
   return {
     ...rest,
-    locked: true,
+    ...(lock.locked ? { locked: true } : {}),
     ...(lock.reason ? { lockReason: lock.reason } : {}),
-    ...(lock.deletable ? { deletable: true } : {}),
+    ...(lock.locked && lock.deletable ? { deletable: true } : {}),
     ...(lock.textLocked ? { textLocked: true } : {}),
   }
 }

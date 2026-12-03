@@ -51,7 +51,7 @@ function ordinary(
       geometryWhole: true,
       color: [1, 0, 0],
       appearance: 'stream',
-      appearanceStates: 0,
+      appearanceStates: [],
       ...(subtype === 'Text' ? { name: 'Comment' } : {}),
       ...(subtype === 'FreeText' ? { defaultAppearanceOperators: ['Tf', 'rg'] } : {}),
       ...(['Square', 'Circle', 'Line', 'Polygon', 'PolyLine', 'Ink', 'FreeText'].includes(
@@ -91,6 +91,8 @@ const UNSUPPORTED = {
   deletable: true,
   textLocked: true,
 }
+/** Locked for what a redraw would lose: its text may still change. */
+const DRAWING = { ...UNSUPPORTED, textLocked: false }
 
 describe('fileLock', () => {
   it.each(TYPES)('leaves an ordinary %s editable', (subtype) => {
@@ -134,8 +136,8 @@ describe('fileLock', () => {
       })
     })
 
-    it('locks one with something Inkbar would lose, deletable', () => {
-      expect(fileLock(withKeys(ordinary('Square'), 'BE'), EDITABLE)).toEqual(UNSUPPORTED)
+    it('locks one with something Inkbar would lose, deletable, its text free to change', () => {
+      expect(fileLock(withKeys(ordinary('Square'), 'BE'), EDITABLE)).toEqual(DRAWING)
     })
 
     it('locks a ReadOnly annotation fully: not deletable, text locked', () => {
@@ -156,11 +158,17 @@ describe('fileLock', () => {
       })
     })
 
-    it('locks the text of a LockedContents annotation, which may still be deleted', () => {
+    it('locks only the text of a LockedContents annotation', () => {
       expect(fileLock(ordinary('FreeText', {}, { flags: 516 }), EDITABLE)).toEqual({
-        locked: true,
+        locked: false,
         reason: 'author',
         deletable: true,
+        textLocked: true,
+      })
+      // The flags read unsigned: a high bit set does not hide them.
+      expect(
+        fileLock(ordinary('Square', {}, { flags: -2147483072 }), EDITABLE)
+      ).toMatchObject({
         textLocked: true,
       })
     })
@@ -170,6 +178,15 @@ describe('fileLock', () => {
       expect(
         fileLock(ordinary('Square', {}, { direct: true, flags: 512 }), EDITABLE)
       ).toEqual({ locked: true, reason: 'inline', deletable: false, textLocked: true })
+      // LockedContents, and a feature a redraw would lose: locked, its text too.
+      expect(
+        fileLock(withKeys(ordinary('Square', {}, { flags: 516 }), 'BE'), EDITABLE)
+      ).toEqual({
+        locked: true,
+        reason: 'unsupported',
+        deletable: true,
+        textLocked: true,
+      })
       // Locked, with formatted rich text: the text cannot change either.
       const rich = withKeys(
         ordinary('Square', {}, { flags: 128, richText: twoSpans }),
@@ -222,36 +239,50 @@ describe('fileLock', () => {
     })
 
     it.each([
+      ['Line', 'Cap'],
+      ['Square', 'Lang'],
+      ['Square', 'AA'],
+      ['Square', 'A'],
+      ['Highlight', 'ExData'],
+      ['Highlight', 'BS'],
+      ['Text', 'BS'],
+      ['Square', 'LE'],
+      ['Highlight', 'IC'],
+    ])('locks a %s with /%s, its text too', (subtype, key) => {
+      const a = withKeys(ordinary(subtype), key)
+      expect(unsupportedBy(a)).toBe('key')
+      expect(fileLock(a, EDITABLE)).toEqual(UNSUPPORTED)
+    })
+
+    it.each([
       ['Square', 'BE'],
       ['Circle', 'BE'],
       ['Polygon', 'BE'],
-      ['FreeText', 'BE'],
       ['Line', 'Measure'],
       ['PolyLine', 'Measure'],
       ['Polygon', 'Measure'],
       ['Line', 'LL'],
       ['Line', 'LLE'],
       ['Line', 'LLO'],
-      ['Line', 'Cap'],
       ['Line', 'CP'],
       ['Line', 'CO'],
       ['Square', 'OC'],
       ['Square', 'AF'],
       ['Square', 'ca'],
       ['Square', 'BM'],
-      ['Square', 'Lang'],
-      ['Square', 'AA'],
-      ['Square', 'A'],
       ['Square', 'PMD'],
-      ['Highlight', 'ExData'],
       ['Ink', 'Path'],
       ['Polygon', 'Path'],
-      ['Highlight', 'BS'],
-      ['Text', 'BS'],
-      ['Square', 'LE'],
-      ['Highlight', 'IC'],
-    ])('locks a %s with /%s', (subtype, key) => {
-      expect(unsupportedBy(withKeys(ordinary(subtype), key))).toBe('key')
+    ])('locks a %s with /%s, a feature its text leaves true', (subtype, key) => {
+      const a = withKeys(ordinary(subtype), key)
+      expect(unsupportedBy(a)).toBe('feature')
+      expect(fileLock(a, EDITABLE)).toEqual(DRAWING)
+    })
+
+    it('locks the text of a free text with a feature, its text being its drawing', () => {
+      expect(fileLock(withKeys(ordinary('FreeText'), 'BE'), EDITABLE)).toEqual(
+        UNSUPPORTED
+      )
     })
 
     it('leaves keys that are read in full or never written', () => {
@@ -318,7 +349,7 @@ describe('fileLock', () => {
           ),
           'LE'
         )
-      expect(unsupportedBy(line(['None', 'ClosedArrow']))).toBe(undefined)
+      expect(unsupportedBy(line(['None', 'OpenArrow']))).toBe(undefined)
       expect(unsupportedBy(line(['Wavy', 'None']))).toBe('line-endings')
       expect(unsupportedBy(line([null, 'None']))).toBe('line-endings')
       expect(unsupportedBy(line(['None']))).toBe('line-endings')
@@ -377,7 +408,7 @@ describe('fileLock', () => {
       ).toBe('border')
     })
 
-    it('locks a shape with neither /BS nor /Border, which the import reads as no border', () => {
+    it('leaves a shape with neither /BS nor /Border, which the import gives the default width', () => {
       const bare = (subtype: string) => {
         const a = ordinary(subtype, { border: { width: 0 } })
         const { borderWidth: _, ...written } = a.written!
@@ -387,7 +418,7 @@ describe('fileLock', () => {
         }
       }
       for (const subtype of ['Square', 'Circle', 'Line', 'Polygon', 'PolyLine', 'Ink'])
-        expect(unsupportedBy(bare(subtype)), subtype).toBe('border')
+        expect(unsupportedBy(bare(subtype)), subtype).toBe(undefined)
       // A free text with no border is one: the model holds it.
       expect(unsupportedBy(bare('FreeText'))).toBe(undefined)
       // Text markup draws no border.
@@ -414,12 +445,19 @@ describe('fileLock', () => {
       expect(unsupportedBy(withOpacity(null))).toBe('opacity')
     })
 
-    it('locks /C or /IC in grey or CMYK, or of a count a reader refuses', () => {
-      for (const color of [[0.5], [0, 0, 0, 1], [0, 1], [1, 0, null], [2, 0, 0]])
+    it('locks /C or /IC in CMYK, or of a count a reader refuses, and leaves grey', () => {
+      expect(unsupportedBy(ordinary('Square', {}, { color: [0.5] }))).toBe(undefined)
+      expect(
+        unsupportedBy(withKeys(ordinary('Square', {}, { interiorColor: [0.5] }), 'IC'))
+      ).toBe(undefined)
+      for (const color of [[0, 0, 0, 1], [0, 1], [1, 0, null], [2, 0, 0], [1.5]])
         expect(unsupportedBy(ordinary('Square', {}, { color })), String(color)).toBe(
           'colour'
         )
-      for (const interiorColor of [[0.5], [0, 0, 0, 1], [0, 1]])
+      for (const interiorColor of [
+        [0, 0, 0, 1],
+        [0, 1],
+      ])
         expect(
           unsupportedBy(withKeys(ordinary('Square', {}, { interiorColor }), 'IC')),
           String(interiorColor)
@@ -466,12 +504,14 @@ describe('fileLock', () => {
         ).toBe(undefined)
     })
 
-    it('locks a free text aligned other than left, since the import does not read /Q', () => {
+    it('leaves a free text aligned as the import reads /Q, and locks any other /Q', () => {
       const aligned = (alignment: number | null) =>
         withKeys(ordinary('FreeText', {}, { alignment }), 'Q')
-      expect(unsupportedBy(aligned(0))).toBe(undefined)
-      expect(unsupportedBy(aligned(1))).toBe('alignment')
-      expect(unsupportedBy(aligned(2))).toBe('alignment')
+      for (const q of [0, 1, 2])
+        expect(unsupportedBy(aligned(q)), String(q)).toBe(undefined)
+      expect(unsupportedBy(aligned(3))).toBe('alignment')
+      expect(unsupportedBy(aligned(-1))).toBe('alignment')
+      expect(unsupportedBy(aligned(1.5))).toBe('alignment')
       expect(unsupportedBy(aligned(null))).toBe('alignment')
     })
 
@@ -558,6 +598,27 @@ describe('fileLock', () => {
       expect(unsupportedBy(line('Line', [1, 0, 0], ['None', 'ClosedArrow']))).toBe(
         undefined
       )
+      // No /IC, or an empty one, where an ending is filled: the author's drew it hollow.
+      const hollow = withKeys(
+        ordinary('Line', {}, { lineEndings: ['None', 'ClosedArrow'] }),
+        'LE'
+      )
+      expect(unsupportedBy(hollow)).toBe('line-fill')
+      expect(
+        unsupportedBy(
+          withKeys(
+            ordinary('Line', {}, { lineEndings: ['Diamond', 'None'], interiorColor: [] }),
+            'LE',
+            'IC'
+          )
+        )
+      ).toBe('line-fill')
+      // No /IC and no filled ending: nothing to fill.
+      expect(
+        unsupportedBy(
+          withKeys(ordinary('Line', {}, { lineEndings: ['OpenArrow', 'None'] }), 'LE')
+        )
+      ).toBe(undefined)
       // No ending is filled: /IC draws nothing.
       expect(unsupportedBy(line('Line', [0, 0, 1], ['OpenArrow', 'Butt']))).toBe(
         undefined
@@ -574,17 +635,21 @@ describe('fileLock', () => {
       expect(unsupportedBy(ordinary('Square', {}, { authorBytes: true }))).toBe('text')
     })
 
-    it('locks an appearance with more than one state, and one it cannot tell', () => {
-      expect(
-        unsupportedBy(
-          ordinary('Square', {}, { appearance: 'states', appearanceStates: 2 })
+    it('locks an appearance with more than one state, one /AS does not select, and one it cannot tell', () => {
+      const states = (names: string[], selected?: string) =>
+        ordinary(
+          'Square',
+          {},
+          {
+            appearance: 'states',
+            appearanceStates: names,
+            ...(selected === undefined ? {} : { appearanceState: selected }),
+          }
         )
-      ).toBe('appearance')
-      expect(
-        unsupportedBy(
-          ordinary('Square', {}, { appearance: 'states', appearanceStates: 1 })
-        )
-      ).toBe(undefined)
+      expect(unsupportedBy(states(['Off', 'On'], 'On'))).toBe('appearance')
+      expect(unsupportedBy(states(['On'], 'On'))).toBe(undefined)
+      expect(unsupportedBy(states(['On']))).toBe('appearance')
+      expect(unsupportedBy(states(['On'], 'Off'))).toBe('appearance')
       const { appearance: _, ...rest } = ordinary('Square').written!
       expect(unsupportedBy({ ...ordinary('Square'), written: rest })).toBe('appearance')
     })
@@ -595,8 +660,20 @@ describe('fileLock', () => {
       )
     })
 
-    it('locks a note whose /Name is not a PDF name Inkbar keeps', () => {
+    it('locks a note whose /Name is not an icon Inkbar draws', () => {
+      for (const name of [
+        'Comment',
+        'Note',
+        'Help',
+        'Insert',
+        'Key',
+        'NewParagraph',
+        'Paragraph',
+      ])
+        expect(unsupportedBy(ordinary('Text', {}, { name })), name).toBe(undefined)
       expect(unsupportedBy(ordinary('Text', {}, { name: 'Has space' }))).toBe('icon')
+      expect(unsupportedBy(ordinary('Text', {}, { name: 'Star' }))).toBe('icon')
+      expect(unsupportedBy(ordinary('Text', {}, { name: 'Check' }))).toBe('icon')
       const { name: _, ...rest } = ordinary('Text').written!
       expect(unsupportedBy({ ...ordinary('Text'), written: rest })).toBe('icon')
     })
@@ -616,15 +693,136 @@ describe('fileLock', () => {
           'RC',
           ...keys
         )
-      it('leaves plain rich text, and /DS with it, which a redraw removes', () => {
+      it('leaves plain rich text, which a redraw removes', () => {
         expect(unsupportedBy(rich(acrobatBody))).toBe(undefined)
-        expect(unsupportedBy(rich(acrobatBody, 'FreeText', 'DS'))).toBe(undefined)
+        expect(unsupportedBy(rich(acrobatBody, 'FreeText'))).toBe(undefined)
       })
-      it('locks formatted rich text, rich text it could not read, and /DS without /RC', () => {
+      it('locks formatted rich text, and rich text it could not read', () => {
         expect(unsupportedBy(rich(twoSpans))).toBe('rich-text')
         expect(unsupportedBy(rich(undefined))).toBe('rich-text')
-        expect(unsupportedBy(withKeys(ordinary('FreeText'), 'DS'))).toBe('rich-text')
       })
+      it('locks a free text whose plain rich text is in a font or size the model is not', () => {
+        const styled = (style: string) =>
+          rich(`<body style="${style}"><p>Box around the figure</p></body>`, 'FreeText')
+        expect(
+          unsupportedBy(styled('font-family:Helvetica,sans-serif;font-size:12pt'))
+        ).toBe(undefined)
+        expect(unsupportedBy(styled("font-family:'Helvetica'"))).toBe(undefined)
+        expect(unsupportedBy(styled('font-family:Times New Roman'))).toBe('rich-text')
+        expect(unsupportedBy(styled('font-size:14pt'))).toBe('rich-text')
+        expect(unsupportedBy(styled('font-size:12px'))).toBe('rich-text')
+        // Not a free text: rich text values are not drawn on the page.
+        const note = withKeys(
+          ordinary(
+            'Square',
+            { contents: 'Box around the figure' },
+            {
+              richText:
+                '<body style="font-family:Times;font-size:20pt"><p>Box around the figure</p></body>',
+            }
+          ),
+          'RC'
+        )
+        expect(unsupportedBy(note)).toBe(undefined)
+        // The model's font, from /DA: Times bold, which the style must match.
+        const times = withKeys(
+          ordinary(
+            'FreeText',
+            { contents: 'Box around the figure' },
+            {
+              font: { fontFamily: 'Times', fontWeight: 'bold' },
+              richText:
+                '<body style="font-family:Times-Bold"><p>Box around the figure</p></body>',
+            }
+          ),
+          'RC'
+        )
+        expect(unsupportedBy(times)).toBe(undefined)
+      })
+    })
+
+    describe('a free text’s /DS', () => {
+      const styled = (defaultStyle?: string) =>
+        withKeys(
+          ordinary('FreeText', {}, defaultStyle === undefined ? {} : { defaultStyle }),
+          'DS'
+        )
+      it('leaves a plain default style in the model’s font and size, the shorthand read', () => {
+        expect(
+          unsupportedBy(
+            styled('font: Helvetica,sans-serif 12.0pt; text-align:left; color:#000000')
+          )
+        ).toBe(undefined)
+        expect(unsupportedBy(styled('font-family: Helvetica; font-size: 12pt'))).toBe(
+          undefined
+        )
+      })
+      it('locks bold, italic, centred, another face or size, and one it could not read', () => {
+        for (const ds of [
+          'font: bold 12pt Helvetica',
+          'font: italic 12pt Helvetica',
+          'font-weight: bold',
+          'font-style: italic',
+          'text-align:center',
+          'font: Times 12pt',
+          'font: Helvetica 14pt',
+          'font: 12pt/14pt Helvetica',
+          'font: small-caps 12pt Helvetica',
+          'line-height: 14pt',
+          'nonsense',
+        ])
+          expect(unsupportedBy(styled(ds)), ds).toBe('default-style')
+        expect(unsupportedBy(styled())).toBe('default-style')
+      })
+    })
+  })
+
+  describe('what the appearance draws with', () => {
+    it('locks a blend mode Inkbar does not draw with, a highlight’s Multiply included', () => {
+      const blended = (subtype: string, ...appearanceBlend: string[]) =>
+        ordinary(subtype, {}, { appearanceBlend })
+      expect(unsupportedBy(blended('Square', 'Normal'))).toBe(undefined)
+      expect(unsupportedBy(blended('Square', 'Compatible', 'Normal'))).toBe(undefined)
+      expect(unsupportedBy(blended('Square', 'Screen'))).toBe('blend')
+      expect(unsupportedBy(blended('Highlight', 'Multiply'))).toBe('blend')
+      expect(fileLock(blended('Highlight', 'Multiply'), EDITABLE)).toEqual(DRAWING)
+    })
+
+    it('locks a fill or stroke opacity other than the annotation’s /CA', () => {
+      const alpha = (
+        opacity: number | undefined,
+        fill: number[],
+        stroke: number[] = []
+      ) =>
+        withKeys(
+          ordinary(
+            'Square',
+            {},
+            {
+              ...(opacity === undefined ? {} : { opacity }),
+              appearanceAlpha: { fill, stroke },
+            }
+          ),
+          ...(opacity === undefined ? [] : ['CA'])
+        )
+      expect(unsupportedBy(alpha(0.7, [0.7], [0.7]))).toBe(undefined)
+      expect(unsupportedBy(alpha(0.7, [0.7005]))).toBe(undefined)
+      expect(unsupportedBy(alpha(undefined, [1], [1]))).toBe(undefined)
+      expect(unsupportedBy(alpha(0.7, [0.5], [0.7]))).toBe('alpha')
+      expect(unsupportedBy(alpha(undefined, [], [0.4]))).toBe('alpha')
+    })
+  })
+
+  describe('a read after ready that did not arrive', () => {
+    it('locks a free text whose late fields were not read, its text too', () => {
+      expect(fileLock(ordinary('FreeText'), { ...EDITABLE, unread: true })).toEqual(
+        UNSUPPORTED
+      )
+      expect(unsupportedBy(ordinary('FreeText'), { unread: true })).toBe('unread')
+    })
+
+    it('locks a note whose icon was not read, its text free to change', () => {
+      expect(fileLock(ordinary('Text'), { ...EDITABLE, unread: true })).toEqual(DRAWING)
     })
   })
 
@@ -638,6 +836,7 @@ describe('fileLock', () => {
 
     it('locks a Hidden annotation, but not a hidden reply', () => {
       expect(unsupportedBy(ordinary('Square', {}, { flags: 6 }))).toBe('flags')
+      expect(fileLock(ordinary('Square', {}, { flags: 6 }), EDITABLE)).toEqual(DRAWING)
       expect(unsupportedBy(ordinary('Text', { inReplyTo: '7R' }, { flags: 30 }))).toBe(
         undefined
       )
@@ -662,11 +861,43 @@ describe('fileLock', () => {
     it('keeps the author’s flags on a reply', () => {
       const reply = ordinary('Text', { inReplyTo: '7R' }, { flags: 512 + 4 })
       expect(fileLock(reply, EDITABLE)).toEqual({
-        locked: true,
+        locked: false,
         reason: 'author',
         deletable: true,
         textLocked: true,
       })
+    })
+
+    it('judges a reply by its text alone, not by how it would be drawn', () => {
+      // No /C, an icon Inkbar cannot draw, a blend mode, ToggleNoView: all leave a reply be.
+      const { color: _, ...written } = ordinary('Text').written!
+      const reply = {
+        ...ordinary('Text', { inReplyTo: '7R' }),
+        written: {
+          ...written,
+          keys: written.keys.filter((k) => k !== 'C'),
+          name: 'Star',
+          appearanceBlend: ['Multiply'],
+          flags: 256 + 2,
+        },
+      }
+      expect(fileLock(reply, EDITABLE)).toEqual(UNLOCKED)
+      // Its keys and its rich text are still judged.
+      expect(unsupportedBy(withKeys(reply, 'XVWR_Order'))).toBe('key')
+      expect(
+        unsupportedBy(
+          withKeys({ ...reply, written: { ...reply.written, richText: twoSpans } }, 'RC')
+        )
+      ).toBe('rich-text')
+      expect(
+        unsupportedBy({ ...reply, written: { ...reply.written, contentsBytes: true } })
+      ).toBe('text')
+    })
+
+    it('locks a reply whose late fields were not read no more than its text says', () => {
+      expect(
+        fileLock(ordinary('Text', { inReplyTo: '7R' }), { ...EDITABLE, unread: true })
+      ).toEqual(UNLOCKED)
     })
   })
 })

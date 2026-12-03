@@ -122,7 +122,8 @@ export interface EmbeddedFieldPatch {
  * Imports one page's annotations as the reader lists them, each locked. `targets` is @internal:
  * the annotations whose missing fields the document reads from the file after `ready`. `locks`
  * is @internal: whether each can be changed (see `fileLock`), by id, which the document gives
- * them once those reads have settled. `host` is the host's `fileAnnotations` option.
+ * them once those reads have settled; `unreadLocks` is @internal: the same for each target,
+ * should its fields not be read. `host` is the host's `fileAnnotations` option.
  */
 export function importEmbeddedPage(
   page: number,
@@ -134,22 +135,28 @@ export function importEmbeddedPage(
   counts: Record<string, number>
   targets: EmbeddedTarget[]
   locks: Map<string, FileLock>
+  unreadLocks: Map<string, FileLock>
 } {
   const counts: Record<string, number> = {}
   const annotations: Annotation[] = []
   const targets: EmbeddedTarget[] = []
   const locks = new Map<string, FileLock>()
+  const unreadLocks = new Map<string, FileLock>()
   for (const data of raw) {
     counts[data.subtype] = (counts[data.subtype] ?? 0) + 1
     if (!SUPPORTED_SUBTYPES.has(data.subtype)) continue
     const converted = convert(page, data, importedAt)
     if (!converted) continue
     annotations.push(converted)
-    locks.set(converted.id, fileLock(data, { cut: data.written?.pageCut === true, host }))
+    const cut = data.written?.pageCut === true
+    locks.set(converted.id, fileLock(data, { cut, host }))
     const target = targetOf(converted.id, data)
-    if (target) targets.push(target)
+    if (target) {
+      targets.push(target)
+      unreadLocks.set(converted.id, fileLock(data, { cut, host, unread: true }))
+    }
   }
-  return { annotations, counts, targets, locks }
+  return { annotations, counts, targets, locks, unreadLocks }
 }
 
 function targetOf(id: string, d: FileAnnotation): EmbeddedTarget | undefined {
@@ -201,7 +208,12 @@ function convert(
 ): Annotation | undefined {
   const created = parsePdfDate(d.created, parsePdfDate(d.modified, importedAt))
   const { author, contents } = d
-  const stroke = d.border?.width ?? 1
+  // ISO 32000's border is 1 wide when neither `/BS` nor `/Border` says otherwise (Table 166's
+  // default `/Border`); the reader gives 0 there, as PDF.js reads it, so a shape, line or ink is
+  // given the default. A free text with neither has no border.
+  const keys = d.written && !d.written.truncated ? d.written.keys : undefined
+  const stroke =
+    keys && !keys.includes('BS') && !keys.includes('Border') ? 1 : (d.border?.width ?? 1)
   const quads: Quad[] = d.quads ?? []
   const optional = (v: unknown) => v !== undefined && v !== ''
   const withColor = (type: Annotation['type'], source = d.color) =>
@@ -265,6 +277,12 @@ function convert(
         defaultStyle: {
           color: pdfColorToHex(da?.color, staticDefaults.color('freetext')),
           ...(da && da.fontSize > 0 ? { fontSize: da.fontSize } : {}),
+          // `/Q`: 0 left, the default, 1 centred, 2 right.
+          ...(d.written?.alignment === 1
+            ? { textAlign: 'center' }
+            : d.written?.alignment === 2
+              ? { textAlign: 'right' }
+              : {}),
         },
       }
       break

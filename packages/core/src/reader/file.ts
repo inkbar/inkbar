@@ -92,6 +92,24 @@ export interface FileAnnotationWritten {
   authorBytes?: true
   /** `/RC` as text; absent when there is none, or the reader could not read it as text. */
   richText?: string
+  /** `/DS` as text; absent when there is none, or it is not a text string. */
+  defaultStyle?: string
+  /**
+   * The distinct `/ca` (`fill`) and `/CA` (`stroke`) the normal appearance stream's own graphics
+   * states set, when `/AP /N` is one stream; a form it paints is not entered.
+   */
+  appearanceAlpha?: {
+    readonly fill?: readonly number[]
+    readonly stroke?: readonly number[]
+  }
+  /** The distinct `/BM` names of those graphics states. */
+  appearanceBlend?: readonly string[]
+  /**
+   * A FreeText's: the font its `/DA` names, as the read after `ready` gives the model it (the
+   * `/BaseFont` in `/DR`, else a standard font's resource name). Absent when it names none Inkbar
+   * maps.
+   */
+  font?: { fontFamily?: string; fontWeight?: 'bold'; fontStyle?: 'italic' }
   /**
    * Whether `/Rect` is four numbers, and every entry of `/L`, `/Vertices` and `/InkList` (and of
    * each `/InkList` path) is a number.
@@ -133,8 +151,10 @@ export interface FileAnnotationWritten {
   fringe?: readonly (number | null)[]
   /** How `/AP /N` is written: one stream, or a dictionary of states. Absent when it is neither. */
   appearance?: 'stream' | 'states'
-  /** How many states `/AP /N` holds when it is a dictionary of states; 0 otherwise. */
-  appearanceStates: number
+  /** The names of the states `/AP /N` holds when it is a dictionary of states; none otherwise. */
+  appearanceStates: readonly string[]
+  /** `/AS`, when it is a name. */
+  appearanceState?: string
 }
 
 /** @internal What a widget's actions hold, as the file says it. */

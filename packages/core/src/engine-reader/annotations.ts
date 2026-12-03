@@ -18,6 +18,7 @@ import {
   type Rgb,
 } from './file-values'
 import { listed } from './links'
+import { freeTextFieldsOf } from './saved'
 
 import type { AnnotationFactsShape, FileTextShape, PageAnnotationsShape } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../reader/file'
@@ -242,6 +243,10 @@ function writtenOf(
       ? a.border[2]
       : undefined
   const richText = richTextOf(a.richText)
+  const font =
+    a.subtype === 'FreeText'
+      ? freeTextFieldsOf(a, rectOf(a), form?.defaultAppearance).font
+      : undefined
   return {
     keys: a.keys ?? [],
     ...(a.truncated || a.keys === undefined ? { truncated: true as const } : {}),
@@ -282,7 +287,21 @@ function writtenOf(
     ...(a.callout ? { callout: [...a.callout] } : {}),
     ...(a.fringe ? { fringe: [...a.fringe] } : {}),
     ...(a.appearance ? { appearance: a.appearance } : {}),
-    appearanceStates: a.appearance === 'states' ? a.appearanceStates.length : 0,
+    appearanceStates: a.appearance === 'states' ? [...a.appearanceStates] : [],
+    ...(a.appearanceState !== undefined ? { appearanceState: a.appearanceState } : {}),
+    ...(typeof a.defaultStyle === 'string' ? { defaultStyle: a.defaultStyle } : {}),
+    ...(a.appearanceAlpha
+      ? {
+          appearanceAlpha: {
+            ...(a.appearanceAlpha.fill ? { fill: [...a.appearanceAlpha.fill] } : {}),
+            ...(a.appearanceAlpha.stroke
+              ? { stroke: [...a.appearanceAlpha.stroke] }
+              : {}),
+          },
+        }
+      : {}),
+    ...(a.appearanceBlend ? { appearanceBlend: [...a.appearanceBlend] } : {}),
+    ...(font ? { font } : {}),
   }
 }
 
