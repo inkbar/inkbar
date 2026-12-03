@@ -33,6 +33,7 @@ const form = (fields: object[], extra: object = {}) =>
   JSON.stringify({
     kind: 'acroform',
     needAppearances: false,
+    signatures: [],
     fields,
     groups: [],
     fieldsRoot: [],
@@ -109,6 +110,7 @@ test('every key the fork writes is read, in its public name', () => {
   expect(result).toEqual({
     kind: 'acroform',
     needAppearances: false,
+    signatures: [],
     defaultAppearance: '/Helv 12 Tf',
     alignment: 2,
     calculationOrder: [1, -1],
@@ -984,4 +986,44 @@ test.each([
   ],
 ])('%s is refused', (_, extra) => {
   expect(() => parseForm(form([field(extra)]))).toThrow()
+})
+
+test('the signatures ahead of the fields are read, a cut one last', () => {
+  const lock = { action: 'Include', fields: ['amount'], refs: [[9, 0]] }
+  const references = [{ method: 'FieldMDP', p: null, ...lock }]
+  const result = parseForm(
+    form([], {
+      tooLarge: true,
+      signatures: [
+        { field: 'approved', signature: { references }, lock },
+        { field: { bytes: 'ff' }, truncated: true },
+      ],
+    })
+  )
+  expect(result.signatures).toEqual([
+    {
+      field: 'approved',
+      signature: {
+        references: [
+          {
+            method: 'FieldMDP',
+            p: null,
+            action: 'Include',
+            fields: ['amount'],
+            refs: [{ objectNumber: 9, generation: 0 }],
+          },
+        ],
+      },
+      lock: {
+        action: 'Include',
+        fields: ['amount'],
+        refs: [{ objectNumber: 9, generation: 0 }],
+      },
+    },
+    { field: { bytes: new Uint8Array([0xff]) }, truncated: true },
+  ])
+  expect(() =>
+    parseForm(form([], { signatures: [{ field: 'a', truncated: true }, { field: 'b' }] }))
+  ).toThrow()
+  expect(() => parseForm(form([], { signatures: undefined }))).toThrow()
 })

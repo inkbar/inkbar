@@ -491,17 +491,12 @@ test("leaves Inkbar's earlier mark in an encrypted file unapplied, as in a plain
 
 test('applies only the marks given, in an encrypted file and a plain one', async () => {
   const native = await loadNative({ wasm })
-  const ownLocked: number[] = []
-  let quadsRead = 0
+  const given: number[] = []
   const recording: Native = {
     ...native.fn,
-    INK_Redact_ApplyPage: (doc, page, marks, count, own, removed, left) => {
-      ownLocked.push(own)
-      return native.fn.INK_Redact_ApplyPage(doc, page, marks, count, own, removed, left)
-    },
-    INK_Redact_OwnLockedQuads: (...args) => {
-      quadsRead++
-      return native.fn.INK_Redact_OwnLockedQuads(...args)
+    INK_Redact_ApplyPage: (doc, page, marks, count, removed, left) => {
+      given.push(count)
+      return native.fn.INK_Redact_ApplyPage(doc, page, marks, count, removed, left)
     },
   }
   const core = new EngineCore(withFunctions(native, recording))
@@ -510,15 +505,16 @@ test('applies only the marks given, in an encrypted file and a plain one', async
     pages: [],
     foreignMarks: 1,
   })
+  expect(given.length).toBeGreaterThan(0)
+  expect(given.every((count) => count === 0)).toBe(true)
+  given.length = 0
   const plain = core.open(await fixtureBytes('redact-text'))
   const [over] = marksOf('redact-text') as [WriteAnnotation]
   expect(core.redact(plain.id, { marks: [over] })).toMatchObject({
     pages: [{ page: 0, marks: 1, annotationsRemoved: 0 }],
     foreignMarks: 0,
   })
-  expect(ownLocked.length).toBeGreaterThan(0)
-  expect(ownLocked.every((own) => own === 0)).toBe(true)
-  expect(quadsRead).toBe(0)
+  expect(given).toContain(1)
   core.destroy()
 })
 

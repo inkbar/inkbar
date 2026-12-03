@@ -99,6 +99,43 @@ type QpdfValue =
   string | number | boolean | null | QpdfValue[] | { [key: string]: QpdfValue }
 type QpdfDict = { [key: string]: QpdfValue }
 
+/**
+ * Every object of the file as qpdf's JSON gives it, by object number: a dictionary's entries
+ * (keys with their slash, names as `"/Name"`, references as `"7 0 R"`, strings as `"u:text"`), or
+ * a stream's dictionary. With `password`, the file is decrypted first.
+ */
+export async function qpdfObjects(
+  saved: Uint8Array,
+  password?: string
+): Promise<Map<number, unknown>> {
+  return withFile(saved, async (file) => {
+    const pass = password === undefined ? [] : [`--password=${password}`]
+    const json = (
+      await qpdfStdout([...pass, '--json=2', '--json-key=qpdf', file])
+    ).toString('utf8')
+    const objects = (JSON.parse(json) as { qpdf: [unknown, Record<string, QpdfValue>] })
+      .qpdf[1]
+    const result = new Map<number, unknown>()
+    for (const [key, object] of Object.entries(objects)) {
+      const match = /^obj:(\d+) \d+ R$/.exec(key)
+      if (
+        !match ||
+        typeof object !== 'object' ||
+        object === null ||
+        Array.isArray(object)
+      )
+        continue
+      const stream = object.stream
+      const value =
+        typeof stream === 'object' && stream !== null && !Array.isArray(stream)
+          ? stream.dict
+          : object.value
+      result.set(Number(match[1]), value)
+    }
+    return result
+  })
+}
+
 /** An image in a file, as `qpdfImages` lists it. */
 export interface QpdfImage {
   /** Its reference, as `"7 0 R"`. */

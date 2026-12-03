@@ -13,6 +13,7 @@ const annot = (extra: object = {}) => ({
   flags: 4,
   hasAppearance: false,
   appearance: null,
+  keys: ['Rect', 'Subtype'],
   ...extra,
 })
 
@@ -49,6 +50,8 @@ test('every key the fork writes is read, in its public name', () => {
           q: 1,
           pmd: true,
           parent: [9, 0],
+          richText: { bytes: '3c70' },
+          keys: ['NM', 'RC', 'XYZ\u00e9'],
           truncated: true,
         }),
         annot({ index: 2, objectNumber: undefined, generation: undefined }),
@@ -93,6 +96,8 @@ test('every key the fork writes is read, in its public name', () => {
         alignment: 1,
         paperMetadata: true,
         parent: { objectNumber: 9, generation: 0 },
+        richText: { bytes: new Uint8Array([0x3c, 0x70]) },
+        keys: ['NM', 'RC', 'XYZ\u00e9'],
         truncated: true,
       },
       {
@@ -103,9 +108,15 @@ test('every key the fork writes is read, in its public name', () => {
         flags: 4,
         hasAppearance: false,
         appearanceStates: [],
+        keys: ['Rect', 'Subtype'],
       },
     ],
   })
+})
+
+test('an entry without its key names is refused', () => {
+  expect(() => parsePageAnnotations(report([annot({ keys: undefined })]))).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ keys: ['A', 3] })]))).toThrow()
 })
 
 test('a name the budget cut is null only in a cut entry', () => {

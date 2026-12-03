@@ -99,6 +99,7 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     subtype: cutName(item, 'subtype', what) ?? '',
     ...objectId(item, what),
     ...appearanceFacts(item, what),
+    keys: [],
   }
   for (const key of ['quads', 'color', 'interiorColor', 'line', 'vertices'] as const)
     if (present(item[key])) entry[key] = numbers(item[key], what, key)
@@ -141,6 +142,8 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     )
   if (present(item.appearanceText))
     entry.appearanceText = appearanceText(item.appearanceText, what)
+  if (present(item.richText)) entry.richText = fileText(item.richText, what, 'richText')
+  entry.keys = array(item.keys, what, 'keys').map((key) => name(key, what, 'keys'))
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
   return entry
 }
