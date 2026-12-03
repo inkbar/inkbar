@@ -7,6 +7,7 @@
         "contents": "",
         "hasAppearance": true,
         "id": "6R",
+        "opacity": 1,
         "rect": [50, 160, 125, 200],
         "subtype": "Stamp"
       },
@@ -17,7 +18,8 @@
         "hasAppearance": false,
         "icon": "Comment",
         "id": "10R",
-        "rect": [60, 213, 82, 235],
+        "opacity": 1,
+        "rect": [60, 215, 80, 235],
         "subtype": "Text"
       },
       {
@@ -27,6 +29,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "F1", "fontSize": 10 },
         "hasAppearance": true,
         "id": "8R",
+        "opacity": 1,
         "rect": [130, 160, 230, 185],
         "subtype": "Widget"
       },
@@ -37,6 +40,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "F1", "fontSize": 10 },
         "hasAppearance": true,
         "id": "9R",
+        "opacity": 1,
         "rect": [260, 60, 360, 85],
         "subtype": "Widget"
       },
@@ -47,6 +51,7 @@
         "created": "",
         "hasAppearance": false,
         "id": "11R",
+        "opacity": 1,
         "rect": [260, 200, 380, 260],
         "subtype": "Popup"
       }

@@ -292,10 +292,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 400,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -314,10 +314,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 400,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -336,10 +336,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 400,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -357,10 +357,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 72,
-          "y": 498,
+          "y": 500,
         },
         "source": "pdf",
         "type": "text",
@@ -388,6 +388,26 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
         "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 72,
+              "y": 691,
+            },
+            "p2": {
+              "x": 300,
+              "y": 691,
+            },
+            "p3": {
+              "x": 72,
+              "y": 671,
+            },
+            "p4": {
+              "x": 300,
+              "y": 671,
+            },
+          },
+        ],
         "rect": {
           "height": 20,
           "width": 228,
@@ -434,6 +454,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "createdAt": "2026-10-12T00:00:00.000Z",
         "hasAppearance": false,
         "id": "pdf:0:7R",
+        "interiorColor": "#FFFFCC",
         "locked": true,
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
@@ -669,6 +690,26 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
         "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 45,
+              "y": 225,
+            },
+            "p2": {
+              "x": 215,
+              "y": 225,
+            },
+            "p3": {
+              "x": 45,
+              "y": 190,
+            },
+            "p4": {
+              "x": 215,
+              "y": 190,
+            },
+          },
+        ],
         "rect": {
           "height": 35,
           "width": 170,
@@ -706,6 +747,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
       {
         "color": "#0000FF",
         "createdAt": "2026-10-12T00:00:00.000Z",
+        "dashes": [
+          3,
+          2,
+        ],
         "hasAppearance": true,
         "id": "pdf:0:7R",
         "locked": true,
@@ -725,6 +770,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
       {
         "color": "#0000FF",
         "createdAt": "2026-10-12T00:00:00.000Z",
+        "dashes": [
+          4,
+          2,
+        ],
         "hasAppearance": true,
         "id": "pdf:0:8R",
         "locked": true,
@@ -2702,10 +2751,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 60,
-          "y": 213,
+          "y": 215,
         },
         "source": "pdf",
         "type": "text",
@@ -3010,6 +3059,26 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
         "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 45,
+              "y": 225,
+            },
+            "p2": {
+              "x": 215,
+              "y": 225,
+            },
+            "p3": {
+              "x": 45,
+              "y": 190,
+            },
+            "p4": {
+              "x": 215,
+              "y": 190,
+            },
+          },
+        ],
         "rect": {
           "height": 35,
           "width": 170,
@@ -3047,6 +3116,26 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
         "page": 1,
+        "quads": [
+          {
+            "p1": {
+              "x": 45,
+              "y": 225,
+            },
+            "p2": {
+              "x": 215,
+              "y": 225,
+            },
+            "p3": {
+              "x": 45,
+              "y": 190,
+            },
+            "p4": {
+              "x": 215,
+              "y": 190,
+            },
+          },
+        ],
         "rect": {
           "height": 35,
           "width": 170,
@@ -3084,6 +3173,26 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
         "page": 1,
+        "quads": [
+          {
+            "p1": {
+              "x": 45,
+              "y": 225,
+            },
+            "p2": {
+              "x": 215,
+              "y": 225,
+            },
+            "p3": {
+              "x": 45,
+              "y": 190,
+            },
+            "p4": {
+              "x": 215,
+              "y": 190,
+            },
+          },
+        ],
         "rect": {
           "height": 35,
           "width": 170,
@@ -3116,6 +3225,26 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "modifiedAt": "2026-10-12T00:00:00.000Z",
         "opacity": 1,
         "page": 0,
+        "quads": [
+          {
+            "p1": {
+              "x": 45,
+              "y": 225,
+            },
+            "p2": {
+              "x": 215,
+              "y": 225,
+            },
+            "p3": {
+              "x": 45,
+              "y": 190,
+            },
+            "p4": {
+              "x": 215,
+              "y": 190,
+            },
+          },
+        ],
         "rect": {
           "height": 35,
           "width": 170,
@@ -3697,10 +3826,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 520,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -3754,6 +3883,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "createdAt": "2026-11-17T09:30:00.000Z",
         "hasAppearance": true,
         "id": "pdf:0:42R",
+        "interiorColor": "#FFEEAA",
         "locked": true,
         "modifiedAt": "2026-11-17T09:30:00.000Z",
         "opacity": 1,
@@ -4186,10 +4316,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 520,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -4243,6 +4373,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "createdAt": "2026-11-17T09:30:00.000Z",
         "hasAppearance": true,
         "id": "pdf:0:17R",
+        "interiorColor": "#FFEEAA",
         "locked": true,
         "modifiedAt": "2026-11-17T09:30:00.000Z",
         "opacity": 1,
@@ -4675,10 +4806,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 520,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -4732,6 +4863,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "createdAt": "2026-11-17T09:30:00.000Z",
         "hasAppearance": true,
         "id": "pdf:0:17R",
+        "interiorColor": "#FFEEAA",
         "locked": true,
         "modifiedAt": "2026-11-17T09:30:00.000Z",
         "opacity": 1,
@@ -5228,10 +5360,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 520,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -5285,6 +5417,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "createdAt": "2026-11-17T09:30:00.000Z",
         "hasAppearance": true,
         "id": "pdf:0:42R",
+        "interiorColor": "#FFEEAA",
         "locked": true,
         "modifiedAt": "2026-11-17T09:30:00.000Z",
         "opacity": 1,
@@ -5664,10 +5797,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 520,
-          "y": 698,
+          "y": 700,
         },
         "source": "pdf",
         "type": "text",
@@ -5725,10 +5858,10 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "opacity": 1,
         "page": 0,
         "rect": {
-          "height": 22,
-          "width": 22,
+          "height": 20,
+          "width": 20,
           "x": 540,
-          "y": 658,
+          "y": 660,
         },
         "source": "pdf",
         "type": "text",

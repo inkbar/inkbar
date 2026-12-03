@@ -1,12 +1,14 @@
 import { fixtureBytes, manifest, type FixtureName } from '@inkbar/fixtures'
 import { describe, expect, it, vi } from 'vitest'
 
+import { fileAnnotationsFromEngine } from '../../engine-reader/annotations'
 import { nodeAssets } from '../../test-support/node-assets'
 import { openDocument } from '../document'
 
 import sample from './__fixtures__/standard-callout.json'
 import { importEmbeddedPage, pdfColorToHex, summarise } from './embedded'
 
+import type { AnnotationFactsShape } from '../../engine-reader/types'
 import type { FileAnnotation } from '../../reader/file'
 
 const NOW = '2026-10-12T00:00:00.000Z'
@@ -236,7 +238,14 @@ describe('embedded import of PDF names and callouts', () => {
     expect(annotations).toHaveLength(1)
     return annotations[0]!
   }
-  const quad = [72, 715, 400, 715, 72, 695, 400, 695]
+  const quad = [
+    {
+      p1: { x: 72, y: 715 },
+      p2: { x: 400, y: 715 },
+      p3: { x: 72, y: 695 },
+      p4: { x: 400, y: 695 },
+    },
+  ]
 
   it.each([
     ['Highlight', { quads: quad }, 'Custom'],
@@ -396,5 +405,178 @@ describe('embedded import of PDF names and callouts', () => {
       width: sample.annotations[0]!.width,
     })
     doc.destroy()
+  })
+})
+
+describe('embedded import of what the file holds', () => {
+  /** One annotation's facts as the engine reports them, printable and drawn, over 10 10 50 50. */
+  const facts = (over: Partial<AnnotationFactsShape>): AnnotationFactsShape => ({
+    index: 0,
+    objectNumber: 9,
+    generation: 0,
+    subtype: 'Square',
+    rect: [10, 10, 50, 50],
+    rectOk: true,
+    flags: 4,
+    hasAppearance: true,
+    appearanceStates: [],
+    ...over,
+  })
+  const read = (over: Partial<AnnotationFactsShape>) =>
+    fileAnnotationsFromEngine(0, { annotations: [facts(over)], truncated: false })[0]!
+  const imported = (over: Partial<AnnotationFactsShape>) => {
+    const { annotations } = importEmbeddedPage(0, [read(over)], NOW)
+    expect(annotations).toHaveLength(1)
+    return annotations[0]!
+  }
+
+  it('imports a fill and an opacity', () => {
+    expect(
+      imported({ interiorColor: [1, 0, 0], opacity: 0.5, color: [0, 0, 1] })
+    ).toMatchObject({
+      type: 'square',
+      interiorColor: '#FF0000',
+      opacity: 0.5,
+      color: '#0000FF',
+    })
+    expect(
+      imported({ subtype: 'Circle', interiorColor: [0, 1, 0], opacity: 0.25 })
+    ).toMatchObject({ type: 'circle', interiorColor: '#00FF00', opacity: 0.25 })
+    expect(
+      imported({ subtype: 'Polygon', vertices: [0, 0, 9, 0, 5, 9], interiorColor: [1] })
+    ).toMatchObject({ type: 'polygon', interiorColor: '#FFFFFF' })
+    expect(
+      imported({ subtype: 'PolyLine', vertices: [0, 0, 9, 0, 5, 9], interiorColor: [0] })
+    ).toMatchObject({ type: 'polyline', interiorColor: '#000000' })
+    expect(imported({ subtype: 'Redact', interiorColor: [0, 0, 1] })).toMatchObject({
+      type: 'redact',
+      interiorColor: '#0000FF',
+    })
+  })
+
+  it('imports the opacity of every kind, 0 included', () => {
+    const vertices = [0, 0, 9, 0, 5, 9]
+    const quads = [10, 50, 50, 50, 10, 10, 50, 10]
+    for (const over of [
+      { subtype: 'Text' },
+      { subtype: 'FreeText' },
+      { subtype: 'Line', line: [10, 10, 50, 50] },
+      { subtype: 'Polygon', vertices },
+      { subtype: 'Ink', inkLists: [vertices] },
+      { subtype: 'Underline', quads },
+      { subtype: 'Highlight', quads },
+    ] satisfies Partial<AnnotationFactsShape>[]) {
+      expect(imported({ ...over, opacity: 0.3 }).opacity).toBe(0.3)
+      expect(imported({ ...over, opacity: 0 }).opacity).toBe(0)
+      expect(imported(over).opacity).toBe(1)
+    }
+  })
+
+  it('imports an opacity the model cannot hold as 1, and keeps it on the file annotation', () => {
+    expect(read({ opacity: 1.5 }).opacity).toBe(1.5)
+    expect(imported({ opacity: 1.5 }).opacity).toBe(1)
+    expect(imported({ opacity: -0.5 }).opacity).toBe(1)
+  })
+
+  it('leaves out a fill on a line, which the model has no place for, and keeps it on the file annotation', () => {
+    const line = { subtype: 'Line', line: [10, 10, 50, 50], interiorColor: [1, 0, 0] }
+    expect(read(line).interiorColor).toEqual([255, 0, 0])
+    expect(imported(line)).not.toHaveProperty('interiorColor')
+  })
+
+  it('imports a dashed border as its dashes', () => {
+    expect(
+      imported({ borderStyle: { width: 2, style: 'D', dash: [3, 2] } })
+    ).toMatchObject({ width: 2, dashes: [3, 2] })
+    // /Border's dash array draws dashed too.
+    expect(
+      imported({ subtype: 'Circle', border: [0, 0, 1], borderDash: [4, 1] })
+    ).toMatchObject({ width: 1, dashes: [4, 1] })
+    // Dashed with no /D: ISO 32000's default of 3 on, 3 off.
+    expect(
+      imported({
+        subtype: 'Line',
+        line: [10, 10, 50, 50],
+        borderStyle: { width: 1, style: 'D' },
+      })
+    ).toMatchObject({ dashes: [3] })
+    expect(
+      imported({
+        subtype: 'Ink',
+        inkLists: [[10, 10, 40, 40]],
+        borderStyle: { width: 1, style: 'D', dash: [2] },
+      })
+    ).toMatchObject({ dashes: [2] })
+    expect(
+      imported({
+        subtype: 'FreeText',
+        borderStyle: { width: 1, style: 'D', dash: [5, 2] },
+      })
+    ).toMatchObject({ dashes: [5, 2] })
+  })
+
+  it('imports no dashes for a solid border, and a style the model does not take without them', () => {
+    for (const borderStyle of [
+      { width: 2, style: 'S', dash: [3, 2] },
+      { width: 2, style: null, dash: [3, 2] },
+      { width: 2, style: 'B' },
+      { width: 2, style: 'U', dash: [3] },
+    ]) {
+      const square = imported({ borderStyle })
+      expect(square).toMatchObject({ type: 'square', width: 2 })
+      expect(square).not.toHaveProperty('dashes')
+    }
+    expect(read({ borderStyle: { width: 2, style: 'B' } }).border).toEqual({
+      width: 2,
+      style: 'B',
+    })
+    expect(imported({ border: [0, 0, 1], borderDash: [] })).not.toHaveProperty('dashes')
+    // A dash a reader refuses draws no border at all.
+    const refused = imported({ borderStyle: { width: 2, style: 'D', dash: [3, null] } })
+    expect(refused).toMatchObject({ width: 0 })
+    expect(refused).not.toHaveProperty('dashes')
+  })
+
+  it('imports a turned quad as it is written, not its bounding box', () => {
+    const c = Math.cos(Math.PI / 6)
+    const s = Math.sin(Math.PI / 6)
+    const at = (u: number, v: number) => ({
+      x: 72 + u * c - v * s,
+      y: 700 + u * s + v * c,
+    })
+    const quad = { p1: at(0, 20), p2: at(100, 20), p3: at(0, 0), p4: at(100, 0) }
+    const flat = [quad.p1, quad.p2, quad.p3, quad.p4].flatMap((p) => [p.x, p.y])
+    const highlight = imported({
+      subtype: 'Highlight',
+      rect: [50, 690, 170, 780],
+      quads: flat,
+    })
+    expect(highlight).toMatchObject({ type: 'highlight', quads: [quad] })
+  })
+
+  it('imports a note without an appearance at its /Rect', () => {
+    expect(
+      imported({ subtype: 'Text', hasAppearance: false, rect: [10, 10, 40, 50] })
+    ).toMatchObject({ type: 'text', rect: { x: 10, y: 10, width: 30, height: 40 } })
+  })
+
+  it('imports /LE as written, and keeps a name the model cannot take on the file annotation', () => {
+    const line = (lineEndings: string[]) => ({
+      subtype: 'Line',
+      line: [10, 10, 50, 50],
+      lineEndings,
+    })
+    expect(imported(line(['None', 'Slash']))).toMatchObject({
+      head: 'None',
+      tail: 'Slash',
+    })
+    // A name Inkbar draws nothing for is a PDF name the model keeps.
+    expect(imported(line(['Wavy', 'None']))).toMatchObject({ head: 'Wavy' })
+    // `a b` is not a PDF name: the end imports as none, and the file annotation keeps it.
+    expect(read(line(['a b', 'Slash'])).lineEndings).toEqual(['a b', 'Slash'])
+    expect(imported(line(['a b', 'Slash']))).toMatchObject({
+      head: 'None',
+      tail: 'Slash',
+    })
   })
 })

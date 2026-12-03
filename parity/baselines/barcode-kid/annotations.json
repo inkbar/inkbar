@@ -8,6 +8,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
         "hasAppearance": true,
         "id": "8R",
+        "opacity": 1,
         "rect": [72, 640, 272, 700],
         "subtype": "Widget"
       }

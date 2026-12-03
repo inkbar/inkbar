@@ -8,6 +8,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
         "hasAppearance": true,
         "id": "9R",
+        "opacity": 1,
         "rect": [71.5, 559.5, 192.5, 620.5],
         "subtype": "Widget"
       },
@@ -18,6 +19,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
         "hasAppearance": true,
         "id": "13R",
+        "opacity": 1,
         "rect": [319.5, 559.5, 440.5, 620.5],
         "subtype": "Widget"
       }

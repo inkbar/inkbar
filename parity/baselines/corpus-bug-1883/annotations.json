@@ -8,7 +8,7 @@
         "hasAppearance": true,
         "id": "7R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [90, 370, 270, 500],
         "subtype": "Line"
       },
@@ -19,7 +19,7 @@
         "hasAppearance": true,
         "id": "8R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [190, 470, 370, 600],
         "subtype": "Line"
       }
@@ -36,7 +36,7 @@
         "hasAppearance": true,
         "id": "7R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [90, 370, 270, 500],
         "subtype": "Line"
       },
@@ -47,7 +47,7 @@
         "hasAppearance": true,
         "id": "8R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [190, 470, 370, 600],
         "subtype": "Line"
       }
@@ -64,7 +64,7 @@
         "hasAppearance": true,
         "id": "7R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [90, 370, 270, 500],
         "subtype": "Line"
       },
@@ -75,7 +75,7 @@
         "hasAppearance": true,
         "id": "8R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [190, 470, 370, 600],
         "subtype": "Line"
       }
@@ -92,7 +92,7 @@
         "hasAppearance": true,
         "id": "7R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [90, 370, 270, 500],
         "subtype": "Line"
       },
@@ -103,7 +103,7 @@
         "hasAppearance": true,
         "id": "8R",
         "line": [100, 50, 100, 150],
-        "lineEndings": ["None", "None"],
+        "opacity": 1,
         "rect": [190, 470, 370, 600],
         "subtype": "Line"
       }

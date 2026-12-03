@@ -8,6 +8,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "7R",
+        "opacity": 1,
         "rect": [72, 700, 272, 730],
         "subtype": "Widget"
       },
@@ -18,6 +19,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "8R",
+        "opacity": 1,
         "rect": [72, 650, 272, 680],
         "subtype": "Widget"
       },
@@ -28,6 +30,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "9R",
+        "opacity": 1,
         "rect": [72, 600, 272, 630],
         "subtype": "Widget"
       },
@@ -38,6 +41,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "10R",
+        "opacity": 1,
         "rect": [72, 550, 272, 580],
         "subtype": "Widget"
       },
@@ -48,6 +52,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "11R",
+        "opacity": 1,
         "rect": [72, 500, 272, 530],
         "subtype": "Widget"
       },
@@ -58,6 +63,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "12R",
+        "opacity": 1,
         "rect": [72, 450, 272, 480],
         "subtype": "Widget"
       },
@@ -68,6 +74,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "13R",
+        "opacity": 1,
         "rect": [72, 400, 272, 430],
         "subtype": "Widget"
       },
@@ -78,6 +85,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "14R",
+        "opacity": 1,
         "rect": [72, 350, 272, 380],
         "subtype": "Widget"
       },
@@ -88,6 +96,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "16R",
+        "opacity": 1,
         "rect": [72, 300, 102, 330],
         "subtype": "Widget"
       },
@@ -98,6 +107,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": true,
         "id": "28R",
+        "opacity": 1,
         "rect": [300, 300, 500, 330],
         "subtype": "Widget"
       }

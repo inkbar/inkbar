@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { normaliseQuad, type Quad } from '../model/geometry'
+
 import { fileAnnotationsFromEngine } from './annotations'
 import { borderOf, parseDefaultAppearance, textOf } from './file-values'
 
@@ -95,24 +97,151 @@ describe('fileAnnotationsFromEngine', () => {
       annot(4),
       // Wider than half the rect: taken as 1.
       annot(5, { borderStyle: { width: 30, style: null } }),
+    ]).map((a) => a.border?.width)
+    expect(widths).toEqual([3, 1, 2, 0, 0, 1])
+  })
+
+  it('reads the border style and dash as written, from /BS, else /Border', () => {
+    const borders = read([
+      annot(0, { borderStyle: { width: 2, style: 'D', dash: [3, 2] } }),
+      // Dashed with no /D: the dash is left to the reader, so none is given.
+      annot(1, { borderStyle: { width: 2, style: 'D' } }),
+      // A /D under a solid style is kept as written.
+      annot(2, { borderStyle: { width: 2, style: 'S', dash: [4] } }),
+      annot(3, { borderStyle: { width: 2, style: 'B' } }),
+      annot(4, { borderStyle: { width: 2, style: null } }),
+      // A dash in /Border makes the border dashed; an empty one leaves it solid.
+      annot(5, { border: [0, 0, 1], borderDash: [4, 2] }),
+      annot(6, { border: [0, 0, 1], borderDash: [] }),
+      annot(7, { border: [0, 0, 1] }),
+      // A dash with an entry that is not a number is not given.
+      annot(8, { borderStyle: { width: 2, style: 'D', dash: [3, null] } }),
     ]).map((a) => a.border)
-    expect(widths).toEqual([
-      { width: 3 },
-      { width: 1 },
+    expect(borders).toEqual([
+      { width: 2, style: 'D', dash: [3, 2] },
+      { width: 2, style: 'D' },
+      { width: 2, style: 'S', dash: [4] },
+      { width: 2, style: 'B' },
       { width: 2 },
-      { width: 0 },
-      { width: 0 },
+      { width: 1, style: 'D', dash: [4, 2] },
+      { width: 1, dash: [] },
       { width: 1 },
+      { width: 0, style: 'D' },
     ])
   })
 
-  it('gives a note without an appearance the icon box and name PDF.js gives it', () => {
+  it('reads /IC as /C is read, on every kind', () => {
+    const fills = read([
+      annot(0, { interiorColor: [1, 0, 0] }),
+      annot(1, { subtype: 'Line', line: [0, 0, 1, 1], interiorColor: [0.5] }),
+      annot(2, { subtype: 'Redact', interiorColor: [0, 1, 0, 0] }),
+      annot(3, { interiorColor: [] }),
+      annot(4, { interiorColor: [1, 0] }),
+      annot(5),
+    ]).map((a) => a.interiorColor)
+    expect(fills).toEqual([
+      [255, 0, 0],
+      [128, 128, 128],
+      read([annot(0, { color: [0, 1, 0, 0] })])[0]!.color,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('reads /CA on every kind as written, 1 when absent or not a number', () => {
+    const opacities = read([
+      annot(0, { opacity: 0.5 }),
+      annot(1, { subtype: 'Text', opacity: 0.25 }),
+      annot(2, { subtype: 'Ink', opacity: 0, inkLists: [[1, 2]] }),
+      annot(3, { subtype: 'Line', line: [0, 0, 1, 1] }),
+      annot(4, { opacity: null }),
+      annot(5, { subtype: 'Link' }),
+    ]).map((a) => a.opacity)
+    expect(opacities).toEqual([0.5, 0.25, 0, 1, 1, 1])
+  })
+
+  it('keeps the /Rect of a note without an appearance, and gives it the icon PDF.js gives it', () => {
     const [bare, drawn] = read([
-      annot(0, { subtype: 'Text', hasAppearance: false }),
+      annot(0, { subtype: 'Text', hasAppearance: false, rect: [10, 10, 40, 50] }),
       annot(1, { subtype: 'Text', icon: 'Comment' }),
     ])
-    expect(bare).toMatchObject({ rect: [10, 28, 32, 50], icon: 'Note', author: '' })
+    expect(bare).toMatchObject({ rect: [10, 10, 40, 50], icon: 'Note', author: '' })
     expect(drawn).toMatchObject({ rect: [10, 10, 50, 50], icon: 'NoIcon' })
+  })
+
+  describe('/QuadPoints', () => {
+    // A run of text 100 by 20 turned 30 degrees about its bottom-left corner at 72 700.
+    const turn = (u: number, v: number) => {
+      const c = Math.cos(Math.PI / 6)
+      const s = Math.sin(Math.PI / 6)
+      return { x: 72 + u * c - v * s, y: 700 + u * s + v * c }
+    }
+    const turned: Quad = {
+      p1: turn(0, 20),
+      p2: turn(100, 20),
+      p3: turn(0, 0),
+      p4: turn(100, 0),
+    }
+    const flat = (...points: { x: number; y: number }[]) =>
+      points.flatMap((p) => [p.x, p.y])
+
+    it('keeps a turned quad as written, not its bounding box', () => {
+      const { p1, p2, p3, p4 } = turned
+      const [highlight] = read([
+        annot(0, { subtype: 'Highlight', quads: flat(p1, p2, p3, p4) }),
+      ])
+      expect(highlight!.quads).toEqual([turned])
+    })
+
+    it("puts the corners in Quad's order whichever order the file writes them in", () => {
+      const { p1, p2, p3, p4 } = turned
+      const [roundTheEdge, bottomFirst] = read([
+        annot(0, { subtype: 'Underline', quads: flat(p3, p4, p2, p1) }),
+        annot(1, { subtype: 'StrikeOut', quads: flat(p3, p4, p1, p2) }),
+      ])
+      expect(roundTheEdge!.quads).toEqual([turned])
+      expect(bottomFirst!.quads).toEqual([turned])
+      expect(normaliseQuad(turned)).toEqual(turned)
+    })
+
+    it('keeps each of several quads, in 64-bit numbers', () => {
+      const [squiggly] = read([
+        annot(0, {
+          subtype: 'Squiggly',
+          quads: [
+            72.1, 715.3, 400.7, 715.3, 72.1, 695.3, 400.7, 695.3, 1, 2, 3, 2, 1, 1, 3, 1,
+          ],
+        }),
+      ])
+      expect(squiggly!.quads).toEqual([
+        {
+          p1: { x: 72.1, y: 715.3 },
+          p2: { x: 400.7, y: 715.3 },
+          p3: { x: 72.1, y: 695.3 },
+          p4: { x: 400.7, y: 695.3 },
+        },
+        {
+          p1: { x: 1, y: 2 },
+          p2: { x: 3, y: 2 },
+          p3: { x: 1, y: 1 },
+          p4: { x: 3, y: 1 },
+        },
+      ])
+    })
+  })
+
+  it('reads /LE as written: names Inkbar does not know are kept, an absent one is not given', () => {
+    const endings = read([
+      annot(0, { subtype: 'Line', line: [0, 0, 9, 9], lineEndings: ['Slash', 'Wavy'] }),
+      annot(1, {
+        subtype: 'PolyLine',
+        vertices: [0, 0, 9, 9],
+        lineEndings: ['None', 'Slash'],
+      }),
+      annot(2, { subtype: 'Line', line: [0, 0, 9, 9] }),
+    ]).map((a) => a.lineEndings)
+    expect(endings).toEqual([['Slash', 'Wavy'], ['None', 'Slash'], undefined])
   })
 
   it('gives every annotation its contents, and markup its author, empty when absent', () => {
@@ -273,7 +402,14 @@ describe('fileAnnotationsFromEngine', () => {
     ])
     expect(squiggly!.rect[1]).toBeCloseTo(616.333, 3)
     expect(squiggly!.rect[3]).toBeCloseTo(629.667, 3)
-    expect(squiggly!.quads).toEqual([72, 643, 400, 643, 72, 623, 400, 623])
+    expect(squiggly!.quads).toEqual([
+      {
+        p1: { x: 72, y: 643 },
+        p2: { x: 400, y: 643 },
+        p3: { x: 72, y: 623 },
+        p4: { x: 400, y: 623 },
+      },
+    ])
   })
 
   it('gives a line without an appearance its rect grown by its border, as PDF.js draws it', () => {
@@ -289,8 +425,8 @@ describe('fileAnnotationsFromEngine', () => {
     expect(line).toMatchObject({
       rect: [70, 398, 402, 452],
       line: [72, 400, 400, 450],
-      lineEndings: ['None', 'None'],
     })
+    expect(line).not.toHaveProperty('lineEndings')
   })
 
   it('takes the numbers the engine gives as they are: each the shortest decimal of its float', () => {
@@ -298,8 +434,6 @@ describe('fileAnnotationsFromEngine', () => {
       annot(0, { subtype: 'Ink', opacity: 0.4, inkLists: [[1, 2, 3]] }),
     ])
     expect(ink).toMatchObject({ opacity: 0.4, inkLists: [[1, 2, 0]] })
-    // Absent or 0: 1, as PDF.js reads it.
-    expect(read([annot(0, { subtype: 'Ink', opacity: 0 })])[0]!.opacity).toBe(1)
   })
 })
 

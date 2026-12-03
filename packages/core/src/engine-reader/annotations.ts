@@ -1,5 +1,8 @@
-// A page's annotations from the facts the engine reports, as PDF.js lists them: the
-// same annotations in the same order with the values PDF.js 6.4.299 gives, its quirks included.
+// A page's annotations from the facts the engine reports: the annotations PDF.js 6.4.299 listed,
+// in its order and with its ids, so ids a host or a saved file holds still match. Their values
+// are read as the file writes them, so an annotation can be edited from what it holds.
+import { normaliseQuad, quadsFromFlat, type Quad } from '../model/geometry'
+
 import {
   annotationId,
   borderOf,
@@ -37,25 +40,15 @@ const MARKUP = new Set([
   'FileAttachment',
 ])
 
-/** The text markup kinds, whose /QuadPoints PDF.js keeps. */
-const TEXT_MARKUP = new Set(['Highlight', 'Underline', 'Squiggly', 'StrikeOut'])
-
-/** The line endings PDF.js knows; any other is `None`. */
-const LINE_ENDINGS = new Set([
-  'None',
-  'Square',
-  'Circle',
-  'Diamond',
-  'OpenArrow',
-  'ClosedArrow',
-  'Butt',
-  'ROpenArrow',
-  'RClosedArrow',
-  'Slash',
+/** The kinds ISO 32000 gives `/QuadPoints`: links, text markup and redactions. */
+const WITH_QUADS = new Set([
+  'Link',
+  'Highlight',
+  'Underline',
+  'Squiggly',
+  'StrikeOut',
+  'Redact',
 ])
-
-/** The size PDF.js gives a note's icon when the note has no appearance of its own. */
-const NOTE_ICON_SIZE = 22
 
 /**
  * @internal What the form tells the page's widgets: what PDF.js reads along `/Parent` and from
@@ -133,32 +126,11 @@ export function listedInOrder(page: PageAnnotationsShape): AnnotationFactsShape[
 }
 
 /**
- * Quads as PDF.js keeps them: each replaced by its bounding box, top edge first, in 32-bit
- * floats. `undefined` when they are not well formed, or for a Link when any reaches outside its
- * rect.
+ * `/QuadPoints` as written, each quad's corners put in `Quad`'s order; `undefined` when they are
+ * not well formed.
  */
-function boxedQuads(
-  flat: readonly (number | null)[] | undefined,
-  rect: readonly number[] | null
-): number[] | undefined {
-  if (!quadsOk(flat)) return undefined
-  const out: number[] = []
-  for (let i = 0; i < flat.length; i += 8) {
-    const xs = [flat[i]!, flat[i + 2]!, flat[i + 4]!, flat[i + 6]!]
-    const ys = [flat[i + 1]!, flat[i + 3]!, flat[i + 5]!, flat[i + 7]!]
-    const minX = Math.min(...xs)
-    const maxX = Math.max(...xs)
-    const minY = Math.min(...ys)
-    const maxY = Math.max(...ys)
-    if (
-      rect &&
-      (minX < rect[0]! || maxX > rect[2]! || minY < rect[1]! || maxY > rect[3]!)
-    )
-      return undefined
-    out.push(minX, maxY, maxX, maxY, minX, minY, maxX, minY)
-  }
-  return out.map(Math.fround)
-}
+const quadsOf = (flat: readonly (number | null)[] | undefined): Quad[] | undefined =>
+  quadsOk(flat) ? quadsFromFlat(flat).map(normaliseQuad) : undefined
 
 /** A list of numbers as PDF.js's `isNumberArray` takes one, in 32-bit floats; else undefined. */
 const floats = (list: readonly (number | null)[] | undefined): number[] | undefined =>
@@ -178,9 +150,36 @@ function inkPath(path: readonly (number | null)[]): number[] {
   return out
 }
 
-/** `/CA` as PDF.js reads it for ink and highlights: 1 when it is absent or 0. */
+/** `/CA` as written; 1, the default, when it is absent or not a number. */
 const opacityOf = (a: AnnotationFactsShape): number =>
-  (typeof a.opacity === 'number' && a.opacity) || 1
+  typeof a.opacity === 'number' ? a.opacity : 1
+
+/** A list of numbers as written; `undefined` when an entry is not a number. */
+const numbersOf = (list: readonly (number | null)[]): number[] | undefined =>
+  list.every((n) => n !== null) ? [...list] : undefined
+
+/**
+ * The border's style and dash as the file writes them (see `FileAnnotation.border`), beside
+ * `width`, the width `borderOf` gives.
+ */
+function borderFacts(
+  a: AnnotationFactsShape,
+  width: number
+): NonNullable<FileAnnotation['border']> {
+  const bs = a.borderStyle
+  const written = bs
+    ? bs.dash
+    : a.border && a.border.length >= 3
+      ? a.borderDash
+      : undefined
+  const dash = written ? numbersOf(written) : undefined
+  const style = bs ? (bs.style ?? undefined) : written?.length ? 'D' : undefined
+  return {
+    width,
+    ...(style !== undefined ? { style } : {}),
+    ...(dash ? { dash } : {}),
+  }
+}
 
 const daOf = (text: string) => {
   const da = parseDefaultAppearance(text)
@@ -191,17 +190,17 @@ const stringOf = (text: FileTextShape | undefined): string | undefined =>
   text === undefined ? undefined : textOf(text)
 
 /**
- * @internal The page's annotations as `FileAnnotation`s, in the order and with the values
- * PDF.js gives (see `listedInOrder`). `page` is the page's index; `form` what the form
- * tells its widgets and FreeTexts. PDF.js's quirks are kept, so core reads files as it did with PDF.js:
+ * @internal The page's annotations as `FileAnnotation`s, in the order PDF.js listed them (see
+ * `listedInOrder`). `page` is the page's index; `form` what the form tells its widgets and
+ * FreeTexts. A fill (`/IC`), opacity (`/CA`), border style and dash, `/QuadPoints` and `/LE` are
+ * read as written. Where nothing edits a value, PDF.js's reading of it is kept:
  *
  * - every annotation has `contents` (empty when it has none) and a border width (`borderOf`);
  * - one that is not markup has black for a missing `/C`; markup has no colour then;
- * - a note without an appearance is given PDF.js's 22-point icon box, and a note with one the
- *   icon `NoIcon`; a file attachment without `/Name` the icon `PushPin`;
+ * - a note with an appearance is given the icon `NoIcon`; a file attachment without `/Name` the
+ *   icon `PushPin`;
  * - a popup takes its title, contents, dates and colour from its parent;
- * - ink and highlights have opacity 1 when `/CA` is absent or 0; other kinds have none;
- * - `/IC` is not given: PDF.js gives no interior colour.
+ * - an annotation other than a note that has no appearance is given the box PDF.js draws it in.
  */
 export function fileAnnotationsFromEngine(
   page: number,
@@ -230,7 +229,7 @@ function fileAnnotationOf(
   let modified = stringOf(a.modified)
   let icon: string | undefined
   let defaultAppearance: FileAnnotation['defaultAppearance']
-  let opacity: number | undefined
+  const interiorColor = rgbOf(a.interiorColor, null)
 
   if (markup) {
     if (a.color === undefined) color = null
@@ -249,16 +248,8 @@ function fileAnnotationOf(
       modified = stringOf(parent.modified)
     }
   }
-  if (kind === 'Text') {
-    if (hasAppearance) icon = 'NoIcon'
-    else {
-      rect[1] = rect[3] - NOTE_ICON_SIZE
-      rect[2] = rect[0] + NOTE_ICON_SIZE
-      icon = a.icon ?? 'Note'
-    }
-  }
+  if (kind === 'Text') icon = hasAppearance ? 'NoIcon' : (a.icon ?? 'Note')
   if (kind === 'FileAttachment') icon = a.icon === undefined ? 'PushPin' : textOf(a.icon)
-  if (kind === 'Ink' || kind === 'Highlight') opacity = opacityOf(a)
   if (kind === 'Widget') {
     const widget = form?.widgets.get(a.index)
     if (widget?.drawnFromValue) hasAppearance = true
@@ -292,12 +283,7 @@ function fileAnnotationOf(
     defaultAppearance = da
   }
 
-  const quads =
-    kind === 'Link'
-      ? boxedQuads(a.quads, rect)
-      : TEXT_MARKUP.has(kind)
-        ? boxedQuads(a.quads, null)
-        : undefined
+  const quads = WITH_QUADS.has(kind) ? quadsOf(a.quads) : undefined
   const line =
     kind === 'Line'
       ? a.line?.length === 4 && a.line.every((n) => n !== null)
@@ -317,7 +303,7 @@ function fileAnnotationOf(
     : drawnBox(kind, {
         rect,
         borderWidth: border.width,
-        filled: rgbOf(a.interiorColor, null) !== null,
+        filled: interiorColor !== null,
         quads,
         line,
         vertices,
@@ -332,7 +318,8 @@ function fileAnnotationOf(
     hasAppearance,
     ...(quads ? { quads } : {}),
     ...(color ? { color } : {}),
-    ...(opacity !== undefined ? { opacity } : {}),
+    ...(interiorColor ? { interiorColor } : {}),
+    opacity: opacityOf(a),
     contents,
     ...(author !== undefined ? { author } : {}),
     ...(created !== undefined ? { created } : {}),
@@ -344,23 +331,27 @@ function fileAnnotationOf(
     ...(lineEndings ? { lineEndings } : {}),
     ...(vertices ? { vertices } : {}),
     ...(inkLists ? { inkLists } : {}),
-    border: { width: border.width },
+    border: borderFacts(a, border.width),
     ...(defaultAppearance ? { defaultAppearance } : {}),
   }
 }
 
-/** `/LE` as PDF.js reads it: two names it knows, each else `None`; both `None` unless two. */
-function lineEndingsOf(raw: readonly (string | null)[] | undefined): [string, string] {
-  if (raw?.length !== 2) return ['None', 'None']
-  const one = (e: string | null) => (e !== null && LINE_ENDINGS.has(e) ? e : 'None')
-  return [one(raw[0]!), one(raw[1]!)]
+/** `/LE` as written when it is two names; `undefined` otherwise. */
+function lineEndingsOf(
+  raw: readonly (string | null)[] | undefined
+): [string, string] | undefined {
+  const [head, tail] = raw ?? []
+  return raw?.length === 2 && typeof head === 'string' && typeof tail === 'string'
+    ? [head, tail]
+    : undefined
 }
 
 type Box = [number, number, number, number]
 
 /**
  * The rect PDF.js gives an annotation it draws itself, having no appearance: the box of what it
- * draws (its `_setDefaultAppearance`), from the rect (in 32-bit floats) or each text markup quad.
+ * draws (its `_setDefaultAppearance`), from the rect or each text markup quad's bounding box, in
+ * 32-bit floats.
  * A line, polyline or ink drawing whose own box misses the rect is drawn in that box instead.
  * `undefined` for a kind PDF.js does not draw this way, or one it draws nothing of: a square or
  * circle with no border and no fill, a polyline or polygon without vertices, text markup
@@ -372,7 +363,7 @@ function drawnBox(
     rect: Box
     borderWidth: number
     filled: boolean
-    quads: number[] | undefined
+    quads: Quad[] | undefined
     line: Box | undefined
     vertices: number[] | undefined
     inkLists: number[][] | undefined
@@ -426,11 +417,11 @@ function drawnBox(
     default:
       return undefined
   }
-  const points =
-    d.quads ??
-    [rect[0], rect[3], rect[2], rect[3], rect[0], rect[1], rect[2], rect[1]].map(
-      Math.fround
-    )
+  const points = (
+    d.quads
+      ? d.quads.flatMap(boxOf4)
+      : [rect[0], rect[3], rect[2], rect[3], rect[0], rect[1], rect[2], rect[1]]
+  ).map(Math.fround)
   const out: Box = [Infinity, Infinity, -Infinity, -Infinity]
   for (let i = 0; i < points.length; i += 8) {
     const [x0, y0, x1, y1] = corners(points.slice(i, i + 8))
@@ -440,6 +431,18 @@ function drawnBox(
     out[3] = Math.max(out[3], y0!, y1!)
   }
   return out
+}
+
+/**
+ * A quad's bounding box as four corners, top edge first, `x y` each: the quad PDF.js drew a text
+ * markup over.
+ */
+function boxOf4(q: Quad): number[] {
+  const xs = [q.p1.x, q.p2.x, q.p3.x, q.p4.x]
+  const ys = [q.p1.y, q.p2.y, q.p3.y, q.p4.y]
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)]
+  const [y0, y1] = [Math.min(...ys), Math.max(...ys)]
+  return [x0, y1, x1, y1, x0, y0, x1, y0]
 }
 
 /** The box round points `x y x y …`, each grown by `reach`; `undefined` for none. */

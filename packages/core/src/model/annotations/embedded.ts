@@ -1,6 +1,5 @@
 import {
   pointsFromFlat,
-  quadsFromFlat,
   rectFromPoints,
   type Point,
   type Quad,
@@ -65,11 +64,14 @@ function pdfName(raw: string | undefined): string | undefined {
   return raw !== undefined && PDF_NAME.test(raw) ? raw : undefined
 }
 
-/** `head` and `tail` from a Line's or PolyLine's `/LE`, left out when both are `None`. */
+/**
+ * `head` and `tail` from a Line's or PolyLine's `/LE`, left out when both are `None`. A name
+ * Inkbar does not draw is kept, as the model keeps any PDF name; one that is not a PDF name is
+ * `None` here and stays as written on the file annotation.
+ */
 function lineEndingsOf(
   raw: readonly [string, string] | undefined
 ): { head: string; tail: string } | Record<string, never> {
-  // PDF.js already turns a name it does not know into `None`.
   const endings = raw?.map((e) => pdfName(e) ?? 'None')
   return endings && endings.some((e) => e !== 'None')
     ? { head: endings[0]!, tail: endings[1]! }
@@ -170,6 +172,21 @@ export function summarise(perPage: Record<string, number>[]): EmbeddedSummary[] 
     .sort((a, b) => (a.subtype < b.subtype ? -1 : a.subtype > b.subtype ? 1 : 0))
 }
 
+/** ISO 32000's dash when a dashed border gives none: 3 on, 3 off. */
+const DEFAULT_DASH = [3]
+
+/**
+ * `dashes` for a border the file draws dashed: its dash, else ISO 32000's default. None for any
+ * other style, Inkbar drawing only solid and dashed strokes, for a border of width 0, or for a
+ * dash the model cannot hold (empty, negative, or all 0), which stays on the file annotation.
+ */
+function dashesOf(border: FileAnnotation['border']): { dashes?: number[] } {
+  if (border?.style !== 'D' || border.width === 0) return {}
+  const dash = border.dash ?? DEFAULT_DASH
+  const ok = dash.length > 0 && dash.every((n) => n >= 0) && dash.some((n) => n > 0)
+  return ok ? { dashes: [...dash] } : {}
+}
+
 function convert(
   page: number,
   d: FileAnnotation,
@@ -178,7 +195,7 @@ function convert(
   const created = parsePdfDate(d.created, parsePdfDate(d.modified, importedAt))
   const { author, contents } = d
   const stroke = d.border?.width ?? 1
-  const quads: Quad[] = d.quads ? quadsFromFlat(d.quads) : []
+  const quads: Quad[] = d.quads ?? []
   const optional = (v: unknown) => v !== undefined && v !== ''
   const withColor = (type: Annotation['type'], source = d.color) =>
     pdfColorToHex(source, staticDefaults.color(type))
@@ -188,7 +205,8 @@ function convert(
     page,
     rect: rectFromPdf(d.rect),
     color,
-    opacity: d.opacity ?? 1,
+    // A `/CA` outside 0 to 1 is not an opacity the model holds: it stays on the file annotation.
+    opacity: d.opacity !== undefined && d.opacity >= 0 && d.opacity <= 1 ? d.opacity : 1,
     ...(optional(author) ? { author } : {}),
     ...(optional(contents) ? { contents } : {}),
     ...(d.inReplyTo ? { inReplyTo: importedId(page, d.inReplyTo) } : {}),
@@ -201,6 +219,7 @@ function convert(
   })
   const fillOf = (c: FileAnnotation['interiorColor']) =>
     c ? { interiorColor: pdfColorToHex(c, '#FFFFFF') } : {}
+  const dashes = dashesOf(d.border)
 
   let candidate: Record<string, unknown>
   switch (d.subtype) {
@@ -235,6 +254,7 @@ function convert(
         type: 'freetext',
         contents: contents ?? '',
         width: d.border?.width ?? 0,
+        ...dashes,
         defaultStyle: {
           color: pdfColorToHex(da?.color, staticDefaults.color('freetext')),
           ...(da && da.fontSize > 0 ? { fontSize: da.fontSize } : {}),
@@ -245,7 +265,13 @@ function convert(
     case 'Square':
     case 'Circle': {
       const type = d.subtype.toLowerCase() as 'square' | 'circle'
-      candidate = { ...base(type), type, width: stroke, ...fillOf(d.interiorColor) }
+      candidate = {
+        ...base(type),
+        type,
+        width: stroke,
+        ...dashes,
+        ...fillOf(d.interiorColor),
+      }
       break
     }
     case 'Line': {
@@ -256,6 +282,7 @@ function convert(
         start: { x: l[0], y: l[1] },
         end: { x: l[2], y: l[3] },
         width: stroke,
+        ...dashes,
         ...lineEndingsOf(d.lineEndings),
       }
       break
@@ -270,6 +297,7 @@ function convert(
         type,
         vertices,
         width: stroke,
+        ...dashes,
         ...fillOf(d.interiorColor),
         ...(type === 'polyline' ? lineEndingsOf(d.lineEndings) : {}),
       }
@@ -280,12 +308,11 @@ function convert(
         .map((p) => pointsFromFlat(p))
         .filter((p) => p.length > 0)
       if (inklist.length === 0) return undefined
-      candidate = { ...base('ink'), type: 'ink', inklist, width: stroke }
+      candidate = { ...base('ink'), type: 'ink', inklist, width: stroke, ...dashes }
       break
     }
     case 'Redact':
-      // PDF.js 6.4 exposes neither QuadPoints nor /OverlayText for Redact, so only quads
-      // that happen to be present are used, and `overlaidText` (the text beneath) is ignored.
+      // `/OverlayText` is read when another program's mark is adopted (see embedded-fields.ts).
       candidate = {
         ...base('redact'),
         type: 'redact',

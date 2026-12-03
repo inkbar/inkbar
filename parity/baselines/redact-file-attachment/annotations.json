@@ -8,6 +8,7 @@
         "hasAppearance": false,
         "icon": "Paperclip",
         "id": "10R",
+        "opacity": 1,
         "rect": [340, 40, 360, 60],
         "subtype": "FileAttachment"
       }

@@ -8,6 +8,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": false,
         "id": "4R",
+        "opacity": 1,
         "rect": [72, 700, 192, 724],
         "subtype": "Widget"
       },
@@ -18,6 +19,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": false,
         "id": "5R",
+        "opacity": 1,
         "rect": [72, 660, 192, 684],
         "subtype": "Widget"
       },
@@ -28,6 +30,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": false,
         "id": "6R",
+        "opacity": 1,
         "rect": [72, 620, 192, 644],
         "subtype": "Widget"
       },
@@ -38,6 +41,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 10 },
         "hasAppearance": false,
         "id": "7R",
+        "opacity": 1,
         "rect": [72, 580, 192, 604],
         "subtype": "Widget"
       },
@@ -48,6 +52,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
         "hasAppearance": false,
         "id": "8R",
+        "opacity": 1,
         "rect": [72, 520, 272, 544],
         "subtype": "Widget"
       },
@@ -58,6 +63,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
         "hasAppearance": false,
         "id": "9R",
+        "opacity": 1,
         "rect": [72, 480, 272, 504],
         "subtype": "Widget"
       },
@@ -68,6 +74,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
         "hasAppearance": false,
         "id": "10R",
+        "opacity": 1,
         "rect": [72, 400, 272, 440],
         "subtype": "Widget"
       }

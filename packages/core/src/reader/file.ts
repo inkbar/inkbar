@@ -1,5 +1,6 @@
 // What the reader tells the document about the file itself: its annotations and form fields as
 // they stand in the file, and the facts of its trailer and Info dictionary.
+import type { Quad } from '../model/geometry'
 
 /**
  * @internal One annotation of a page that is listed (see `listed` in engine-reader/links.ts).
@@ -12,10 +13,12 @@ export interface FileAnnotation {
   /** `/Rect` in user space, lower-left corner first; all 0 when it is not four numbers. */
   rect: [number, number, number, number]
   hasAppearance: boolean
-  /** `/QuadPoints`, flat. */
-  quads?: number[]
+  /** `/QuadPoints` as written, each quad's corners put in `Quad`'s order. */
+  quads?: Quad[]
   color?: [number, number, number]
+  /** `/IC`, converted as `/C` is. */
   interiorColor?: [number, number, number]
+  /** `/CA` as written, on every kind; 1 when it is absent or not a number. */
   opacity?: number
   contents?: string
   author?: string
@@ -34,13 +37,19 @@ export interface FileAnnotation {
   intent?: string
   /** A Line's `/L`. */
   line?: [number, number, number, number]
-  /** `/LE`. */
+  /** A Line's or PolyLine's `/LE`: its two names as written, known to Inkbar or not. */
   lineEndings?: [string, string]
   /** A Polygon's or PolyLine's `/Vertices`, flat. */
   vertices?: number[]
   /** `/InkList`, each path flat. */
   inkLists?: number[][]
-  border?: { width: number }
+  /**
+   * The border, from `/BS`, else `/Border`. `width` is the width a reader draws (see `borderOf`).
+   * `style` is `/BS /S` as written, or `D` for a `/Border` with a dash that is not empty; absent
+   * when neither says. `dash` is `/BS /D`, else `/Border`'s dash, as written; absent when there
+   * is none or an entry is not a number.
+   */
+  border?: { width: number; style?: string; dash?: number[] }
   /** What `/DA` sets. */
   defaultAppearance?: {
     fontSize: number
