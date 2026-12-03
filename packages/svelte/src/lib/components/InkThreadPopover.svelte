@@ -53,27 +53,23 @@
   const open = $derived(note !== null && anchor !== null)
   /** The root, then every reply below it, depth first, each level in creation order. */
   const thread = $derived<Annotation[]>(note ? threadOf(store.annotations, note) : [])
-  /** Whether the host holds the list: the file's own annotations then take no edits here yet. */
-  const controlled = $derived(ctx.document?.annotations.mode === 'controlled')
   /**
-   * The root cannot be removed, as core's store decides: locked, but a note from the file that
-   * may still be deleted.
+   * The root cannot be removed, or its text changed, as core's store decides in its mode (the
+   * replies that would go with it included). Read with the list, so a change to the thread is
+   * seen.
    */
-  const fixed = $derived(
-    note !== null &&
-      (note.source !== 'pdf'
-        ? note.locked === true
-        : controlled || (note.locked === true && note.deletable !== true))
-  )
-  /** The root's text cannot change, as core's store decides. */
-  const textFixed = $derived(
-    note !== null &&
-      (note.source !== 'pdf'
-        ? note.locked === true
-        : controlled ||
-          note.textLocked === true ||
-          (note.locked === true && note.lockReason === undefined))
-  )
+  const fixed = $derived.by(() => {
+    const doc = ctx.document?.annotations
+    return (
+      note !== null &&
+      store.annotations.length >= 0 &&
+      (!doc || doc._removalRefused(note))
+    )
+  })
+  const textFixed = $derived.by(() => {
+    const doc = ctx.document?.annotations
+    return note !== null && (!doc || doc._textRefused(note))
+  })
   /**
    * True while the default form writes the root's own text rather than a reply: an empty,
    * unlocked root of the session's. A note from the file keeps its author's text: what is typed

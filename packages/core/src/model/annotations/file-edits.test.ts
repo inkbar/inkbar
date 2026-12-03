@@ -135,6 +135,13 @@ describe('edited', () => {
     expect(needsRedraw(square, { ...recoloured, color: square.color })).toBe(false)
   })
 
+  it('counts -0 and 0 as the same number', () => {
+    const at0 = { ...square, rect: { ...square.rect, x: 0 } }
+    const atMinus0 = { ...square, rect: { ...square.rect, x: -0 } }
+    expect(edited(at0, atMinus0)).toBe(false)
+    expect(needsRedraw(at0, atMinus0)).toBe(false)
+  })
+
   it('compares values, not objects, and in any key order', () => {
     const { rect, ...rest } = square
     const reordered = { rect: { width: 100, height: 50, x: 10, y: 10 }, ...rest }

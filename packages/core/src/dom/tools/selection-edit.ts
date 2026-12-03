@@ -47,7 +47,6 @@ import {
   scaled,
   translated,
 } from '../../model/annotations/edit'
-import { editsRefused, removalRefused } from '../../model/annotations/file-lock'
 import { withoutReplies } from '../../model/annotations/threads'
 import { rectFromPoints, rectsIntersect } from '../../model/geometry'
 import { drawingFor } from '../drawing-context'
@@ -138,7 +137,7 @@ export function createSelectionEdit(
   const batch = (fn: () => void): void => (ctx.history ? ctx.history.batch(fn) : fn())
   /** Locked, or pinned to what it fills (a signature in its field): it only selects. */
   const fixed = (a: Annotation): boolean =>
-    editsRefused(a, ctx.store.mode) || ctx.store._isPinned(a.id)
+    ctx.store._editsRefused(a) || ctx.store._isPinned(a.id)
 
   const reset = (): void => {
     if (mode.kind === 'marquee') mode.el.remove()
@@ -495,7 +494,7 @@ export function createSelectionEdit(
         return
       for (const id of ctx.store.selection.get()) {
         const a = ctx.store.get(id)
-        if (a && !removalRefused(a, ctx.store.mode)) ctx.store.remove(id)
+        if (a && !ctx.store._removalRefused(a)) ctx.store.remove(id)
       }
     },
   }

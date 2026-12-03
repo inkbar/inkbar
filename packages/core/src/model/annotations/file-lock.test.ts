@@ -1208,6 +1208,8 @@ describe('fileLock', () => {
           'font: Helvetica / 12pt',
           'font: Helvetica 1.2.3pt',
           'font: Helvetica 12em',
+          'font: Helvetica 12px',
+          'font: Helvetica,sans-serif 16px',
           'font: 100 Helvetica',
           'font: 12 Helvetica',
         ])

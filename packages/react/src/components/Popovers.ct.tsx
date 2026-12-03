@@ -312,6 +312,105 @@ test('a note from the file under a controlled host has no Delete, and the slot r
   }
 })
 
+/** Waits for the file's lock state, then locks `id` as the host option would: no Delete, no text. */
+const hostLock = (page: Page, id: string) =>
+  docOf(page).evaluate(async (el, target) => {
+    const store = (
+      el as HTMLElement & {
+        __inkDocument?: {
+          _liftSettled: Promise<void>
+          annotations: { _setFileLocks(locks: Map<string, unknown>): void }
+        }
+      }
+    ).__inkDocument!
+    await store._liftSettled
+    store.annotations._setFileLocks(
+      new Map([
+        [target, { locked: true, reason: 'host', deletable: false, textLocked: true }],
+      ])
+    )
+  }, id)
+
+test('a note from the file locked without deletion or text has no Delete, and the slot changes nothing', async ({
+  mount,
+  page,
+}) => {
+  for (const customNote of [false, true]) {
+    const cmp = await mount(
+      harness({ src: fixtureUrl('annotated-notes-threaded'), assets, customNote })
+    )
+    await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
+    const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!
+    await hostLock(page, rootNote.id)
+    const anchor = cmp.locator(`[data-annotation="${rootNote.id}"]`)
+    await expect(anchor).toHaveAttribute('data-locked', '')
+    await anchor.focus()
+    await page.keyboard.press('Enter')
+    const popover = page.locator('[data-ink-thread-popover]')
+    await expect(popover).toBeVisible()
+    if (!customNote) {
+      await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+    } else {
+      await popover.getByTestId('custom-remove').click()
+      await popover.getByTestId('custom-update').click()
+      await expect(popover).toBeVisible()
+      await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
+      const now = (await stored(docOf(page))).find((a) => a.id === rootNote.id)
+      expect(now?.contents).toBe('Root note')
+    }
+    await cmp.unmount()
+  }
+})
+
+test('the slot changes the text of a note from the file whose text is not locked', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(
+    harness({ src: fixtureUrl('annotated-notes-threaded'), assets, customNote: true })
+  )
+  await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
+  const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!
+  // Locked for its colour, its text free.
+  await docOf(page).evaluate(
+    (el) =>
+      (el as HTMLElement & { __inkDocument?: { _liftSettled: Promise<void> } })
+        .__inkDocument!._liftSettled
+  )
+  const anchor = cmp.locator(`[data-annotation="${rootNote.id}"]`)
+  await anchor.focus()
+  await page.keyboard.press('Enter')
+  const popover = page.locator('[data-ink-thread-popover]')
+  await popover.getByTestId('custom-update').click()
+  await expect
+    .poll(
+      async () => (await stored(docOf(page))).find((a) => a.id === rootNote.id)?.contents
+    )
+    .toBe('Changed by the slot')
+})
+
+test('the annotation slot is locked for a locked free text from the file, and not for an editable one', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(
+    harness({ src: fixtureUrl('other-a'), assets, customAnnotations: true })
+  )
+  await expect(cmp.locator('[data-annotation="pdf:0:34R"]')).toHaveCount(1)
+  await docOf(page).evaluate(
+    (el) =>
+      (el as HTMLElement & { __inkDocument?: { _liftSettled: Promise<void> } })
+        .__inkDocument!._liftSettled
+  )
+  // The typewriter text is editable; the bordered box gives a border colour the model lacks.
+  await expect(
+    cmp.locator('[data-annotation="pdf:0:34R"] [data-testid="pin"]')
+  ).not.toHaveAttribute('data-slot-locked', '')
+  await expect(
+    cmp.locator('[data-annotation="pdf:0:28R"] [data-testid="pin"]')
+  ).toHaveAttribute('data-slot-locked', '')
+})
+
 test('with a slow controlled host, Delete closes the note popover before the host applies', async ({
   mount,
   page,

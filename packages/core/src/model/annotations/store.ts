@@ -6,7 +6,7 @@ import { rectFromQuad, unionRects, type Point, type Rect } from '../geometry'
 import { readonly, writable, type Readable } from '../readable'
 
 import { withEmbeddedFields } from './embedded-fields'
-import { editsRefused, removalRefused, textRefused } from './file-lock'
+import { editsRefused, removalRefused, replyChain, textRefused } from './file-lock'
 import {
   AnnotationSchema,
   type Annotation,
@@ -88,16 +88,18 @@ export interface AnnotationStore {
    */
   update(id: string, patch: AnnotationPatch): Annotation | undefined
   /**
-   * Removes an annotation and its replies, whatever their own lock state: a reply goes with
-   * what it replies to. A locked one is refused, but an embedded one that is `deletable`; in
-   * controlled mode every embedded one is refused.
+   * Removes an annotation and its replies, whatever the author's flags on them: a reply goes
+   * with what it replies to. A locked one is refused, but an embedded one that is `deletable`;
+   * so is one whose replies include an embedded one a save cannot address (locked for `host`,
+   * `cut` or `inline`); in controlled mode every embedded one is refused.
    */
   remove(id: string): boolean
   select(ids: string[]): void
   /**
    * Uncontrolled: embedded annotations survive (the list may edit them like `update` would, but
    * cannot add them), and one removed this session comes back when the list holds it. Only
-   * `'history'` may drop one, since a history list is one the store held. Controlled: proposes
+   * `'history'` may drop one, since a history list is one the store held, and only one `remove`
+   * would have taken (see `withEmbedded`). Controlled: proposes
    * the list minus embedded items to `onChange`.
    */
   replaceAll(
@@ -170,6 +172,18 @@ export interface AnnotationStore {
    * going with what it replies to), and not put back since. Lifting is not a removal.
    */
   readonly _fileRemoved: Readable<ReadonlySet<string>>
+  /**
+   * @internal Whether `a` refuses a move, resize, restyle or redraw in this store's mode (see
+   * `editsRefused`). The rule every interface asks, the bindings' included.
+   */
+  _editsRefused(a: Annotation): boolean
+  /** @internal Whether `a` refuses a change of its text and author in this store's mode. */
+  _textRefused(a: Annotation): boolean
+  /**
+   * @internal Whether `remove(a.id)` would refuse: `a`'s lock state, and the replies that would
+   * go with it (see `removalRefused`).
+   */
+  _removalRefused(a: Annotation): boolean
   completeInput(input: AnnotationInput): Annotation
   on(event: 'change', fn: (change: AnnotationChange) => void): () => void
   /**
@@ -563,8 +577,10 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
    * back, guarded against the version it was removed as, when the list proposes it with
    * `source: 'pdf'`; any other item claiming `source: 'pdf'` is dropped. A current embedded item
    * the list leaves out stays, ahead of the rest, except for `'history'`: a history list is one
-   * the store held, so one it leaves out was removed then (redo of a removal). History snapshots
-   * contain the embedded items, so undo and redo of their edits and removals work.
+   * the store held, so one it leaves out was removed then (redo of a removal). Since
+   * `replaceAll` is public, a history list drops one only as `remove` would have: when the
+   * removal rule lets it go, or when it replies, through its chain, to one dropped here. History
+   * snapshots contain the embedded items, so undo and redo of their edits and removals work.
    */
   function withEmbedded(
     proposed: readonly Annotation[],
@@ -590,9 +606,24 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
         out.push(a)
       }
     }
-    const kept =
-      reason === 'history' ? [] : [...current.values()].filter((a) => !seen.has(a.id))
-    return [...kept, ...out]
+    const leftOut = [...current.values()].filter((a) => !seen.has(a.id))
+    if (reason !== 'history') return [...leftOut, ...out]
+    // A history list leaves out what was removed then; it drops one only as `remove` would
+    // have: it may be removed, or it replies, through its chain, to one dropped here.
+    const now = list.get()
+    const dropped = new Set(
+      leftOut.filter((a) => !removalRefused(a, 'uncontrolled', now)).map((a) => a.id)
+    )
+    let grew = true
+    while (grew) {
+      grew = false
+      for (const a of leftOut)
+        if (!dropped.has(a.id) && a.inReplyTo !== undefined && dropped.has(a.inReplyTo)) {
+          dropped.add(a.id)
+          grew = true
+        }
+    }
+    return [...leftOut.filter((a) => !dropped.has(a.id)), ...out]
   }
 
   function pruneSelection(next: readonly Annotation[]): void {
@@ -679,20 +710,12 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     remove(id) {
       const items = basis()
       const target = findIn(items, id)
-      if (destroyed || !target || removalRefused(target, opts.mode.mode)) return false
-      const doomed = new Set<string>([id])
-      let grew = true
-      while (grew) {
-        grew = false
-        for (const a of items) {
-          if (a.inReplyTo !== undefined && doomed.has(a.inReplyTo) && !doomed.has(a.id)) {
-            doomed.add(a.id)
-            grew = true
-          }
-        }
-      }
+      if (destroyed || !target || removalRefused(target, opts.mode.mode, items))
+        return false
+      const replies = replyChain(items, id)
+      const doomed = new Set<string>([id, ...replies.map((a) => a.id)])
       const next = items.filter((a) => !doomed.has(a.id))
-      const removed = [target, ...items.filter((a) => a.id !== id && doomed.has(a.id))]
+      const removed = [target, ...replies]
       commit(next, { kind: 'remove', annotation: target, removed })
       if (!controlled) pruneSelection(next)
       return true
@@ -703,6 +726,9 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       pinned.set(new Set(ids))
     },
     _isPinned: (id) => pinned.get().has(id),
+    _editsRefused: (a) => editsRefused(a, opts.mode.mode),
+    _textRefused: (a) => textRefused(a, opts.mode.mode),
+    _removalRefused: (a) => removalRefused(a, opts.mode.mode, basis()),
     _pinned: readonly(pinned),
     select(ids) {
       const known = new Set(basis().map((a) => a.id))

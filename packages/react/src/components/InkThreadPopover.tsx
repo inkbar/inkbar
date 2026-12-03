@@ -52,25 +52,13 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     () => (note ? threadOf(annotations, note) : []),
     [annotations, note]
   )
-  /** Whether the host holds the list: the file's own annotations then take no edits here yet. */
-  const controlled = ctx.document?.annotations.mode === 'controlled'
+  const store = ctx.document?.annotations
   /**
-   * The root cannot be removed, as core's store decides: locked, but a note from the file that
-   * may still be deleted.
+   * The root cannot be removed, or its text changed, as core's store decides in its mode (the
+   * replies that would go with it included).
    */
-  const fixed =
-    note !== null &&
-    (note.source !== 'pdf'
-      ? note.locked === true
-      : controlled || (note.locked === true && note.deletable !== true))
-  /** The root's text cannot change, as core's store decides. */
-  const textFixed =
-    note !== null &&
-    (note.source !== 'pdf'
-      ? note.locked === true
-      : controlled ||
-        note.textLocked === true ||
-        (note.locked === true && note.lockReason === undefined))
+  const fixed = note !== null && (!store || store._removalRefused(note))
+  const textFixed = note !== null && (!store || store._textRefused(note))
   /**
    * True while the default form writes the root's own text rather than a reply: an empty,
    * unlocked root of the session's. A note from the file keeps its author's text: what is typed

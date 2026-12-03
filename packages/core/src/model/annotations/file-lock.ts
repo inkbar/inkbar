@@ -59,12 +59,55 @@ export function textRefused(a: LockState, mode: EditMode): boolean {
 }
 
 /**
- * @internal Whether the viewer refuses to remove `a`: a locked annotation, but one from the file
- * that may still be deleted (`deletable`); and in controlled mode every annotation from the file.
+ * Lock reasons that mean the file's object cannot be addressed by a save at all (the host's
+ * lock, a cut page report, an inline annotation): such a reply cannot be removed from the file,
+ * so it cannot leave the list with its parent either.
  */
-export function removalRefused(a: LockState, mode: EditMode): boolean {
-  if (a.source !== 'pdf') return a.locked === true
-  return mode === 'controlled' || (a.locked === true && a.deletable !== true)
+const UNADDRESSABLE: ReadonlySet<string> = new Set(['host', 'cut', 'inline'])
+
+/**
+ * @internal Every annotation of `list` whose `inReplyTo` chain leads to `id`, in list order: what
+ * goes when `id` is removed. A cycle is followed once.
+ */
+export function replyChain<T extends Pick<Annotation, 'id' | 'inReplyTo'>>(
+  list: readonly T[],
+  id: string
+): T[] {
+  const doomed = new Set<string>([id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const a of list) {
+      if (a.inReplyTo !== undefined && doomed.has(a.inReplyTo) && !doomed.has(a.id)) {
+        doomed.add(a.id)
+        grew = true
+      }
+    }
+  }
+  return list.filter((a) => a.id !== id && doomed.has(a.id))
+}
+
+/**
+ * @internal Whether the viewer refuses to remove `a` from `list`: a locked annotation, but one
+ * from the file that may still be deleted (`deletable`); one whose replies in `list` (which go
+ * with it, whatever the author's flags on them) include one from the file that a save cannot
+ * address (`UNADDRESSABLE`); and in controlled mode every annotation from the file.
+ */
+export function removalRefused(
+  a: LockState & Pick<Annotation, 'id'>,
+  mode: EditMode,
+  list: readonly (LockState & Pick<Annotation, 'id'>)[]
+): boolean {
+  if (
+    a.source !== 'pdf'
+      ? a.locked === true
+      : mode === 'controlled' || (a.locked === true && a.deletable !== true)
+  )
+    return true
+  return replyChain(list, a.id).some(
+    (r) =>
+      r.source === 'pdf' && r.lockReason !== undefined && UNADDRESSABLE.has(r.lockReason)
+  )
 }
 
 /** Why a file annotation cannot be changed. */

@@ -322,6 +322,86 @@ describe('popovers', () => {
     }
   })
 
+  /** Waits for the file's lock state, then locks `id` as the host option would. */
+  const hostLock = async (id: string) => {
+    const d = doc() as unknown as {
+      _liftSettled: Promise<void>
+      annotations: { _setFileLocks(locks: Map<string, unknown>): void }
+    }
+    await d._liftSettled
+    d.annotations._setFileLocks(
+      new Map([
+        [id, { locked: true, reason: 'host', deletable: false, textLocked: true }],
+      ])
+    )
+  }
+  const settledDoc = async () => {
+    await expect
+      .poll(() => document.querySelector<RootEl>('[data-ink-root]')?.__inkDocument)
+      .toBeDefined()
+    await (doc() as unknown as { _liftSettled: Promise<void> })._liftSettled
+  }
+
+  // React: 'a note from the file locked without deletion or text has no Delete, and the slot changes nothing'
+  it('a note from the file locked without deletion or text has no Delete, and the snippet changes nothing', async () => {
+    for (const customNote of [false, true]) {
+      const screen = await harness({
+        src: fixtureUrl('annotated-notes-threaded'),
+        assets,
+        customNote,
+      })
+      await expect.poll(count('[data-annotation]')).toBe(2)
+      const rootNote = stored().find((a) => a.contents === 'Root note')!
+      await hostLock(rootNote.id)
+      const anchor = await q(`[data-annotation="${rootNote.id}"]`)
+      await expect.poll(() => anchor.getAttribute('data-locked')).toBe('')
+      await activate(anchor)
+      const popover = await q(POPOVER)
+      await expect.element(browserPage.elementLocator(popover)).toBeVisible()
+      if (!customNote) {
+        expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
+      } else {
+        await screen.getByTestId('custom-remove').click()
+        await screen.getByTestId('custom-update').click()
+        await expect.element(browserPage.elementLocator(popover)).toBeVisible()
+        expect(count('[data-annotation]')()).toBe(2)
+        expect(stored().find((a) => a.id === rootNote.id)?.contents).toBe('Root note')
+      }
+      await screen.unmount()
+    }
+  })
+
+  // React: 'the slot changes the text of a note from the file whose text is not locked'
+  it('the snippet changes the text of a note from the file whose text is not locked', async () => {
+    const screen = await harness({
+      src: fixtureUrl('annotated-notes-threaded'),
+      assets,
+      customNote: true,
+    })
+    await expect.poll(count('[data-annotation]')).toBe(2)
+    await settledDoc()
+    const rootNote = stored().find((a) => a.contents === 'Root note')!
+    await activate(await q(`[data-annotation="${rootNote.id}"]`))
+    await q(POPOVER)
+    await screen.getByTestId('custom-update').click()
+    await expect
+      .poll(() => stored().find((a) => a.id === rootNote.id)?.contents)
+      .toBe('Changed by the slot')
+  })
+
+  // React: 'the annotation slot is locked for a locked free text from the file, and not for an editable one'
+  it('the annotation snippet is locked for a locked free text from the file, and not for an editable one', async () => {
+    await harness({ src: fixtureUrl('other-a'), assets, customAnnotations: true })
+    await expect.poll(count('[data-annotation="pdf:0:34R"]')).toBe(1)
+    await settledDoc()
+    const pin = (id: string) =>
+      document.querySelector(`[data-annotation="${id}"] [data-testid="pin"]`)
+    await expect
+      .poll(() => pin('pdf:0:34R')?.hasAttribute('data-slot-locked'))
+      .toBe(false)
+    await expect.poll(() => pin('pdf:0:28R')?.hasAttribute('data-slot-locked')).toBe(true)
+  })
+
   // React: 'with a slow controlled host, Delete closes the note popover before the host applies'
   it('with a slow controlled host, Delete closes the note popover before the host applies', async () => {
     const screen = await harness({

@@ -382,3 +382,150 @@ describe('in controlled mode, the file’s annotations take what they took befor
     expect(s._fileRemoved.get()).toEqual(new Set())
   })
 })
+
+describe('replaceAll with a history list holds to the removal rule', () => {
+  it('keeps a file annotation the list leaves out that remove would refuse', () => {
+    const { s, get } = settled()
+    const before = [get(hostLocked.id), get(authorLocked.id), get(readOnlyAnswer.id)]
+    const gone = new Set(before.map((a) => a.id))
+    s.replaceAll(
+      s.list.get().filter((a) => !gone.has(a.id)),
+      'history'
+    )
+    for (const a of before) expect(s.get(a.id), a.id).toBe(a)
+    expect(s._fileRemoved.get()).toEqual(new Set())
+  })
+
+  it('drops what remove would take: a deletable one, and its replies whatever their flags', () => {
+    const { s } = settled()
+    const gone = new Set([unsupported.id, note.id, answer.id, readOnlyAnswer.id])
+    s.replaceAll(
+      s.list.get().filter((a) => !gone.has(a.id)),
+      'history'
+    )
+    // The free text reply was left in the list, so it stays.
+    expect(s._fileRemoved.get()).toEqual(gone)
+  })
+})
+
+describe('a thread whose replies a save cannot address', () => {
+  /** A note whose reply from the file is locked for `reason`, which deletion does not lift. */
+  function withReply(reason: 'host' | 'cut' | 'inline' | 'author') {
+    const s = createAnnotationStore({
+      mode: { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    s._setEmbedded([note, answer].map((a) => ({ ...a, locked: true })))
+    s._setFileLocks(
+      new Map([
+        [note.id, { locked: false, deletable: true, textLocked: false }],
+        [answer.id, { locked: true, reason, deletable: false, textLocked: true }],
+      ])
+    )
+    return s
+  }
+
+  it.each(['host', 'cut', 'inline'] as const)(
+    'refuses to remove a root whose reply is locked for %s',
+    (reason) => {
+      const s = withReply(reason)
+      expect(s._removalRefused(s.get(note.id)!)).toBe(true)
+      expect(s.remove(note.id)).toBe(false)
+      expect(s.get(answer.id)).toBeDefined()
+      // Nor through a history list.
+      s.replaceAll(
+        s.list.get().filter((a) => a.id !== note.id && a.id !== answer.id),
+        'history'
+      )
+      expect(s._fileRemoved.get()).toEqual(new Set())
+    }
+  )
+
+  it('removes the whole thread when the reply is only its author’s to lock', () => {
+    const s = withReply('author')
+    expect(s._removalRefused(s.get(note.id)!)).toBe(false)
+    expect(s.remove(note.id)).toBe(true)
+    expect(s._fileRemoved.get()).toEqual(new Set([note.id, answer.id]))
+  })
+})
+
+describe('the rules the store gives every interface', () => {
+  it('follow the lock state and the store’s mode', () => {
+    const { s, get } = settled()
+    expect(s._editsRefused(get(square.id))).toBe(false)
+    expect(s._editsRefused(get(answer.id))).toBe(true)
+    expect(s._editsRefused(get(freeTextAnswer.id))).toBe(false)
+    expect(s._editsRefused(get(unsupported.id))).toBe(true)
+    expect(s._textRefused(get(answer.id))).toBe(false)
+    expect(s._textRefused(get(lockedContents.id))).toBe(true)
+    expect(s._removalRefused(get(unsupported.id))).toBe(false)
+    expect(s._removalRefused(get(hostLocked.id))).toBe(true)
+    const c = settled('controlled')
+    for (const id of [square.id, freeTextAnswer.id]) {
+      expect(c.s._editsRefused(c.get(id))).toBe(true)
+      expect(c.s._textRefused(c.get(id))).toBe(true)
+      expect(c.s._removalRefused(c.get(id))).toBe(true)
+    }
+  })
+})
+
+describe('undo and redo of edits and removals of the file’s annotations', () => {
+  it('a deletion, then an addition: two undos put the list back', () => {
+    const { s } = settled()
+    const h = createHistory(s)
+    const before = s.list.get()
+    s.remove(note.id)
+    s.add({ type: 'text', page: 0, rect: note.rect, contents: 'mine' })
+    h.undo()
+    expect(s._fileRemoved.get()).toEqual(
+      new Set([note.id, answer.id, readOnlyAnswer.id, freeTextAnswer.id])
+    )
+    h.undo()
+    expect(s.list.get()).toEqual(before)
+    expect(s._fileRemoved.get()).toEqual(new Set())
+    h.redo()
+    h.redo()
+    expect(s.get(note.id)).toBeUndefined()
+    expect(s.list.get().at(-1)).toMatchObject({ contents: 'mine' })
+  })
+
+  it('two edits, two undos: back to the file’s copy', () => {
+    const { s, get } = settled()
+    const h = createHistory(s)
+    const original = get(square.id)
+    s.update(square.id, { color: '#000000' })
+    s.update(square.id, { rect: { x: 0, y: 0, width: 10, height: 10 } })
+    h.undo()
+    expect(get(square.id)).toMatchObject({
+      color: '#000000',
+      rect: original.rect,
+    })
+    h.undo()
+    expect(get(square.id)).toEqual(original)
+    h.redo()
+    h.redo()
+    expect(get(square.id)).toMatchObject({
+      color: '#000000',
+      rect: { x: 0, y: 0, width: 10, height: 10 },
+    })
+  })
+
+  it('one batch across several file annotations is one step', () => {
+    const { s } = settled()
+    const h = createHistory(s)
+    const before = s.list.get()
+    h.batch(() => {
+      s.update(square.id, { color: '#000000' })
+      s.update(authorLocked.id, { contents: 'new' })
+      s.remove(unsupported.id)
+    })
+    expect(s._fileRemoved.get()).toEqual(new Set([unsupported.id]))
+    h.undo()
+    expect(s.list.get()).toEqual(before)
+    expect(h.canUndo.get()).toBe(false)
+    h.redo()
+    expect(s.get(square.id)?.color).toBe('#000000')
+    expect(s.get(authorLocked.id)?.contents).toBe('new')
+    expect(s.get(unsupported.id)).toBeUndefined()
+  })
+})

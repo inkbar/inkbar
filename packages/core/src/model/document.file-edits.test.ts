@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { nodeAssets } from '../test-support/node-assets'
 
 import { edited } from './annotations/file-edits'
-import { openDocument, type InkDocument } from './document'
+import { openDocument, type InkDocument, type OpenOptions } from './document'
 
 import type { Annotation } from './annotations/types'
 
@@ -16,11 +16,15 @@ afterEach(() => {
 })
 
 /** `name` opened, with the reads after `ready` settled. */
-async function settled(name: FixtureName): Promise<InkDocument> {
+async function settled(
+  name: FixtureName,
+  options: Partial<OpenOptions> = {}
+): Promise<InkDocument> {
   const { password } = manifest[name]
   const doc = await openDocument(await fixtureBytes(name), {
     assets: nodeAssets(),
     ...(password ? { password } : {}),
+    ...options,
   })
   opened.push(doc)
   await doc.ready
@@ -120,5 +124,45 @@ describe('deleting a file annotation', () => {
     // Without the reply of mine, nothing differs from the file.
     doc.history.undo()
     expect(doc.changed.get()).toBe(false)
+  })
+})
+
+describe('under a controlled host', () => {
+  it('a colour change of a file annotation is no change and nothing core draws, as before', async () => {
+    const doc = await settled('other-c', {
+      annotations: { mode: 'controlled', initial: [], onChange: () => undefined },
+    })
+    const ink = doc.annotations.list
+      .get()
+      .find((a) => a.type === 'ink' && a.source === 'pdf')!
+    expect(doc.annotations.update(ink.id, { color: '#123456' })?.color).toBe('#123456')
+    expect(doc.changed.get()).toBe(false)
+    expect(doc._redrawn.get()).toEqual(new Set())
+  })
+})
+
+describe('a history list that leaves out a file annotation its author locked', () => {
+  it('keeps the read-only and the locked one, and still undoes a real deletion', async () => {
+    const doc = await settled('other-locked')
+    const named = (author: string) =>
+      doc.annotations.list.get().find((a) => a.author === author)!
+    const kept = [named('read-only'), named('locked')]
+    const ids = new Set(kept.map((a) => a.id))
+    doc.annotations.replaceAll(
+      doc.annotations.list.get().filter((a) => !ids.has(a.id)),
+      'history'
+    )
+    for (const a of kept) expect(doc.annotations.get(a.id), a.author).toBe(a)
+    expect(doc.annotations._fileRemoved.get()).toEqual(new Set())
+    expect(doc.changed.get()).toBe(false)
+    // A deletable one goes, and comes back on undo.
+    const measure = named('measure')
+    expect(doc.annotations.remove(measure.id)).toBe(true)
+    expect(doc.changed.get()).toBe(true)
+    doc.history.undo()
+    expect(doc.annotations.get(measure.id)).toEqual(measure)
+    expect(doc.changed.get()).toBe(false)
+    doc.history.redo()
+    expect(doc.annotations.get(measure.id)).toBeUndefined()
   })
 })

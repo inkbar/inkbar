@@ -50,28 +50,23 @@ const thread = computed<Annotation[]>(() =>
   note.value ? threadOf(annotations.value, note.value) : []
 )
 
-/** Whether the host holds the list: the file's own annotations then take no edits here yet. */
-const controlled = computed(() => ctx.document.value?.annotations.mode === 'controlled')
 /**
- * The root cannot be removed, as core's store decides: locked, but a note from the file that
- * may still be deleted.
+ * The root cannot be removed, or its text changed, as core's store decides in its mode (the
+ * replies that would go with it included). Read with the list, so a change to the thread is seen.
  */
 const fixed = computed(() => {
   const root = note.value
-  if (root === null) return false
-  if (root.source !== 'pdf') return root.locked === true
-  return controlled.value || (root.locked === true && root.deletable !== true)
+  const store = ctx.document.value?.annotations
+  return (
+    root !== null &&
+    annotations.value.length >= 0 &&
+    (!store || store._removalRefused(root))
+  )
 })
-/** The root's text cannot change, as core's store decides. */
 const textFixed = computed(() => {
   const root = note.value
-  if (root === null) return false
-  if (root.source !== 'pdf') return root.locked === true
-  return (
-    controlled.value ||
-    root.textLocked === true ||
-    (root.locked === true && root.lockReason === undefined)
-  )
+  const store = ctx.document.value?.annotations
+  return root !== null && (!store || store._textRefused(root))
 })
 /**
  * True while the default form writes the root's own text rather than a reply: an empty,

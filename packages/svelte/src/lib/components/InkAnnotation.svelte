@@ -48,13 +48,9 @@
 
   const selected = $derived(ctx.selection.includes(annotation.id))
   const store = () => ctx.document?.annotations
-  // As core's overlay: locked, a reply from the file that is never drawn, or any of the file's
-  // own annotations under a controlled host, which does not hold their edits yet.
+  // As core's overlay decides, in the store's mode.
   const locked = $derived(
-    annotation.locked === true ||
-      (annotation.source === 'pdf' &&
-        (store()?.mode === 'controlled' ||
-          (annotation.inReplyTo !== undefined && annotation.type !== 'freetext')))
+    store()?._editsRefused(annotation) ?? annotation.locked === true
   )
   const slotProps = $derived<AnnotationSlotProps>({
     annotation,

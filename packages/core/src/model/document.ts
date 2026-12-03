@@ -850,7 +850,20 @@ export async function openDocument(
   const changed = writable(false)
   /** What the session did to the file's own annotations, as the list now has them. */
   let edits: { list: unknown; removed: unknown; edits: FileEdits } | undefined
+  /**
+   * Whether edits of the file's own annotations count: only in uncontrolled mode. A controlled
+   * host could already change a file annotation's colour, author or `custom` inside the viewer,
+   * and those never made the document changed or drawn by core. The controlled-mode work, which
+   * gives the host those edits, removes this guard.
+   */
+  const followsFileEdits = store.mode === 'uncontrolled'
+  const noFileEdits: FileEdits = {
+    edited: new Set(),
+    redrawn: new Set(),
+    removed: new Set(),
+  }
   const fileEditsNow = (): FileEdits => {
+    if (!followsFileEdits) return noFileEdits
     const list = store.list.get()
     const removed = store._fileRemoved.get()
     if (edits?.list !== list || edits.removed !== removed)

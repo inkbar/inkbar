@@ -1,6 +1,8 @@
 // What an edit of one of the file's own annotations (`source: 'pdf'`) changed, measured against
 // the file's copy as the store first held it with its lock state: the imported values, so an
 // edit put back exactly is no edit, whatever rounding the import did to the file's entries.
+import { undrawnFileReply } from './file-lock'
+
 import type { Annotation } from './types'
 
 /** The viewer's own state on an annotation: never an edit. */
@@ -33,9 +35,15 @@ function differing(a: Annotation, b: Annotation): string[] {
   )
 }
 
-/** Structural equality of plain JSON values; a key holding `undefined` counts as absent. */
+/**
+ * Structural equality of plain JSON values; a key holding `undefined` counts as absent. Numbers
+ * compare with `===`, so `-0` equals `0` (a coordinate put back by hand may come back as either);
+ * NaN equals NaN too, though the schema refuses it in an annotation, so none should reach here.
+ */
 function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true
+  if (typeof a === 'number' && typeof b === 'number')
+    return a === b || (Number.isNaN(a) && Number.isNaN(b))
+  if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null)
     return false
   if (Array.isArray(a) !== Array.isArray(b)) return false
@@ -46,20 +54,13 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Whether `current` is a reply the viewer never draws: one from another program
- * (`inReplyTo`), other than a free text, whose text is its drawing (see `fileLock`).
- */
-const undrawnReply = (a: Annotation): boolean =>
-  a.inReplyTo !== undefined && a.type !== 'freetext'
-
-/**
  * True when `current` differs from the file's `original` in something its drawing shows, so
  * Inkbar must draw it in place of the file's copy. False when only its text (but a free text's,
  * which is its drawing), its author or `modifiedAt` differ, and always false for a reply the
  * viewer never draws (any reply but a free text): its edits are its text alone.
  */
 export function needsRedraw(original: Annotation, current: Annotation): boolean {
-  if (original === current || undrawnReply(original)) return false
+  if (original === current || undrawnFileReply(original)) return false
   const freeText = current.type === 'freetext'
   return differing(original, current).some(
     (k) => !UNDRAWN.has(k) || (freeText && k === 'contents')

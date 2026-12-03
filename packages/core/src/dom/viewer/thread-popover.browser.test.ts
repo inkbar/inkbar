@@ -32,18 +32,27 @@ const empty: Annotation = {
   source: 'pdf',
 }
 
-/** A thread popover over a store holding `notes` from the file, each editable, and an anchor for each. */
+type Lock = {
+  locked: boolean
+  reason?: 'host' | 'inline' | 'author'
+  deletable: boolean
+  textLocked: boolean
+}
+const EDITABLE: Lock = { locked: false, deletable: true, textLocked: false }
+
+/** A thread popover over a store holding `notes` from the file, with an anchor for each. */
 function mount(...notes: Annotation[]) {
+  return mountLocked(new Map(), ...notes)
+}
+
+/** As `mount`, each note taking its lock from `locks`, else editable. */
+function mountLocked(locks: ReadonlyMap<string, Lock>, ...notes: Annotation[]) {
   const store = createAnnotationStore({
     mode: { mode: 'uncontrolled' },
     defaults: staticDefaults,
   })
   store._setEmbedded(notes.map((a) => ({ ...a, locked: true })))
-  store._setFileLocks(
-    new Map(
-      notes.map((a) => [a.id, { locked: false, deletable: true, textLocked: false }])
-    )
-  )
+  store._setFileLocks(new Map(notes.map((a) => [a.id, locks.get(a.id) ?? EDITABLE])))
   const root = document.createElement('div')
   root.setAttribute('data-ink-root', '')
   for (const a of notes) {
@@ -109,5 +118,36 @@ describe('the thread of a note from the file', () => {
       'Delete',
       'Close',
     ])
+  })
+
+  it('offers no Delete for a note locked without deletion, nor for one whose reply a save cannot reach', () => {
+    const answer = {
+      ...empty,
+      id: 'pdf:0:3R',
+      contents: 'An answer',
+      inReplyTo: 'pdf:0:2R',
+    }
+    const root = { ...empty, id: 'pdf:0:2R', contents: 'A root' }
+    const { activated, panel } = mountLocked(
+      new Map<string, Lock>([
+        [
+          empty.id,
+          { locked: true, reason: 'author', deletable: false, textLocked: true },
+        ],
+        [
+          answer.id,
+          { locked: true, reason: 'inline', deletable: false, textLocked: true },
+        ],
+      ]),
+      empty,
+      root,
+      answer
+    )
+    const buttons = () =>
+      [...panel().querySelectorAll('button')].map((b) => b.textContent)
+    activated.set(empty.id)
+    expect(buttons()).toEqual(['Reply', 'Close'])
+    activated.set(root.id)
+    expect(buttons()).toEqual(['Reply', 'Close'])
   })
 })

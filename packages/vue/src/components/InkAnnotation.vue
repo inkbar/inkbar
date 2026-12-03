@@ -53,13 +53,8 @@ const slotProps = computed<AnnotationSlotProps>(() => {
   return {
     annotation: a,
     state: observed.value ?? (ctx.selection.value.includes(id) ? 'selected' : 'idle'),
-    // As core's overlay: locked, a reply from the file that is never drawn, or any of the file's
-    // own annotations under a controlled host, which does not hold their edits yet.
-    locked:
-      a.locked === true ||
-      (a.source === 'pdf' &&
-        (store()?.mode === 'controlled' ||
-          (a.inReplyTo !== undefined && a.type !== 'freetext'))),
+    // As core's overlay decides, in the store's mode.
+    locked: store()?._editsRefused(a) ?? a.locked === true,
     select: () => store()?.select([id]),
     remove: () => void store()?.remove(id),
   }

@@ -63,11 +63,18 @@
   })
 </script>
 
-{#snippet pin({ annotation }: AnnotationSlotProps)}
-  <button type="button" data-testid="pin">Pin {annotation.type}</button>
+{#snippet pin({ annotation, locked }: AnnotationSlotProps)}
+  <button type="button" data-testid="pin" data-slot-locked={locked ? '' : undefined}>
+    Pin {annotation.type}
+  </button>
 {/snippet}
-{#snippet noteRemove({ remove }: ThreadPopoverSlotProps)}
+{#snippet noteRemove({ remove, update }: ThreadPopoverSlotProps)}
   <button type="button" data-testid="custom-remove" onclick={remove}>Remove</button>
+  <button
+    type="button"
+    data-testid="custom-update"
+    onclick={() => update('Changed by the slot')}>Change</button
+  >
 {/snippet}
 
 <!-- A function binding: unbound (`undefined`) when uncontrolled, the host's list otherwise. -->

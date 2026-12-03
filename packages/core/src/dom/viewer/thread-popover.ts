@@ -11,7 +11,6 @@
  * draft in it, stays until the popover moves to another thread or the root is gone.
  */
 import { formatDate, type InkMessages } from '../../messages'
-import { removalRefused } from '../../model/annotations/file-lock'
 import {
   isAbandonedNote,
   isThreadRoot,
@@ -118,7 +117,7 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
     if (n) {
       const hadFocus = popover.panel.contains(document.activeElement)
       const opening = popover.panel.hidden
-      form = createThreadForm(n, words, store.mode, {
+      form = createThreadForm(n, words, store, {
         submit,
         remove: removeThread,
         close,
@@ -155,7 +154,7 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
   /** Roots that cannot be removed: Delete is not offered for them. */
   function removeThread(): void {
     const n = shown()
-    if (!n || removalRefused(n, store.mode)) return
+    if (!n || store._removalRefused(n)) return
     focusReturn.beforeRemove(popover.anchor)
     dropped.add(n.id)
     store.remove(n.id)
@@ -237,7 +236,7 @@ function writesRoot(n: ThreadRoot): boolean {
 function createThreadForm(
   n: ThreadRoot,
   words: () => InkMessages,
-  mode: AnnotationStore['mode'],
+  store: AnnotationStore,
   actions: { submit: (text: string) => void; remove: () => void; close: () => void }
 ): ThreadForm {
   const textarea = h('textarea', { rows: '2' })
@@ -273,7 +272,7 @@ function createThreadForm(
     send.textContent = label
     remove.textContent = threadDeleteLabel(root, m)
     closeButton.textContent = m.notes.close
-    if (removalRefused(root, mode)) remove.remove()
+    if (store._removalRefused(root)) remove.remove()
     else if (!remove.isConnected) send.after(remove)
   }
   sync(n)

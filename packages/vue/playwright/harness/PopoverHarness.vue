@@ -55,13 +55,26 @@ onBeforeUnmount(() => ((window as HostWindow).__inkHostRemove = undefined))
     <!-- Test-only box: the scroll container needs a bounded height to scroll. -->
     <div style="height: 600px; width: 900px">
       <InkViewport>
-        <template v-if="customAnnotations" #annotation="{ annotation }">
-          <button type="button" data-testid="pin">Pin {{ annotation.type }}</button>
+        <template v-if="customAnnotations" #annotation="{ annotation, locked }">
+          <button
+            type="button"
+            data-testid="pin"
+            :data-slot-locked="locked ? '' : undefined"
+          >
+            Pin {{ annotation.type }}
+          </button>
         </template>
       </InkViewport>
     </div>
-    <InkThreadPopover v-if="customNote" v-slot="{ remove }">
+    <InkThreadPopover v-if="customNote" v-slot="{ remove, update }">
       <button type="button" data-testid="custom-remove" @click="remove">Remove</button>
+      <button
+        type="button"
+        data-testid="custom-update"
+        @click="update('Changed by the slot')"
+      >
+        Change
+      </button>
     </InkThreadPopover>
     <InkThreadPopover v-else />
   </InkRoot>
