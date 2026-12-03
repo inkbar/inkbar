@@ -191,8 +191,34 @@ describe('fileLock', () => {
 
   describe('keys', () => {
     it('locks a key no type lists, and vendor-prefixed private keys', () => {
-      for (const key of ['InventedKey', 'XVWR_Order', 'XVWR:Name', 'Rotate'])
+      for (const key of ['InventedKey', 'XVWR_Order', 'XVWR:Name'])
         expect(unsupportedBy(withKeys(ordinary('Ink'), key)), key).toBe('key')
+    })
+
+    it('leaves /Rotate 0, and locks any other rotation or one that is not a number', () => {
+      const rotated = (rotate?: number) =>
+        withKeys(ordinary('Ink', {}, rotate === undefined ? {} : { rotate }), 'Rotate')
+      expect(unsupportedBy(rotated(0))).toBe(undefined)
+      for (const rotate of [90, 180, 270, 360, -90, 0.5])
+        expect(unsupportedBy(rotated(rotate)), String(rotate)).toBe('rotate')
+      expect(unsupportedBy(rotated())).toBe('rotate')
+    })
+
+    it('leaves /RT R, and locks a group or a reply type that is not a name', () => {
+      const replying = (replyType?: string) =>
+        withKeys(
+          ordinary(
+            'Text',
+            { inReplyTo: '7R' },
+            replyType === undefined ? {} : { replyType }
+          ),
+          'IRT',
+          'RT'
+        )
+      expect(unsupportedBy(replying('R'))).toBe(undefined)
+      expect(unsupportedBy(replying('Group'))).toBe('reply-type')
+      expect(unsupportedBy(replying())).toBe('reply-type')
+      expect(unsupportedBy(ordinary('Text', { inReplyTo: '7R' }))).toBe(undefined)
     })
 
     it.each([
@@ -217,7 +243,6 @@ describe('fileLock', () => {
       ['Square', 'AA'],
       ['Square', 'A'],
       ['Square', 'PMD'],
-      ['Highlight', 'RT'],
       ['Highlight', 'ExData'],
       ['Ink', 'Path'],
       ['Polygon', 'Path'],
@@ -506,8 +531,7 @@ describe('fileLock', () => {
       const line = (
         subtype: string,
         interiorColor: [number, number, number],
-        endings: string[],
-        savedData?: true
+        endings: string[]
       ) =>
         withKeys(
           ordinary(
@@ -519,11 +543,7 @@ describe('fileLock', () => {
                 number,
               ],
             },
-            {
-              interiorColor,
-              lineEndings: endings,
-              ...(savedData ? { savedData } : {}),
-            }
+            { interiorColor, lineEndings: endings }
           ),
           'IC',
           'LE'
@@ -542,10 +562,11 @@ describe('fileLock', () => {
       expect(unsupportedBy(line('Line', [0, 0, 1], ['OpenArrow', 'Butt']))).toBe(
         undefined
       )
-      // Inkbar drew it last and stored its data: its own recolour does not lock it again.
-      expect(unsupportedBy(line('Line', [0, 0, 1], ['None', 'ClosedArrow'], true))).toBe(
-        undefined
-      )
+      // Inkbar's data alone is no exemption: it must be shown to match first.
+      const saved = line('Line', [0, 0, 1], ['None', 'ClosedArrow'])
+      expect(
+        unsupportedBy({ ...saved, written: { ...saved.written!, savedData: true } })
+      ).toBe('line-fill')
     })
 
     it('locks contents or author the reader could only give as bytes', () => {
@@ -706,12 +727,60 @@ describe('plainRichText', () => {
       ).toBe(false)
   })
 
-  it('refuses rich text that is not the contents, or more than one paragraph', () => {
+  it('takes paragraphs in one style, their text the contents line by line', () => {
+    const body = (style: string, ...paragraphs: string[]) =>
+      `<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" style="${style}">${paragraphs
+        .map((p) => `<p dir="ltr">${p}</p>`)
+        .join('')}</body>`
+    const style = 'font-size:12.0pt;color:#000000;font-weight:normal'
+    expect(
+      plainRichText(body(style, 'Box around', 'the figure'), 'Box around\nthe figure')
+    ).toBe(true)
+    expect(
+      plainRichText(body(style, 'One', 'Two  words', 'Three'), 'One\r\nTwo words\rThree')
+    ).toBe(true)
+    // The same style on each paragraph, written in another order.
+    expect(
+      plainRichText(
+        '<body><p style="color:#000;font-size:12pt">One</p><p style="font-size:12pt; color:#000">Two</p></body>',
+        'One\nTwo'
+      )
+    ).toBe(true)
+  })
+
+  it('refuses paragraphs in different styles, or with formatting inside', () => {
+    expect(
+      plainRichText(
+        '<body><p style="font-weight:normal">One</p><p style="font-weight:bold">Two</p></body>',
+        'One\nTwo'
+      )
+    ).toBe(false)
+    expect(
+      plainRichText(
+        '<body><p style="font-size:12pt">One</p><p>Two</p></body>',
+        'One\nTwo'
+      )
+    ).toBe(false)
+    expect(
+      plainRichText(
+        '<body><p>One</p><p><span style="font-weight:bold">Two</span></p></body>',
+        'One\nTwo'
+      )
+    ).toBe(false)
+  })
+
+  it('refuses rich text that is not the contents', () => {
     expect(plainRichText('<body><p>Something else</p></body>', contents)).toBe(false)
     expect(
       plainRichText(
         '<body><p>Box around</p><p>the figure</p></body>',
-        'Box around\nthe figure'
+        'Box around the figure'
+      )
+    ).toBe(false)
+    expect(
+      plainRichText(
+        '<body><p>Box around</p><p>the figure</p></body>',
+        'Box around\nthe fig'
       )
     ).toBe(false)
     expect(

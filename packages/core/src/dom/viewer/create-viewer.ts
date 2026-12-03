@@ -124,6 +124,11 @@ export interface CreateViewerOptions extends Omit<
    */
   annotations?: OpenOptions['annotations']
   /**
+   * The lock state the file's own annotations take, for every document the viewer opens (see
+   * `OpenOptions.fileAnnotations`). Default `'editable'`; `'locked'` keeps every one locked.
+   */
+  fileAnnotations?: OpenOptions['fileAnnotations']
+  /**
    * Plugins, set up once for the viewer's life. Their tools join the viewer's tools, their
    * decoration and page layers apply to every document, and their commands are placed with
    * `createCommandButton`.
@@ -308,6 +313,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
     defaults,
     history,
     fields,
+    fileAnnotations,
     annotations,
     plugins,
     threads: withThreads = true,
@@ -817,6 +823,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
       pictures: savePictures(root.ownerDocument),
       history,
       fields,
+      ...(fileAnnotations === undefined ? {} : { fileAnnotations }),
       annotations:
         openOpts?.initial && annotations?.mode === 'controlled'
           ? { ...annotations, initial: openOpts.initial }

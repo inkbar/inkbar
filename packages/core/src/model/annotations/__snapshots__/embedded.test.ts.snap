@@ -298,8 +298,8 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 {
   "pdf:0:10R": "unsupported, deletable, text locked, colour",
   "pdf:0:7R": "unsupported, deletable, text locked, colour",
-  "pdf:0:8R": "unsupported, deletable, text locked, key",
-  "pdf:0:9R": "unsupported, deletable, text locked, key",
+  "pdf:0:8R": "unsupported, deletable, text locked, colour",
+  "pdf:0:9R": "unsupported, deletable, text locked, colour",
 }
 `;
 
@@ -4997,9 +4997,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: other-d > locks 1`] = `
 {
-  "pdf:0:11R": "unsupported, deletable, text locked, key",
-  "pdf:0:7R": "unsupported, deletable, text locked, key",
-  "pdf:0:9R": "unsupported, deletable, text locked, key",
+  "pdf:0:11R": "editable",
+  "pdf:0:7R": "editable",
+  "pdf:0:9R": "editable",
 }
 `;
 

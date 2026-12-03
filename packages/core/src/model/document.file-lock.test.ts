@@ -136,11 +136,13 @@ describe('which file annotations can be changed', () => {
       expect(rule, contents).toBe('key')
   })
 
-  it('locks a browser-based editor’s annotations, whose /Rotate a redraw could contradict', async () => {
+  it('leaves a browser-based editor’s annotations editable, their /Rotate 0', async () => {
     const { doc, file } = await settledFileAnnotations('other-d')
     expect(file).toHaveLength(3)
-    for (const a of file) expect(a.lockReason, a.id).toBe('unsupported')
-    expect(Object.values(await rulesOf(doc))).toEqual(['key', 'key', 'key'])
+    for (const a of file) expect(a.locked, a.id).toBeUndefined()
+    const raw = await doc._reader.annotations(0)
+    expect(raw.map((a) => a.written?.rotate)).toEqual([0, 0, 0])
+    expect(Object.values(await rulesOf(doc))).toEqual([undefined, undefined, undefined])
   })
 
   it('leaves another program’s replies editable, the hidden state reply included', async () => {

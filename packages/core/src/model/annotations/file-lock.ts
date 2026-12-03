@@ -101,6 +101,15 @@ const COMMON = [
   'Subj',
   // Table 172. Read; the update owns it. Only intents the model draws (see `intentRule`).
   'IT',
+  // Table 172. How the annotation relates to the one `/IRT` names; never written. `R`, a reply,
+  // stays true whatever Inkbar changes; `Group` locks (see `replyTypeRule`).
+  'RT',
+  // Not ISO 32000: Table 166 defines no `/Rotate` on an annotation. Browser-based editors write
+  // the page's rotation there when the annotation was made, with an appearance already drawn for
+  // it, and read it back to place their editor when it is opened again. Never written. Inkbar
+  // draws an annotation upright in user space, so after a redraw any rotation but 0 would claim
+  // one its drawing no longer has: only 0 is let through (see `rotateRule`).
+  'Rotate',
   // Not ISO 32000: Inkbar's own data, which the update owns.
   'INKB_Gloss',
 ] as const
@@ -179,17 +188,10 @@ export const SAFE_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   Redact: new Set([...COMMON, ...TEXT_MARKUP, 'IC', 'OverlayText']),
 }
 // Not let through, among others:
-// - `/Rotate`. Not an ISO 32000 annotation key. Browser-based editors write it on the
-//   annotations they make (the page's rotation when the annotation was made), with an appearance
-//   already drawn for it, and read it back to place their editor when the annotation is opened
-//   again. Inkbar draws an annotation upright in user space, and the update would leave `/Rotate`
-//   as written, so after a redraw the file would say a rotation its drawing no longer has. At 0
-//   there would be nothing to contradict, but the engine reports the key and not its value, so
-//   every annotation with `/Rotate` stays locked.
 // - Vendor-prefixed private keys (`/XVWR_Order`, `/XVWR:Name`): their meaning is the vendor's,
 //   and may mirror geometry or text a redraw changes.
 // - `/BE` (border effect, Table 169), `/Measure`, `/LL`, `/LLE`, `/LLO`, `/Cap`, `/CP`, `/CO`,
-//   `/Path`, `/OC`, `/AF`, `/ca`, `/BM`, `/Lang`, `/RT`, `/ExData` (Table 173), `/A`, `/AA`,
+//   `/Path`, `/OC`, `/AF`, `/ca`, `/BM`, `/Lang`, `/ExData` (Table 173), `/A`, `/AA`,
 //   `/PMD`: the model holds none of them, and a redraw would contradict or drop what they draw
 //   or say.
 
@@ -280,6 +282,12 @@ const RULES: readonly (readonly [string, Rule])[] = [
   ['border', borderRule],
   ['line-endings', lineEndingsRule],
   ['intent', intentRule],
+  // `/RT` a reply (`R`). `Group` makes the annotation one of a group, not a reply in a thread,
+  // which Inkbar does not model; one that is not a name cannot be told.
+  ['reply-type', (_, w) => !has(w, 'RT') || w.replyType === 'R'],
+  // `/Rotate` 0, which a redraw drawn upright does not contradict; any other, or one that is not
+  // a number, locks.
+  ['rotate', (_, w) => !has(w, 'Rotate') || w.rotate === 0],
   ['line-fill', lineFillRule],
   ['fringe', fringeRule],
   ['default-appearance', defaultAppearanceRule],
@@ -386,13 +394,13 @@ function intentRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 /**
  * A line's or polyline's filled endings. ISO 32000 fills a closed ending with `/IC`; Inkbar
  * fills it with `/C`. Where they differ and an ending is filled, the first redraw would change
- * the fill, so it locks. Once Inkbar has drawn the annotation it stores its data with it
- * (`/INKB_Gloss`), and its drawing already fills with `/C`: a recolour that leaves `/IC` behind
- * does not lock it again.
+ * the fill, so it locks. A line Inkbar has redrawn already fills with `/C`, so one whose stored
+ * data still matches it must not lock again after Inkbar's own recolour leaves `/IC` behind:
+ * that exemption comes with the test that reads such data back in place.
  */
 function lineFillRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'Line' && a.subtype !== 'PolyLine') return true
-  if (!has(w, 'IC') || !a.interiorColor || w.savedData) return true
+  if (!has(w, 'IC') || !a.interiorColor) return true
   const filled = (w.lineEndings ?? []).some(
     (e) => typeof e === 'string' && (FILLED_ENDINGS as ReadonlySet<string>).has(e)
   )
@@ -587,23 +595,40 @@ function plainStyle(style: string): boolean {
 /** Whitespace as markup shows it: every run one space, none at the ends. */
 const collapsed = (s: string) => s.replace(/[ \t\r\n]+/g, ' ').trim()
 
+/** A style attribute's declarations in one order, so two that set the same compare equal. */
+const styleKey = (style: string): string =>
+  style
+    .split(';')
+    .map((d) =>
+      d
+        .trim()
+        .toLowerCase()
+        .replace(/\s*:\s*/, ':')
+    )
+    .filter((d) => d !== '')
+    .sort()
+    .join(';')
+
 /**
- * Whether `richText` (`/RC`) is `contents` and nothing more: a `body` holding one `p`, whose text
- * is either directly in it or in a single `span`, equal to `contents` once whitespace is taken as
- * markup takes it (a line break in `contents` is not; it makes a second paragraph). At most one
- * of these elements has a style, and that style sets nothing that changes the look of the text
- * beyond what the model holds: its size, font and colour, left alignment, and the normal weight,
- * style and stretch. Anything else (bold, italic, underline or alignment on any of it, a second
- * span or paragraph, a line break, a list, a link, a comment, an unknown element, attribute or
- * entity) is formatting, and not plain.
+ * Whether `richText` (`/RC`) is `contents` and nothing more: a `body` holding one or more `p`,
+ * each with its text either directly in it or in a single `span`. Every paragraph is in the same
+ * single style, or none: within a paragraph at most one of the body, the `p` and the `span` has a
+ * style, and every paragraph ends up with the same one. That style sets nothing that changes the
+ * look of the text beyond what the model holds: its size, font and colour, left alignment, and
+ * the normal weight, style and stretch. The paragraphs' text, each with its whitespace taken as
+ * markup takes it, joined by line breaks, is `contents` with its line breaks (`\r\n`, `\r` or
+ * `\n`) as one and its spaces taken the same way. Anything else (bold, italic, underline or
+ * alignment on any of it, two styles, a second span in a paragraph, a line break element, a list,
+ * a link, a comment, an unknown element, attribute or entity) is formatting, and not plain.
  */
 export function plainRichText(richText: string, contents: string): boolean {
   let rest = richText.trim().replace(/^<\?xml[^?]*\?>\s*/, '')
   /** Open elements, outermost first. */
   const open: string[] = []
-  const seen: Record<string, number> = { body: 0, p: 0, span: 0 }
-  let styles = 0
-  let text = ''
+  /** The body's style, and each paragraph's: the style it is in, and its text. */
+  let bodyStyle: string | undefined
+  let bodies = 0
+  const paragraphs: { style: string | undefined; spans: number; text: string }[] = []
   let closed = false
   while (rest.length > 0) {
     if (closed) return /^\s*$/.test(rest)
@@ -627,13 +652,19 @@ export function plainRichText(richText: string, contents: string): boolean {
         if (open.length === 0) closed = true
         continue
       }
-      // body, then p inside it, then at most one span inside that.
+      // body, then paragraphs inside it, then at most one span inside each.
       const parent = open.at(-1)
+      const paragraph = paragraphs.at(-1)
       const fits =
-        (tag === 'body' && parent === undefined) ||
+        (tag === 'body' && parent === undefined && ++bodies === 1) ||
         (tag === 'p' && parent === 'body') ||
-        (tag === 'span' && parent === 'p' && text.trim() === '')
-      if (!fits || ++seen[tag]! > 1) return false
+        (tag === 'span' &&
+          parent === 'p' &&
+          paragraph !== undefined &&
+          paragraph.spans++ === 0 &&
+          paragraph.text.trim() === '')
+      if (!fits) return false
+      let style: string | undefined
       for (const attr of attributes.matchAll(
         /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
       )) {
@@ -641,8 +672,16 @@ export function plainRichText(richText: string, contents: string): boolean {
         const value = unescaped(attr[2] ?? attr[3] ?? '')
         if (value === undefined || !PLAIN_ATTRIBUTES[tag]!(name, value)) return false
         if (name === 'style') {
-          if (++styles > 1 || !plainStyle(value)) return false
+          if (!plainStyle(value)) return false
+          style = styleKey(value)
         }
+      }
+      if (tag === 'body') bodyStyle = style
+      else if (tag === 'p') paragraphs.push({ style: bodyStyle, spans: 0, text: '' })
+      if (style !== undefined && tag !== 'body') {
+        // A second style on one paragraph: the body's, the paragraph's or the span's.
+        if (paragraphs.at(-1)!.style !== undefined) return false
+        paragraphs.at(-1)!.style = style
       }
       open.push(tag)
       continue
@@ -656,15 +695,19 @@ export function plainRichText(richText: string, contents: string): boolean {
       if (chunk.trim() !== '') return false
       continue
     }
+    const paragraph = paragraphs.at(-1)
+    if ((where !== 'p' && where !== 'span') || !paragraph) return false
     // Text after a span closed is outside the one run.
-    if (where === 'p' && seen.span! > 0 && chunk.trim() !== '') return false
-    if (where !== 'p' && where !== 'span') return false
+    if (where === 'p' && paragraph.spans > 0 && chunk.trim() !== '') return false
     const read = unescaped(chunk)
     if (read === undefined) return false
-    text += read
+    paragraph.text += read
   }
-  if (!closed || seen.p !== 1) return false
-  const plain = contents.replace(/\r\n?/g, '\n')
-  if (plain.includes('\n')) return false
-  return collapsed(text) === collapsed(plain)
+  if (!closed || paragraphs.length === 0) return false
+  if (paragraphs.some((p) => p.style !== paragraphs[0]!.style)) return false
+  const lines = contents.replace(/\r\n?/g, '\n').split('\n')
+  return (
+    lines.length === paragraphs.length &&
+    lines.every((line, i) => collapsed(line) === collapsed(paragraphs[i]!.text))
+  )
 }

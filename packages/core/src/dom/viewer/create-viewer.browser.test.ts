@@ -212,6 +212,22 @@ describe('createViewer', () => {
     expect(onReady).toHaveBeenCalledWith(doc)
   })
 
+  it("gives the file's annotations the lock state fileAnnotations asks for", async () => {
+    const editable = make('other-c')
+    const { doc: open } = await ready(editable.viewer)
+    await open._liftSettled
+    const fromFile = (d: typeof open) =>
+      d.annotations.list.get().filter((a) => a.source === 'pdf')
+    expect(fromFile(open)).toHaveLength(5)
+    expect(fromFile(open).every((a) => a.locked === undefined)).toBe(true)
+    const locked = make('other-c', { fileAnnotations: 'locked' })
+    const { doc } = await ready(locked.viewer)
+    await doc._liftSettled
+    expect(fromFile(doc)).toHaveLength(5)
+    for (const a of fromFile(doc))
+      expect(a).toMatchObject({ locked: true, lockReason: 'host', textLocked: true })
+  })
+
   it('shows the error state, then recovers on the next open', async () => {
     const onError = vi.fn()
     const onReady = vi.fn()

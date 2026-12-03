@@ -269,6 +269,8 @@ function writtenOf(
     ...(a.lineEndings ? { lineEndings: [...a.lineEndings] } : {}),
     ...(a.lineEnding !== undefined ? { lineEnding: a.lineEnding } : {}),
     ...(a.icon !== undefined ? { name: a.icon } : {}),
+    ...(a.replyType !== undefined ? { replyType: a.replyType } : {}),
+    ...(a.rotate !== undefined ? { rotate: a.rotate } : {}),
     ...(a.subtype === 'FreeText'
       ? {
           defaultAppearanceOperators: defaultAppearanceOperators(

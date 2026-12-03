@@ -116,6 +116,10 @@ export interface FileAnnotationWritten {
   lineEnding?: string
   /** `/Name`, when it is a name. */
   name?: string
+  /** `/RT`, when it is a name (`keys` still names `RT` when it is not). */
+  replyType?: string
+  /** The annotation's own `/Rotate`, when it is a number (`keys` still names it when not). */
+  rotate?: number
   /**
    * A FreeText's: the operators of the `/DA` it is drawn with (its own, else `/AcroForm`'s), in
    * order, each once for each time it is used.

@@ -154,6 +154,10 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   modified?: FileTextShape
   icon?: string
   inReplyTo?: ObjectRefShape
+  /** `/RT`, when it is a name. */
+  replyType?: string
+  /** The annotation's own `/Rotate`, when it is a number. */
+  rotate?: number
   intent?: string
   line?: (number | null)[]
   lineEndings?: (string | null)[]
