@@ -75,7 +75,6 @@
       {
         "author": "",
         "border": { "width": 0 },
-        "color": [0, 0, 0],
         "contents": "Added in a browser",
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 14 },
         "hasAppearance": true,

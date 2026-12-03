@@ -122,7 +122,6 @@
       {
         "author": "Reviewer",
         "border": { "width": 1 },
-        "color": [0, 0, 0],
         "contents": "Typed in a viewer",
         "created": "D:20261202101500+01'00'",
         "defaultAppearance": { "color": [26, 26, 128], "fontName": "Helv", "fontSize": 11 },

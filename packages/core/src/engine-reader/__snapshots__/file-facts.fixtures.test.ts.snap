@@ -5403,7 +5403,7 @@ exports[`the file facts the engine gives for every fixture > read other-a 1`] = 
     },
   },
   "freeText": {
-    "25R": {
+    "28R": {
       "font": {
         "fontFamily": "Helvetica",
       },
@@ -5414,7 +5414,7 @@ exports[`the file facts the engine gives for every fixture > read other-a 1`] = 
         "top": 0,
       },
     },
-    "28R": {
+    "31R": {
       "callout": [
         {
           "x": 326,
@@ -5440,9 +5440,15 @@ exports[`the file facts the engine gives for every fixture > read other-a 1`] = 
       },
       "head": "OpenArrow",
     },
+    "34R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
   },
   "icons": {
     "22R": "Comment",
+    "25R": "Comment",
   },
   "saved": {
     "marks": [
@@ -5480,7 +5486,20 @@ exports[`the file facts the engine gives for every fixture > read other-a 1`] = 
       },
     ],
     "places": [],
-    "replies": [],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 25,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 22,
+        },
+      },
+    ],
   },
   "savedIds": {},
 }
@@ -5516,7 +5535,7 @@ exports[`the file facts the engine gives for every fixture > read other-a-encryp
     },
   },
   "freeText": {
-    "17R": {
+    "19R": {
       "font": {
         "fontFamily": "Helvetica",
       },
@@ -5527,7 +5546,7 @@ exports[`the file facts the engine gives for every fixture > read other-a-encryp
         "top": 0,
       },
     },
-    "19R": {
+    "21R": {
       "callout": [
         {
           "x": 326,
@@ -5553,9 +5572,15 @@ exports[`the file facts the engine gives for every fixture > read other-a-encryp
       },
       "head": "OpenArrow",
     },
+    "23R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
   },
   "icons": {
     "15R": "Comment",
+    "17R": "Comment",
   },
   "saved": {
     "marks": [
@@ -5593,7 +5618,20 @@ exports[`the file facts the engine gives for every fixture > read other-a-encryp
       },
     ],
     "places": [],
-    "replies": [],
+    "replies": [
+      {
+        "from": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 17,
+        },
+        "to": {
+          "gen": 0,
+          "kind": "ref",
+          "num": 15,
+        },
+      },
+    ],
   },
   "savedIds": {},
 }
@@ -5707,6 +5745,52 @@ exports[`the file facts the engine gives for every fixture > read other-c 1`] = 
   },
   "freeText": {
     "15R": {
+      "font": {
+        "fontFamily": "Helvetica",
+      },
+    },
+  },
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read other-d 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {
+    "11R": {
       "font": {
         "fontFamily": "Helvetica",
       },

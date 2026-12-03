@@ -2,7 +2,7 @@
   {
     "annotations": [
       {
-        "author": "Reviewer",
+        "author": "private-key",
         "border": { "style": "S", "width": 2 },
         "color": [217, 26, 26],
         "contents": "a Square with /InventedKey, a key no reader knows",
@@ -14,7 +14,7 @@
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "rich-text",
         "border": { "style": "S", "width": 1 },
         "contents": "Bold and plain",
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
@@ -26,7 +26,7 @@
         "subtype": "FreeText"
       },
       {
-        "author": "Reviewer",
+        "author": "measure",
         "border": { "style": "S", "width": 2 },
         "color": [0, 76, 204],
         "contents": "a Line with /Measure",
@@ -39,7 +39,7 @@
         "subtype": "Line"
       },
       {
-        "author": "Reviewer",
+        "author": "cloud",
         "border": { "style": "S", "width": 2 },
         "color": [217, 26, 26],
         "contents": "a Square with a cloud border, /BE << /S /C /I 1 >>",
@@ -47,38 +47,38 @@
         "id": "9R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [70, 547.5, 170, 607.5],
+        "rect": [70, 562.5, 170, 622.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "leader",
         "border": { "style": "S", "width": 2 },
         "color": [0, 76, 204],
         "contents": "a Line with leader lines and a caption, /LL, /LLE and /Cap true",
         "hasAppearance": true,
         "id": "10R",
-        "line": [240, 567.5, 360, 587.5],
+        "line": [240, 582.5, 360, 602.5],
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [220, 535, 380, 620],
+        "rect": [220, 550, 380, 635],
         "subtype": "Line"
       },
       {
-        "author": "Reviewer",
+        "author": "intent",
         "border": { "style": "S", "width": 2 },
         "color": [0, 76, 204],
         "contents": "a Line with /IT /LineDimension",
         "hasAppearance": true,
         "id": "11R",
         "intent": "LineDimension",
-        "line": [420, 567.5, 540, 587.5],
+        "line": [420, 582.5, 540, 602.5],
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [400, 535, 560, 620],
+        "rect": [400, 550, 560, 635],
         "subtype": "Line"
       },
       {
-        "author": "Reviewer",
+        "author": "optional-content",
         "border": { "style": "S", "width": 2 },
         "color": [26, 153, 51],
         "contents": "a Square in an optional content group, /OC",
@@ -86,11 +86,11 @@
         "id": "12R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [70, 432.5, 170, 492.5],
+        "rect": [70, 462.5, 170, 522.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "two-states",
         "border": { "style": "S", "width": 2 },
         "color": [128, 51, 178],
         "contents": "a Square whose /AP /N holds two states, /On and /Off, with /AS /On",
@@ -98,11 +98,11 @@
         "id": "13R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [250, 432.5, 350, 492.5],
+        "rect": [250, 462.5, 350, 522.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "read-only",
         "border": { "style": "S", "width": 2 },
         "color": [26, 26, 128],
         "contents": "a Circle flagged ReadOnly (/F 68)",
@@ -110,11 +110,11 @@
         "id": "14R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [430, 432.5, 530, 492.5],
+        "rect": [430, 462.5, 530, 522.5],
         "subtype": "Circle"
       },
       {
-        "author": "Reviewer",
+        "author": "locked",
         "border": { "style": "S", "width": 2 },
         "color": [242, 128, 26],
         "contents": "a Square flagged Locked (/F 132)",
@@ -122,11 +122,11 @@
         "id": "15R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [70, 317.5, 170, 377.5],
+        "rect": [70, 362.5, 170, 422.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "locked-contents",
         "border": { "style": "S", "width": 1 },
         "contents": "Text kept as written",
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
@@ -134,11 +134,11 @@
         "id": "16R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [225, 330, 375, 365],
+        "rect": [225, 375, 375, 410],
         "subtype": "FreeText"
       },
       {
-        "author": "Reviewer",
+        "author": "direct",
         "border": { "style": "S", "width": 2 },
         "color": [26, 26, 128],
         "contents": "a Square written inline in /Annots, a direct object",
@@ -146,25 +146,25 @@
         "id": "p0i11",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [430, 317.5, 530, 377.5],
+        "rect": [430, 362.5, 530, 422.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "unknown-ending",
         "border": { "style": "S", "width": 2 },
         "color": [0, 76, 204],
         "contents": "a Line with /LE [/Wavy /None], an ending Inkbar cannot draw",
         "hasAppearance": true,
         "id": "18R",
-        "line": [60, 222.5, 180, 242.5],
+        "line": [60, 282.5, 180, 302.5],
         "lineEndings": ["Wavy", "None"],
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [40, 190, 200, 275],
+        "rect": [40, 250, 200, 335],
         "subtype": "Line"
       },
       {
-        "author": "Reviewer",
+        "author": "beveled-border",
         "border": { "style": "B", "width": 4 },
         "color": [102, 102, 102],
         "contents": "a Square with /BS /S /B",
@@ -172,26 +172,26 @@
         "id": "19R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [250, 202.5, 350, 262.5],
+        "rect": [250, 262.5, 350, 322.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "interior-differs",
         "border": { "style": "S", "width": 2 },
         "color": [0, 76, 204],
         "contents": "a Line whose /IC (red) differs from its /C (blue), with a closed arrow",
         "hasAppearance": true,
         "id": "20R",
         "interiorColor": [217, 26, 26],
-        "line": [420, 222.5, 540, 242.5],
+        "line": [420, 282.5, 540, 302.5],
         "lineEndings": ["None", "ClosedArrow"],
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [400, 190, 560, 275],
+        "rect": [400, 250, 560, 335],
         "subtype": "Line"
       },
       {
-        "author": "Reviewer",
+        "author": "opacity-out-of-range",
         "border": { "style": "S", "width": 2 },
         "color": [26, 153, 51],
         "contents": "a Square with /CA 1.5",
@@ -199,11 +199,11 @@
         "id": "21R",
         "modified": "D:20261203120000Z",
         "opacity": 1.5,
-        "rect": [70, 87.5, 170, 147.5],
+        "rect": [70, 162.5, 170, 222.5],
         "subtype": "Square"
       },
       {
-        "author": "Reviewer",
+        "author": "wide-border",
         "border": { "style": "S", "width": 1 },
         "color": [51, 128, 204],
         "contents": "a Square 60 by 40 with /BS /W 24, wider than half its height",
@@ -211,8 +211,36 @@
         "id": "22R",
         "modified": "D:20261203120000Z",
         "opacity": 1,
-        "rect": [270, 97.5, 330, 137.5],
+        "rect": [270, 172.5, 330, 212.5],
         "subtype": "Square"
+      },
+      {
+        "author": "polygon-cloud",
+        "border": { "style": "S", "width": 1 },
+        "color": [217, 26, 26],
+        "contents": "a Polygon with a cloud border, /BE << /S /C /I 1 >>, and /IT /PolygonCloud",
+        "hasAppearance": true,
+        "id": "23R",
+        "intent": "PolygonCloud",
+        "modified": "D:20261203120000Z",
+        "opacity": 1,
+        "rect": [414, 154, 551, 231],
+        "subtype": "Polygon",
+        "vertices": [430, 160, 530, 165, 545, 210, 480, 225, 420, 205]
+      },
+      {
+        "author": "polyline-dimension",
+        "border": { "style": "S", "width": 1.5 },
+        "color": [0, 76, 204],
+        "contents": "a PolyLine with /Measure and /IT /PolyLineDimension",
+        "hasAppearance": true,
+        "id": "24R",
+        "intent": "PolyLineDimension",
+        "modified": "D:20261203120000Z",
+        "opacity": 1,
+        "rect": [52, 57, 188, 128],
+        "subtype": "PolyLine",
+        "vertices": [60, 65, 120, 120, 180, 75]
       }
     ],
     "page": 1,

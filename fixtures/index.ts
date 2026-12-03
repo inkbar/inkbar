@@ -78,6 +78,12 @@ export interface FixtureMeta {
    * cell or group's placement and the text's position).
    */
   placed?: { what: string; box: [number, number, number, number] }[]
+  /**
+   * Why each annotation of the first page stays locked when Inkbar opens the file, one short
+   * name per entry of its `/Annots`, in order. Each annotation's `/NM` and `/T` hold the same
+   * name.
+   */
+  lockReasons?: string[]
 }
 
 // JSON reads `need` as a string and `box` as a list of numbers: the generator writes them typed.

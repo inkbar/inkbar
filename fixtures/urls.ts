@@ -79,6 +79,7 @@ export const FIXTURE_NAMES = [
   'other-a-encrypted',
   'other-b',
   'other-c',
+  'other-d',
   'other-locked',
   'other-locked-encrypted',
   'other-replies',

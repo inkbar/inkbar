@@ -87,4 +87,4 @@ The baselines are only as good as the engine's output when they were written. Do
 
 ## Size
 
-The baselines must stay under 15 MB (`du -sb parity/baselines`). They hold about 6.5 MB today: 254 page drawings (253 pages and one turned), 36 drawings with the form layer and 511 JSON files for 206 fixtures. If a change takes them over, lower `PAGES_PER_FIXTURE` in `src/draw.ts` before lowering `PIXELS_PER_POINT`.
+The baselines must stay under 15 MB (`du -sb parity/baselines`). They hold about 6.6 MB today: 255 page drawings (254 pages and one turned), 36 drawings with the form layer and 514 JSON files for 207 fixtures. If a change takes them over, lower `PAGES_PER_FIXTURE` in `src/draw.ts` before lowering `PIXELS_PER_POINT`.

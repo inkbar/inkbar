@@ -16,13 +16,15 @@
  * vendor-style prefix on every annotation, /Border arrays in place of /BS, and a note with no
  * appearance. `other-c` as a browser's built-in viewer writes it: only the keys a reader needs,
  * an appearance on each, ink as the only drawing, and highlights whose /QuadPoints run
- * counterclockwise from the bottom left. `other-locked` holds one annotation for each thing that
- * keeps an annotation from being edited, named in its /NM by `LOCK_REASONS`, and
- * `other-replies` a note with replies of three kinds. `other-a` and `other-locked` have
- * AES-256 twins.
+ * counterclockwise from the bottom left. `other-d` as a browser-based editor writes it: /F,
+ * dates, /Border [0 0 0], /CA and a /Rotate entry on each. `other-locked` holds one annotation
+ * for each thing that keeps an annotation from being edited, named in its /NM and /T by
+ * `LOCK_REASONS` (the manifest's `lockReasons` lists them in order), and `other-replies` a note
+ * with replies of three kinds. `other-a` and `other-locked` have AES-256 twins.
  *
- * Every annotation but the bare note and the pop-ups draws itself from its normal appearance
- * stream, and the text markups lie over whole words of the page's own text.
+ * Every annotation but the bare note, the hidden state reply and the pop-ups draws itself from
+ * its normal appearance stream, and the text markups lie over whole words of the page's own
+ * text. A free text's /C is its background, so one without a background has no /C.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -347,6 +349,7 @@ const PLACES = {
   redact: wordsBox(L5, 'dozy fowl'),
   note: [480, 676, 500, 696] as Box,
   textBox: [72, 490, 272, 540] as Box,
+  typewriter: [320, 440, 560, 462] as Box,
   callout: {
     rect: [320, 470, 560, 550] as Box,
     box: [380, 500, 550, 540] as Box,
@@ -399,6 +402,12 @@ const RC_STYLE =
 const plainRichText = (text: string) =>
   `<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2" style="${RC_STYLE}"><p dir="ltr">${text}</p></body>`
 const DEFAULT_STYLE = 'font: Helvetica,sans-serif 12.0pt; text-align:left; color:#000000'
+/**
+ * The other one-style form: the text in a single span inside the paragraph, the style on the
+ * span, and the writer's API version beside the spec version on the body.
+ */
+const spanRichText = (text: string) =>
+  `<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:APIVersion="Editor:23.6.0" xfa:spec="2.0.2"><p dir="ltr"><span style="${RC_STYLE}">${text}</span></p></body>`
 
 /**
  * `other-a`: every annotation as a desktop editor that writes pop-ups, rich text and `/NM` would
@@ -421,7 +430,7 @@ function buildOtherA(): Buffer {
     contents: string,
     keys: string,
     ap: number,
-    flags = 4
+    options: { flags?: number; richText?: string } = {}
   ) => {
     const self = pdf.reserve()
     const popupTop = Math.min(rect[3], 780)
@@ -430,9 +439,10 @@ function buildOtherA(): Buffer {
     )
     pdf.set(
       self,
-      `<< /Type /Annot /Subtype /${subtype} /Rect ${list(rect)} /P ${ref(page)} /F ${flags} /NM ${lit(nm())} /T (Reviewer) /Subj ${lit(subject)} /CreationDate (D:20261201093000Z) /M (D:20261201093512Z) /Contents ${lit(contents)} /RC ${lit(plainRichText(contents))} ${keys} /Popup ${ref(popup)} /AP << /N ${ref(ap)} >> >>`
+      `<< /Type /Annot /Subtype /${subtype} /Rect ${list(rect)} /P ${ref(page)} /F ${options.flags ?? 4} /NM ${lit(nm())} /T (Reviewer) /Subj ${lit(subject)} /CreationDate (D:20261201093000Z) /M (D:20261201093512Z) /Contents ${lit(contents)} /RC ${lit(options.richText ?? plainRichText(contents))} ${keys} /Popup ${ref(popup)} /AP << /N ${ref(ap)} >> >>`
     )
     annots.push(ref(self), ref(popup))
+    return self
   }
 
   const markupRect = (box: Box) => pad(box, 1)
@@ -511,22 +521,32 @@ function buildOtherA(): Buffer {
     )
   }
 
-  // A note.
+  // A note, and a reply to it with its own pop-up, drawn where the note is.
   {
     const rect = PLACES.note
-    const ap = appearance(pdf, rect, noteDraw(rect, YELLOW))
-    markup(
+    const note = markup(
       'Text',
       'Sticky Note',
       rect,
       'Please confirm the date',
       `/C ${list(YELLOW)} /CA 1 /Name /Comment /Open false`,
-      ap,
-      28
+      appearance(pdf, rect, noteDraw(rect, YELLOW)),
+      { flags: 28 }
+    )
+    markup(
+      'Text',
+      'Sticky Note',
+      rect,
+      'Confirmed for the third',
+      `/IRT ${ref(note)} /C ${list(YELLOW)} /CA 1 /Name /Comment /Open false`,
+      appearance(pdf, rect, noteDraw(rect, YELLOW)),
+      { flags: 28 }
     )
   }
 
-  // A text box and a callout.
+  // A text box with a background, a callout without one, and typewriter text. A free text's
+  // /C is its background, so one with no background has no /C; /DA gives the text colour with
+  // `rg` and the border colour with `RG`.
   const fonts = `<< /Font << /Helv ${ref(frame.helvetica)} >> >>`
   {
     const rect = PLACES.textBox
@@ -536,7 +556,7 @@ function buildOtherA(): Buffer {
       pdf,
       rect,
       [
-        `${strokeSetup(RED, 1)} ${num(l + 0.5)} ${num(b + 0.5)} ${num(r - l - 1)} ${num(t - b - 1)} re S`,
+        `${strokeSetup(RED, 1)} ${rgb(PALE_YELLOW, 'rg')} ${num(l + 0.5)} ${num(b + 0.5)} ${num(r - l - 1)} ${num(t - b - 1)} re B`,
         `BT /Helv 12 Tf ${rgb(BLACK, 'rg')} ${num(l + 4)} ${num(t - 16)} Td ${lit(text)} Tj ET`,
       ].join('\n'),
       { resources: fonts }
@@ -546,7 +566,7 @@ function buildOtherA(): Buffer {
       'Text Box',
       rect,
       text,
-      `/IT /FreeText /C ${list(RED)} /DA (/Helv 12 Tf 0 0 0 rg) /DS ${lit(DEFAULT_STYLE)} /Q 0 /BS << /Type /Border /W 1 /S /S >> /RD [0 0 0 0]`,
+      `/IT /FreeText /C ${list(PALE_YELLOW)} /DA (${rgb(RED, 'RG')} 0 0 0 rg /Helv 12 Tf) /DS ${lit(DEFAULT_STYLE)} /Q 0 /BS << /Type /Border /W 1 /S /S >> /RD [0 0 0 0]`,
       ap
     )
   }
@@ -572,7 +592,25 @@ function buildOtherA(): Buffer {
       'Callout',
       rect,
       text,
-      `/IT /FreeTextCallout /C ${list(BLUE)} /DA (/Helv 12 Tf 0 0 0 rg) /DS ${lit(DEFAULT_STYLE)} /Q 0 /CL ${list(leader.flat())} /LE /OpenArrow /BS << /Type /Border /W 1 /S /S >> /RD ${list(fringe)}`,
+      `/IT /FreeTextCallout /DA (${rgb(BLUE, 'RG')} 0 0 0 rg /Helv 12 Tf) /DS ${lit(DEFAULT_STYLE)} /Q 0 /CL ${list(leader.flat())} /LE /OpenArrow /BS << /Type /Border /W 1 /S /S >> /RD ${list(fringe)}`,
+      ap
+    )
+  }
+  {
+    const rect = PLACES.typewriter
+    const text = 'Typed straight onto the page'
+    const ap = appearance(
+      pdf,
+      rect,
+      `BT /Helv 12 Tf ${rgb(NAVY, 'rg')} ${num(rect[0] + 2)} ${num(rect[1] + 6)} Td ${lit(text)} Tj ET`,
+      { resources: fonts }
+    )
+    markup(
+      'FreeText',
+      'Typewriter',
+      rect,
+      text,
+      `/IT /FreeTextTypeWriter /DA (${rgb(NAVY, 'rg')} /Helv 12 Tf) /DS ${lit(DEFAULT_STYLE.replace('#000000', '#1A1A80'))} /Q 0`,
       ap
     )
   }
@@ -594,7 +632,8 @@ function buildOtherA(): Buffer {
       rect,
       'Box around the figure',
       `/C ${list(RED)} /IC ${list(PALE_YELLOW)} /CA 0.7 /BS << /Type /Border /W ${w} /S /D /D [4 2] >> /RD [1 1 1 1]`,
-      ap
+      ap,
+      { richText: spanRichText('Box around the figure') }
     )
   }
   {
@@ -794,7 +833,7 @@ function buildOtherB(): Buffer {
       'FreeText',
       rect,
       text,
-      `/DA (/Helv 11 Tf 0.1 0.1 0.5 rg) /Q 0 /C ${list(BLACK)} /Border [0 0 1]`,
+      `/DA (0 G 0.1 0.1 0.5 rg /Helv 11 Tf) /Q 0 /Border [0 0 1]`,
       ap
     )
   }
@@ -868,7 +907,7 @@ function buildOtherB(): Buffer {
       'Ink',
       rect,
       'Initials',
-      `/InkList [${strokes.map((s) => list(s.flat())).join(' ')}] /C ${list(NAVY)} /Border [0 0 3]`,
+      `/InkList [${strokes.map((s) => list(s.flat())).join(' ')}] /C ${list(NAVY)} /Border [0 0 3] /${PRIVATE}:Name (Reviewer's pen)`,
       ap
     )
   }
@@ -878,8 +917,8 @@ function buildOtherB(): Buffer {
 
 /**
  * `other-c`: annotations as a browser's built-in viewer that writes only required keys and an
- * appearance would write them: /Type, /Subtype, /Rect, /C, the geometry (and /DA on the free
- * text, /BS /W on ink), /AP, and nothing more. Highlights write their /QuadPoints
+ * appearance would write them: /Type, /Subtype, /Rect, /C (but on the free text, which has no
+ * background), the geometry (and /DA on the free text, /BS /W on ink), /AP, and nothing more. Highlights write their /QuadPoints
  * counterclockwise from the bottom left; the second spans two lines.
  */
 function buildOtherC(): Buffer {
@@ -960,7 +999,7 @@ function buildOtherC(): Buffer {
       { resources: `<< /Font << /Helv ${ref(frame.helvetica)} >> >>` }
     )
     add(
-      `<< /Type /Annot /Subtype /FreeText /Rect ${list(rect)} /C ${list(BLACK)} /Contents ${lit(text)} /DA (/Helv 14 Tf 0 0 0 rg) /AP << /N ${ref(ap)} >> >>`
+      `<< /Type /Annot /Subtype /FreeText /Rect ${list(rect)} /Contents ${lit(text)} /DA (/Helv 14 Tf 0 0 0 rg) /AP << /N ${ref(ap)} >> >>`
     )
   }
 
@@ -968,8 +1007,71 @@ function buildOtherC(): Buffer {
 }
 
 /**
- * The reasons a file annotation stays locked that a small file can show, each the `/NM` of one
- * annotation of `other-locked`. A page whose annotation report was cut short is a reason too; it
+ * `other-d`: a highlight, an ink drawing and a free text as a browser-based editor would write
+ * them: each with /F 4, /CreationDate, /M, /Border [0 0 0] and a /Rotate 0 entry (not an ISO
+ * 32000 key, but written in practice), /CA on the highlight and the ink, and an appearance.
+ */
+function buildOtherD(): Buffer {
+  const frame = startFile()
+  const { pdf } = frame
+  const annots: string[] = []
+  const add = (body: string) => annots.push(ref(pdf.add(body)))
+  const common =
+    "/Type /Annot /F 4 /CreationDate (D:20261202150000+00'00') /M (D:20261202150512+00'00') /Border [0 0 0] /Rotate 0"
+
+  {
+    const box = wordsBox(L2, 'box with')
+    const rect = pad(box, 1)
+    const ap = appearance(pdf, rect, highlightDraw([box], YELLOW), {
+      resources: MULTIPLY,
+    })
+    add(
+      `<< ${common} /Subtype /Highlight /Rect ${list(rect)} /C ${list(YELLOW)} /CA 1 /QuadPoints ${list(quadOf(box))} /AP << /N ${ref(ap)} >> >>`
+    )
+  }
+  {
+    const strokes: Point[][] = [
+      [
+        [330, 300],
+        [370, 350],
+        [410, 310],
+        [450, 360],
+        [490, 315],
+      ],
+    ]
+    const rect = pad(bounds(strokes.flat()), 3)
+    const ap = appearance(
+      pdf,
+      rect,
+      `/GS0 gs ${strokeSetup(GREEN, 3)} 1 J 1 j\n${strokes.map((st) => `${polyPath(st)} S`).join('\n')}`,
+      { resources: opacityResources(0.8) }
+    )
+    add(
+      `<< ${common} /Subtype /Ink /Rect ${list(rect)} /C ${list(GREEN)} /CA 0.8 /BS << /W 3 >> /InkList [${strokes.map((st) => list(st.flat())).join(' ')}] /AP << /N ${ref(ap)} >> >>`
+    )
+  }
+  {
+    const rect: Box = [72, 470, 280, 490]
+    const text = 'Noted in a web editor'
+    const ap = appearance(
+      pdf,
+      rect,
+      `BT /Helv 12 Tf ${rgb(BLACK, 'rg')} ${num(rect[0] + 2)} ${num(rect[1] + 5)} Td ${lit(text)} Tj ET`,
+      { resources: `<< /Font << /Helv ${ref(frame.helvetica)} >> >>` }
+    )
+    add(
+      `<< ${common} /Subtype /FreeText /Rect ${list(rect)} /Contents ${lit(text)} /DA (/Helv 12 Tf 0 0 0 rg) /AP << /N ${ref(ap)} >> >>`
+    )
+  }
+
+  return finishFile(frame, [TITLE, ...LINES], annots, {
+    title: 'Marked up in a web editor',
+  })
+}
+
+/**
+ * The reasons a file annotation stays locked that a small file can show, each the `/NM` and the
+ * `/T` of one annotation of `other-locked`, in the order of its `/Annots`. A page whose annotation report was cut short is a reason too; it
  * needs a page past the report's limits, so it has no annotation here.
  */
 const LOCK_REASONS = {
@@ -991,6 +1093,9 @@ const LOCK_REASONS = {
     'a Line whose /IC (red) differs from its /C (blue), with a closed arrow',
   'opacity-out-of-range': 'a Square with /CA 1.5',
   'wide-border': 'a Square 60 by 40 with /BS /W 24, wider than half its height',
+  'polygon-cloud':
+    'a Polygon with a cloud border, /BE << /S /C /I 1 >>, and /IT /PolygonCloud',
+  'polyline-dimension': 'a PolyLine with /Measure and /IT /PolyLineDimension',
 } as const
 
 type LockReason = keyof typeof LOCK_REASONS
@@ -1012,12 +1117,13 @@ function buildOtherLocked(): Buffer {
   const ocg = pdf.add('<< /Type /OCG /Name (Review marks) >>')
 
   const reasons = Object.keys(LOCK_REASONS) as LockReason[]
-  /** The drawing area of the cell of `reason`: three columns, 180 by 115 points each. */
+  /** The drawing area of the cell of `reason`: three columns, 180 by 100 points each. */
   const cell = (reason: LockReason): Box => {
     const i = reasons.indexOf(reason)
     const x = 40 + (i % 3) * 180
-    const top = 735 - Math.floor(i / 3) * 115
-    labels.push({ x, y: top - 100, size: 9, text: reason })
+    const top = 735 - Math.floor(i / 3) * 100
+    labels.push({ x, y: top - 95, size: 9, text: reason })
+    order.push(reason)
     return [x, top - 85, x + 160, top]
   }
 
@@ -1028,8 +1134,10 @@ function buildOtherLocked(): Buffer {
     flags = 4,
     contents: string = LOCK_REASONS[reason]
   ) =>
-    `/Type /Annot /Subtype /${subtype} /Rect ${list(rect)} /P ${ref(page)} /F ${flags} /NM ${lit(reason)} /T (Reviewer) /M (D:20261203120000Z) /Contents ${lit(contents)}`
+    `/Type /Annot /Subtype /${subtype} /Rect ${list(rect)} /P ${ref(page)} /F ${flags} /NM ${lit(reason)} /T ${lit(reason)} /M (D:20261203120000Z) /Contents ${lit(contents)}`
 
+  /** The reasons in the order their annotations are listed, checked against the table. */
+  const order: LockReason[] = []
   const add = (body: string) => annots.push(ref(pdf.add(body)))
 
   /** A square in the middle of the cell, drawn with `draw` (in page space) or a plain outline. */
@@ -1263,6 +1371,56 @@ function buildOtherLocked(): Buffer {
     color: [0.2, 0.5, 0.8],
   })
 
+  {
+    const [l, b, r, t] = cell('polygon-cloud')
+    const points: Point[] = [
+      [l + 30, b + 10],
+      [r - 30, b + 15],
+      [r - 15, t - 25],
+      [(l + r) / 2, t - 10],
+      [l + 20, t - 30],
+    ]
+    const rect = pad(bounds(points), 6)
+    // Scallops 4 pt across along each side, as a cloud border is drawn.
+    const arcs: string[] = []
+    points.forEach((p, i) => {
+      const q = points[(i + 1) % points.length] as Point
+      const steps = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8))
+      for (let k = 0; k < steps; k++) {
+        const x = p[0] + ((q[0] - p[0]) * (k + 0.5)) / steps
+        const y = p[1] + ((q[1] - p[1]) * (k + 0.5)) / steps
+        arcs.push(ellipsePath([x - 4, y - 4, x + 4, y + 4]) + ' S')
+      }
+    })
+    const ap = appearance(pdf, rect, `${strokeSetup(RED, 1)}\n${arcs.join('\n')}`)
+    add(
+      `<< ${base('polygon-cloud', 'Polygon', rect)} /Vertices ${list(points.flat())} /C ${list(RED)} /BS << /W 1 /S /S >> /BE << /S /C /I 1 >> /IT /PolygonCloud /AP << /N ${ref(ap)} >> >>`
+    )
+  }
+
+  {
+    const [l, b, r, t] = cell('polyline-dimension')
+    const points: Point[] = [
+      [l + 20, b + 15],
+      [(l + r) / 2, t - 15],
+      [r - 20, b + 25],
+    ]
+    const rect = pad(bounds(points), 8)
+    const ticks = points
+      .map(([x, y]) => `${num(x)} ${num(y - 5)} m ${num(x)} ${num(y + 5)} l S`)
+      .join('\n')
+    const ap = appearance(
+      pdf,
+      rect,
+      `${strokeSetup(BLUE, 1.5)} ${polyPath(points)} S\n${ticks}`
+    )
+    add(
+      `<< ${base('polyline-dimension', 'PolyLine', rect)} /Vertices ${list(points.flat())} /C ${list(BLUE)} /BS << /W 1.5 /S /S >> /IT /PolyLineDimension /Measure << /Type /Measure /Subtype /RL /R (1 in = 1 in) /X [<< /Type /NumberFormat /U (in) /C 0.0139 /D 100 >>] /D [<< /Type /NumberFormat /U (in) /C 1 /D 100 >>] /A [<< /Type /NumberFormat /U (sq in) /C 1 /D 100 >>] >> /AP << /N ${ref(ap)} >> >>`
+    )
+  }
+
+  if (order.join() !== reasons.join())
+    throw new Error(`other-locked lists ${order.join()}, not the table's order`)
   return finishFile(frame, labels, annots, {
     title: 'Annotations that stay locked',
     catalog: `/OCProperties << /OCGs [${ref(ocg)}] /D << /Order [${ref(ocg)}] /ON [${ref(ocg)}] /OFF [] >> >> `,
@@ -1271,7 +1429,8 @@ function buildOtherLocked(): Buffer {
 
 /**
  * `other-replies`: a note with replies another program wrote: a note replying, a Stamp replying
- * (a type Inkbar does not import), and a review state reply (/State and /StateModel).
+ * (a type Inkbar does not import), and a review state reply (/State and /StateModel), flagged
+ * Hidden as such replies are written.
  */
 function buildOtherReplies(): Buffer {
   const frame = startFile()
@@ -1328,7 +1487,7 @@ function buildOtherReplies(): Buffer {
   annots.push(
     ref(
       pdf.add(
-        `<< ${common('a1c3e5f7-0004', 'Second reviewer', 'D:20261201102000Z')} /Subtype /Text /Rect ${list(noteRect)} /F 28 /Name /Comment /C ${list(YELLOW)} /Contents (Accepted set by Second reviewer) /IRT ${ref(parent)} /State (Accepted) /StateModel (Review) /Open false /AP << /N ${ref(noteAp(YELLOW))} >> >>`
+        `<< ${common('a1c3e5f7-0004', 'Second reviewer', 'D:20261201102000Z')} /Subtype /Text /Rect ${list(noteRect)} /F 30 /Name /Comment /C ${list(YELLOW)} /Contents (Accepted set by Second reviewer) /IRT ${ref(parent)} /State (Accepted) /StateModel (Review) /Open false /AP << /N ${ref(noteAp(YELLOW))} >> >>`
       )
     )
   )
@@ -1349,20 +1508,20 @@ const otherAMeta = {
     StrikeOut: 1,
     Squiggly: 1,
     Redact: 1,
-    Text: 1,
-    FreeText: 2,
+    Text: 2,
+    FreeText: 3,
     Square: 1,
     Circle: 1,
     Line: 1,
     Polygon: 1,
     PolyLine: 1,
     Ink: 1,
-    Popup: 14,
+    Popup: 16,
   },
 }
 write('other-a', otherA, {
   ...otherAMeta,
-  describes: `Annotations of all thirteen types shaped as a desktop editor that writes pop-ups, rich text and /NM would write them: each has /NM, /T, /Subj, /CreationDate, /M, a /Popup listed after it, and /RC holding its /Contents in one style; the free texts have /DS and /IT (/FreeText and /FreeTextCallout with /CL), the line /IT /LineArrow; the square, polygon and polyline have dashed /BS, the shapes /IC, /CA and /RD where ISO gives them. Text markups lie over whole words of the page text. ${IMITATION}`,
+  describes: `Annotations of all thirteen types shaped as a desktop editor that writes pop-ups, rich text and /NM would write them: each has /NM, /T, /Subj, /CreationDate, /M, a /Popup listed after it, and /RC holding its /Contents in one style (the square's in a single span, with xfa:APIVersion on the body; the rest with the style on the body); the note has a reply (/IRT) with its own pop-up; the free texts have /DS and /IT (/FreeText, /FreeTextCallout with /CL, /FreeTextTypeWriter with no border and no background), /C only where there is a background (the text box), and /DA giving the text colour with rg and the border colour with RG; the line has /IT /LineArrow; the square, polygon and polyline have dashed /BS, the shapes /IC, /CA and /RD where ISO gives them. Text markups lie over whole words of the page text. ${IMITATION}`,
 })
 writeEncryptedTwin(join(out, 'other-a-encrypted.pdf'), otherA, AES_256)
 entries['other-a-encrypted'] = {
@@ -1391,28 +1550,29 @@ write('other-b', buildOtherB(), {
     PolyLine: 1,
     Ink: 1,
   },
-  describes: `Annotations of all thirteen types shaped as a viewer that writes private vendor-prefixed keys and /Border arrays would write them: no pop-ups and no /NM, /${PRIVATE}_Version and /${PRIVATE}_Order on every annotation, /Border [0 0 w] (with a dash on the square and polyline) in place of /BS, appearances whose /BBox starts at 0 0, and a note with no /AP. Text markups lie over whole words of the page text. ${IMITATION}`,
+  describes: `Annotations of all thirteen types shaped as a viewer that writes private vendor-prefixed keys and /Border arrays would write them: no pop-ups and no /NM, /${PRIVATE}_Version and /${PRIVATE}_Order on every annotation and /${PRIVATE}:Name on the ink, /Border [0 0 w] (with a dash on the square and polyline) in place of /BS, appearances whose /BBox starts at 0 0, a free text with no background (no /C) whose /DA gives its border colour with RG, and a note with no /AP. Text markups lie over whole words of the page text. ${IMITATION}`,
 })
 
 write('other-c', buildOtherC(), {
   pages: 1,
   opens: true,
   annotations: { Highlight: 2, Ink: 2, FreeText: 1 },
-  describes: `Annotations shaped as a browser's built-in viewer that writes only required keys and an appearance would write them: /Type, /Subtype, /Rect, /C, the geometry, /DA on the free text, /BS /W on ink, and /AP. Ink is the only drawing; the highlights write /QuadPoints counterclockwise from the bottom left, and the second spans two lines. ${IMITATION}`,
+  describes: `Annotations shaped as a browser's built-in viewer that writes only required keys and an appearance would write them: /Type, /Subtype, /Rect, /C (not on the free text, which has no background), the geometry, /DA on the free text, /BS /W on ink, and /AP. Ink is the only drawing; the highlights write /QuadPoints counterclockwise from the bottom left, and the second spans two lines. ${IMITATION}`,
 })
 
 const otherLocked = buildOtherLocked()
 const lockedMeta = {
   pages: 1,
   opens: true,
-  annotations: { Square: 10, Circle: 1, Line: 5, FreeText: 2 },
+  annotations: { Square: 10, Circle: 1, Line: 5, FreeText: 2, Polygon: 1, PolyLine: 1 },
+  lockReasons: Object.keys(LOCK_REASONS),
 }
 const reasonList = Object.entries(LOCK_REASONS)
   .map(([name, what]) => `${name}: ${what}`)
   .join('; ')
 write('other-locked', otherLocked, {
   ...lockedMeta,
-  describes: `One annotation for each reason another program's annotation stays locked, its /NM the reason's name, each labelled on the page. ${reasonList}. A page whose annotation report was cut short is not here: it needs a page past the report's limits. ${IMITATION}`,
+  describes: `One annotation for each reason another program's annotation stays locked, its /NM and /T the reason's name, each labelled on the page; lockReasons lists them in /Annots order. ${reasonList}. A page whose annotation report was cut short is not here: it needs a page past the report's limits. ${IMITATION}`,
 })
 writeEncryptedTwin(join(out, 'other-locked-encrypted.pdf'), otherLocked, AES_256)
 entries['other-locked-encrypted'] = {
@@ -1427,7 +1587,14 @@ write('other-replies', buildOtherReplies(), {
   pages: 1,
   opens: true,
   annotations: { Text: 3, Stamp: 1 },
-  describes: `A note with three replies another program wrote, each with /IRT naming it: a note, a Stamp (a type Inkbar does not import), and a review state reply with /State (Accepted) and /StateModel (Review). ${IMITATION}`,
+  describes: `A note with three replies another program wrote, each with /IRT naming it: a note, a Stamp (a type Inkbar does not import), and a review state reply with /State (Accepted) and /StateModel (Review), flagged Hidden (/F 30) as such replies are written. ${IMITATION}`,
+})
+
+write('other-d', buildOtherD(), {
+  pages: 1,
+  opens: true,
+  annotations: { Highlight: 1, Ink: 1, FreeText: 1 },
+  describes: `A highlight, an ink drawing and a free text shaped as a browser-based editor would write them: each with /F 4, /CreationDate, /M, /Border [0 0 0], /Rotate 0 (not an ISO 32000 key, but written in practice) and /AP; /CA on the highlight and the ink, /BS /W on the ink, and no /C on the free text, which has no background. ${IMITATION}`,
 })
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<

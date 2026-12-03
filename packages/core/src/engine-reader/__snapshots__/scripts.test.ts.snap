@@ -6759,6 +6759,16 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-d 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on other-locked 1`] = `
 {
   "fields": null,
