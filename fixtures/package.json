@@ -12,6 +12,7 @@
     "./other-program": "./other-program.ts",
     "./qpdf": "./qpdf.ts",
     "./pdf-bytes": "./pdf-bytes.ts",
+    "./encrypt-file": "./encrypt-file.ts",
     "./manifest.json": "./manifest.json"
   },
   "scripts": {

@@ -22,18 +22,24 @@
  *   another program had moved it. Only the square lifts.
  * - saved-encrypted: encrypted-aes (password "inkbar") with a square and a note, rewritten;
  *   still encrypted, so nothing lifts.
+ * - saved-annotations-encrypted, saved-annotations-rc4: saved-annotations encrypted with qpdf
+ *   (AES-256, and 128-bit RC4), user password "inkbar".
+ * - saved-odd-data: text-simple with four squares, one as Inkbar wrote it and three whose data
+ *   is not what Inkbar writes: a string, a Flate stream that inflates to 9 MB, and a stream that
+ *   is not UTF-8. Only the first lifts.
  * - saved-signed: form-fields with an image signature that signs the empty field "sig".
  * - saved-replied: text-simple with two notes, Inkbar's reply to the first and a square, then
  *   changed as another program would: a reply to the first note with nothing of Inkbar's in it,
  *   and a /Popup on the second. Only the square lifts.
  */
-import { readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
 import { createEngine, type EngineDocument, type WriteAnnotation } from '@inkbar/engine'
 import { fixtureBytes, fixturePath, type FixtureName } from '@inkbar/fixtures'
-import { addReplyAndPopup } from '@inkbar/fixtures/other-program'
+import { AES_256, RC4_128, writeEncryptedTwin } from '@inkbar/fixtures/encrypt-file'
+import { addReplyAndPopup, replaceSavedData } from '@inkbar/fixtures/other-program'
 import { format, resolveConfig } from 'prettier'
 
 import { staticDefaults } from '../../src/model/annotations/defaults'
@@ -297,6 +303,61 @@ async function main(): Promise<void> {
       encrypted.map((annotation) => ({ annotation })),
       'rewrite',
       'inkbar'
+    )
+
+    // The same annotations, encrypted: stamps, replies and ink read through a password.
+    const savedBytes = await readFile(join(OUT, 'saved-annotations.pdf'))
+    writeEncryptedTwin(join(OUT, 'saved-annotations-encrypted.pdf'), savedBytes, AES_256)
+    writeEncryptedTwin(join(OUT, 'saved-annotations-rc4.pdf'), savedBytes, RC4_128)
+    for (const name of ['saved-annotations-encrypted', 'saved-annotations-rc4'])
+      await copyFile(
+        join(OUT, 'saved-annotations.annotations.json'),
+        join(OUT, `${name}.annotations.json`)
+      )
+
+    const odd = complete('odd', '2026-12-02T09:00:00.000Z', [
+      { type: 'square', page: 0, rect: { x: 72, y: 600, width: 80, height: 60 } },
+      { type: 'square', page: 0, rect: { x: 170, y: 600, width: 80, height: 60 } },
+      { type: 'square', page: 0, rect: { x: 270, y: 600, width: 80, height: 60 } },
+      {
+        type: 'square',
+        page: 0,
+        rect: { x: 370, y: 600, width: 80, height: 60 },
+        contents: 'Not UTF-8: X',
+      },
+    ])
+    const written = new Map<string, string>()
+    await save(
+      'saved-odd-data',
+      'text-simple',
+      odd.map((annotation) => ({
+        annotation,
+        data: (a, bounds) => {
+          const data = savedDataFor(a, bounds)
+          written.set(a.id, data)
+          return data
+        },
+      })),
+      'rewrite',
+      undefined,
+      (saved) => {
+        // The fourth's data, with one byte in its contents that is not UTF-8.
+        const text = written.get(odd[3]!.id)!
+        const at = text.lastIndexOf('X')
+        return replaceSavedData(saved, {
+          // The second's data as a string, not a stream.
+          [odd[1]!.id]: { string: written.get(odd[1]!.id)! },
+          // The third's: 9 MB of zeros. The file stays small; the data is past the 8 MB limit.
+          [odd[2]!.id]: { stream: new Uint8Array(9 * 1024 * 1024), flate: true },
+          [odd[3]!.id]: {
+            stream: Buffer.concat([
+              Buffer.from(text.slice(0, at), 'utf8'),
+              Buffer.from([0xff]),
+              Buffer.from(text.slice(at + 1), 'utf8'),
+            ]),
+          },
+        })
+      }
     )
 
     const [signature] = complete('signed', '2026-11-17T10:00:00.000Z', [

@@ -13,13 +13,17 @@
  * Launch and GoToR files, an /Opt index as a value), `border-dashes` holds dash arrays a
  * reader may take or refuse, and `form-scripted-kinds` holds JavaScript on fields of every kind
  * and in every place a file holds it, and `form-scripted-parents` has scripts that name a parent
- * field.
+ * field. `barcode-kid` has a field with /PMD whose widget is a separate kid, `widget-own-value`
+ * a radio group whose widgets each say their own /V, `toggle-two-states` a checkbox whose
+ * on-state is written before its other, and `form-actions` (with an encrypted twin) buttons of
+ * every action a form reads and a signature field with a /Lock.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { format, resolveConfig } from 'prettier'
 
+import { AES_256, writeEncryptedTwin } from './encrypt-file'
 import { manifestPath, out } from './generate-paths'
 
 import type { FixtureMeta } from './index'
@@ -297,6 +301,151 @@ function writeFormValues() {
   )
 }
 
+/** A widget's look: a box with a name's initial, as a normal appearance. */
+const box = (w: number, h: number, ops = '') =>
+  stream(ops, `/Type /XObject /Subtype /Form /BBox [0 0 ${w} ${h}]`)
+
+function writeBarcodeKid() {
+  // 7: the field, with /PMD on it; 8: its one widget, a separate kid.
+  write(
+    'barcode-kid',
+    buildPdf([
+      '<< /Type /Catalog /Pages 3 0 R /AcroForm << /Fields [7 0 R] /DR << /Font << /Helv 6 0 R >> >> /DA (/Helv 12 Tf 0 g) >> >>',
+      INFO,
+      PAGES,
+      page('/Annots [8 0 R]'),
+      stream(label(['A barcode field whose widget is a separate kid'])),
+      HELVETICA,
+      '<< /FT /Tx /T (barcode) /PMD << /Version 1 /Symbology /QRCode /Quiet 4 >> /Kids [8 0 R] >>',
+      '<< /Type /Annot /Subtype /Widget /Parent 7 0 R /P 4 0 R /Rect [72 640 272 700] /F 4 /AP << /N 9 0 R >> >>',
+      box(200, 60, '0.9 g 0 0 200 60 re f 0 g 4 4 52 52 re f'),
+    ]),
+    {
+      pages: 1,
+      opens: true,
+      describes:
+        'A text field "barcode" with /PMD on the field dictionary and its one widget a separate kid with no /PMD of its own, so a reader asking the widget must look along /Parent',
+      annotations: { Widget: 1 },
+    }
+  )
+}
+
+function writeWidgetOwnValue() {
+  // 7: the radio group, /V /one; 8 to 10: its widgets, each with a /V of its own.
+  const kid = (rect: string, on: string, own: string, n: number, state: string) =>
+    `<< /Type /Annot /Subtype /Widget /Parent 7 0 R /P 4 0 R /Rect ${rect} /F 4 /V /${own} /AS /${state} /AP << /N << /${on} ${n} 0 R /Off ${n + 1} 0 R >> >> >>`
+  write(
+    'widget-own-value',
+    buildPdf([
+      '<< /Type /Catalog /Pages 3 0 R /AcroForm << /Fields [7 0 R] /DR << /Font << /Helv 6 0 R >> >> >> >>',
+      INFO,
+      PAGES,
+      page('/Annots [8 0 R 9 0 R 10 0 R]'),
+      stream(label(['A radio group whose widgets each carry their own value'])),
+      HELVETICA,
+      '<< /FT /Btn /Ff 49152 /T (choice) /V /one /Kids [8 0 R 9 0 R 10 0 R] >>',
+      kid('[72 680 92 700]', 'one', 'two', 11, 'one'),
+      kid('[72 650 92 670]', 'two', 'three', 13, 'Off'),
+      kid('[72 620 92 640]', 'three', 'four', 15, 'Off'),
+      box(20, 20, '0 g 4 4 12 12 re f'),
+      box(20, 20),
+      box(20, 20, '0 g 4 4 12 12 re f'),
+      box(20, 20),
+      box(20, 20, '0 g 4 4 12 12 re f'),
+      box(20, 20),
+    ]),
+    {
+      pages: 1,
+      opens: true,
+      describes:
+        'A radio group "choice" with /V /one whose three widgets are its kids, with on-states one, two and three, each carrying its own /V (/two, /three, /four) that differs from the group\'s; the first is selected',
+      annotations: { Widget: 3 },
+    }
+  )
+}
+
+function writeToggleTwoStates() {
+  // The /AP /N dictionary is written by hand, /Zed before /Alpha, then /Off.
+  write(
+    'toggle-two-states',
+    buildPdf([
+      '<< /Type /Catalog /Pages 3 0 R /AcroForm << /Fields [7 0 R] /DR << /Font << /Helv 6 0 R >> >> >> >>',
+      INFO,
+      PAGES,
+      page('/Annots [7 0 R]'),
+      stream(label(['A checkbox with two on-states, Zed written first'])),
+      HELVETICA,
+      '<< /Type /Annot /Subtype /Widget /FT /Btn /T (toggle) /Rect [72 680 92 700] /P 4 0 R /F 4 /V /Alpha /DV /Off /AS /Alpha /AP << /N << /Zed 8 0 R /Alpha 9 0 R /Off 10 0 R >> >> >>',
+      box(20, 20, '0 g 2 2 16 16 re f'),
+      box(20, 20, '0 g 4 4 12 12 re f'),
+      box(20, 20),
+    ]),
+    {
+      pages: 1,
+      opens: true,
+      describes:
+        'A checkbox "toggle" (value /Alpha) whose /AP /N dictionary is written /Zed, /Alpha, /Off, so the first on-state in the bytes is Zed and the first in name order is Alpha',
+      annotations: { Widget: 1 },
+    }
+  )
+}
+
+function writeFormActions() {
+  const btn = (name: string, rect: string, action: string) =>
+    `<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (${name}) /Rect ${rect} /P 4 0 R /F 4 /MK << /CA (${name}) /BG [0.9 0.9 0.9] /BC [0 0 0] >> /DA (/Helv 10 Tf 0 g) ${action} >>`
+  const bytes = buildPdf([
+    // 1: the catalog, with a name tree of destinations (chapter-2 is on page 2).
+    '<< /Type /Catalog /Pages 3 0 R /Names << /Dests << /Names [(chapter-2) [7 0 R /Fit]] >> >> /AcroForm << /Fields [9 0 R 10 0 R 11 0 R 12 0 R 16 0 R 17 0 R 18 0 R] /DR << /Font << /Helv 6 0 R >> >> /DA (/Helv 12 Tf 0 g) /SigFlags 1 >> >>',
+    INFO,
+    '<< /Type /Pages /Kids [4 0 R 7 0 R] /Count 2 >>',
+    // 4 and 5: page 1 and its contents; 6: Helvetica; 7 and 8: page 2 and its contents.
+    page('/Annots [9 0 R 10 0 R 11 0 R 12 0 R 16 0 R 17 0 R 18 0 R]'),
+    stream(label(['Buttons with every action a form reads, and a locked field'])),
+    HELVETICA,
+    '<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Contents 8 0 R /Resources << /Font << /F1 6 0 R >> >> >>',
+    stream(label(['Page 2'])),
+    // 9: a submit whose /F is a file specification with a /UF that differs from its /F.
+    btn(
+      'submit',
+      '[72 700 192 724]',
+      '/A << /S /SubmitForm /F << /Type /Filespec /FS /URL /F (https://example.com/submit) /UF (https://example.com/submit-uf) >> /Fields [(amount)] /Flags 4 >>'
+    ),
+    // 10: a GoTo by named destination.
+    btn('goto-named', '[72 660 192 684]', '/A << /S /GoTo /D (chapter-2) >>'),
+    // 11: a GoTo by page reference.
+    btn('goto-page', '[72 620 192 644]', '/A << /S /GoTo /D [7 0 R /Fit] >>'),
+    // 12: a GoTo whose /Next chain is three deep: a URI, a Named action, then a ResetForm.
+    btn('chain', '[72 580 192 604]', '/A << /S /GoTo /D [7 0 R /Fit] /Next 13 0 R >>'),
+    '<< /S /URI /URI (https://example.com/next) /Next 14 0 R >>',
+    '<< /S /Named /N /NextPage /Next 15 0 R >>',
+    '<< /S /ResetForm /Fields [(memo)] /Flags 1 >>',
+    // 16 and 17: the text fields the actions and the lock name.
+    '<< /Type /Annot /Subtype /Widget /FT /Tx /T (amount) /Rect [72 520 272 544] /P 4 0 R /F 4 /MK << /BC [0 0 0] >> >>',
+    '<< /Type /Annot /Subtype /Widget /FT /Tx /T (memo) /Rect [72 480 272 504] /P 4 0 R /F 4 /MK << /BC [0 0 0] >> >>',
+    // 18: a signed field that locks amount, and 19 its signature.
+    '<< /Type /Annot /Subtype /Widget /FT /Sig /T (approved) /Rect [72 400 272 440] /P 4 0 R /F 4 /V 19 0 R /Lock << /Type /SigFieldLock /Action /Include /Fields [(amount)] >> >>',
+    `<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 1000 9000 1000] /Contents <${'0'.repeat(512)}> >>`,
+  ])
+  const meta = {
+    pages: 2,
+    opens: true,
+    annotations: { Widget: 7 },
+  }
+  write('form-actions', bytes, {
+    ...meta,
+    describes:
+      'Two pages and seven fields. submit is a push button with a SubmitForm whose /F is a file specification with a /F and a different /UF, /Fields [amount] and /Flags 4; goto-named a GoTo to the named destination chapter-2 (page 2, in the /Names /Dests tree); goto-page a GoTo to page 2 by page reference; chain a GoTo whose /Next chain is three deep: a URI, a Named NextPage, then a ResetForm of memo. amount and memo are text fields. approved is a signature field holding a signature and a /Lock with /Action /Include and /Fields [amount]',
+  })
+  writeEncryptedTwin(join(out, 'form-actions-encrypted.pdf'), bytes, AES_256)
+  entries['form-actions-encrypted'] = {
+    file: 'form-actions-encrypted.pdf',
+    ...meta,
+    password: 'inkbar',
+    describes:
+      'form-actions AES-256 encrypted by qpdf, user password "inkbar" and owner password "owner-secret"',
+  }
+}
+
 function writeScriptedKinds() {
   /** A JavaScript action, `rest` its other entries. */
   const js = (source: string, rest = '') => `<< /S /JavaScript /JS (${source}) ${rest}>>`
@@ -498,6 +647,10 @@ writeFormValues()
 writeBorderDashes()
 writeScriptedKinds()
 writeScriptedParents()
+writeBarcodeKid()
+writeWidgetOwnValue()
+writeToggleTwoStates()
+writeFormActions()
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<
   string,

@@ -1,0 +1,18 @@
+[
+  {
+    "annotations": [
+      {
+        "border": { "width": 0 },
+        "color": [0, 0, 0],
+        "contents": "",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "hasAppearance": true,
+        "id": "7R",
+        "rect": [72, 680, 92, 700],
+        "subtype": "Widget"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]

@@ -464,6 +464,61 @@
       "Text": 1
     }
   },
+  "saved-annotations-encrypted": {
+    "file": "saved-annotations-encrypted.pdf",
+    "pages": 3,
+    "opens": true,
+    "password": "inkbar",
+    "describes": "saved-annotations (stamps, replies and ink among its annotations) AES-256 encrypted by qpdf, user password \"inkbar\" and owner password \"owner-secret\"; saved-annotations-encrypted.annotations.json lists them as the session had them",
+    "annotations": {
+      "Highlight": 1,
+      "Underline": 1,
+      "StrikeOut": 1,
+      "Squiggly": 1,
+      "Text": 2,
+      "FreeText": 1,
+      "Square": 2,
+      "Circle": 1,
+      "Line": 1,
+      "PolyLine": 1,
+      "Polygon": 1,
+      "Ink": 1,
+      "Stamp": 3,
+      "Redact": 1
+    }
+  },
+  "saved-annotations-rc4": {
+    "file": "saved-annotations-rc4.pdf",
+    "pages": 3,
+    "opens": true,
+    "password": "inkbar",
+    "describes": "saved-annotations 128-bit RC4 encrypted by qpdf, user password \"inkbar\" and owner password \"owner-secret\"; saved-annotations-rc4.annotations.json lists them as the session had them",
+    "annotations": {
+      "Highlight": 1,
+      "Underline": 1,
+      "StrikeOut": 1,
+      "Squiggly": 1,
+      "Text": 2,
+      "FreeText": 1,
+      "Square": 2,
+      "Circle": 1,
+      "Line": 1,
+      "PolyLine": 1,
+      "Polygon": 1,
+      "Ink": 1,
+      "Stamp": 3,
+      "Redact": 1
+    }
+  },
+  "saved-odd-data": {
+    "file": "saved-odd-data.pdf",
+    "pages": 3,
+    "opens": true,
+    "describes": "text-simple with four squares Inkbar wrote, three of them with /INKB_Gloss changed: the first as written (it lifts), the second a string instead of a stream, the third a Flate stream that inflates to 9 MB of zeros (past the 8 MB limit), the fourth a stream holding its data with one byte that is not UTF-8; saved-odd-data.annotations.json lists the four as the session had them",
+    "annotations": {
+      "Square": 4
+    }
+  },
   "saved-signed": {
     "file": "saved-signed.pdf",
     "pages": 2,
@@ -2208,5 +2263,69 @@
     "annotations": {
       "Widget": 7
     }
+  },
+  "barcode-kid": {
+    "file": "barcode-kid.pdf",
+    "pages": 1,
+    "opens": true,
+    "describes": "A text field \"barcode\" with /PMD on the field dictionary and its one widget a separate kid with no /PMD of its own, so a reader asking the widget must look along /Parent",
+    "annotations": {
+      "Widget": 1
+    }
+  },
+  "widget-own-value": {
+    "file": "widget-own-value.pdf",
+    "pages": 1,
+    "opens": true,
+    "describes": "A radio group \"choice\" with /V /one whose three widgets are its kids, with on-states one, two and three, each carrying its own /V (/two, /three, /four) that differs from the group's; the first is selected",
+    "annotations": {
+      "Widget": 3
+    }
+  },
+  "toggle-two-states": {
+    "file": "toggle-two-states.pdf",
+    "pages": 1,
+    "opens": true,
+    "describes": "A checkbox \"toggle\" (value /Alpha) whose /AP /N dictionary is written /Zed, /Alpha, /Off, so the first on-state in the bytes is Zed and the first in name order is Alpha",
+    "annotations": {
+      "Widget": 1
+    }
+  },
+  "form-actions": {
+    "file": "form-actions.pdf",
+    "pages": 2,
+    "opens": true,
+    "annotations": {
+      "Widget": 7
+    },
+    "describes": "Two pages and seven fields. submit is a push button with a SubmitForm whose /F is a file specification with a /F and a different /UF, /Fields [amount] and /Flags 4; goto-named a GoTo to the named destination chapter-2 (page 2, in the /Names /Dests tree); goto-page a GoTo to page 2 by page reference; chain a GoTo whose /Next chain is three deep: a URI, a Named NextPage, then a ResetForm of memo. amount and memo are text fields. approved is a signature field holding a signature and a /Lock with /Action /Include and /Fields [amount]"
+  },
+  "form-actions-encrypted": {
+    "file": "form-actions-encrypted.pdf",
+    "pages": 2,
+    "opens": true,
+    "annotations": {
+      "Widget": 7
+    },
+    "password": "inkbar",
+    "describes": "form-actions AES-256 encrypted by qpdf, user password \"inkbar\" and owner password \"owner-secret\""
+  },
+  "redact-foreign-mark-encrypted": {
+    "file": "redact-foreign-mark-encrypted.pdf",
+    "pages": 2,
+    "opens": true,
+    "password": "inkbar",
+    "describes": "redact-foreign-mark (both pages, so page indices match) AES-256 encrypted by qpdf, user password \"inkbar\" and owner password \"owner-secret\"",
+    "annotations": {
+      "Redact": 1
+    },
+    "secrets": ["HIDDEN", "DELTA"],
+    "keeps": ["KEEP-BETA", "SECRET-GAMMA"],
+    "regions": [
+      {
+        "page": 0,
+        "quad": [45, 225, 215, 225, 45, 190, 215, 190]
+      }
+    ]
   }
 }

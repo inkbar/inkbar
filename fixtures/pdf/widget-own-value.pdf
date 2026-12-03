@@ -1,0 +1,95 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 3 0 R /AcroForm << /Fields [7 0 R] /DR << /Font << /Helv 6 0 R >> >> >> >>
+endobj
+2 0 obj
+<< /Title (Form edge fixture) /Producer (Inkbar fixtures) >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 6 0 R >> >> /Annots [8 0 R 9 0 R 10 0 R] >>
+endobj
+5 0 obj
+<<  /Length 86 >>
+stream
+BT /F1 12 Tf 72 760 Td (A radio group whose widgets each carry their own value) Tj ET
+
+endstream
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /FT /Btn /Ff 49152 /T (choice) /V /one /Kids [8 0 R 9 0 R 10 0 R] >>
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 7 0 R /P 4 0 R /Rect [72 680 92 700] /F 4 /V /two /AS /one /AP << /N << /one 11 0 R /Off 12 0 R >> >> >>
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 7 0 R /P 4 0 R /Rect [72 650 92 670] /F 4 /V /three /AS /Off /AP << /N << /two 13 0 R /Off 14 0 R >> >> >>
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 7 0 R /P 4 0 R /Rect [72 620 92 640] /F 4 /V /four /AS /Off /AP << /N << /three 15 0 R /Off 16 0 R >> >> >>
+endobj
+11 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 18 >>
+stream
+0 g 4 4 12 12 re f
+endstream
+endobj
+12 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 0 >>
+stream
+
+endstream
+endobj
+13 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 18 >>
+stream
+0 g 4 4 12 12 re f
+endstream
+endobj
+14 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 0 >>
+stream
+
+endstream
+endobj
+15 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 18 >>
+stream
+0 g 4 4 12 12 re f
+endstream
+endobj
+16 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 0 >>
+stream
+
+endstream
+endobj
+xref
+0 17
+0000000000 65535 f 
+0000000009 00000 n 
+0000000124 00000 n 
+0000000200 00000 n 
+0000000257 00000 n 
+0000000412 00000 n 
+0000000549 00000 n 
+0000000646 00000 n 
+0000000733 00000 n 
+0000000894 00000 n 
+0000001057 00000 n 
+0000001222 00000 n 
+0000001339 00000 n 
+0000001437 00000 n 
+0000001554 00000 n 
+0000001652 00000 n 
+0000001769 00000 n 
+trailer
+<< /Size 17 /Root 1 0 R /Info 2 0 R >>
+startxref
+1867
+%%EOF

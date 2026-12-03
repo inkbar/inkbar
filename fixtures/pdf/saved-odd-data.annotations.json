@@ -1,0 +1,51 @@
+[
+  {
+    "type": "square",
+    "id": "odd-1",
+    "page": 0,
+    "rect": { "x": 72, "y": 600, "width": 80, "height": 60 },
+    "color": "#C0392B",
+    "opacity": 1,
+    "createdAt": "2026-12-02T09:00:00.000Z",
+    "modifiedAt": "2026-12-02T09:00:00.000Z",
+    "width": 1,
+    "source": "session"
+  },
+  {
+    "type": "square",
+    "id": "odd-2",
+    "page": 0,
+    "rect": { "x": 170, "y": 600, "width": 80, "height": 60 },
+    "color": "#C0392B",
+    "opacity": 1,
+    "createdAt": "2026-12-02T09:00:00.000Z",
+    "modifiedAt": "2026-12-02T09:00:00.000Z",
+    "width": 1,
+    "source": "session"
+  },
+  {
+    "type": "square",
+    "id": "odd-3",
+    "page": 0,
+    "rect": { "x": 270, "y": 600, "width": 80, "height": 60 },
+    "color": "#C0392B",
+    "opacity": 1,
+    "createdAt": "2026-12-02T09:00:00.000Z",
+    "modifiedAt": "2026-12-02T09:00:00.000Z",
+    "width": 1,
+    "source": "session"
+  },
+  {
+    "type": "square",
+    "id": "odd-4",
+    "page": 0,
+    "rect": { "x": 370, "y": 600, "width": 80, "height": 60 },
+    "color": "#C0392B",
+    "opacity": 1,
+    "contents": "Not UTF-8: X",
+    "createdAt": "2026-12-02T09:00:00.000Z",
+    "modifiedAt": "2026-12-02T09:00:00.000Z",
+    "width": 1,
+    "source": "session"
+  }
+]

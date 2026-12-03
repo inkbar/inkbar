@@ -1,0 +1,52 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 3 0 R /AcroForm << /Fields [7 0 R] /DR << /Font << /Helv 6 0 R >> >> /DA (/Helv 12 Tf 0 g) >> >>
+endobj
+2 0 obj
+<< /Title (Form edge fixture) /Producer (Inkbar fixtures) >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 6 0 R >> >> /Annots [8 0 R] >>
+endobj
+5 0 obj
+<<  /Length 78 >>
+stream
+BT /F1 12 Tf 72 760 Td (A barcode field whose widget is a separate kid) Tj ET
+
+endstream
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /FT /Tx /T (barcode) /PMD << /Version 1 /Symbology /QRCode /Quiet 4 >> /Kids [8 0 R] >>
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 7 0 R /P 4 0 R /Rect [72 640 272 700] /F 4 /AP << /N 9 0 R >> >>
+endobj
+9 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 200 60] /Length 40 >>
+stream
+0.9 g 0 0 200 60 re f 0 g 4 4 52 52 re f
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000146 00000 n 
+0000000222 00000 n 
+0000000279 00000 n 
+0000000421 00000 n 
+0000000550 00000 n 
+0000000647 00000 n 
+0000000753 00000 n 
+0000000874 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info 2 0 R >>
+startxref
+1013
+%%EOF

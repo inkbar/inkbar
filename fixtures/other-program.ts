@@ -55,3 +55,44 @@ export async function addReplyAndPopup(
 
   return pdf.save({ useObjectStreams: false })
 }
+
+/** What replaces the `/INKB_Gloss` of one annotation: a string, or the bytes of a stream. */
+export type SavedDataEntry = { string: string } | { stream: Uint8Array; flate?: boolean }
+
+/**
+ * `bytes` with the `/INKB_Gloss` of the annotations named (by `/NM`, on any page) replaced,
+ * as a program other than Inkbar, or a damaged file, would leave them: a string, or a stream of
+ * the bytes given, compressed with Flate or not. The file is rewritten, and every object that is
+ * not replaced keeps its number.
+ */
+export async function replaceSavedData(
+  bytes: Uint8Array,
+  entries: Record<string, SavedDataEntry>
+): Promise<Uint8Array> {
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false })
+  const { context } = pdf
+  const left = new Set(Object.keys(entries))
+  for (const page of pdf.getPages()) {
+    const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray)
+    if (!annots) continue
+    for (let i = 0; i < annots.size(); i++) {
+      const dict = context.lookupMaybe(annots.get(i), PDFDict)
+      const name = dict?.lookupMaybe(PDFName.of('NM'), PDFString)?.decodeText()
+      const entry = name === undefined ? undefined : entries[name]
+      if (!dict || name === undefined || !entry) continue
+      const old = dict.get(PDFName.of('INKB_Gloss'))
+      if (old instanceof PDFRef) context.delete(old)
+      if ('string' in entry) {
+        dict.set(PDFName.of('INKB_Gloss'), PDFString.of(entry.string))
+      } else {
+        const stream = entry.flate
+          ? context.flateStream(entry.stream)
+          : context.stream(entry.stream)
+        dict.set(PDFName.of('INKB_Gloss'), context.register(stream))
+      }
+      left.delete(name)
+    }
+  }
+  if (left.size > 0) throw new Error(`No annotation is named ${[...left].join(', ')}`)
+  return pdf.save({ useObjectStreams: false })
+}

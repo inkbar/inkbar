@@ -1,0 +1,26 @@
+[
+  {
+    "defaultValue": "Off",
+    "flags": 0,
+    "kind": "checkbox",
+    "name": "toggle",
+    "value": "Alpha",
+    "widgets": [
+      {
+        "actions": {},
+        "at": 0,
+        "border": { "style": 1, "width": 0 },
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "flags": 4,
+        "hasAppearance": true,
+        "id": "7R",
+        "onValue": "Alpha",
+        "page": 0,
+        "rect": [72, 680, 92, 700],
+        "rotation": 0,
+        "tooltip": "",
+        "value": "Alpha"
+      }
+    ]
+  }
+]

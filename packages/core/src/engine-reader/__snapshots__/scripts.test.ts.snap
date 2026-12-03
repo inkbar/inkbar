@@ -181,6 +181,51 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on barcode-kid 1`] = `
+{
+  "fields": [
+    [
+      "barcode",
+      [
+        {
+          "id": "7R",
+          "type": "",
+        },
+        {
+          "actions": null,
+          "charLimit": 0,
+          "comb": false,
+          "defaultValue": "",
+          "editable": true,
+          "fillColor": null,
+          "hasDatetimeHTML": false,
+          "hidden": false,
+          "id": "8R",
+          "multiline": false,
+          "name": "barcode",
+          "page": 0,
+          "password": false,
+          "rect": [
+            72,
+            640,
+            272,
+            700,
+          ],
+          "rotation": 0,
+          "strokeColor": null,
+          "type": "text",
+          "value": "",
+        },
+      ],
+    ],
+  ],
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on border-dashes 1`] = `
 {
   "fields": [
@@ -899,6 +944,452 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 {
   "fields": null,
   "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on form-actions 1`] = `
+{
+  "fields": [
+    [
+      "submit",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "9R",
+          "name": "submit",
+          "page": 0,
+          "rect": [
+            72,
+            700,
+            192,
+            724,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "goto-named",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "10R",
+          "name": "goto-named",
+          "page": 0,
+          "rect": [
+            72,
+            660,
+            192,
+            684,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "goto-page",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "11R",
+          "name": "goto-page",
+          "page": 0,
+          "rect": [
+            72,
+            620,
+            192,
+            644,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "chain",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "12R",
+          "name": "chain",
+          "page": 0,
+          "rect": [
+            72,
+            580,
+            192,
+            604,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "amount",
+      [
+        {
+          "actions": null,
+          "charLimit": 0,
+          "comb": false,
+          "defaultValue": "",
+          "editable": true,
+          "fillColor": null,
+          "hasDatetimeHTML": false,
+          "hidden": false,
+          "id": "16R",
+          "multiline": false,
+          "name": "amount",
+          "page": 0,
+          "password": false,
+          "rect": [
+            72,
+            520,
+            272,
+            544,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "text",
+          "value": "",
+        },
+      ],
+    ],
+    [
+      "memo",
+      [
+        {
+          "actions": null,
+          "charLimit": 0,
+          "comb": false,
+          "defaultValue": "",
+          "editable": true,
+          "fillColor": null,
+          "hasDatetimeHTML": false,
+          "hidden": false,
+          "id": "17R",
+          "multiline": false,
+          "name": "memo",
+          "page": 0,
+          "password": false,
+          "rect": [
+            72,
+            480,
+            272,
+            504,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "text",
+          "value": "",
+        },
+      ],
+    ],
+    [
+      "approved",
+      [
+        {
+          "id": "18R",
+          "page": 0,
+          "type": "signature",
+          "value": null,
+        },
+      ],
+    ],
+  ],
+  "pages": [
+    {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on form-actions-encrypted 1`] = `
+{
+  "fields": [
+    [
+      "submit",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "4R",
+          "name": "submit",
+          "page": 0,
+          "rect": [
+            72,
+            700,
+            192,
+            724,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "goto-named",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "5R",
+          "name": "goto-named",
+          "page": 0,
+          "rect": [
+            72,
+            660,
+            192,
+            684,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "goto-page",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "6R",
+          "name": "goto-page",
+          "page": 0,
+          "rect": [
+            72,
+            620,
+            192,
+            644,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "chain",
+      [
+        {
+          "actions": null,
+          "defaultValue": null,
+          "editable": true,
+          "fillColor": {
+            "0": 230,
+            "1": 230,
+            "2": 230,
+          },
+          "hidden": false,
+          "id": "7R",
+          "name": "chain",
+          "page": 0,
+          "rect": [
+            72,
+            580,
+            192,
+            604,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "button",
+          "value": "Off",
+        },
+      ],
+    ],
+    [
+      "amount",
+      [
+        {
+          "actions": null,
+          "charLimit": 0,
+          "comb": false,
+          "defaultValue": "",
+          "editable": true,
+          "fillColor": null,
+          "hasDatetimeHTML": false,
+          "hidden": false,
+          "id": "8R",
+          "multiline": false,
+          "name": "amount",
+          "page": 0,
+          "password": false,
+          "rect": [
+            72,
+            520,
+            272,
+            544,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "text",
+          "value": "",
+        },
+      ],
+    ],
+    [
+      "memo",
+      [
+        {
+          "actions": null,
+          "charLimit": 0,
+          "comb": false,
+          "defaultValue": "",
+          "editable": true,
+          "fillColor": null,
+          "hasDatetimeHTML": false,
+          "hidden": false,
+          "id": "9R",
+          "multiline": false,
+          "name": "memo",
+          "page": 0,
+          "password": false,
+          "rect": [
+            72,
+            480,
+            272,
+            504,
+          ],
+          "rotation": 0,
+          "strokeColor": {
+            "0": 0,
+            "1": 0,
+            "2": 0,
+          },
+          "type": "text",
+          "value": "",
+        },
+      ],
+    ],
+    [
+      "approved",
+      [
+        {
+          "id": "10R",
+          "page": 0,
+          "type": "signature",
+          "value": null,
+        },
+      ],
+    ],
+  ],
+  "pages": [
+    {},
     {},
   ],
   "scripts": undefined,
@@ -6676,6 +7167,17 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on redact-foreign-mark-encrypted 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on redact-foreign-popup 1`] = `
 {
   "fields": null,
@@ -7060,6 +7562,30 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on saved-annotations-encrypted 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+    {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on saved-annotations-rc4 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+    {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on saved-encrypted 1`] = `
 {
   "fields": null,
@@ -7071,6 +7597,18 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 `;
 
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on saved-incremental 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+    {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on saved-odd-data 1`] = `
 {
   "fields": null,
   "pages": [
@@ -8179,6 +8717,43 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on toggle-two-states 1`] = `
+{
+  "fields": [
+    [
+      "toggle",
+      [
+        {
+          "actions": null,
+          "defaultValue": "Off",
+          "editable": true,
+          "exportValues": "Alpha",
+          "fillColor": null,
+          "hidden": false,
+          "id": "7R",
+          "name": "toggle",
+          "page": 0,
+          "rect": [
+            72,
+            680,
+            92,
+            700,
+          ],
+          "rotation": 0,
+          "strokeColor": null,
+          "type": "checkbox",
+          "value": "Alpha",
+        },
+      ],
+    ],
+  ],
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on unembedded-arial 1`] = `
 {
   "fields": null,
@@ -8300,6 +8875,59 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
   "pages": [
     {},
     {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on widget-own-value 1`] = `
+{
+  "fields": [
+    [
+      "choice",
+      [
+        {
+          "id": "7R",
+          "type": "",
+        },
+        {
+          "actions": null,
+          "defaultValue": "Off",
+          "editable": true,
+          "exportValues": "one",
+          "fillColor": null,
+          "hidden": false,
+          "id": "8R",
+          "name": "choice",
+          "page": 0,
+          "rect": [
+            72,
+            680,
+            92,
+            700,
+          ],
+          "rotation": 0,
+          "strokeColor": null,
+          "type": "radiobutton",
+          "value": "one",
+        },
+        {
+          "actions": null,
+          "exportValues": "two",
+          "id": "9R",
+          "type": "radiobutton",
+        },
+        {
+          "actions": null,
+          "exportValues": "three",
+          "id": "10R",
+          "type": "radiobutton",
+        },
+      ],
+    ],
+  ],
+  "pages": [
     {},
   ],
   "scripts": undefined,

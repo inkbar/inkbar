@@ -1,0 +1,53 @@
+[
+  {
+    "defaultValue": "Off",
+    "flags": 49152,
+    "kind": "radio",
+    "name": "choice",
+    "value": "one",
+    "widgets": [
+      {
+        "actions": {},
+        "at": 0,
+        "border": { "style": 1, "width": 0 },
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "flags": 4,
+        "hasAppearance": true,
+        "id": "8R",
+        "onValue": "one",
+        "page": 0,
+        "rect": [72, 680, 92, 700],
+        "rotation": 0,
+        "tooltip": ""
+      },
+      {
+        "actions": {},
+        "at": 1,
+        "border": { "style": 1, "width": 0 },
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "flags": 4,
+        "hasAppearance": true,
+        "id": "9R",
+        "onValue": "two",
+        "page": 0,
+        "rect": [72, 650, 92, 670],
+        "rotation": 0,
+        "tooltip": ""
+      },
+      {
+        "actions": {},
+        "at": 2,
+        "border": { "style": 1, "width": 0 },
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "", "fontSize": 0 },
+        "flags": 4,
+        "hasAppearance": true,
+        "id": "10R",
+        "onValue": "three",
+        "page": 0,
+        "rect": [72, 620, 92, 640],
+        "rotation": 0,
+        "tooltip": ""
+      }
+    ]
+  }
+]
