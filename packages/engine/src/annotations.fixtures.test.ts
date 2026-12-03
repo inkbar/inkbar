@@ -1294,6 +1294,31 @@ describe('key names and rich text', () => {
       expect([...annotation.keys].sort()).toEqual(annotation.keys)
   })
 
+  test("gives an annotation's own /Rotate and its /RT", async () => {
+    const rotated = await fixture('other-d', (doc) => doc.pageAnnotations(0))
+    expect(rotated.annotations.map((a) => [a.keys.includes('Rotate'), a.rotate])).toEqual(
+      [
+        [true, 0],
+        [true, 0],
+        [true, 0],
+      ]
+    )
+    const threaded = await fixture('annotated-notes-threaded', (doc) =>
+      doc.pageAnnotations(0)
+    )
+    expect(threaded.annotations.map((a) => a.replyType)).toEqual([
+      undefined,
+      'R',
+      'R',
+      undefined,
+    ])
+    const plain = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    for (const a of plain.annotations) {
+      expect(a.rotate).toBeUndefined()
+      expect(a.replyType).toBeUndefined()
+    }
+  })
+
   test('the encrypted copy gives the same keys and rich text', async () => {
     const plain = await fixture('other-a', (doc) => doc.pageAnnotations(0))
     const encrypted = await fixture('other-a-encrypted', (doc) => doc.pageAnnotations(0))

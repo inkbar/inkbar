@@ -113,6 +113,8 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
       if (value !== undefined) entry[key] = value
     }
   if (present(item.inReplyTo)) entry.inReplyTo = ref(item.inReplyTo, what, 'inReplyTo')
+  if (present(item.replyType)) entry.replyType = name(item.replyType, what, 'replyType')
+  if (present(item.rotate)) entry.rotate = number(item.rotate, what, 'rotate')
   if (present(item.lineEndings))
     entry.lineEndings = array(item.lineEndings, what, 'lineEndings').map((n) =>
       n === null ? null : name(n, what, 'lineEndings')

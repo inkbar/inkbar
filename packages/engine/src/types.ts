@@ -372,6 +372,17 @@ export interface AnnotationFacts extends AppearanceFacts {
   icon?: string
   /** `/IRT`, when it is a reference. It may name the annotation itself. */
   inReplyTo?: ObjectRef
+  /**
+   * `/RT`, how the annotation relates to the one `/IRT` names (`R`, a reply, or `Group`), when it
+   * is a name. Absent when the entry is absent or not a name; `keys` still lists `RT` then.
+   */
+  replyType?: string
+  /**
+   * The annotation's own `/Rotate`, when it is a number. ISO 32000 defines no `/Rotate` on an
+   * annotation, but some writers put the page's rotation there. Absent when the entry is absent
+   * or not a number; `keys` still lists `Rotate` then.
+   */
+  rotate?: number
   /** `/IT`. */
   intent?: string
   /** `/L`. */

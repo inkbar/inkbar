@@ -39,6 +39,8 @@ test('every key the fork writes is read, in its public name', () => {
           modified: 'D:2027',
           icon: 'Comment',
           inReplyTo: [12, 0],
+          replyType: 'Group',
+          rotate: 90,
           intent: 'FreeTextCallout',
           line: [1, 2, 3, 4],
           lineEndings: ['None', null],
@@ -85,6 +87,8 @@ test('every key the fork writes is read, in its public name', () => {
         modified: 'D:2027',
         icon: 'Comment',
         inReplyTo: { objectNumber: 12, generation: 0 },
+        replyType: 'Group',
+        rotate: 90,
         intent: 'FreeTextCallout',
         line: [1, 2, 3, 4],
         lineEndings: ['None', null],
@@ -112,6 +116,17 @@ test('every key the fork writes is read, in its public name', () => {
       },
     ],
   })
+})
+
+test('a /Rotate or /RT of the wrong type is absent, its key still named', () => {
+  const page = parsePageAnnotations(report([annot({ keys: ['RT', 'Rect', 'Rotate'] })]))
+  const [entry] = page.annotations
+  expect(entry).not.toHaveProperty('rotate')
+  expect(entry).not.toHaveProperty('replyType')
+  expect(entry?.keys).toEqual(['RT', 'Rect', 'Rotate'])
+  // A report that writes them as something else is refused.
+  expect(() => parsePageAnnotations(report([annot({ rotate: '90' })]))).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ replyType: 3 })]))).toThrow()
 })
 
 test('an entry without its key names is refused', () => {
