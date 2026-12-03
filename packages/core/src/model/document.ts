@@ -1,6 +1,8 @@
+// The save test replaces `refOfPdfjsId` through this module.
 import { refOfPdfjsId } from '../pdf/annotation-fields'
-import { emptyFormExtras, readFormExtras, type FormExtras } from '../pdf/form-fields'
+import { readFormExtras } from '../pdf/form-fields'
 import { openPdfObjects, type PdfObjects } from '../pdf/objects'
+import { emptyFormExtras, type FormExtras } from '../reader/file-extras'
 
 import { staticDefaults, type AnnotationDefaults } from './annotations/defaults'
 import {

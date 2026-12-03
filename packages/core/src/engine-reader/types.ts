@@ -158,11 +158,32 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   paperMetadata?: true
   /** `/Parent`, when it is a reference: a popup's annotation. */
   parent?: ObjectRefShape
+  /** Present, and true, when `/INKB_Gloss` is a stream: the engine reads it on its own. */
+  savedData?: true
+  /** Present, and true, when the dictionary has the key `/Popup`, whatever it holds. */
+  popup?: true
+  /** `/Popup`, when it is a reference. */
+  popupRef?: ObjectRefShape
+  /** `/OverlayText`. */
+  overlayText?: FileTextShape
+  /** `/CL` as written; an entry that is not a number is `null`. */
+  callout?: (number | null)[]
+  /** `/RD` as written; an entry that is not a number is `null`. */
+  fringe?: (number | null)[]
+  /** `/LE` when it is a single name; `lineEndings` gives it when it is a list. */
+  lineEnding?: string
+  /**
+   * The `/BaseFont` of the font the annotation's own `/DA` names, found in its `/DR`, else in
+   * `/AcroForm /DR`.
+   */
+  defaultAppearanceFont?: string
   truncated?: true
 }
 
 /** @internal A page's annotation dictionaries, in `/Annots` order. */
 export interface PageAnnotationsShape {
+  /** The page's `/Tabs`, when it is a name. */
+  tabs?: string
   annotations: readonly AnnotationFactsShape[]
   truncated: boolean
 }
@@ -181,6 +202,44 @@ export interface FieldActionShape {
   specFile?: Uint8Array
   /** The file specification's `/UF`, when it is a string. */
   specUnicodeFile?: Uint8Array
+  /** A GoTo's `/D`. */
+  destination?: FileDestinationShape
+  /** A SubmitForm's `/F`, `/Fields` and `/Flags`. */
+  submit?: {
+    fileKind?: 'string' | 'spec' | 'other'
+    /** `/F`, when it is a string. */
+    file?: FileTextShape
+    /** The file specification's `/F`, when it is a string. */
+    specFile?: FileTextShape
+    /** The file specification's `/UF`, when it is a string. */
+    specUnicodeFile?: FileTextShape
+    /** `/Fields` entries written as strings. */
+    fields: FileTextShape[]
+    /** `/Fields` entries written as references. */
+    refs: ObjectRefShape[]
+    /** `/Flags`, 0 when it is not a number. */
+    flags: number
+  }
+  /** The actions of the `/Next` chain, depth first, each dictionary once; none has a `next`. */
+  next?: FieldActionShape[]
+}
+
+/** @internal A `/Lock` or `/TransformParams` dictionary. */
+export interface FieldLockShape {
+  /** `/Action`, when it is a name. */
+  action?: string
+  /** `/Fields` entries written as strings. */
+  fields: FileTextShape[]
+  /** `/Fields` entries written as references. */
+  refs: ObjectRefShape[]
+}
+
+/** @internal One entry of a signature dictionary's `/Reference`. */
+export interface TransformReferenceShape extends FieldLockShape {
+  /** `/TransformMethod`; empty when it is not a name. */
+  method: string
+  /** `/TransformParams /P`, when it is a number. */
+  p?: number | null
 }
 
 /** @internal One widget of a field. */
@@ -210,7 +269,20 @@ export interface WidgetFactsShape extends AppearanceFactsShape {
   tooltip?: FileTextShape
   /** `/DA`, inherited. */
   defaultAppearance?: FileTextShape
+  /**
+   * The `/BaseFont` of the font the `/DA` names, found in the widget's own `/DR`, else in
+   * `/AcroForm /DR`.
+   */
+  defaultAppearanceFont?: string
   paperMetadata?: true
+  /** Present, and true, when the widget or a dictionary along `/Parent` has `/PMD`. */
+  paperMetadataInherited?: true
+  /** `/V` when it is a name, inherited. */
+  valueName?: string
+  /** `/DV` when it is a name, inherited. */
+  defaultValueName?: string
+  /** `/Dest`, when `/A` is not a dictionary. */
+  destination?: FileDestinationShape
   /** JavaScript sources by additional-action key, and `A` for the widget's own `/A`. */
   scripts: Record<string, string[]>
   action?: FieldActionShape
@@ -252,6 +324,14 @@ export interface FieldFactsShape {
   toggleOptions?: ToggleOptionsShape
   /** `/MaxLen`, when it is not 0. */
   maxLength?: number
+  /** The place of the field's dictionary in the walk `FieldGroupFactsShape.walkIndex` gives. */
+  walkIndex?: number
+  /** The field's own `/TU`. */
+  tooltip?: FileTextShape
+  /** For a signature field whose own `/V` is a dictionary: its `/Reference` transforms. */
+  signature?: { references: TransformReferenceShape[] }
+  /** The field's own `/Lock`, when it is a dictionary. */
+  lock?: FieldLockShape
   widgets: WidgetFactsShape[]
   truncated?: true
 }
@@ -284,6 +364,11 @@ export interface FieldGroupFactsShape {
   name: string
   objectNumber?: number
   generation?: number
+  /**
+   * Its place in the walk of the field tree: `/Fields` depth first, each list in the file's order,
+   * every dictionary the first time it is reached, widgets and direct entries included.
+   */
+  walkIndex?: number
   /** `/Subtype`, when it is a name. */
   subtype?: string
   /** `/Kids` in the file's order. */
@@ -312,6 +397,8 @@ export interface FormFactsShape {
   defaultAppearance?: FileTextShape
   /** `/AcroForm /Q`. */
   alignment?: number | null
+  /** The catalog's `/Perms /DocMDP`, when it is a dictionary: its `/Reference` transforms. */
+  docMdp?: { references: TransformReferenceShape[] }
   fields: FieldFactsShape[]
   /** Every dictionary of the field tree that has a `/Kids` list. */
   groups: FieldGroupFactsShape[]

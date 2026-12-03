@@ -1,15 +1,12 @@
+import type { PdfRef } from '../reader/file-extras'
+
 /** A PDF name object, with `#xx` escapes decoded. */
 export interface PdfName {
   kind: 'name'
   name: string
 }
 
-/** An indirect reference such as `12 0 R`. */
-export interface PdfRef {
-  kind: 'ref'
-  num: number
-  gen: number
-}
+export type { PdfRef }
 
 /** A string object: its bytes after escapes and hex are decoded. See `textString` for text. */
 export interface PdfString {
