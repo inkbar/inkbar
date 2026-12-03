@@ -151,7 +151,11 @@ function nativeWriter(
       `/${key}`
     )
   }
-  const setEndings = (head: string | undefined, tail: string | undefined) =>
+  // PDFium's setters for /C, /IC, /L, /Vertices, /LE, /CL and /BS change the array or
+  // dictionary already there in place, following a reference: a file may share that object with
+  // other annotations. Each is removed first, so the setter makes a new one on this annotation.
+  const setEndings = (head: string | undefined, tail: string | undefined) => {
+    remove('LE')
     check(
       fn.EPDFAnnot_SetLineEndings(
         annot,
@@ -160,11 +164,13 @@ function nativeWriter(
       ),
       '/LE'
     )
+  }
   return {
     text,
     date: (key, iso) => text(key, iso === undefined ? undefined : pdfDate(iso)),
     color: (key, value) => {
-      if (value === undefined) return remove(key)
+      remove(key)
+      if (value === undefined) return
       check(
         fn.EPDFAnnot_SetColor(
           annot,
@@ -194,20 +200,24 @@ function nativeWriter(
           '/QuadPoints'
         )
     },
-    vertices: (points) =>
+    vertices: (points) => {
+      remove('Vertices')
       check(
         withFloats(heap, pointFloats(points), (p) =>
           fn.EPDFAnnot_SetVertices(annot, p, points.length)
         ),
         '/Vertices'
-      ),
-    line: (start, end) =>
+      )
+    },
+    line: (start, end) => {
+      remove('L')
       check(
         withFloats(heap, pointFloats([start]), (s) =>
           withFloats(heap, pointFloats([end]), (e) => fn.EPDFAnnot_SetLine(annot, s, e))
         ),
         '/L'
-      ),
+      )
+    },
     ink: (strokes) => {
       remove('InkList')
       for (const stroke of strokes)
@@ -230,6 +240,7 @@ function nativeWriter(
       // This setter removes /AP; the update installs its appearance afterwards.
       check(fn.FPDFAnnot_SetBorder(annot, radius, radius, width), '/Border')
       const dashed = isDashPattern(dashes)
+      remove('BS')
       check(
         fn.EPDFAnnot_SetBorderStyle(annot, dashed ? BORDER_DASHED : BORDER_SOLID, width),
         '/BS'
@@ -260,7 +271,8 @@ function nativeWriter(
     alignment: (align) =>
       check(fn.EPDFAnnot_SetTextAlignment(annot, numbered(ALIGNMENT, align)), '/Q'),
     callout: (points) => {
-      if (!points || points.length === 0) return remove('CL')
+      remove('CL')
+      if (!points || points.length === 0) return
       check(
         withFloats(heap, pointFloats(points), (p) =>
           fn.EPDFAnnot_SetCalloutLine(annot, p, points.length)
@@ -298,9 +310,9 @@ function writeEntries(checked: CheckedUpdate, to: EntryWriter): void {
  * what applying them needs. An update is refused, with `write-failed` naming its annotation, when
  * its type is not one of the thirteen, its `ref` names no annotation on its page (or one that
  * `removed` takes away, or one an earlier update of the call already names), the object's
- * `/Subtype` does not correspond to its type, its entry in the page's report was cut, an
- * appearance would have to move an annotation its page lists twice, or one of its values cannot
- * be written.
+ * `/Subtype` does not correspond to its type, it has no `modifiedAt`, its entry in the page's
+ * report was cut, an appearance would have to move an annotation its page lists twice, or one
+ * of its values cannot be written.
  */
 export function checkUpdates(
   heap: Heap,
@@ -344,6 +356,8 @@ export function checkUpdates(
       )
     if (appearance && listed.length > 1)
       throw fail(`page ${ref.page} lists ${where} more than once, so it cannot be moved`)
+    if (annotation.modifiedAt === undefined)
+      throw fail('it has no modifiedAt, and an update sets /M')
     if (!finiteThroughout(annotation))
       throw fail('one of its numbers is not finite, or is too large to write')
     const popup = appearance && popupMove(page, facts, appearance.bounds)
@@ -360,9 +374,11 @@ export function checkUpdates(
 
 /**
  * Where the pop-up window goes when the annotation's rectangle becomes `bounds`: moved as far as
- * the annotation's top-left corner moves. Undefined when it does not move: no pop-up on the page
- * whose `/Parent` is this annotation (a pop-up another annotation owns stays where it is), a
- * rectangle that is not four numbers, or no move.
+ * the top-left corner of the annotation's `/Rect` moves from the old rectangle to `bounds`, the
+ * new one. The engine cannot tell a move from a change of padding round the drawing; the caller
+ * can, and gives bounds to match. Undefined when it does not move: a move of less than 0.01 pt
+ * either way, no pop-up on the page whose `/Parent` is this annotation (a pop-up another
+ * annotation owns stays where it is), or a rectangle that is not four numbers.
  */
 function popupMove(
   page: PageAnnotations,
@@ -385,7 +401,7 @@ function popupMove(
   if (!rect) return undefined
   const dx = bounds.x - was.left
   const dy = bounds.y + bounds.height - was.top
-  if (dx === 0 && dy === 0) return undefined
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return undefined
   return {
     left: rect.left + dx,
     bottom: rect.bottom + dy,

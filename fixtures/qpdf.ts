@@ -1,5 +1,6 @@
 // Test support: runs `qpdf` on saved files, for the packages whose tests write PDFs.
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -100,18 +101,33 @@ type QpdfValue =
 type QpdfDict = { [key: string]: QpdfValue }
 
 /**
+ * A stream as `qpdfObjects` gives it with `data`: its dictionary without `/Filter`, `/DecodeParms`
+ * and `/Length`, and its decoded bytes' size and hash. A writer that compresses a stream it
+ * stored plain, as PDFium's full save does, leaves it equal.
+ */
+export interface QpdfStream {
+  dict: unknown
+  length: number
+  sha256: string
+}
+
+/**
  * Every object of the file as qpdf's JSON gives it, by object number: a dictionary's entries
  * (keys with their slash, names as `"/Name"`, references as `"7 0 R"`, strings as `"u:text"`), or
- * a stream's dictionary. With `password`, the file is decrypted first.
+ * a stream's dictionary. With `data`, a stream is a `QpdfStream`: its dictionary with the length
+ * and SHA-256 of its bytes, decrypted and with every filter qpdf can undo undone. With `password`,
+ * the file is decrypted first.
  */
 export async function qpdfObjects(
   saved: Uint8Array,
-  password?: string
+  password?: string,
+  options: { data?: boolean } = {}
 ): Promise<Map<number, unknown>> {
   return withFile(saved, async (file) => {
     const pass = password === undefined ? [] : [`--password=${password}`]
+    const data = options.data ? ['--json-stream-data=inline', '--decode-level=all'] : []
     const json = (
-      await qpdfStdout([...pass, '--json=2', '--json-key=qpdf', file])
+      await qpdfStdout([...pass, '--json=2', '--json-key=qpdf', ...data, file])
     ).toString('utf8')
     const objects = (JSON.parse(json) as { qpdf: [unknown, Record<string, QpdfValue>] })
       .qpdf[1]
@@ -126,10 +142,23 @@ export async function qpdfObjects(
       )
         continue
       const stream = object.stream
-      const value =
-        typeof stream === 'object' && stream !== null && !Array.isArray(stream)
-          ? stream.dict
-          : object.value
+      let value: unknown = object.value
+      if (typeof stream === 'object' && stream !== null && !Array.isArray(stream)) {
+        value = stream.dict
+        if (options.data) {
+          const bytes = Buffer.from(
+            typeof stream.data === 'string' ? stream.data : '',
+            'base64'
+          )
+          const dict = { ...(stream.dict as Record<string, QpdfValue>) }
+          for (const key of ['/Filter', '/DecodeParms', '/Length']) delete dict[key]
+          value = {
+            dict,
+            length: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+          } satisfies QpdfStream
+        }
+      }
       result.set(Number(match[1]), value)
     }
     return result

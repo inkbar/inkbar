@@ -264,107 +264,218 @@ const kept = (a: AnnotationFacts) => ({
 
 const NEVER_WRITTEN = ['NM', 'F', 'CreationDate', 'IRT', 'Popup', 'P', 'Type', 'Subtype']
 
-describe.skipIf(!qpdfAvailable)('each of the thirteen types on other-a', async () => {
-  const facts = (await factsOf('other-a')).filter(isAnnotation)
+/** A reference as qpdf's JSON writes it, `"7 0 R"`, as its object number. */
+const refNumber = (value: unknown) =>
+  typeof value === 'string' && /^\d+ \d+ R$/.test(value)
+    ? Number.parseInt(value, 10)
+    : undefined
 
-  test('other-a holds all thirteen types', () => {
-    expect(new Set(facts.map((a) => a.subtype)).size).toBe(13)
-  })
+/** The dictionary of an object `qpdfObjects` gave with `data`: its own, or its stream's. */
+const dictOf = (value: unknown): Record<string, unknown> | undefined => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return undefined
+  const record = value as Record<string, unknown>
+  return 'sha256' in record ? (record.dict as Record<string, unknown>) : record
+}
 
-  describe.each(facts.map((a) => [`${a.subtype} ${a.objectNumber}`, a] as const))(
-    '%s',
-    (_, target) => {
-      const ref = { page: 0, objectNumber: target.objectNumber! }
-      const gloss = glossOf(target)
-
-      test('a change of text writes the text entries and leaves the drawing alone', async () => {
-        const run = await updated('other-a', [
-          { ref, annotation: { ...gloss, contents: 'Changed text' } },
-        ])
-        const before = byNumber(run.before, ref.objectNumber)
-        const after = byNumber(run.after, ref.objectNumber)
-        expect(after.contents).toBe('Changed text')
-        expect(after.modified).toBe('D:20261203100000Z')
-        expect(kept(after)).toEqual(kept(before))
-        // Not moved: no appearance.
-        expect(after.index).toBe(before.index)
-        expect(run.after.map((a) => a.objectNumber)).toEqual(
-          run.before.map((a) => a.objectNumber)
-        )
-        // The rich text would disagree with the new text, so it goes.
-        expect(after.richText).toBeUndefined()
-        expect(after.keys).toEqual(before.keys.filter((k) => k !== 'RC' && k !== 'DS'))
-        expect(sameRender(...run.renders)).toBe(true)
-        const was = (await dictionaries(await fixtureBytes('other-a'))).get(
-          ref.objectNumber
-        )!
-        const now = (await dictionaries(run.saved)).get(ref.objectNumber)!
-        const owned = ownedKeys(gloss.type as UpdatableType, false)
-        expect(owned).not.toContain('AP')
-        expect(outside(now, owned)).toEqual(outside(was, owned))
-        for (const key of NEVER_WRITTEN) expect(now[`/${key}`]).toEqual(was[`/${key}`])
-      })
-
-      test('a redraw writes the owned entries, the drawing and the order', async () => {
-        const rect = gloss.rect
-        const moved = { ...rect, x: rect.x + 10, y: rect.y - 6 }
-        const run = await updated('other-a', [
-          {
-            ref,
-            annotation: {
-              ...gloss,
-              rect: moved,
-              color: '#00ff00',
-              opacity: 1,
-            },
-            appearance: fill(moved),
-          },
-        ])
-        const before = byNumber(run.before, ref.objectNumber)
-        const after = byNumber(run.after, ref.objectNumber)
-        expect(kept(after)).toEqual(kept(before))
-        expect(after.color).toEqual([0, 1, 0])
-        expect(after.opacity).toBeUndefined()
-        expect(after.rect).toEqual([
-          moved.x,
-          moved.y,
-          moved.x + moved.width,
-          moved.y + moved.height,
-        ])
-        expect(after.richText).toBeUndefined()
-        expect(after.keys).not.toContain('RC')
-        expect(after.keys).not.toContain('DS')
-        // Last in /Annots, the others in their order.
-        expect(run.after.at(-1)?.objectNumber).toBe(ref.objectNumber)
-        expect(run.after.slice(0, -1).map((a) => a.objectNumber)).toEqual(
-          run.before.map((a) => a.objectNumber).filter((n) => n !== ref.objectNumber)
-        )
-        // The pop-up moves with it.
-        const popupBefore = byNumber(run.before, before.popupRef!.objectNumber)
-        const popupAfter = byNumber(run.after, before.popupRef!.objectNumber)
-        const [l, b, r, t] = popupBefore.rect as number[]
-        const dx = moved.x - rect.x
-        const dy = moved.y + moved.height - (rect.y + rect.height)
-        expect(popupAfter.rect).toEqual([l! + dx, b! + dy, r! + dx, t! + dy])
-        // The page shows the new look, on top.
-        expect(sameRender(...run.renders)).toBe(false)
-        const page = run.renders[1]
-        const x = Math.round(moved.x + moved.width / 2 - run.box.x)
-        const y = Math.round(run.box.y + run.box.height - (moved.y + moved.height / 2))
-        const at = (y * page.width + x) * 4
-        expect([...page.data.subarray(at, at + 3)]).toEqual([0, 0, 255])
-        const was = (await dictionaries(await fixtureBytes('other-a'))).get(
-          ref.objectNumber
-        )!
-        const now = (await dictionaries(run.saved)).get(ref.objectNumber)!
-        const owned = ownedKeys(gloss.type as UpdatableType, true)
-        expect(outside(now, owned)).toEqual(outside(was, owned))
-        for (const key of NEVER_WRITTEN) expect(now[`/${key}`]).toEqual(was[`/${key}`])
-        expect(Object.keys(now['/AP'] as object)).toEqual(['/N'])
-      })
+/**
+ * Asserts that a save changed no object of the file but the updated annotations and what an
+ * update may change for them: their pop-ups, the page objects that list them (their /Annots),
+ * the catalog's /AcroForm with its /DR and font list, and objects the save made new. Every other
+ * object is equal by value, a stream by its dictionary and the hash of its stored bytes. An
+ * object only the updated annotations reached, such as an appearance replaced, may be gone.
+ */
+async function expectOthersUnchanged(
+  before: Uint8Array,
+  after: Uint8Array,
+  updated: readonly number[],
+  password?: string
+) {
+  const was = await qpdfObjects(before, password, { data: true })
+  const now = await qpdfObjects(after, password, { data: true })
+  const exempt = new Set<number>(updated)
+  for (const n of updated) {
+    const popup = refNumber(dictOf(was.get(n))?.['/Popup'])
+    if (popup !== undefined) exempt.add(popup)
+  }
+  const catalogs = new Set<number>()
+  for (const objects of [was, now])
+    for (const [n, value] of objects) {
+      const dict = dictOf(value)
+      if (!dict) continue
+      if (dict['/Type'] === '/Page') {
+        const annots = dict['/Annots']
+        const listed = Array.isArray(annots) ? annots.map(refNumber) : []
+        if (listed.some((r) => r !== undefined && updated.includes(r))) exempt.add(n)
+        const indirect = refNumber(annots)
+        if (indirect !== undefined) exempt.add(indirect)
+      }
+      if (dict['/Type'] === '/Catalog') {
+        catalogs.add(n)
+        const form = refNumber(dict['/AcroForm'])
+        const formDict =
+          form === undefined ? dictOf(dict['/AcroForm']) : dictOf(objects.get(form))
+        if (form !== undefined) exempt.add(form)
+        const dr = refNumber(formDict?.['/DR'])
+        const drDict =
+          dr === undefined ? dictOf(formDict?.['/DR']) : dictOf(objects.get(dr))
+        if (dr !== undefined) exempt.add(dr)
+        const fonts = refNumber(drDict?.['/Font'])
+        if (fonts !== undefined) exempt.add(fonts)
+      }
     }
-  )
-})
+  // What only the updated annotations reach, not through their page, pop-up or replies.
+  const reached = new Set<number>()
+  const walk = (value: unknown, top: boolean) => {
+    const n = refNumber(value)
+    if (n !== undefined) {
+      if (reached.has(n) || exempt.has(n)) return
+      const dict = dictOf(was.get(n))
+      if (dict?.['/Type'] === '/Page' || dict?.['/Type'] === '/Pages') return
+      reached.add(n)
+      walk(was.get(n), false)
+    } else if (Array.isArray(value)) for (const v of value) walk(v, false)
+    else if (typeof value === 'object' && value !== null) {
+      const record = value as Record<string, unknown>
+      if ('sha256' in record) return walk(record.dict, false)
+      for (const [key, v] of Object.entries(record))
+        if (!(top && ['/P', '/Popup', '/IRT', '/Parent'].includes(key))) walk(v, false)
+    }
+  }
+  for (const n of updated) walk(was.get(n), true)
+  const withoutForm = (value: unknown) => {
+    const { ['/AcroForm']: _, ...rest } = value as Record<string, unknown>
+    return rest
+  }
+  for (const [n, value] of was) {
+    if (exempt.has(n)) continue
+    if (!now.has(n)) {
+      expect(reached.has(n), `object ${n} is gone`).toBe(true)
+      continue
+    }
+    if (catalogs.has(n))
+      expect(withoutForm(now.get(n)), `object ${n}`).toEqual(withoutForm(value))
+    else expect(now.get(n), `object ${n}`).toEqual(value)
+  }
+}
+
+describe.skipIf(!qpdfAvailable).each(['other-a', 'other-a-encrypted'] as const)(
+  'each of the thirteen types on %s',
+  async (name) => {
+    const facts = (await factsOf(name)).filter(isAnnotation)
+    const password = passwordOf(name)
+
+    test('the file holds all thirteen types', () => {
+      expect(new Set(facts.map((a) => a.subtype)).size).toBe(13)
+    })
+
+    describe.each(facts.map((a) => [`${a.subtype} ${a.objectNumber}`, a] as const))(
+      '%s',
+      (_, target) => {
+        const ref = { page: 0, objectNumber: target.objectNumber! }
+        const gloss = glossOf(target)
+
+        test('a change of text writes the text entries and leaves the drawing alone', async () => {
+          const run = await updated(name, [
+            { ref, annotation: { ...gloss, contents: 'Changed text' } },
+          ])
+          const before = byNumber(run.before, ref.objectNumber)
+          const after = byNumber(run.after, ref.objectNumber)
+          expect(after.contents).toBe('Changed text')
+          expect(after.modified).toBe('D:20261203100000Z')
+          expect(kept(after)).toEqual(kept(before))
+          // Not moved: no appearance.
+          expect(after.index).toBe(before.index)
+          expect(run.after.map((a) => a.objectNumber)).toEqual(
+            run.before.map((a) => a.objectNumber)
+          )
+          // The rich text would disagree with the new text, so it goes.
+          expect(after.richText).toBeUndefined()
+          expect(after.keys).toEqual(before.keys.filter((k) => k !== 'RC' && k !== 'DS'))
+          expect(sameRender(...run.renders)).toBe(true)
+          const was = (await dictionaries(await fixtureBytes(name), password)).get(
+            ref.objectNumber
+          )!
+          const now = (await dictionaries(run.saved, password)).get(ref.objectNumber)!
+          const owned = ownedKeys(gloss.type as UpdatableType, false)
+          expect(owned).not.toContain('AP')
+          expect(outside(now, owned)).toEqual(outside(was, owned))
+          for (const key of NEVER_WRITTEN) expect(now[`/${key}`]).toEqual(was[`/${key}`])
+          await expectOthersUnchanged(
+            await fixtureBytes(name),
+            run.saved,
+            [ref.objectNumber],
+            password
+          )
+        })
+
+        test('a redraw writes the owned entries, the drawing and the order', async () => {
+          const rect = gloss.rect
+          const moved = { ...rect, x: rect.x + 10, y: rect.y - 6 }
+          const run = await updated(name, [
+            {
+              ref,
+              annotation: {
+                ...gloss,
+                rect: moved,
+                color: '#00ff00',
+                opacity: 1,
+              },
+              appearance: fill(moved),
+            },
+          ])
+          const before = byNumber(run.before, ref.objectNumber)
+          const after = byNumber(run.after, ref.objectNumber)
+          expect(kept(after)).toEqual(kept(before))
+          expect(after.color).toEqual([0, 1, 0])
+          expect(after.opacity).toBeUndefined()
+          expect(after.rect).toEqual([
+            moved.x,
+            moved.y,
+            moved.x + moved.width,
+            moved.y + moved.height,
+          ])
+          expect(after.richText).toBeUndefined()
+          expect(after.keys).not.toContain('RC')
+          expect(after.keys).not.toContain('DS')
+          // Last in /Annots, the others in their order.
+          expect(run.after.at(-1)?.objectNumber).toBe(ref.objectNumber)
+          expect(run.after.slice(0, -1).map((a) => a.objectNumber)).toEqual(
+            run.before.map((a) => a.objectNumber).filter((n) => n !== ref.objectNumber)
+          )
+          // The pop-up moves with it.
+          const popupBefore = byNumber(run.before, before.popupRef!.objectNumber)
+          const popupAfter = byNumber(run.after, before.popupRef!.objectNumber)
+          const [l, b, r, t] = popupBefore.rect as number[]
+          const dx = moved.x - rect.x
+          const dy = moved.y + moved.height - (rect.y + rect.height)
+          expect(popupAfter.rect).toEqual([l! + dx, b! + dy, r! + dx, t! + dy])
+          // The page shows the new look, on top.
+          expect(sameRender(...run.renders)).toBe(false)
+          const page = run.renders[1]
+          const x = Math.round(moved.x + moved.width / 2 - run.box.x)
+          const y = Math.round(run.box.y + run.box.height - (moved.y + moved.height / 2))
+          const at = (y * page.width + x) * 4
+          expect([...page.data.subarray(at, at + 3)]).toEqual([0, 0, 255])
+          const was = (await dictionaries(await fixtureBytes(name), password)).get(
+            ref.objectNumber
+          )!
+          const now = (await dictionaries(run.saved, password)).get(ref.objectNumber)!
+          const owned = ownedKeys(gloss.type as UpdatableType, true)
+          expect(outside(now, owned)).toEqual(outside(was, owned))
+          for (const key of NEVER_WRITTEN) expect(now[`/${key}`]).toEqual(was[`/${key}`])
+          expect(Object.keys(now['/AP'] as object)).toEqual(['/N'])
+          await expectOthersUnchanged(
+            await fixtureBytes(name),
+            run.saved,
+            [ref.objectNumber],
+            password
+          )
+        })
+      }
+    )
+  }
+)
 
 describe.skipIf(!qpdfAvailable)('owned entries are cleared and lists replaced', () => {
   test('a fill removed, opacity 1 and a solid border leave no /IC, /CA or dash', async () => {
@@ -518,21 +629,24 @@ describe('the text entries', () => {
     expect(after.richText).toBe(note.richText)
   })
 
-  test('an author and a modification date absent are removed; /Subj absent is left', async () => {
+  test('an author absent is removed, and a /Subj with no subject given is left', async () => {
     const note = (await factsOf('other-a')).find((a) => a.subtype === 'Text')!
-    const gloss = glossOf(note) as GlossAnnotation & {
-      author?: string
-      modifiedAt?: string
-    }
+    const gloss = glossOf(note) as GlossAnnotation & { author?: string }
     delete gloss.author
-    delete gloss.modifiedAt
     const run = await updated('other-a', [
       { ref: { page: 0, objectNumber: note.objectNumber! }, annotation: gloss },
     ])
     const after = byNumber(run.after, note.objectNumber!)
     expect(after.author).toBeUndefined()
-    expect(after.modified).toBeUndefined()
     expect(after.keys).toContain('Subj')
+    if (qpdfAvailable) {
+      const was = (await dictionaries(await fixtureBytes('other-a'))).get(
+        note.objectNumber!
+      )!
+      const now = (await dictionaries(run.saved)).get(note.objectNumber!)!
+      expect(was['/Subj']).toBe('u:Sticky Note')
+      expect(now['/Subj']).toBe(was['/Subj'])
+    }
   })
 
   test('a subject given is written', async () => {
@@ -779,6 +893,113 @@ describe('an update the engine refuses writes nothing', () => {
     )
   })
 
+  test('an update with no modifiedAt, since an update sets /M', async () => {
+    const note = (await factsOf('other-a')).find((a) => a.subtype === 'Text')!
+    const gloss = { ...glossOf(note), id: 'no-date' } as GlossAnnotation & {
+      modifiedAt?: string
+    }
+    delete gloss.modifiedAt
+    await refused(
+      'other-a',
+      {
+        update: [
+          { ref: { page: 0, objectNumber: note.objectNumber! }, annotation: gloss },
+        ],
+      },
+      'no-date'
+    )
+  })
+
+  test('a redraw of an object its page lists twice', async () => {
+    const bytes = pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R 5 0 R 4 0 R] >>',
+      '<< /Type /Annot /Subtype /Square /Rect [10 10 50 50] /Contents (A) >>',
+      '<< /Type /Annot /Subtype /Circle /Rect [60 60 90 90] >>',
+    ])
+    const rect = { x: 20, y: 20, width: 30, height: 30 }
+    const square = {
+      id: 'twice-listed',
+      type: 'square',
+      page: 0,
+      rect,
+      opacity: 1,
+      contents: 'B',
+      modifiedAt: '2026-12-03T10:00:00Z',
+    } as GlossAnnotation
+    await opened(bytes, async (doc) => {
+      await expect(
+        doc.write({
+          update: [
+            {
+              ref: { page: 0, objectNumber: 5 },
+              annotation: { ...square, id: 'c', type: 'circle' } as GlossAnnotation,
+            },
+            {
+              ref: { page: 0, objectNumber: 4 },
+              annotation: square,
+              appearance: fill(rect),
+            },
+          ],
+        })
+      ).rejects.toMatchObject({ code: 'write-failed', annotation: 'twice-listed' })
+      expect(
+        Buffer.compare(
+          Buffer.from(await doc.save({ mode: 'incremental' })),
+          Buffer.from(bytes)
+        )
+      ).toBe(0)
+      // Without an appearance nothing moves, so the text changes.
+      await doc.write({
+        update: [{ ref: { page: 0, objectNumber: 4 }, annotation: square }],
+      })
+      expect(byNumber((await doc.pageAnnotations(0)).annotations, 4).contents).toBe('B')
+    })
+  })
+
+  test('a failure after the checks leaves the document as opened', async () => {
+    const facts = await factsOf('other-a')
+    const note = facts.find((a) => a.subtype === 'Text')!
+    const square = facts.find((a) => a.subtype === 'Square')!
+    const bytes = await fixtureBytes('other-a')
+    const rect = glossOf(square).rect
+    await opened(bytes, async (doc) => {
+      const error: unknown = await doc
+        .write({
+          update: [
+            {
+              ref: { page: 0, objectNumber: note.objectNumber! },
+              annotation: { ...glossOf(note), contents: 'first' },
+            },
+            {
+              ref: { page: 0, objectNumber: square.objectNumber! },
+              annotation: { ...glossOf(square), id: 'bad-image' },
+              // Bytes that are not a PNG: only the appearance builder finds out.
+              appearance: {
+                ...fill(rect),
+                images: { Im: { format: 'png', data: new Uint8Array([1, 2, 3]) } },
+              },
+            },
+          ],
+        })
+        .then(
+          () => undefined,
+          (e: unknown) => e
+        )
+      expect(error).toMatchObject({ code: 'write-failed', annotation: 'bad-image' })
+      expect(
+        Buffer.compare(
+          Buffer.from(await doc.save({ mode: 'incremental' })),
+          Buffer.from(bytes)
+        )
+      ).toBe(0)
+      expect(
+        byNumber((await doc.pageAnnotations(0)).annotations, note.objectNumber!).contents
+      ).toBe('Please confirm the date')
+    })
+  })
+
   test('in an encrypted file', async () => {
     await refused(
       'other-a-encrypted',
@@ -795,6 +1016,154 @@ describe('an update the engine refuses writes nothing', () => {
       },
       'nowhere'
     )
+  })
+})
+
+describe.skipIf(!qpdfAvailable)('objects other annotations share', () => {
+  /** A square drawn as its appearance: a stroke of `gray` round its box. */
+  const form = (gray: number) => {
+    const content = `${gray} G 2 w 1 1 48 48 re S`
+    return `<< /Type /XObject /Subtype /Form /BBox [0 0 50 50] /Length ${content.length} >>\nstream\n${content}\nendstream`
+  }
+  /**
+   * Pairs that share one indirect object for each entry the update writes in place: two squares
+   * share /BS (with an indirect /D), /C, /IC and /Border; two lines /L and /LE; two polygons
+   * /Vertices; two free texts /CL. One of each pair is updated.
+   */
+  const bytes = () =>
+    pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [4 0 R 5 0 R 14 0 R 15 0 R 18 0 R 19 0 R 21 0 R 22 0 R] >>',
+      '<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /BS 6 0 R /C 7 0 R /IC 8 0 R /Border 9 0 R /AP << /N 10 0 R >> >>',
+      '<< /Type /Annot /Subtype /Square /Rect [100 10 150 60] /BS 6 0 R /C 7 0 R /IC 8 0 R /Border 9 0 R /AP << /N 11 0 R >> >>',
+      '<< /Type /Border /W 3 /S /D /D 12 0 R >>',
+      '[1 0 0]',
+      '[0 0 1]',
+      '[0 0 3]',
+      form(0.2),
+      form(0.6),
+      '[4 2]',
+      '[10 100 60 150]',
+      '<< /Type /Annot /Subtype /Line /Rect [0 90 70 160] /L 13 0 R /LE 16 0 R /C 7 0 R >>',
+      '<< /Type /Annot /Subtype /Line /Rect [0 90 70 160] /L 13 0 R /LE 16 0 R /C 7 0 R >>',
+      '[/OpenArrow /None]',
+      '[200 200 250 200 225 250]',
+      '<< /Type /Annot /Subtype /Polygon /Rect [200 200 250 250] /Vertices 17 0 R >>',
+      '<< /Type /Annot /Subtype /Polygon /Rect [200 200 250 250] /Vertices 17 0 R >>',
+      '[300 300 320 320 340 320]',
+      '<< /Type /Annot /Subtype /FreeText /Rect [300 300 390 390] /CL 20 0 R /DA (0 g /Helv 12 Tf) /Contents (Box) >>',
+      '<< /Type /Annot /Subtype /FreeText /Rect [300 300 390 390] /CL 20 0 R /DA (0 g /Helv 12 Tf) /Contents (Box) >>',
+    ])
+
+  test('an update leaves every object another annotation uses as it was', async () => {
+    const original = bytes()
+    const at = (x: number, y: number) => ({ x, y, width: 50, height: 50 })
+    const common = { page: 0, opacity: 1, modifiedAt: '2026-12-03T10:00:00Z' }
+    const update: UpdateAnnotation[] = [
+      {
+        ref: { page: 0, objectNumber: 4 },
+        annotation: {
+          ...common,
+          id: 'square',
+          type: 'square',
+          rect: at(10, 10),
+          color: '#00ff00',
+          interiorColor: '#ff00ff',
+          width: 5,
+          dashes: [1, 1],
+          cornerRadius: 2,
+        },
+        appearance: fill(at(10, 10)),
+      },
+      {
+        ref: { page: 0, objectNumber: 14 },
+        annotation: {
+          ...common,
+          id: 'line',
+          type: 'line',
+          rect: at(0, 90),
+          start: { x: 5, y: 95 },
+          end: { x: 55, y: 135 },
+          head: 'Circle',
+          tail: 'Square',
+          color: '#00ff00',
+        } as GlossAnnotation,
+        appearance: fill(at(0, 90)),
+      },
+      {
+        ref: { page: 0, objectNumber: 18 },
+        annotation: {
+          ...common,
+          id: 'polygon',
+          type: 'polygon',
+          rect: at(200, 200),
+          vertices: [
+            { x: 201, y: 201 },
+            { x: 240, y: 201 },
+            { x: 220, y: 240 },
+          ],
+        } as GlossAnnotation,
+        appearance: fill(at(200, 200)),
+      },
+      {
+        ref: { page: 0, objectNumber: 21 },
+        annotation: {
+          ...common,
+          id: 'box',
+          type: 'freetext',
+          rect: at(300, 300),
+          contents: 'Box',
+          callout: [
+            { x: 280, y: 280 },
+            { x: 300, y: 310 },
+          ],
+        } as GlossAnnotation,
+        appearance: fill(at(300, 300)),
+      },
+    ]
+    await opened(original, async (doc) => {
+      const hide = [4, 14, 18, 21]
+      const before = await doc.renderPage(0, { hide })
+      await doc.write({ update })
+      const after = await doc.renderPage(0, { hide })
+      expect(sameRender(before, after)).toBe(true)
+      const annotations = (await doc.pageAnnotations(0)).annotations
+      expect(byNumber(annotations, 4)).toMatchObject({
+        color: [0, 1, 0],
+        interiorColor: [1, 0, 1],
+        borderStyle: { width: 5, style: 'D', dash: [1, 1] },
+        border: [2, 2, 5],
+      })
+      expect(byNumber(annotations, 5)).toMatchObject({
+        color: [1, 0, 0],
+        interiorColor: [0, 0, 1],
+        borderStyle: { width: 3, style: 'D', dash: [4, 2] },
+        border: [0, 0, 3],
+      })
+      expect(byNumber(annotations, 14)).toMatchObject({
+        line: [5, 95, 55, 135],
+        lineEndings: ['Circle', 'Square'],
+      })
+      expect(byNumber(annotations, 15)).toMatchObject({
+        line: [10, 100, 60, 150],
+        lineEndings: ['OpenArrow', 'None'],
+        color: [1, 0, 0],
+      })
+      expect(byNumber(annotations, 19).vertices).toEqual([200, 200, 250, 200, 225, 250])
+      expect(byNumber(annotations, 22).callout).toEqual([300, 300, 320, 320, 340, 320])
+      const saved = await doc.save()
+      await expectOthersUnchanged(original, saved, hide)
+      const now = await dictionaries(saved)
+      for (const [n, keys] of [
+        [5, ['/BS', '/C', '/IC', '/Border']],
+        [15, ['/L', '/LE', '/C']],
+        [19, ['/Vertices']],
+        [22, ['/CL']],
+      ] as const)
+        for (const key of keys)
+          expect(refNumber(now.get(n)![key]), `${n} ${key}`).toBeDefined()
+    })
   })
 })
 
@@ -818,6 +1187,7 @@ describe('objects that are not what they seem', () => {
         page: 1,
         rect: { x: 20, y: 20, width: 40, height: 40 },
         opacity: 1,
+        modifiedAt: '2026-12-03T10:00:00Z',
         color: '#0000ff',
         contents: 'B',
       } as GlossAnnotation
@@ -864,6 +1234,7 @@ describe('objects that are not what they seem', () => {
                 page: 0,
                 rect,
                 opacity: 1,
+                modifiedAt: '2026-12-03T10:00:00Z',
               } as GlossAnnotation,
               appearance: fill(rect),
             },
@@ -888,7 +1259,14 @@ describe('objects that are not what they seem', () => {
       '<< /Type /Annot /Subtype /Popup /Rect [100 100 180 180] /Parent 4 0 R >>',
     ])
     const square = (rect: Rect) =>
-      ({ id: 'q', type: 'square', page: 0, rect, opacity: 1 }) as GlossAnnotation
+      ({
+        id: 'q',
+        type: 'square',
+        page: 0,
+        rect,
+        opacity: 1,
+        modifiedAt: '2026-12-03T10:00:00Z',
+      }) as GlossAnnotation
     const popupAfter = (ref: number, rect: Rect) =>
       opened(bytes, async (doc) => {
         await doc.write({
@@ -903,6 +1281,10 @@ describe('objects that are not what they seem', () => {
         return byNumber((await doc.pageAnnotations(0)).annotations, 6).rect
       })
     expect(await popupAfter(5, { x: 65, y: 15, width: 30, height: 40 })).toEqual([
+      100, 100, 180, 180,
+    ])
+    // A redraw whose top-left corner stays, within 0.01 pt, leaves the pop-up.
+    expect(await popupAfter(4, { x: 10.004, y: 5, width: 50, height: 45.005 })).toEqual([
       100, 100, 180, 180,
     ])
     expect(await popupAfter(4, { x: 15, y: 15, width: 40, height: 40 })).toEqual([

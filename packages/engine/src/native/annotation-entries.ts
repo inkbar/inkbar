@@ -238,7 +238,8 @@ const prop = <T>(annotation: GlossAnnotation, key: string): T | undefined =>
 /**
  * The text entries, written by every update. `/Subj` is written when the annotation has a
  * subject and otherwise left: the engine's report does not give `/Subj`, so a caller cannot
- * know a file's subject to give it back.
+ * know a file's subject to give it back. `/M` is always set: an update without `modifiedAt` is
+ * refused before anything is written.
  */
 export const TEXT_ENTRIES: readonly OwnedEntry[] = [
   { keys: ['Contents'], write: (a, to) => to.text('Contents', a.contents) },

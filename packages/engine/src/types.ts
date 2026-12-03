@@ -1115,9 +1115,12 @@ export interface WriteAnnotation {
  * does not own stay as they are. `/NM`, `/F`, `/CreationDate`, `/IRT` and `/Popup` are never
  * written.
  *
- * Every update writes the text entries from `annotation`: `/Contents`, `/T`, `/Subj` and `/M`,
- * each removed when the annotation has no value for it. When `contents` differs from the file's
- * `/Contents`, the rich text (`/RC` and `/DS`) is removed, so it cannot disagree with it.
+ * Every update writes the text entries from `annotation`: `/Contents` and `/T` from `contents`
+ * and `author`, each removed when the annotation has none; `/M` from `modifiedAt`, which an
+ * update must have (one without it is refused); and `/Subj` from `subject` when it has one. A
+ * `/Subj` is never removed: the engine's report does not give it, so a caller cannot hand it
+ * back. When `contents` differs from the file's `/Contents`, the rich text (`/RC` and `/DS`) is
+ * removed, so it cannot disagree with it.
  *
  * The drawing entries (geometry, colours, opacity, border, line endings, intent, and a free
  * text's `/DA`, `/Q`, `/RD` and callout) are written only with an `appearance`. Then every entry
@@ -1125,10 +1128,15 @@ export interface WriteAnnotation {
  * removed leaves no `/IC`, an opacity of 1 no `/CA`, a solid border no dash, and quads, vertices
  * and ink strokes replace the old ones. The appearance becomes `/AP` with only a normal
  * appearance (the rollover and down appearances go), its bounds become `/Rect`, the rich text is
- * removed, the pop-up window's rectangle moves as far as the annotation's top-left corner moved,
- * and the annotation moves to the end of its page's `/Annots`. Without an appearance the file's
+ * removed, the pop-up window's rectangle moves as far as the top-left corner of `/Rect` moved
+ * (not at all within 0.01 pt), and the annotation moves to the end of its page's `/Annots`. Without an appearance the file's
  * drawing and every drawing entry stay as they are. The engine's README lists the entries each
  * type owns.
+ *
+ * The pop-up follows `/Rect`, and the engine cannot tell an annotation that moved from one whose
+ * new drawing is padded more or less than its old one: an appearance whose bounds grow round an
+ * unmoved shape moves the pop-up by the padding. A caller that wants the pop-up to stay gives
+ * bounds whose top-left corner is the old `/Rect`'s.
  */
 export interface UpdateAnnotation {
   /** The annotation to change: its page and object number. */
