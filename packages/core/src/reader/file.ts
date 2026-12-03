@@ -98,6 +98,11 @@ export interface FileAnnotationWritten {
   contentsBytes?: true
   /** `/T` is bytes that are not text. */
   authorBytes?: true
+  /**
+   * `/Contents` or `/T` as the engine gave it holds an escape (U+001B) opening a language code,
+   * which the import drops from the model's text.
+   */
+  textEscape?: true
   /** `/RC` as text; absent when there is none, or the reader could not read it as text. */
   richText?: string
   /** `/DS` as text; absent when there is none, or it is not a text string. */

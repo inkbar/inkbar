@@ -665,10 +665,10 @@ export async function openDocument(
       for (const [id, lock] of r.unreadLocks) unreadLocks.set(id, lock)
       for (const [id, facts] of r.saveFacts) saveFacts.set(id, facts)
     }
-    // An object listed on two pages is one annotation shown twice: a change made through one
-    // page's copy would change the other's behind it, and a deletion would leave the other. It
-    // stays as it is.
-    for (const id of onSeveralPages(fromFile)) {
+    // An object listed on two pages, or twice on one, is one annotation shown twice: a change
+    // made through one copy would change the other's behind it, a deletion would leave the
+    // other, and the update refuses to move one its page lists twice. It stays as it is.
+    for (const id of listedTwice(fromFile)) {
       fileLocks.set(id, SHARED_LOCK)
       if (unreadLocks.has(id)) unreadLocks.set(id, SHARED_LOCK)
     }
@@ -1157,6 +1157,7 @@ export async function openDocument(
     formFields: form.fields.get(),
     values: form.values.get(),
     fieldChanges: fieldChanges(),
+    redrawn: fileEditsNow().redrawn,
   })
   /** The apply running, which a second call shares. */
   let applying: Promise<AppliedRedactions> | undefined
@@ -1462,7 +1463,7 @@ const EMBEDDED_CONCURRENCY = 8
 /** What a save knows of a file annotation the import gave no facts for. */
 const NO_FACTS: FileSaveFacts = { savedData: false, contents: false, author: false }
 
-/** The lock of an annotation whose object more than one page lists: nothing about it changes. */
+/** The lock of an annotation whose object is listed more than once: nothing about it changes. */
 const SHARED_LOCK: FileLock = {
   locked: true,
   reason: 'unsupported',
@@ -1470,20 +1471,21 @@ const SHARED_LOCK: FileLock = {
   textLocked: true,
 }
 
-/** The ids of the file's annotations whose object more than one page lists. */
-function onSeveralPages(fromFile: readonly Annotation[]): string[] {
-  const pagesOf = new Map<string, Set<number>>()
+/**
+ * The ids of the file's annotations whose object is listed more than once: on more than one
+ * page, or twice on one.
+ */
+function listedTwice(fromFile: readonly Annotation[]): string[] {
+  const listings = new Map<string, number>()
   for (const a of fromFile) {
     const copy = fileCopyOfId(a.id)
     if (!copy || !refOfPdfjsId(copy.pdfjsId)) continue
-    let pages = pagesOf.get(copy.pdfjsId)
-    if (!pages) pagesOf.set(copy.pdfjsId, (pages = new Set()))
-    pages.add(copy.page)
+    listings.set(copy.pdfjsId, (listings.get(copy.pdfjsId) ?? 0) + 1)
   }
   return fromFile
     .filter((a) => {
       const copy = fileCopyOfId(a.id)
-      return copy !== undefined && (pagesOf.get(copy.pdfjsId)?.size ?? 0) > 1
+      return copy !== undefined && (listings.get(copy.pdfjsId) ?? 0) > 1
     })
     .map((a) => a.id)
 }

@@ -4,6 +4,7 @@
 import { asRedrawn, describeDrawing, dimmingMask } from '../annotations/drawing/describe'
 import { paintDrawing, type PaintHelpers } from '../annotations/drawing/pdf/paint'
 import { standardMeasure } from '../annotations/drawing/text/measure'
+import { customChanged } from '../annotations/file-edits'
 import { undrawnFileReply } from '../annotations/file-lock'
 import { toGloss } from '../annotations/json'
 import { savedDataFor } from '../annotations/saved-data'
@@ -180,14 +181,15 @@ function anchored(bounds: Rect, corner: { x: number; top: number }): Rect {
 
 /**
  * How one of the file's annotations is changed in place. The Gloss form is the annotation as it
- * is drawn (a note in its icon box, a note with no appearance at the opacity it is drawn at; see
- * `asRedrawn`), with `contents` and `author` sent only as `textEntry` says. With `redraw`, the
+ * is drawn (a note in its icon box, at its own opacity; see `asRedrawn`), with `contents` and
+ * `author` sent only as `textEntry` says. With `redraw`, the
  * appearance is painted from the same drawing the overlay shows; its bounds, which become the
  * `/Rect`, are grown to keep the file `/Rect`'s top-left corner, moved as far as the annotation
  * moved, so its pop-up moves only as it did. A note's bounds are its 22-point icon box, whose
  * top-left is its `/Rect`'s. Inkbar's data, keyed by the annotation's file id, goes with every
  * appearance, and with a text-only change of an annotation that carries data from an earlier
- * save, recording the `/Rect` it keeps. A reply that is never drawn gets no appearance. Rejects
+ * save or whose `custom` data differs from the file's, recording the `/Rect` it keeps: a host's
+ * `custom` is held nowhere else in the file. A reply that is never drawn gets no appearance. Rejects
  * as `writeAnnotation` does when the drawing cannot be painted.
  */
 export async function writeFileUpdate(
@@ -215,7 +217,7 @@ export async function writeFileUpdate(
   } as GlossAnnotation
   const fileRect = facts.rect ?? original.rect
   if (!redraw)
-    return facts.savedData
+    return facts.savedData || customChanged(original, a)
       ? { ref, annotation, data: savedDataFor(a, fileRect) }
       : { ref, annotation }
   const drawing = describeDrawing(drawn, {

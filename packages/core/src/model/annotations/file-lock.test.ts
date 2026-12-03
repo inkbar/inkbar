@@ -771,6 +771,17 @@ describe('fileLock', () => {
       expect(unsupportedBy(ordinary('Square', {}, { authorBytes: true }))).toBe('text')
     })
 
+    it('locks contents or author holding a language code, text and all', () => {
+      const escaped = ordinary('Square', {}, { textEscape: true })
+      expect(unsupportedBy(escaped)).toBe('text')
+      expect(fileLock(escaped, EDITABLE)).toEqual({
+        locked: true,
+        reason: 'unsupported',
+        deletable: true,
+        textLocked: true,
+      })
+    })
+
     it('locks an appearance with more than one state, one /AS does not select, and one it cannot tell', () => {
       const states = (names: string[], selected?: string) =>
         ordinary(

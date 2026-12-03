@@ -73,3 +73,8 @@ export function needsRedraw(original: Annotation, current: Annotation): boolean 
 export function edited(original: Annotation, current: Annotation): boolean {
   return original !== current && differing(original, current).length > 0
 }
+
+/** True when `current`'s `custom` data differs from the file's `original`'s. */
+export function customChanged(original: Annotation, current: Annotation): boolean {
+  return !same(original.custom, current.custom)
+}

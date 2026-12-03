@@ -14,7 +14,7 @@
  * Thumbnails ignore the viewer's rotation; only the page's own /Rotate applies.
  */
 import { resolveLabel, type Label } from '../../messages'
-import { asRedrawn, dimmingMask } from '../../model/annotations/drawing/describe'
+import { asRedrawn, asShown, dimmingMask } from '../../model/annotations/drawing/describe'
 import { drawingFor } from '../drawing-context'
 import { paintDrawing } from '../drawing-svg'
 import { ENGLISH, type MessageState } from '../messages-state'
@@ -287,9 +287,14 @@ export function createThumbnailPainter(
           )
         : []
     // A page-wide drawing (a mask's dimming) goes under the rest, as it does on a page, and a
-    // page dims for one mask only, the one its overlay picks.
+    // page dims for one mask only, the one its overlay picks. A file note is drawn as the
+    // overlay draws it (`asShown`).
+    const redrawn = current?._redrawn.get() ?? new Set<string>()
     const wide = dimmingMask(shown)
-    const list = [...(wide ? [wide] : []), ...shown.filter((a) => a.type !== 'mask')]
+    const list = [
+      ...(wide ? [wide] : []),
+      ...shown.filter((a) => a.type !== 'mask').map((a) => asShown(a, redrawn)),
+    ]
     const ids = new Set(list.map((a) => a.id))
     for (const [id, entry] of drawn) {
       if (ids.has(id)) continue

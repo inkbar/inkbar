@@ -13,10 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawn, FakeImageData, heldEngines } from '../test-support/held-engines'
 import { nodeAssets } from '../test-support/node-assets'
 
+import { describeAnnotation } from './annotations/drawing/describe'
+import { standardMeasure } from './annotations/drawing/text/measure'
+import { translated } from './annotations/edit'
 import { importEmbeddedPage } from './annotations/embedded'
 import { openDocument, type InkDocument, type OpenOptions } from './document'
 import { setEngineFactory } from './engine-factory'
 
+import type { DrawContext } from './annotations/drawing/types'
 import type { Annotation } from './annotations/types'
 
 requireQpdfInCi()
@@ -173,6 +177,21 @@ const kept = (file: Map<number, Dict>, of: Map<number, Dict> = file) => {
   const gone = adopted(of)
   const listed = new Set(annots(of))
   return annots(file).filter((n) => listed.has(n) && !gone.has(n))
+}
+
+/** A PDF of `bodies`, object n at bodies[n - 1] and object 1 the catalog. */
+function pdf(bodies: string[]): Uint8Array {
+  let text = '%PDF-1.7\n'
+  const offsets: number[] = []
+  bodies.forEach((body, i) => {
+    offsets.push(text.length)
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xref = text.length
+  text += `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n`
+  for (const offset of offsets) text += `${String(offset).padStart(10, '0')} 00000 n \n`
+  text += `trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return new Uint8Array(Buffer.from(text, 'latin1'))
 }
 
 /** A session annotation, so a save writes even when no file annotation changed. */
@@ -462,6 +481,32 @@ describe('what a save sends the engine', () => {
     expect(byId(back, 'pdf:0:37R').contents).toBeUndefined()
   })
 
+  it('sends nothing to remove for a deletion undone', async () => {
+    const doc = await open('other-a')
+    addOne(doc)
+    doc.annotations.remove('pdf:0:40R')
+    doc.history.undo()
+    await doc.save()
+    const gone = adopted(await objects(await fixtureBytes('other-a')))
+    expect(engine.writes[0]!.remove!.map((r) => r.objectNumber).sort(byNumber)).toEqual(
+      [...gone].sort(byNumber)
+    )
+    expect(engine.writes[0]!.update).toBeUndefined()
+  })
+
+  it("sends a host's custom data with a change that needs no drawing", async () => {
+    const doc = await open('other-a')
+    const custom = { host: { tag: 'checked', round: 2 } }
+    doc.annotations.update('pdf:0:37R', { custom })
+    await doc.save()
+    const sent = engine.writes[0]!.update!
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).not.toHaveProperty('appearance')
+    expect(JSON.parse(sent[0]!.data!)).toMatchObject({
+      annotation: { id: 'pdf:0:37R', custom },
+    })
+  })
+
   it('removes a deleted reply on its own, and its pop-up', async () => {
     const doc = await open('other-a')
     doc.annotations.remove('pdf:0:25R')
@@ -497,6 +542,29 @@ describe.skipIf(!qpdfAvailable)('a note with replies of three kinds', () => {
     expect(annots(after)).not.toContain(7)
   })
 })
+
+describe.skipIf(!qpdfAvailable).each(['signed', 'certified'] as const)(
+  'a save of the %s file',
+  (name) => {
+    it('appends no revision of any annotation when none was touched', async () => {
+      const original = await fixtureBytes(name)
+      const doc = await open(name)
+      addOne(doc)
+      const bytes = await doc.save()
+      expect(Buffer.from(bytes.subarray(0, original.length))).toEqual(
+        Buffer.from(original)
+      )
+      const appended = Buffer.from(bytes.subarray(original.length)).toString('latin1')
+      const revised = [...appended.matchAll(/(\d+) 0 obj/g)].map((m) => Number(m[1]))
+      const before = await objects(original)
+      const annotations = [...before]
+        .filter(([, d]) => d['/Type'] === '/Annot' || d['/Subtype'] === '/Widget')
+        .map(([n]) => n)
+      expect(annotations.length).toBeGreaterThan(0)
+      expect(revised.filter((n) => annotations.includes(n))).toEqual([])
+    })
+  }
+)
 
 describe.skipIf(!qpdfAvailable)('an incremental save, as of a signed file', () => {
   it('appends only the annotation edited, after the original bytes', async () => {
@@ -584,22 +652,7 @@ describe('a write the engine refuses', () => {
   })
 })
 
-describe('an object two pages list', () => {
-  /** A PDF of `bodies`, object n at bodies[n - 1] and object 1 the catalog. */
-  function pdf(bodies: string[]): Uint8Array {
-    let text = '%PDF-1.7\n'
-    const offsets: number[] = []
-    bodies.forEach((body, i) => {
-      offsets.push(text.length)
-      text += `${i + 1} 0 obj\n${body}\nendobj\n`
-    })
-    const xref = text.length
-    text += `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n`
-    for (const offset of offsets) text += `${String(offset).padStart(10, '0')} 00000 n \n`
-    text += `trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
-    return new Uint8Array(Buffer.from(text, 'latin1'))
-  }
-
+describe('an object listed twice', () => {
   it('locks it on both, and the one only one page lists stays editable', async () => {
     const bytes = pdf([
       '<< /Type /Catalog /Pages 2 0 R >>',
@@ -618,6 +671,26 @@ describe('an object two pages list', () => {
     }
     expect(byId(doc, 'pdf:0:6R').locked).toBeUndefined()
     expect(doc.annotations.update('pdf:0:6R', { color: '#00FF00' })).toBeDefined()
+  })
+
+  it('locks one its page lists twice, and the other stays editable', async () => {
+    const bytes = pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R 5 0 R 4 0 R] >>',
+      '<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [1 0 0] /Border [0 0 1] >>',
+      '<< /Type /Annot /Subtype /Square /Rect [100 100 150 150] /C [0 0 1] /Border [0 0 1] >>',
+    ])
+    const doc = await openBytes(bytes)
+    expect(byId(doc, 'pdf:0:4R')).toMatchObject({
+      locked: true,
+      lockReason: 'unsupported',
+    })
+    expect(byId(doc, 'pdf:0:4R').deletable).not.toBe(true)
+    expect(doc.annotations.update('pdf:0:4R', { color: '#00FF00' })).toBeUndefined()
+    expect(doc.annotations.remove('pdf:0:4R')).toBe(false)
+    expect(byId(doc, 'pdf:0:5R').locked).toBeUndefined()
+    expect(doc.annotations.update('pdf:0:5R', { color: '#00FF00' })).toBeDefined()
   })
 })
 
@@ -699,3 +772,80 @@ describe.skipIf(!qpdfAvailable)(
     })
   }
 )
+
+/** How a page of the hand-written files above is drawn. */
+const drawContext: DrawContext = {
+  page: { box: { x: 0, y: 0, width: 200, height: 200 }, rotate: 0, userUnit: 1 },
+  measure: standardMeasure,
+}
+
+/** The opacity the overlay draws `id` at. */
+const drawnOpacity = (doc: InkDocument, id: string) =>
+  (
+    describeAnnotation(byId(doc, id), drawContext, doc._redrawn.get())!.items[0] as {
+      opacity: number
+    }
+  ).opacity
+
+describe.skipIf(!qpdfAvailable)('a note with no appearance of its own', () => {
+  const bare = () =>
+    pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R] >>',
+      '<< /Type /Annot /Subtype /Text /Rect [20 120 60 170] /C [1 1 0] /CA 0.4 /Contents (Hi) /F 4 >>',
+    ])
+  const id = 'pdf:0:4R'
+
+  it('is drawn opaque while untouched', async () => {
+    const doc = await openBytes(bare())
+    expect(byId(doc, id)).toMatchObject({ opacity: 0.4, hasAppearance: false })
+    expect(byId(doc, id).locked).toBeUndefined()
+    expect(drawnOpacity(doc, id)).toBe(1)
+  })
+
+  it('keeps its /CA when it is moved: drawn and saved at its own opacity', async () => {
+    const doc = await openBytes(bare())
+    doc.annotations.update(id, translated(byId(doc, id), 10, -10))
+    expect(doc._redrawn.get().has(id)).toBe(true)
+    expect(drawnOpacity(doc, id)).toBe(0.4)
+    const saved = await doc.save()
+    expect(engine.writes.at(-1)!.update![0]!.annotation).toMatchObject({ opacity: 0.4 })
+    expect((await objects(saved)).get(4)!['/CA']).toBeCloseTo(0.4, 5)
+  })
+
+  it('is drawn and saved at the opacity an edit gave it', async () => {
+    const doc = await openBytes(bare())
+    doc.annotations.update(id, { opacity: 0.7 })
+    expect(drawnOpacity(doc, id)).toBe(0.7)
+    expect((await objects(await doc.save())).get(4)!['/CA']).toBeCloseTo(0.7, 5)
+  })
+})
+
+describe.skipIf(!qpdfAvailable)('a redrawn note under a mark', () => {
+  it('is counted and kept by its icon box, not the /Rect it had', async () => {
+    const bytes = pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [4 0 R] >>',
+      '<< /Type /Annot /Subtype /Text /Rect [20 20 180 180] /C [1 1 0] /Contents (Big) /Name /Comment /AP << /N 5 0 R >> /F 4 >>',
+      '<< /Type /XObject /Subtype /Form /BBox [0 0 160 160] /Length 7 >>\nstream\n0 0 m S\nendstream',
+    ])
+    const id = 'pdf:0:4R'
+    const doc = await openBytes(bytes)
+    expect(byId(doc, id).locked).toBeUndefined()
+    // Under the /Rect, away from the icon box at its top-left (20..42, 158..180).
+    doc.annotations.add({
+      type: 'redact',
+      page: 0,
+      rect: { x: 100, y: 40, width: 50, height: 50 },
+      interiorColor: '#000000',
+    })
+    expect(doc.redactionPreview().overlapped).toBe(1)
+    doc.annotations.update(id, { color: '#3366FF' })
+    expect(doc.redactionPreview().overlapped).toBe(0)
+    const { bytes: redacted } = await doc.applyRedactions()
+    const back = await openBytes(redacted)
+    expect(byId(back, id).color).toBe('#3366FF')
+  })
+})

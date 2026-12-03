@@ -414,7 +414,9 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
     (a, w) =>
       w.keys.every((k) => SAFE_KEYS[a.subtype]?.has(k) === true || FEATURE_KEYS.has(k)),
   ],
-  ['text', 'text', (_, w) => !w.contentsBytes && !w.authorBytes],
+  // Text the model holds as it is written: not bytes, and no language code, which the import
+  // drops and an update would then write back without.
+  ['text', 'text', (_, w) => !w.contentsBytes && !w.authorBytes && !w.textEscape],
   ['rich-text', 'text', richTextRule],
   ['default-style', 'text', defaultStyleRule],
   // `/RT` a reply (`R`). `Group` makes the annotation one of a group, not a reply in a thread,

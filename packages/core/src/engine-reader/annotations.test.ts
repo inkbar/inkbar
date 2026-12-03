@@ -251,6 +251,19 @@ describe('fileAnnotationsFromEngine', () => {
     expect(square).toMatchObject({ contents: '', author: '' })
   })
 
+  it('says when the text the engine gave holds a language code the import drops', () => {
+    const [plain, contents, author, bytes] = read([
+      annot(0, { contents: 'Plain', author: 'Ann' }),
+      annot(1, { contents: '\x1ben\x1bHello' }),
+      annot(2, { author: '\x1bfr\x1bAnne' }),
+      annot(3, { contents: { bytes: new Uint8Array([0x41]) } }),
+    ])
+    expect(plain!.written).not.toHaveProperty('textEscape')
+    expect(contents).toMatchObject({ contents: 'Hello', written: { textEscape: true } })
+    expect(author).toMatchObject({ author: 'Anne', written: { textEscape: true } })
+    expect(bytes!.written).not.toHaveProperty('textEscape')
+  })
+
   it("reads a popup's text, dates and colour from its parent", () => {
     const [square, popup] = read([
       annot(0, {

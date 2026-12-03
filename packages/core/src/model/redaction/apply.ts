@@ -1,5 +1,6 @@
 // Applying redactions: what the engine is given, what it says it did, and the check of the bytes
 // it saved. The open document is never touched: the redacted state exists only in the bytes.
+import { asRedrawn } from '../annotations/drawing/describe'
 import { InkError } from '../errors'
 import { rectFromQuads } from '../geometry'
 import {
@@ -36,6 +37,11 @@ export interface RedactionState {
   values: FieldValues
   /** The form values that differ from the file's. */
   fieldChanges: Readonly<Record<string, FieldChange>>
+  /**
+   * The file's own annotations whose drawing an edit changed (`needsRedraw`), which a save or an
+   * apply writes with a new appearance and `/Rect` before the marks: a note's is its icon box.
+   */
+  redrawn?: ReadonlySet<string>
 }
 
 /** Everything one apply needs besides the session. */
@@ -71,15 +77,26 @@ function signedFieldRects(
   return out
 }
 
+/**
+ * The annotations where the engine finds them when it applies the marks: a redrawn file note in
+ * the icon box its update writes as its `/Rect` (`asRedrawn`), every other one as it is.
+ */
+function asWritten(state: RedactionState): readonly Annotation[] {
+  const redrawn = state.redrawn
+  if (!redrawn || redrawn.size === 0) return state.annotations
+  return state.annotations.map((a) => (redrawn.has(a.id) ? asRedrawn(a) : a))
+}
+
 function plan(state: RedactionState): RedactionPlan {
-  return planRedaction(state.annotations, { fieldRects: signedFieldRects(state) })
+  return planRedaction(asWritten(state), { fieldRects: signedFieldRects(state) })
 }
 
 /** The counts a confirmation shows, from what core knows without the engine. */
 export function redactionPreview(state: RedactionState): RedactionPreview {
   const p = plan(state)
   // The engine removes the file's own annotations a mark overlaps; other programs' marks stay.
-  const fileOverlapped = state.annotations.filter(
+  // It judges a redrawn one where its update put it (`asWritten`).
+  const fileOverlapped = asWritten(state).filter(
     (a) => a.source === 'pdf' && a.type !== 'redact' && overlapsMark(p, a)
   ).length
   return {

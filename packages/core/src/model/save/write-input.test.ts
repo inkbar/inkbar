@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { staticDefaults } from '../annotations/defaults'
-import { describeDrawing, drawAtOwnOpacity } from '../annotations/drawing/describe'
+import { asRedrawn, describeDrawing } from '../annotations/drawing/describe'
 import { paintDrawing, UnpaintableError } from '../annotations/drawing/pdf/paint'
 import { measureWith, standardMeasure } from '../annotations/drawing/text/measure'
 import { createAnnotationStore } from '../annotations/store'
@@ -398,7 +398,7 @@ describe('writeFileUpdate', () => {
     expect(data.annotation.rect).toEqual({ x: 100, y: 138, width: 22, height: 22 })
   })
 
-  it('writes a note with no appearance at the opacity it is drawn at', async () => {
+  it('writes a redrawn note with no appearance at its own opacity, as it is drawn', async () => {
     const bare = file({
       type: 'text',
       rect: { x: 100, y: 100, width: 20, height: 20 },
@@ -406,16 +406,15 @@ describe('writeFileUpdate', () => {
       opacity: 0.3,
       hasAppearance: false,
     })
-    // Moved: drawn opaque, as on screen, so written opaque.
+    // Moved: redrawn, so drawn and written at the file's opacity, which it keeps.
     const moved = { ...bare, rect: { ...bare.rect, x: 200 } }
     const first = await writeFileUpdate(source(bare, moved), options)
-    expect(first.annotation).toMatchObject({ opacity: 1 })
+    expect(first.annotation).toMatchObject({ opacity: 0.3 })
     // Its opacity changed: drawn at it, and written at it.
     const faded = { ...bare, opacity: 0.6 }
-    drawAtOwnOpacity(faded)
     const second = await writeFileUpdate(source(bare, faded), options)
     expect(second.annotation).toMatchObject({ opacity: 0.6 })
-    const items = describeDrawing(faded, {
+    const items = describeDrawing(asRedrawn(faded), {
       page: options.page,
       measure: standardMeasure,
     })!.items
@@ -438,11 +437,20 @@ describe('writeFileUpdate', () => {
     expect(update.annotation).toMatchObject({ contents: 'No' })
   })
 
-  it('sends data with a text-only change only when the file carries data, recording its /Rect', async () => {
+  it("sends data with a text-only change only when the file carries data or a host's custom data changed, recording its /Rect", async () => {
     const now = { ...square, contents: 'Boxed', modifiedAt: later }
     const plain = await writeFileUpdate(source(square, now, { redraw: false }), options)
     expect(Object.keys(plain).sort()).toEqual(['annotation', 'ref'])
     expect(plain.annotation).toMatchObject({ contents: 'Boxed' })
+    const tagged = { ...square, custom: { host: 'checked' }, modifiedAt: later }
+    const hosted = await writeFileUpdate(
+      source(square, tagged, { redraw: false }),
+      options
+    )
+    expect(hosted.appearance).toBeUndefined()
+    expect((JSON.parse(hosted.data!) as SavedData).annotation).toMatchObject({
+      custom: { host: 'checked' },
+    })
     const rect = { x: 98, y: 98, width: 54, height: 44 }
     const carried = await writeFileUpdate(
       source(square, now, {

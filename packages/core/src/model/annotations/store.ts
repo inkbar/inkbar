@@ -5,7 +5,6 @@ import { Emitter } from '../events'
 import { rectFromQuad, unionRects, type Point, type Rect } from '../geometry'
 import { readonly, writable, type Readable } from '../readable'
 
-import { drawAtOwnOpacity } from './drawing/describe'
 import { withEmbeddedFields } from './embedded-fields'
 import { editsRefused, removalRefused, replyChain, textRefused } from './file-lock'
 import {
@@ -484,11 +483,6 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       if (a.source !== 'pdf' || !fileIds.has(a.id)) continue
       held.add(a.id)
       lastHeld.set(a.id, a)
-      // A note with no appearance is drawn opaque until an edit changes its opacity.
-      if (a.type === 'text' && a.hasAppearance === false) {
-        const from = originals.get(a.id)
-        if (from && from !== a && from.opacity !== a.opacity) drawAtOwnOpacity(a)
-      }
     }
     const gone = [...fileIds].filter((id) => !held.has(id))
     const now = fileRemoved.get()

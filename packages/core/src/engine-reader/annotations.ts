@@ -230,6 +230,14 @@ function richTextOf(rc: FileTextShape | undefined): string | undefined {
   }
 }
 
+/**
+ * Whether the engine gave text holding an escape (U+001B), which opens a language code the import
+ * drops (`textOf`). The engine decodes a Unicode text string as PDFium does, which drops those
+ * codes already, so its text holds one only where PDFium left it in.
+ */
+const escaped = (text: FileTextShape | undefined): boolean =>
+  typeof text === 'string' && text.includes('\x1b')
+
 /** The dictionary's entries as written, for `fileLock` (see `FileAnnotationWritten`). */
 function writtenOf(
   a: AnnotationFactsShape,
@@ -273,6 +281,7 @@ function writtenOf(
     ...(a.author !== undefined && typeof a.author !== 'string'
       ? { authorBytes: true as const }
       : {}),
+    ...(escaped(a.contents) || escaped(a.author) ? { textEscape: true as const } : {}),
     ...(richText !== undefined ? { richText } : {}),
     geometryWhole:
       a.rectOk &&

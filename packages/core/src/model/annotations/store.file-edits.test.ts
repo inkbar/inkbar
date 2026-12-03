@@ -3,7 +3,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { staticDefaults } from './defaults'
-import { asDrawn } from './drawing/describe'
 import { createHistory } from './history'
 import { createAnnotationStore, type AnnotationChange } from './store'
 
@@ -528,39 +527,5 @@ describe('undo and redo of edits and removals of the file’s annotations', () =
     expect(s.get(square.id)?.color).toBe('#000000')
     expect(s.get(authorLocked.id)?.contents).toBe('new')
     expect(s.get(unsupported.id)).toBeUndefined()
-  })
-})
-
-describe('a file note with no appearance of its own', () => {
-  it('is drawn opaque until an edit changes its opacity from the file', () => {
-    const bare: Annotation = {
-      ...note,
-      id: 'pdf:0:20R',
-      opacity: 0.3,
-      hasAppearance: false,
-    }
-    const s = createAnnotationStore({
-      mode: { mode: 'uncontrolled' },
-      defaults: staticDefaults,
-    })
-    s._setEmbedded([{ ...bare, locked: true }])
-    s._setFileLocks(
-      new Map([[bare.id, { locked: false, deletable: true, textLocked: false }]])
-    )
-    const h = createHistory(s)
-    const opacityOf = () => asDrawn(s.get(bare.id)!).opacity
-    expect(opacityOf()).toBe(1)
-    // A move alone leaves it opaque.
-    s.update(bare.id, { rect: { ...bare.rect, x: 40 } })
-    expect(opacityOf()).toBe(1)
-    s.update(bare.id, { opacity: 0.6 })
-    expect(opacityOf()).toBe(0.6)
-    h.undo()
-    expect(opacityOf()).toBe(1)
-    h.redo()
-    expect(opacityOf()).toBe(0.6)
-    // Put back by hand: the file's opacity, drawn as the file's is.
-    s.update(bare.id, { opacity: 0.3 })
-    expect(opacityOf()).toBe(1)
   })
 })
