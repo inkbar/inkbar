@@ -220,6 +220,7 @@ describe('embedded import across the fixtures', () => {
           const {
             locks: byId,
             unreadLocks: _unread,
+            restoredLocks: _restored,
             saveFacts: _facts,
             ...page
           } = importEmbeddedPage(i, raw, NOW)

@@ -71,6 +71,10 @@ function quadPoints(quads: readonly (number | null)[] | undefined) {
  * An annotation written as a direct object has no id to hide it by and is left out. A page whose
  * report was cut short gives its replies and no place or mark: a reply past the cut could name
  * any of its annotations.
+ *
+ * Whether a place's data lifts it or is read back in place cannot be told before its data is
+ * read: data under the annotation's own file id is the file annotation's own, which lifting
+ * refuses (`liftable`) and the open reads back in place (`restorable`).
  */
 export function savedAnnotationsOf(
   pages: readonly PageAnnotationsShape[]

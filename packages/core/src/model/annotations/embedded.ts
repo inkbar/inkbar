@@ -162,7 +162,9 @@ export interface EmbeddedFieldPatch {
  * the annotations whose missing fields the document reads from the file after `ready`. `locks`
  * is @internal: whether each can be changed (see `fileLock`), by id, which the document gives
  * them once those reads have settled; `unreadLocks` is @internal: the same for each target,
- * should its fields not be read. `host` is the host's `fileAnnotations` option.
+ * should its fields not be read. `restoredLocks` is @internal: for each annotation that carries
+ * Inkbar's data, the lock it takes should that data still match it, given the annotation the
+ * data holds (see `FileLockContext.restored`). `host` is the host's `fileAnnotations` option.
  */
 export function importEmbeddedPage(
   page: number,
@@ -175,6 +177,7 @@ export function importEmbeddedPage(
   targets: EmbeddedTarget[]
   locks: Map<string, FileLock>
   unreadLocks: Map<string, FileLock>
+  restoredLocks: Map<string, (restored: Annotation) => FileLock>
   saveFacts: Map<string, FileSaveFacts>
 } {
   const counts: Record<string, number> = {}
@@ -182,6 +185,7 @@ export function importEmbeddedPage(
   const targets: EmbeddedTarget[] = []
   const locks = new Map<string, FileLock>()
   const unreadLocks = new Map<string, FileLock>()
+  const restoredLocks = new Map<string, (restored: Annotation) => FileLock>()
   const saveFacts = new Map<string, FileSaveFacts>()
   for (const data of raw) {
     counts[data.subtype] = (counts[data.subtype] ?? 0) + 1
@@ -192,13 +196,17 @@ export function importEmbeddedPage(
     const cut = data.written?.pageCut === true
     locks.set(converted.id, fileLock(data, { cut, host }))
     saveFacts.set(converted.id, saveFactsOf(data))
+    if (data.written?.savedData)
+      restoredLocks.set(converted.id, (restored) =>
+        fileLock(data, { cut, host, restored })
+      )
     const target = targetOf(converted.id, data)
     if (target) {
       targets.push(target)
       unreadLocks.set(converted.id, fileLock(data, { cut, host, unread: true }))
     }
   }
-  return { annotations, counts, targets, locks, unreadLocks, saveFacts }
+  return { annotations, counts, targets, locks, unreadLocks, restoredLocks, saveFacts }
 }
 
 function targetOf(id: string, d: FileAnnotation): EmbeddedTarget | undefined {

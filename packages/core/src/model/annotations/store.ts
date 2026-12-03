@@ -139,11 +139,16 @@ export interface AnnotationStore {
   /**
    * @internal Gives embedded annotations their lock state, by id: `locked`, `lockReason`,
    * `deletable` and `textLocked` as `locks` says, each absent when it does not hold. Only ids
-   * still present with `source: 'pdf'`. Applied directly in both modes and never passed to
-   * `onChange`; not an undo step. Emits `{ kind: 'replace', reason: 'file', lifted: [],
-   * removed: [] }` when anything changed.
+   * still present with `source: 'pdf'`. Each of them that `restored` holds with an annotation of
+   * the same type is replaced by that annotation first (what Inkbar's data says it saved),
+   * keeping its `hasAppearance`. Applied directly in both modes and never passed to `onChange`;
+   * not an undo step. Emits `{ kind: 'replace', reason: 'file', lifted: [], removed: [] }` when
+   * anything changed.
    */
-  _setFileLocks(locks: ReadonlyMap<string, FileLockState>): void
+  _setFileLocks(
+    locks: ReadonlyMap<string, FileLockState>,
+    restored?: ReadonlyMap<string, Annotation>
+  ): void
   /**
    * @internal Like `get`, but in controlled mode it also sees changes proposed to the host and
    * not applied yet: the list `update` and `remove` build on.
@@ -868,14 +873,25 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       pruneSelection(next)
       emitter.emit('change', { kind: 'replace', reason: 'file', lifted, removed })
     },
-    _setFileLocks(locks) {
+    _setFileLocks(locks, restored) {
       if (destroyed) return
       let changed = false
+      /** `a` as the data Inkbar stored with it says it was saved, when that is given. */
+      const readBack = (a: Annotation): Annotation => {
+        const back = restored?.get(a.id)
+        if (!back || back.type !== a.type) return a
+        const { hasAppearance: _appearance, ...rest } = back
+        return {
+          ...rest,
+          source: 'pdf',
+          ...(a.hasAppearance === undefined ? {} : { hasAppearance: a.hasAppearance }),
+        }
+      }
       const apply = (items: readonly Annotation[]): Annotation[] =>
         items.map((a) => {
           const lock = a.source === 'pdf' ? locks.get(a.id) : undefined
           if (!lock) return a
-          const next = withLock(a, lock)
+          const next = withLock(readBack(a), lock)
           if (deepEqual(next, a)) return a
           changed = true
           return next

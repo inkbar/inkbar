@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { oneOfEveryType } from '../../test-support/annotations'
 
 import { staticDefaults } from './defaults'
-import { liftable, savedDataFor, type SavedData } from './saved-data'
+import { liftable, restorable, savedDataFor, type SavedData } from './saved-data'
 import { createAnnotationStore } from './store'
 
 import type { Annotation, AnnotationInput } from './types'
@@ -304,5 +304,79 @@ describe('savedDataFor and liftable', () => {
         liftable(json, { ...fileFor(a), modified: "D:20261117114515+01'00'" })?.annotation
       ).toEqual(a)
     })
+  })
+})
+
+describe('restorable', () => {
+  /** One of the file's own squares, as an update stores it: under its file id. */
+  const own = (): Annotation => ({
+    ...complete({
+      type: 'square',
+      page: 0,
+      rect: { x: 72, y: 340, width: 120, height: 90 },
+      cornerRadius: 6,
+      custom: { host: 'kept' },
+    }),
+    id: 'pdf:0:37R',
+    source: 'pdf',
+  })
+  /** The place it is read back at: `page`, the file's /Rect and /M, and the id the open gives it. */
+  const placeOf = (a: Annotation, bounds: Rect = boundsOf(a), id = a.id) => ({
+    ...fileFor(a, bounds),
+    page: 0,
+    id,
+  })
+
+  it("gives the annotation as it was saved, still one of the file's, on its page", () => {
+    const a = own()
+    const back = restorable(savedDataFor(a, boundsOf(a)), placeOf(a))
+    expect(back).toEqual(a)
+    expect(back).toMatchObject({
+      source: 'pdf',
+      cornerRadius: 6,
+      custom: { host: 'kept' },
+    })
+  })
+
+  it('takes data only under the id of the annotation it is stored with', () => {
+    const a = own()
+    const json = savedDataFor(a, boundsOf(a))
+    expect(restorable(json, placeOf(a, boundsOf(a), 'pdf:0:38R'))).toBeUndefined()
+    expect(restorable(json, placeOf(a, boundsOf(a), 'pdf:1:37R'))).toBeUndefined()
+    // A session annotation's data is lifted, never read back in place.
+    const mine = complete({ type: 'square', page: 0, rect: own().rect })
+    expect(
+      restorable(
+        savedDataFor(mine, boundsOf(mine)),
+        placeOf(mine, boundsOf(mine), 'pdf:0:37R')
+      )
+    ).toBeUndefined()
+  })
+
+  it('ignores data that no longer matches the file, by the tests lifting uses', () => {
+    const a = own()
+    const json = savedDataFor(a, boundsOf(a))
+    const moved = { ...boundsOf(a), x: boundsOf(a).x + 0.02 }
+    expect(restorable(json, { ...placeOf(a), rect: corners(moved) })).toBeUndefined()
+    const near = { ...boundsOf(a), x: boundsOf(a).x + 0.005 }
+    expect(restorable(json, { ...placeOf(a), rect: corners(near) })).toEqual(a)
+    expect(restorable(json, { ...placeOf(a), modified: undefined })).toBeUndefined()
+    expect(
+      restorable(json, { ...placeOf(a), modified: 'D:20261117104516Z' })
+    ).toBeUndefined()
+    expect(restorable(json.slice(0, -2), placeOf(a))).toBeUndefined()
+    expect(restorable('', placeOf(a))).toBeUndefined()
+  })
+
+  it("keeps its rect where its drawing's box lies elsewhere, as an update writes it", () => {
+    const a = { ...own(), rect: { x: 360, y: 350, width: 190, height: 80 } }
+    // A line's drawing inside the /Rect the file first had.
+    const drawing = { x: 370, y: 355, width: 100, height: 60 }
+    expect(restorable(savedDataFor(a, drawing), placeOf(a, drawing))).toEqual(a)
+  })
+
+  it('leaves lifting refusing data under a file id', () => {
+    const a = own()
+    expect(liftable(savedDataFor(a, boundsOf(a)), fileFor(a))).toBeUndefined()
   })
 })

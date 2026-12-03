@@ -197,9 +197,12 @@ export interface InkDocument {
    * mode they never reach `onChange`. Once the reads after `ready` have settled they take their
    * lock state (see `OpenOptions.fileAnnotations`) in one `{ kind: 'replace', reason: 'file' }`
    * change that lifts and removes nothing and is not an undo step: `locked` stays only on those
-   * that cannot be changed. Use `source`, not `locked`, to tell the file's own. Fields that first read leaves out (a FreeText's callout,
-   * fringe, head and font, a note's icon) are read from the file after `ready` and fill in later, as a
-   * `{ kind: 'replace', reason: 'embedded', fields }` change.
+   * that cannot be changed. Use `source`, not `locked`, to tell the file's own. One that Inkbar
+   * changed in place and saved, and that nothing has changed since, comes back in that same
+   * change as the data Inkbar stored with it says, a corner radius or a free text's style
+   * included: still `source: 'pdf'`, with its id. Fields that first read leaves out (a
+   * FreeText's callout, fringe, head and font, a note's icon) are read from the file after
+   * `ready` and fill in later, as a `{ kind: 'replace', reason: 'embedded', fields }` change.
    *
    * Annotations Inkbar saved into the file, and that nothing has changed since, are read back
    * after `ready` too: their file copies leave the list and they join it as they were saved,
@@ -464,6 +467,11 @@ export async function openDocument(
   const fileLocks = new Map<string, FileLock>()
   /** The lock each target of the read after `ready` takes when its fields were not read. */
   const unreadLocks = new Map<string, FileLock>()
+  /**
+   * The lock each annotation that carries Inkbar's data takes when that data still matches it
+   * and is read back in place, given what it holds. Let go once the reads after `ready` settle.
+   */
+  const restoredLocks = new Map<string, (restored: Annotation) => FileLock>()
   /** What a save needs of each embedded annotation beyond the model, by id. */
   const saveFacts = new Map<string, FileSaveFacts>()
   /** The file's form fields and the form details read for them, filled before `ready`. */
@@ -663,6 +671,7 @@ export async function openDocument(
     for (const r of perPage) {
       for (const [id, lock] of r.locks) fileLocks.set(id, lock)
       for (const [id, lock] of r.unreadLocks) unreadLocks.set(id, lock)
+      for (const [id, lock] of r.restoredLocks) restoredLocks.set(id, lock)
       for (const [id, facts] of r.saveFacts) saveFacts.set(id, facts)
     }
     // An object listed on two pages, or twice on one, is one annotation shown twice: a change
@@ -671,6 +680,7 @@ export async function openDocument(
     for (const id of listedTwice(fromFile)) {
       fileLocks.set(id, SHARED_LOCK)
       if (unreadLocks.has(id)) unreadLocks.set(id, SHARED_LOCK)
+      restoredLocks.delete(id)
     }
     if (fromFile.length > 0) store._setEmbedded(fromFile)
 
@@ -802,11 +812,15 @@ export async function openDocument(
       // Not held once lifting has it.
       const listed = savedListed ?? from.savedAnnotations()
       savedListed = undefined
+      // The file's own annotations Inkbar changed in place, read back from the data it stored
+      // with them: they stay in the file, and take what the data holds with their lock state.
+      const restored = new Map<string, Annotation>()
       const lift = readLifted(
         () => listed,
         (page, ref) => from.savedData(page, ref),
         inFile,
-        marks
+        marks,
+        restored
       ).then((found) => {
         if (destroyed || found.length === 0) return
         for (const f of found)
@@ -860,7 +874,17 @@ export async function openDocument(
         const lock = unreadLocks.get(id)
         if (lock) fileLocks.set(id, lock)
       }
-      if (!destroyed) store._setFileLocks(fileLocks)
+      // One read back from its data is judged with what the data holds: the fields read after
+      // `ready` come from it too. Data of another type than the file's object is not its own.
+      const imported = new Map(store.list.get().map((a) => [a.id, a]))
+      for (const [id, annotation] of restored) {
+        const lock = restoredLocks.get(id)
+        if (lock && imported.get(id)?.type === annotation.type)
+          fileLocks.set(id, lock(annotation))
+        else restored.delete(id)
+      }
+      restoredLocks.clear()
+      if (!destroyed) store._setFileLocks(fileLocks, restored)
     },
     () => undefined
   )
