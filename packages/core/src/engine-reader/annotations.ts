@@ -272,6 +272,23 @@ function fileAnnotationOf(
     const da = daOf(defaultAppearanceText(a.defaultAppearance, form?.defaultAppearance))
     // PDF.js sizes the text of a FreeText it draws itself at 10 when `/DA` sets no size.
     if (!hasAppearance) da.fontSize ||= 10
+    else {
+      // With an appearance, the size and colour it draws with win over `/DA`'s.
+      const drawn = a.appearanceText
+      if (
+        typeof drawn?.fontSize === 'number' &&
+        drawn.fontSize > 0 &&
+        Number.isFinite(drawn.fontSize)
+      )
+        da.fontSize = drawn.fontSize
+      const drawnColor = drawn?.color
+      if (
+        drawnColor &&
+        [1, 3, 4].includes(drawnColor.length) &&
+        drawnColor.every((n) => Number.isFinite(n))
+      )
+        da.color = rgbOf(drawnColor, null) ?? da.color
+    }
     defaultAppearance = da
   }
 

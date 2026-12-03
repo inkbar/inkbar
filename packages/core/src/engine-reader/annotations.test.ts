@@ -179,6 +179,89 @@ describe('fileAnnotationsFromEngine', () => {
     })
   })
 
+  describe("a FreeText's size and colour", () => {
+    const style = (over: Partial<AnnotationFactsShape>) =>
+      read([
+        annot(0, {
+          subtype: 'FreeText',
+          defaultAppearance: '/Helv 10 Tf 1 0 0 rg',
+          ...over,
+        }),
+      ])[0]!.defaultAppearance
+
+    it('takes the size and colour its appearance draws with over /DA', () => {
+      expect(style({ appearanceText: { fontSize: 12, color: [0, 0, 1] } })).toEqual({
+        fontName: 'Helv',
+        fontSize: 12,
+        color: [0, 0, 255],
+      })
+    })
+
+    it('keeps /DA where the appearance gives no text style', () => {
+      const expected = { fontName: 'Helv', fontSize: 10, color: [255, 0, 0] }
+      expect(style({})).toEqual(expected)
+      expect(style({ appearanceText: {} })).toEqual(expected)
+    })
+
+    it("keeps /DA's size when the appearance gives none, or one that is not above 0", () => {
+      for (const fontSize of [undefined, 0, -3, Number.NaN, Infinity]) {
+        expect(
+          style({
+            appearanceText: {
+              ...(fontSize === undefined ? {} : { fontSize }),
+              color: [0],
+            },
+          })
+        ).toEqual({ fontName: 'Helv', fontSize: 10, color: [0, 0, 0] })
+      }
+    })
+
+    it("keeps /DA's colour when the appearance gives none or an odd count", () => {
+      for (const color of [undefined, [], [0, 1], [0, 1, 0, 1, 0], [0, Number.NaN, 0]]) {
+        expect(
+          style({
+            appearanceText: { fontSize: 7, ...(color === undefined ? {} : { color }) },
+          })
+        ).toEqual({ fontName: 'Helv', fontSize: 7, color: [255, 0, 0] })
+      }
+    })
+
+    it('reads a colour of 1 component as grey and of 4 as CMYK, as /C colours are', () => {
+      const grey = style({ appearanceText: { color: [0.5] } })
+      expect(grey!.color).toEqual(read([annot(0, { color: [0.5, 0.5, 0.5] })])[0]!.color)
+      const cmyk = style({ appearanceText: { color: [0.2, 0.4, 0.6, 0.1] } })
+      expect(cmyk!.color).toEqual(
+        read([annot(0, { color: [0.2, 0.4, 0.6, 0.1] })])[0]!.color
+      )
+      expect(cmyk!.color).not.toEqual([255, 0, 0])
+    })
+
+    it('keeps /DA and the default size of 10 for an annotation with no appearance', () => {
+      expect(
+        style({
+          hasAppearance: false,
+          defaultAppearance: '/Helv 0 Tf',
+          appearanceText: { fontSize: 12, color: [0, 0, 1] },
+        })
+      ).toEqual({ fontName: 'Helv', fontSize: 10, color: [0, 0, 0] })
+    })
+
+    it('leaves a widget as /DA gives it', () => {
+      const [widget] = read([
+        annot(0, {
+          subtype: 'Widget',
+          defaultAppearance: '/Helv 9 Tf 1 0 0 rg',
+          appearanceText: { fontSize: 12, color: [0, 0, 1] },
+        }),
+      ])
+      expect(widget!.defaultAppearance).toEqual({
+        fontName: 'Helv',
+        fontSize: 9,
+        color: [255, 0, 0],
+      })
+    })
+  })
+
   it("gives the box PDF.js draws for markup without an appearance: a squiggly's wave", () => {
     const [squiggly] = read([
       annot(0, {
