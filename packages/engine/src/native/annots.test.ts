@@ -53,6 +53,9 @@ test('every key the fork writes is read, in its public name', () => {
           pmd: true,
           parent: [9, 0],
           richText: { bytes: '3c70' },
+          defaultStyle: 'font: 12pt Helvetica',
+          appearanceAlpha: { fill: [0.5], stroke: [0.25, 1] },
+          appearanceBlend: ['Multiply', 'Normal'],
           keys: ['NM', 'RC', 'XYZ\u00e9'],
           truncated: true,
         }),
@@ -101,6 +104,9 @@ test('every key the fork writes is read, in its public name', () => {
         paperMetadata: true,
         parent: { objectNumber: 9, generation: 0 },
         richText: { bytes: new Uint8Array([0x3c, 0x70]) },
+        defaultStyle: 'font: 12pt Helvetica',
+        appearanceAlpha: { fill: [0.5], stroke: [0.25, 1] },
+        appearanceBlend: ['Multiply', 'Normal'],
         keys: ['NM', 'RC', 'XYZ\u00e9'],
         truncated: true,
       },
@@ -127,6 +133,26 @@ test('a /Rotate or /RT of the wrong type is absent, its key still named', () => 
   // A report that writes them as something else is refused.
   expect(() => parsePageAnnotations(report([annot({ rotate: '90' })]))).toThrow()
   expect(() => parsePageAnnotations(report([annot({ replyType: 3 })]))).toThrow()
+})
+
+test('an appearance alpha with one list is read, the other absent', () => {
+  const page = parsePageAnnotations(
+    report([annot({ appearanceAlpha: { stroke: [0.5] } })])
+  )
+  expect(page.annotations[0]?.appearanceAlpha).toEqual({ stroke: [0.5] })
+  expect(page.annotations[0]).not.toHaveProperty('defaultStyle')
+  expect(page.annotations[0]).not.toHaveProperty('appearanceBlend')
+})
+
+test('a default style, alpha or blend mode of the wrong type is refused', () => {
+  expect(() => parsePageAnnotations(report([annot({ defaultStyle: 3 })]))).toThrow()
+  expect(() =>
+    parsePageAnnotations(report([annot({ appearanceAlpha: { fill: ['x'] } })]))
+  ).toThrow()
+  expect(() =>
+    parsePageAnnotations(report([annot({ appearanceAlpha: [0.5] })]))
+  ).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ appearanceBlend: [3] })]))).toThrow()
 })
 
 test('an entry without its key names is refused', () => {

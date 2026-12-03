@@ -145,9 +145,32 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
   if (present(item.appearanceText))
     entry.appearanceText = appearanceText(item.appearanceText, what)
   if (present(item.richText)) entry.richText = fileText(item.richText, what, 'richText')
+  if (present(item.defaultStyle))
+    entry.defaultStyle = fileText(item.defaultStyle, what, 'defaultStyle')
+  if (present(item.appearanceAlpha))
+    entry.appearanceAlpha = appearanceAlpha(item.appearanceAlpha, what)
+  if (present(item.appearanceBlend))
+    entry.appearanceBlend = array(item.appearanceBlend, what, 'appearanceBlend').map(
+      (n) => name(n, what, 'appearanceBlend')
+    )
   entry.keys = array(item.keys, what, 'keys').map((key) => name(key, what, 'keys'))
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
   return entry
+}
+
+/** `appearanceAlpha`: each list of finite numbers, absent when the stream sets none. */
+function appearanceAlpha(
+  raw: unknown,
+  what: string
+): NonNullable<AnnotationFacts['appearanceAlpha']> {
+  const item = object(raw, what, 'appearanceAlpha')
+  const alpha: NonNullable<AnnotationFacts['appearanceAlpha']> = {}
+  for (const key of ['fill', 'stroke'] as const)
+    if (present(item[key]))
+      alpha[key] = array(item[key], what, `appearanceAlpha.${key}`).map((n) =>
+        number(n, what, `appearanceAlpha.${key}`)
+      )
+  return alpha
 }
 
 /** `appearanceText`: a key is absent when the stream gave no answer. */

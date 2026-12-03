@@ -439,6 +439,25 @@ export interface AnnotationFacts extends AppearanceFacts {
    */
   richText?: FileText
   /**
+   * `/DS`, the default style string of the rich text, when it is a text string. Absent for any
+   * other `/DS` (`keys` still lists `DS` then).
+   */
+  defaultStyle?: FileText
+  /**
+   * The opacities the normal appearance sets, when `/AP /N` is one stream: the distinct `/ca`
+   * (`fill`) and `/CA` (`stroke`) numbers of the graphics states in that stream's own
+   * `/Resources /ExtGState`, each list in ascending order and absent when none sets it. The
+   * stream's content is not read, and a form it paints is not entered, so a graphics state set
+   * inside a nested form is not seen. At most 64 graphics states are read and 16 values kept in
+   * each list; past either the entry says `truncated`. Absent when nothing is found.
+   */
+  appearanceAlpha?: { fill?: number[]; stroke?: number[] }
+  /**
+   * The distinct blend modes (`/BM`, its first name when it is a list) of those same graphics
+   * states, in byte order; absent when none sets one. A nested form's are not seen.
+   */
+  appearanceBlend?: string[]
+  /**
    * The names of the dictionary's own keys, in byte order, at most 256 (the entry says
    * `truncated` when it has more). A key is listed whatever it holds. The keys of `/AP` and of
    * other dictionaries inside it are not listed.

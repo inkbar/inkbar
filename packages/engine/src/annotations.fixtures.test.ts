@@ -1319,6 +1319,23 @@ describe('key names and rich text', () => {
     }
   })
 
+  test("gives /DS and the opacities and blend modes of an appearance's graphics states", async () => {
+    const page = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    const by = (n: number) => page.annotations.find((a) => a.objectNumber === n)!
+    expect(by(7).appearanceBlend).toEqual(['Multiply'])
+    expect(by(7).appearanceAlpha).toBeUndefined()
+    expect(by(37).appearanceAlpha).toEqual({ fill: [0.7], stroke: [0.7] })
+    expect(by(37).appearanceBlend).toBeUndefined()
+    expect(by(34).defaultStyle).toBe(
+      'font: Helvetica,sans-serif 12.0pt; text-align:left; color:#1A1A80'
+    )
+    expect(by(37).defaultStyle).toBeUndefined()
+    const plain = await fixture('other-c', (doc) => doc.pageAnnotations(0))
+    const ink = plain.annotations.find((a) => a.subtype === 'Ink')!
+    expect(ink.appearanceAlpha).toBeUndefined()
+    expect(ink.appearanceBlend).toBeUndefined()
+  })
+
   test('the encrypted copy gives the same keys and rich text', async () => {
     const plain = await fixture('other-a', (doc) => doc.pageAnnotations(0))
     const encrypted = await fixture('other-a-encrypted', (doc) => doc.pageAnnotations(0))
