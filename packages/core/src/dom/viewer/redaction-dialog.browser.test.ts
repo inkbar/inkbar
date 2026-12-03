@@ -29,7 +29,6 @@ const preview = (p: Partial<RedactionPreview> = {}): RedactionPreview => ({
   pages: 1,
   overlapped: 0,
   signed: false,
-  lockedMarks: 0,
   ...p,
 })
 
@@ -91,20 +90,6 @@ describe('createRedactionDialog', () => {
       'This removes the content under 1 mark on 1 page.',
       'It cannot be undone.',
       '4 other annotations under the marks will be removed too.',
-    ])
-    dialog.close()
-    // Earlier marks in an encrypted file only: their line stands first.
-    dialog.open(preview({ marks: 0, pages: 0, lockedMarks: 2 }))
-    expect(lines()).toEqual([
-      '2 marks saved in this file earlier will be applied too, unless another program made them.',
-      'It cannot be undone.',
-    ])
-    dialog.close()
-    dialog.open(preview({ lockedMarks: 1 }))
-    expect(lines()).toEqual([
-      'This removes the content under 1 mark on 1 page.',
-      '1 mark saved in this file earlier will be applied too, unless another program made it.',
-      'It cannot be undone.',
     ])
     // New words relabel the open dialog in place.
     dialog.setMessages(fr)

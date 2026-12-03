@@ -444,7 +444,7 @@ test('redacts a mark with no quads by its rectangle, not its appearance bounds',
 const earlierMark = () =>
   mark('earlier', { page: 0, quad: [70, 715, 95, 715, 70, 695, 95, 695] })
 
-/** `encrypted-aes` saved with one Inkbar mark only, so the mark comes back locked. */
+/** `encrypted-aes` saved with one Inkbar mark only, still encrypted. */
 async function withEarlierMark(): Promise<Uint8Array> {
   const first = await engine.open(await fixtureBytes('encrypted-aes'), {
     password: 'inkbar',
@@ -457,19 +457,23 @@ async function withEarlierMark(): Promise<Uint8Array> {
   }
 }
 
-test("applies Inkbar's own earlier marks in an encrypted file", async () => {
+test("leaves Inkbar's earlier mark in an encrypted file unapplied, as in a plain file", async () => {
   const password = 'inkbar'
   const marked = await withEarlierMark()
   const doc = await engine.open(marked, { password })
   try {
     const result = await doc.redact({ marks: [] })
-    expect(result.ownLockedMarks).toBe(1)
-    expect(result.foreignMarks).toBe(0)
-    expect(result.pages).toEqual([{ page: 0, marks: 1, annotationsRemoved: 0 }])
-    // The region it applied, read from the mark before the apply removed it.
-    expect(result.ownLockedRegions).toEqual([
-      { page: 0, quads: (earlierMark().annotation as { quads: unknown }).quads },
+    expect(Object.keys(result).sort()).toEqual([
+      'fieldsSkipped',
+      'foreignMarks',
+      'hiddenLayers',
+      'missingFonts',
+      'pages',
+      'sanitised',
+      'signed',
     ])
+    expect(result.pages).toEqual([])
+    expect(result.foreignMarks).toBe(1)
     const bytes = await doc.save()
     const text = await withPdfjs(
       bytes,
@@ -479,91 +483,42 @@ test("applies Inkbar's own earlier marks in an encrypted file", async () => {
       },
       password
     )
-    expect(text).not.toContain('Enc')
-    expect(text).toContain('pted')
+    expect(text).toContain('Encrypted')
   } finally {
     await doc.close()
   }
 })
 
-test('reports no earlier regions for a file without earlier marks', async () => {
-  const { result } = await redacted('redact-text')
-  expect(result.ownLockedRegions).toEqual([])
-  const doc = await engine.open(await fixtureBytes('encrypted-aes'), {
-    password: 'inkbar',
-  })
-  try {
-    const plain = await doc.redact({ marks: [] })
-    expect(plain.ownLockedRegions).toEqual([])
-  } finally {
-    await doc.close()
-  }
-})
-
-test('earlier marks whose regions cannot be read name the page', async () => {
-  const marked = await withEarlierMark()
+test('applies only the marks given, in an encrypted file and a plain one', async () => {
   const native = await loadNative({ wasm })
-  const failing: Native = { ...native.fn, INK_Redact_OwnLockedQuads: () => -1 }
-  const core = new EngineCore(withFunctions(native, failing))
-  const { id } = core.open(marked, { password: 'inkbar' })
-  let error: unknown
-  try {
-    core.redact(id, { marks: [] })
-  } catch (caught) {
-    error = caught
-  }
-  expect(error).toBeInstanceOf(EngineError)
-  expect(error).toMatchObject({ code: 'redaction-failed', page: 0 })
-  core.destroy()
-})
-
-test('earlier marks with more quads than a page may hold fail the page unread', async () => {
-  const marked = await withEarlierMark()
-  const native = await loadNative({ wasm })
-  // A hostile file claims more quads than any page needs: none is read.
-  const asked: number[] = []
-  const flooded: Native = {
+  const ownLocked: number[] = []
+  let quadsRead = 0
+  const recording: Native = {
     ...native.fn,
-    INK_Redact_OwnLockedQuads: (_doc, _page, _out, count) => {
-      asked.push(count)
-      return 10_001
+    INK_Redact_ApplyPage: (doc, page, marks, count, own, removed, left) => {
+      ownLocked.push(own)
+      return native.fn.INK_Redact_ApplyPage(doc, page, marks, count, own, removed, left)
+    },
+    INK_Redact_OwnLockedQuads: (...args) => {
+      quadsRead++
+      return native.fn.INK_Redact_OwnLockedQuads(...args)
     },
   }
-  const core = new EngineCore(withFunctions(native, flooded))
-  const { id } = core.open(marked, { password: 'inkbar' })
-  let error: unknown
-  try {
-    core.redact(id, { marks: [] })
-  } catch (caught) {
-    error = caught
-  }
-  expect(error).toBeInstanceOf(EngineError)
-  expect(error).toMatchObject({ code: 'redaction-failed', page: 0 })
-  expect(asked).toEqual([0])
-  expect(core.stopped).toBe(false)
-  core.destroy()
-})
-
-test('earlier marks applied with no regions to check fail the page', async () => {
-  const marked = await withEarlierMark()
-  const native = await loadNative({ wasm })
-  // The fork reads no quads from the earlier mark, yet applies it.
-  const blind: Native = { ...native.fn, INK_Redact_OwnLockedQuads: () => 0 }
-  const core = new EngineCore(withFunctions(native, blind))
-  const { id } = core.open(marked, { password: 'inkbar' })
-  let error: unknown
-  try {
-    core.redact(id, { marks: [] })
-  } catch (caught) {
-    error = caught
-  }
-  expect(error).toBeInstanceOf(EngineError)
-  expect(error).toMatchObject({
-    code: 'redaction-failed',
-    page: 0,
-    reason: 'could-not-inspect',
+  const core = new EngineCore(withFunctions(native, recording))
+  const encrypted = core.open(await withEarlierMark(), { password: 'inkbar' })
+  expect(core.redact(encrypted.id, { marks: [] })).toMatchObject({
+    pages: [],
+    foreignMarks: 1,
   })
-  expect(core.stopped).toBe(false)
+  const plain = core.open(await fixtureBytes('redact-text'))
+  const [over] = marksOf('redact-text') as [WriteAnnotation]
+  expect(core.redact(plain.id, { marks: [over] })).toMatchObject({
+    pages: [{ page: 0, marks: 1, annotationsRemoved: 0 }],
+    foreignMarks: 0,
+  })
+  expect(ownLocked.length).toBeGreaterThan(0)
+  expect(ownLocked.every((own) => own === 0)).toBe(true)
+  expect(quadsRead).toBe(0)
   core.destroy()
 })
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openSecondReader } from '../pdfjs/second-reader'
 import { drawn, FakeImageData, heldEngines } from '../test-support/held-engines'
 import { nodeAssets } from '../test-support/node-assets'
+import { encryptedWithTamperedMark } from '../test-support/tampered-mark'
 
 import { openDocument, type InkDocument, type OpenOptions } from './document'
 import { setEngineFactory } from './engine-factory'
@@ -27,6 +28,19 @@ const quad = (x: number, y: number, width: number, height: number): Quad => ({
   p3: { x, y },
   p4: { x: x + width, y },
 })
+
+/** Every field of a `RedactionResult`, sorted. */
+const RESULT_FIELDS = [
+  'fieldsSkipped',
+  'findings',
+  'foreignMarks',
+  'hiddenLayers',
+  'marks',
+  'pages',
+  'removed',
+  'sanitised',
+  'signed',
+]
 
 /** Over SECRET-ALPHA in `redact-text`: the fixture's region. */
 const SECRET = { x: 45, y: 190, width: 170, height: 35 }
@@ -57,10 +71,6 @@ function fakeEngine() {
   let release: (() => void) | undefined
   const state: {
     pages?: RedactResult['pages']
-    /** Inkbar's earlier locked marks the redaction reports it applied, by region. */
-    ownLockedRegions?: { page: number; quads: Quad[] }[]
-    /** The earlier marks the redaction reports it applied, when not one per region quad. */
-    ownLockedMarks?: number
     /** The fields the redaction reports it skipped. */
     fieldsSkipped?: string[]
     verdicts?: RedactionCandidate['verdict'][]
@@ -104,12 +114,6 @@ function fakeEngine() {
                 marks,
                 annotationsRemoved: 0,
               })),
-            ownLockedMarks:
-              state.ownLockedMarks ??
-              (state.ownLockedRegions ?? []).reduce((n, r) => n + r.quads.length, 0),
-            // Core's quads stand in for Gloss quads, which only add an index signature.
-            ownLockedRegions: (state.ownLockedRegions ??
-              []) as RedactResult['ownLockedRegions'],
             foreignMarks: 0,
             fieldsSkipped: state.fieldsSkipped ?? [],
             sanitised: nothingSanitised,
@@ -254,7 +258,6 @@ describe('applyRedactions', () => {
       pages: 1,
       removed: { session: [], file: 0 },
       foreignMarks: 0,
-      ownLockedMarks: 0,
       fieldsSkipped: [],
       sanitised: nothingSanitised,
       hiddenLayers: false,
@@ -416,52 +419,6 @@ describe('applyRedactions', () => {
       code: 'RedactionFailed',
       details: { stage: 'verify' },
       cause,
-    })
-  })
-
-  describe("checks Inkbar's earlier marks the engine applied", () => {
-    const earlier = { page: 0, quads: [quad(300, 100, 50, 20)] }
-
-    it('after the session marks', async () => {
-      const fake = fakeEngine()
-      const doc = await open('redact-text')
-      markOver(doc)
-      fake.state.ownLockedRegions = [earlier]
-      const { result } = await doc.applyRedactions()
-      expect(fake.checks).toEqual([
-        { regions: [{ page: 0, quads: [quad(45, 190, 170, 35)] }, earlier] },
-      ])
-      expect(result.findings.candidates.map((c) => c.region)).toEqual([0, 1])
-    })
-
-    it('rejects when one is not clean', async () => {
-      const fake = fakeEngine()
-      const doc = await open('redact-text')
-      markOver(doc)
-      fake.state.ownLockedRegions = [earlier]
-      fake.state.verdicts = ['clean', 'content-remains']
-      await expect(doc.applyRedactions()).rejects.toMatchObject({
-        code: 'RedactionFailed',
-        details: {
-          stage: 'verify',
-          regions: [{ page: 0, rect: { x: 300, y: 100, width: 50, height: 20 } }],
-        },
-      })
-    })
-
-    it('rejects when one has no answer', async () => {
-      const fake = fakeEngine()
-      const doc = await open('redact-text')
-      markOver(doc)
-      fake.state.ownLockedRegions = [earlier]
-      fake.state.answer = (c) => c.slice(0, 1)
-      await expect(doc.applyRedactions()).rejects.toMatchObject({
-        code: 'RedactionFailed',
-        details: {
-          stage: 'verify',
-          regions: [{ page: 0, rect: { x: 300, y: 100, width: 50, height: 20 } }],
-        },
-      })
     })
   })
 
@@ -714,18 +671,6 @@ describe('applyRedactions', () => {
     expect(result.fieldsSkipped).toEqual(['name'])
   })
 
-  it('fails at verify when the engine applied earlier marks and gave no regions for them', async () => {
-    const fake = fakeEngine()
-    const doc = await open('redact-text')
-    markOver(doc)
-    fake.state.ownLockedMarks = 1
-    fake.state.ownLockedRegions = []
-    await expect(doc.applyRedactions()).rejects.toMatchObject({
-      code: 'RedactionFailed',
-      details: { stage: 'verify' },
-    })
-  })
-
   it('names the marks it applied to the viewer only, for a host to drop from its list', async () => {
     const fake = fakeEngine()
     const doc = await open('redact-text')
@@ -758,7 +703,6 @@ describe('redactionPreview', () => {
       pages: 0,
       overlapped: 0,
       signed: false,
-      lockedMarks: 0,
     })
     markOver(doc)
     doc.annotations.add({ type: 'highlight', page: 0, quads: [quad(50, 195, 150, 22)] })
@@ -768,7 +712,6 @@ describe('redactionPreview', () => {
       pages: 1,
       overlapped: 1,
       signed: false,
-      lockedMarks: 0,
     })
   })
 
@@ -789,7 +732,7 @@ describe('redactionPreview', () => {
     expect(doc.redactionPreview().overlapped).toBe(locked.length)
   })
 
-  it('counts no locked marks in a file that is not encrypted', async () => {
+  it("counts another program's marks as marks once adopted", async () => {
     const doc = await open('annotated-redact')
     // Another program's marks are adopted as session marks, and counted as marks.
     expect(
@@ -797,12 +740,12 @@ describe('redactionPreview', () => {
         .get()
         .filter((a) => a.type === 'redact' && a.source === 'session')
     ).toHaveLength(2)
-    expect(doc.redactionPreview()).toMatchObject({ marks: 2, lockedMarks: 0 })
+    expect(doc.redactionPreview()).toMatchObject({ marks: 2, pages: 1 })
   })
 
   it("counts another program's mark in an encrypted file as a mark once adopted", async () => {
     const doc = await open('redact-foreign-encrypted')
-    expect(doc.redactionPreview()).toMatchObject({ marks: 1, lockedMarks: 0 })
+    expect(doc.redactionPreview()).toMatchObject({ marks: 1, pages: 1 })
   })
 
   it('says when the file is signed', async () => {
@@ -1008,7 +951,7 @@ describe('applyRedactions with the engine', () => {
     })
   })
 
-  it("applies Inkbar's earlier marks in an encrypted file", async () => {
+  it('applies a mark lifted from an encrypted file as a mark of the session', async () => {
     realEngine()
     const password = manifest['encrypted-aes'].password
     const doc = await open('encrypted-aes')
@@ -1019,11 +962,16 @@ describe('applyRedactions with the engine', () => {
     // The mark lifts from the encrypted file as from a plain one.
     const reopened = await openBytes(saved, { password })
     expect(session(reopened)).toEqual([expect.objectContaining({ type: 'redact' })])
-    expect(reopened.redactionPreview()).toMatchObject({ marks: 1, lockedMarks: 0 })
+    expect(reopened.redactionPreview()).toEqual({
+      marks: 1,
+      pages: 1,
+      overlapped: 0,
+      signed: false,
+    })
     const { bytes, result } = await reopened.applyRedactions()
 
-    expect(result.ownLockedMarks).toBe(0)
-    expect(result.marks).toBe(1)
+    expect(Object.keys(result).sort()).toEqual(RESULT_FIELDS)
+    expect(result).toMatchObject({ marks: 1, pages: 1, foreignMarks: 0 })
     // The engine reports the region it applied, and the check covered it.
     expect(result.findings.candidates).toEqual([
       expect.objectContaining({ kind: 'region', region: 0, page: 0, verdict: 'clean' }),
@@ -1032,6 +980,59 @@ describe('applyRedactions with the engine', () => {
     const text = await back.pageText(0)
     expect(text).not.toContain('Enc')
     expect(text).toContain('pted')
+  })
+
+  it('leaves a mark whose saved data was altered in an encrypted file, and reports it', async () => {
+    realEngine()
+    const password = manifest['redact-file-encrypted'].password
+    const doc = await openBytes(await encryptedWithTamperedMark(), { password })
+    expect(doc.info.isEncrypted).toBe(true)
+    // Lifting refused the mark: it stays in the file, locked.
+    expect(session(doc)).toEqual([])
+    expect(
+      doc.annotations.list.get().filter((a) => a.type === 'redact' && a.source === 'pdf')
+    ).toHaveLength(1)
+    markOver(doc, { x: 300, y: 195, width: 110, height: 22 })
+    expect(doc.redactionPreview()).toEqual({
+      marks: 1,
+      pages: 1,
+      overlapped: 0,
+      signed: false,
+    })
+
+    const { bytes, result } = await doc.applyRedactions()
+
+    expect(Object.keys(result).sort()).toEqual(RESULT_FIELDS)
+    expect(result).toMatchObject({ marks: 1, pages: 1, foreignMarks: 1 })
+    expect(result.findings.candidates).toEqual([
+      expect.objectContaining({ kind: 'region', region: 0, page: 0, verdict: 'clean' }),
+    ])
+    const back = await openBytes(bytes, { password })
+    const text = await back.pageText(0)
+    // The text under the altered mark is still there; only the session's mark was applied.
+    expect(text).toContain('SECRET-ALPHA')
+    expect(text).not.toContain('KEEP-BETA')
+    expect(
+      back.annotations.list.get().filter((a) => a.type === 'redact' && a.source === 'pdf')
+    ).toHaveLength(1)
+  })
+
+  it('rejects NothingToRedact in an encrypted file whose only mark lifting refused', async () => {
+    realEngine()
+    const password = manifest['redact-file-encrypted'].password
+    const doc = await openBytes(await encryptedWithTamperedMark(), { password })
+    expect(doc.info.isEncrypted).toBe(true)
+    expect(doc.redactionPreview()).toEqual({
+      marks: 0,
+      pages: 0,
+      overlapped: 0,
+      signed: false,
+    })
+    await expect(doc.applyRedactions()).rejects.toMatchObject({
+      name: 'InkError',
+      code: 'NothingToRedact',
+    })
+    expect(await doc.pageText(0)).toContain('SECRET-ALPHA')
   })
 })
 

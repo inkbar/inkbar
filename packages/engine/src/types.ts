@@ -1143,23 +1143,14 @@ export interface RedactResult {
    */
   missingFonts: readonly FontKey[]
   /**
-   * The pages where marks were applied, in page order: the marks applied there, Inkbar's
-   * earlier locked marks included, and the other annotations the marks removed, pop-ups
-   * included.
+   * The pages where marks were applied, in page order: the marks applied there and the other
+   * annotations the marks removed, pop-ups included.
    */
   pages: { page: number; marks: number; annotationsRemoved: number }[]
   /**
-   * Inkbar's own earlier marks applied where they came back locked, in an encrypted file. They
-   * are told apart from other programs' marks by the data Inkbar stores with them.
+   * Redact annotations already in the file, left there unapplied. Only the marks given are
+   * applied, whoever made the ones in the file and whatever data they carry.
    */
-  ownLockedMarks: number
-  /**
-   * The regions of those marks, one entry per page where they were applied, in page order:
-   * each mark's /QuadPoints, or its /Rect when it has none. Empty when there were none. Pass
-   * them to `checkRedaction` with the marks given, to check what they removed.
-   */
-  ownLockedRegions: { page: number; quads: Quad[] }[]
-  /** Redact annotations from other programs, left in the file unapplied. */
   foreignMarks: number
   /** The names of the `fields` skipped because a mark removed their widgets. */
   fieldsSkipped: string[]

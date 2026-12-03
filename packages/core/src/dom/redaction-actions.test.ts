@@ -1,11 +1,16 @@
+import { manifest } from '@inkbar/fixtures'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { en } from '../messages'
+import { openDocument } from '../model/document'
 import { InkError } from '../model/errors'
 import { writable } from '../model/readable'
+import { nodeAssets } from '../test-support/node-assets'
+import { encryptedWithTamperedMark } from '../test-support/tampered-mark'
 
 import {
   applyRedactionsFlow,
+  canRedact,
   redactionBusy,
   redactionDoneMessage,
   runRedaction,
@@ -23,7 +28,6 @@ const result = (over: Partial<RedactionResult> = {}): RedactionResult =>
     pages: 1,
     removed: { session: [], file: 0 },
     foreignMarks: 0,
-    ownLockedMarks: 0,
     hiddenLayers: false,
     signed: false,
     ...over,
@@ -55,13 +59,11 @@ function fakeDoc(
   const doc = {
     key: 'doc-key',
     fileName: 'contract.pdf',
-    info: { isEncrypted: false },
     redactionPreview: () => ({
       marks: list.get().filter((a) => a.type === 'redact').length,
       pages: 1,
       overlapped: 0,
       signed: false,
-      lockedMarks: 0,
     }),
     _applyRedactions: applyRedactions,
     annotations: {
@@ -726,5 +728,34 @@ describe('redactionDoneMessage', () => {
     ).toBe(
       '1 redaction applied. This file has hidden layers. Their content was not removed. 1 redaction mark from another program was left in place.'
     )
+  })
+})
+
+describe('canRedact in an encrypted file', () => {
+  const docs: InkDocument[] = []
+  afterEach(() => docs.splice(0).forEach((d) => d.destroy()))
+
+  it('stays off when the only mark is one lifting refused', async () => {
+    const doc = await openDocument(await encryptedWithTamperedMark(), {
+      assets: nodeAssets(),
+      password: manifest['redact-file-encrypted'].password,
+    })
+    docs.push(doc)
+    await doc.ready
+    expect(doc.info.isEncrypted).toBe(true)
+    await doc._liftSettled
+    // The mark stays in the file, locked, and is never applied.
+    expect(
+      doc.annotations.list.get().filter((a) => a.type === 'redact' && a.source === 'pdf')
+    ).toHaveLength(1)
+    expect(canRedact(doc).get()).toBe(false)
+    const mark = doc.annotations.add({
+      type: 'redact',
+      page: 0,
+      rect: { x: 300, y: 195, width: 110, height: 22 },
+    })
+    expect(canRedact(doc).get()).toBe(true)
+    doc.annotations.remove(mark.id)
+    expect(canRedact(doc).get()).toBe(false)
   })
 })

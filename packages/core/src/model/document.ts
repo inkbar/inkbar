@@ -192,8 +192,8 @@ export interface InkDocument {
    * join with them, as session marks: a save or an apply removes their file copies and pop-ups.
    * One stays in the file, locked, when its pop-up is not listed on its page or is not a pop-up
    * whose parent is the mark, or when an annotation staying in the file replies to it. In
-   * controlled mode they are proposed to the host once, with that reason. An encrypted file
-   * lifts nothing.
+   * controlled mode they are proposed to the host once, with that reason. An encrypted file,
+   * opened with either password, lifts and adopts as a plain one does.
    */
   readonly annotations: AnnotationStore
   /**
@@ -930,9 +930,6 @@ export async function openDocument(
     formFields: form.fields.get(),
     values: form.values.get(),
     fieldChanges: fieldChanges(),
-    // The fact lifting rests on: an encrypted file lifts nothing, so Inkbar's marks and other
-    // programs' stay locked.
-    encrypted: info.isEncrypted,
   })
   /** The apply running, which a second call shares. */
   let applying: Promise<AppliedRedactions> | undefined

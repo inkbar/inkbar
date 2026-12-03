@@ -35,8 +35,6 @@ export interface RedactionState {
   values: FieldValues
   /** The form values that differ from the file's. */
   fieldChanges: Readonly<Record<string, FieldChange>>
-  /** Whether the file is encrypted: Inkbar's earlier annotations then come back locked. */
-  encrypted: boolean
 }
 
 /** Everything one apply needs besides the session. */
@@ -67,15 +65,6 @@ function signedFieldRects(
   return out
 }
 
-/**
- * The locked Redact annotations of an encrypted file: marks Inkbar may have saved earlier, which
- * come back locked there. Other programs' marks are among them, as core cannot tell them apart.
- */
-const lockedMarksOf = (state: RedactionState): Annotation[] =>
-  state.encrypted
-    ? state.annotations.filter((a) => a.source === 'pdf' && a.type === 'redact')
-    : []
-
 function plan(state: RedactionState): RedactionPlan {
   return planRedaction(state.annotations, { fieldRects: signedFieldRects(state) })
 }
@@ -93,7 +82,6 @@ export function redactionPreview(state: RedactionState): RedactionPreview {
     pages: p.pages,
     overlapped: p.removed.length + fileOverlapped,
     signed: state.formFields.some((f) => f.signed === 'certificate'),
-    lockedMarks: lockedMarksOf(state).length,
   }
 }
 
@@ -113,80 +101,69 @@ const nothingToRedact = (): InkError =>
  * session's marks go first, each with its overlay as its appearance; the annotations they leave
  * and the changed form values are written after the apply. Rejects with `NothingToRedact` when
  * there is no mark or the engine applied none, and with `RedactionFailed` at `'verify'` when
- * the check finds anything under a mark, with the places in `details.regions`, or when earlier
- * marks were applied with no places to check.
+ * the check finds anything under a mark, with the places in `details.regions`. Redact
+ * annotations that stay in the file are never applied: the result counts them in
+ * `foreignMarks`.
  */
 export async function applyRedactions(
   context: RedactionContext
 ): Promise<AppliedRedactions> {
   const p = plan(context)
-  // In an encrypted file Inkbar's earlier marks come back locked, and core cannot tell them from
-  // another program's: the engine can, by the data Inkbar stored with them.
-  if (p.marks.length === 0 && lockedMarksOf(context).length === 0) throw nothingToRedact()
+  if (p.marks.length === 0) throw nothingToRedact()
+  // A mark with no area is skipped by the apply, so there is nothing under it to check.
+  const checked = p.regions.filter((r) => r.quads.length > 0)
   const removed = new Set(p.removed.map((a) => a.id))
 
-  const { bytes, result, checked, findings } = await context.saver.redact(
-    async () => {
-      const { fields, signs } = writeFields(context.fieldChanges, context.formFields)
-      // A signature that goes with its field takes its link with it.
-      for (const id of removed) signs.delete(id)
-      const rest = await buildWriteInput({
-        annotations: p.kept,
-        pages: context.pages,
-        lifted: context.lifted,
-        fields,
-        signs,
-        helpers: context.helpers,
-        measure: context.measure,
-        fileParents: context.fileParents,
-      })
-      const marks: Awaited<ReturnType<typeof writeAnnotation>>[] = []
-      for (const [i, given] of p.marks.entries()) {
-        // A mark goes to the engine with only its quads that have an area. One with none left
-        // goes as it is, and the engine skips it.
-        const quads = p.regions[i]!.quads
-        const mark =
-          given.type === 'redact' &&
-          given.quads &&
-          given.quads.length > 0 &&
-          quads.length > 0
-            ? { ...given, quads: [...quads] }
-            : given
-        const page = context.pages[mark.page]
-        marks.push(
-          await (
-            page
-              ? writeAnnotation(mark, {
-                  page: { box: page.box, rotate: page.rotate, userUnit: page.userUnit },
-                  reply: false,
-                  helpers: context.helpers,
-                  measure: context.measure,
-                  drawing: redactionOverlay(mark),
-                })
-              : Promise.reject(new RangeError(`Page ${mark.page} does not exist`))
-          ).catch((cause: unknown) => {
-            throw new AnnotationUnwritable(mark.id, cause)
-          })
-        )
-      }
-      return { ...rest, marks: plainData(marks) }
-    },
-    // The saver adds the regions of Inkbar's earlier locked marks the engine applied. A mark
-    // with no area is skipped, so there is nothing under it to check.
-    p.regions.filter((r) => r.quads.length > 0)
-  )
+  const { bytes, result, findings } = await context.saver.redact(async () => {
+    const { fields, signs } = writeFields(context.fieldChanges, context.formFields)
+    // A signature that goes with its field takes its link with it.
+    for (const id of removed) signs.delete(id)
+    const rest = await buildWriteInput({
+      annotations: p.kept,
+      pages: context.pages,
+      lifted: context.lifted,
+      fields,
+      signs,
+      helpers: context.helpers,
+      measure: context.measure,
+      fileParents: context.fileParents,
+    })
+    const marks: Awaited<ReturnType<typeof writeAnnotation>>[] = []
+    for (const [i, given] of p.marks.entries()) {
+      // A mark goes to the engine with only its quads that have an area. One with none left
+      // goes as it is, and the engine skips it.
+      const quads = p.regions[i]!.quads
+      const mark =
+        given.type === 'redact' &&
+        given.quads &&
+        given.quads.length > 0 &&
+        quads.length > 0
+          ? { ...given, quads: [...quads] }
+          : given
+      const page = context.pages[mark.page]
+      marks.push(
+        await (
+          page
+            ? writeAnnotation(mark, {
+                page: { box: page.box, rotate: page.rotate, userUnit: page.userUnit },
+                reply: false,
+                helpers: context.helpers,
+                measure: context.measure,
+                drawing: redactionOverlay(mark),
+              })
+            : Promise.reject(new RangeError(`Page ${mark.page} does not exist`))
+        ).catch((cause: unknown) => {
+          throw new AnnotationUnwritable(mark.id, cause)
+        })
+      )
+    }
+    return { ...rest, marks: plainData(marks) }
+  }, checked)
 
   const marks = result.pages.reduce((sum, page) => sum + page.marks, 0)
   // Every mark skipped (no area, or off its page): the sanitised copy redacts nothing, and the
   // saver opens the file again for the next write.
   if (marks === 0) throw nothingToRedact()
-  // Earlier marks applied with no places to look under cannot be shown clean.
-  if (result.ownLockedMarks > 0 && result.ownLockedRegions.length === 0)
-    throw new InkError(
-      'RedactionFailed',
-      'The earlier redaction marks the engine applied could not be checked',
-      { stage: 'verify' }
-    )
   // Core is the last gate: every region passed needs an answer, and every answer must be clean.
   // A region the check did not answer counts as one with content under it.
   const failing = checked.flatMap((region, i) => {
@@ -225,7 +202,6 @@ export async function applyRedactions(
         file: result.pages.reduce((sum, page) => sum + page.annotationsRemoved, 0),
       },
       foreignMarks: result.foreignMarks,
-      ownLockedMarks: result.ownLockedMarks,
       fieldsSkipped: [...result.fieldsSkipped],
       sanitised: { ...result.sanitised },
       hiddenLayers: result.hiddenLayers,

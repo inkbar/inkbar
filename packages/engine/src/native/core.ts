@@ -1109,7 +1109,6 @@ export class EngineCore {
           data: entry.data,
           size: entry.size,
           pageCount: entry.pageCount,
-          encrypted: entry.encrypted,
           pageBox: (page) => this.#pageBox(page),
           writeAnnotations: (annotations) => {
             this.#apply(doc, { annotations })

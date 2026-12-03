@@ -21,7 +21,7 @@
  *   and a line whose data records a /Rect 5 points to the right of the one written, as if
  *   another program had moved it. Only the square lifts.
  * - saved-encrypted: encrypted-aes (password "inkbar") with a square and a note, rewritten;
- *   still encrypted, so nothing lifts.
+ *   still encrypted. Both lift, through the password, as from a plain file.
  * - saved-annotations-encrypted, saved-annotations-rc4: saved-annotations encrypted with qpdf
  *   (AES-256, and 128-bit RC4), user password "inkbar".
  * - saved-odd-data: text-simple with four squares, one as Inkbar wrote it and three whose data

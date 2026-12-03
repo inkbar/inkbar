@@ -113,8 +113,6 @@ export function heldEngine(
               redacted = true
               return {
                 pages: [{ page: 0, marks: input.marks.length, annotationsRemoved: 0 }],
-                ownLockedMarks: 0,
-                ownLockedRegions: [],
                 foreignMarks: 0,
                 fieldsSkipped: [],
                 sanitised: {
