@@ -98,6 +98,36 @@ export function fileCopyOfId(id: string): { page: number; pdfjsId: string } | un
 }
 
 /**
+ * @internal What a save needs to know of a file annotation beyond the model: how to change it
+ * in place, remove it with its pop-up, and leave alone the text entries it does not have.
+ */
+export interface FileSaveFacts {
+  /** The file id of its own pop-up (`13R`), when its page lists one (see `FileAnnotation`). */
+  popup?: string
+  /** `/Rect` as written; absent when it is not four numbers. */
+  rect?: Rect
+  /** Whether it carries Inkbar's data (`/INKB_Gloss`). */
+  savedData: boolean
+  /** Whether it has `/Contents`, empty or not. */
+  contents: boolean
+  /** Whether it has `/T`, empty or not. */
+  author: boolean
+}
+
+/** What a save needs of `d` (see `FileSaveFacts`). */
+function saveFactsOf(d: FileAnnotation): FileSaveFacts {
+  const w = d.written
+  const keys = new Set(w?.keys ?? [])
+  return {
+    ...(w?.popup !== undefined ? { popup: w.popup } : {}),
+    ...(w?.rect ? { rect: rectFromPdf(w.rect) } : {}),
+    savedData: w?.savedData === true,
+    contents: keys.has('Contents'),
+    author: keys.has('T'),
+  }
+}
+
+/**
  * @internal An imported annotation whose fields PDF.js leaves out, to be read from the file itself once
  * the document is ready: a FreeText's `/CL`, `/RD`, `/LE` and `/DA` font, or a note's `/Name`
  * when PDF.js reports `NoIcon`.
@@ -145,12 +175,14 @@ export function importEmbeddedPage(
   targets: EmbeddedTarget[]
   locks: Map<string, FileLock>
   unreadLocks: Map<string, FileLock>
+  saveFacts: Map<string, FileSaveFacts>
 } {
   const counts: Record<string, number> = {}
   const annotations: Annotation[] = []
   const targets: EmbeddedTarget[] = []
   const locks = new Map<string, FileLock>()
   const unreadLocks = new Map<string, FileLock>()
+  const saveFacts = new Map<string, FileSaveFacts>()
   for (const data of raw) {
     counts[data.subtype] = (counts[data.subtype] ?? 0) + 1
     if (!SUPPORTED_SUBTYPES.has(data.subtype)) continue
@@ -159,13 +191,14 @@ export function importEmbeddedPage(
     annotations.push(converted)
     const cut = data.written?.pageCut === true
     locks.set(converted.id, fileLock(data, { cut, host }))
+    saveFacts.set(converted.id, saveFactsOf(data))
     const target = targetOf(converted.id, data)
     if (target) {
       targets.push(target)
       unreadLocks.set(converted.id, fileLock(data, { cut, host, unread: true }))
     }
   }
-  return { annotations, counts, targets, locks, unreadLocks }
+  return { annotations, counts, targets, locks, unreadLocks, saveFacts }
 }
 
 function targetOf(id: string, d: FileAnnotation): EmbeddedTarget | undefined {

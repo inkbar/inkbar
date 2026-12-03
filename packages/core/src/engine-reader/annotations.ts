@@ -212,7 +212,7 @@ export function fileAnnotationsFromEngine(
   const byObject = byObjectNumber(facts)
   return listedInOrder(facts).map((a) => ({
     ...fileAnnotationOf(page, a, byObject, form),
-    written: writtenOf(a, facts.truncated, form),
+    written: writtenOf(a, facts.truncated, form, byObject),
   }))
 }
 
@@ -234,8 +234,17 @@ function richTextOf(rc: FileTextShape | undefined): string | undefined {
 function writtenOf(
   a: AnnotationFactsShape,
   pageCut: boolean,
-  form: PageFormContext | undefined
+  form: PageFormContext | undefined,
+  byObject: ReadonlyMap<number, AnnotationFactsShape>
 ): FileAnnotationWritten {
+  const popup = a.popupRef && byObject.get(a.popupRef.objectNumber)
+  const ownPopup =
+    popup !== undefined &&
+    popup.subtype === 'Popup' &&
+    (popup.generation ?? 0) === (a.popupRef?.generation ?? 0) &&
+    popup.parent !== undefined &&
+    popup.parent.objectNumber === a.objectNumber &&
+    (popup.parent.generation ?? 0) === (a.generation ?? 0)
   const bs = a.borderStyle
   const borderWidth = bs
     ? bs.width
@@ -256,6 +265,8 @@ function writtenOf(
     ...(a.objectNumber === undefined ? { direct: true as const } : {}),
     ...(pageCut ? { pageCut: true as const } : {}),
     ...(a.savedData ? { savedData: true as const } : {}),
+    ...(ownPopup && a.objectNumber !== undefined ? { popup: refId(a.popupRef!) } : {}),
+    ...(a.rectOk ? { rect: rectOf(a) } : {}),
     ...(a.contents !== undefined && typeof a.contents !== 'string'
       ? { contentsBytes: true as const }
       : {}),

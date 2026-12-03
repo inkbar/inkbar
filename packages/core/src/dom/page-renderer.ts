@@ -90,11 +90,17 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
   let drawnHidden: ReadonlySet<string> | undefined
   const fileCopies = writable<ReadonlySet<string>>(new Set())
   const leftOut = writable<ReadonlySet<string>>(new Set())
-  /** Brings `fileCopies` up to date with the canvas on screen and the pending render. */
+  /**
+   * Brings `fileCopies` up to date with the canvas on screen and the pending render: this page's
+   * lifted copies (of those its set, `hiddenCopiesOn`, holds) that the canvas still paints.
+   */
   function trackFileCopies(): void {
+    const lifted = doc._lifted.get()
     const shown =
       !destroyed && resolvePending && drawnHidden
-        ? [...doc._lifted.get()].filter((id) => !drawnHidden!.has(id))
+        ? [...hiddenCopiesOn(doc, page)].filter(
+            (id) => lifted.has(id) && !drawnHidden!.has(id)
+          )
         : []
     const now = fileCopies.get()
     if (shown.length === now.size && shown.every((id) => now.has(id))) return

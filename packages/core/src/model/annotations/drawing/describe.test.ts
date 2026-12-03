@@ -9,6 +9,7 @@ import {
   asRedrawn,
   describeAnnotation,
   describeDrawing,
+  drawAtOwnOpacity,
   paintedByCanvas,
 } from './describe'
 import { standardMeasure } from './text/measure'
@@ -108,6 +109,27 @@ describe('describeAnnotation', () => {
     test('gives the same drawn copy each time, so drawings cached by object are reused', () => {
       const a = fileNote()
       expect(asDrawn(a)).toBe(asDrawn(a))
+    })
+
+    test('is drawn at its own opacity once an edit changed it from the file', () => {
+      const a = fileNote({ opacity: 0.4 })
+      drawAtOwnOpacity(a)
+      expect(asDrawn(a)).toMatchObject({
+        rect: { x: 10, y: 28, width: 22, height: 22 },
+        opacity: 0.4,
+      })
+      expect(asRedrawn(a)).toBe(asDrawn(a))
+      const d = describeAnnotation(a, context)!
+      expect(d.bounds).toEqual({ x: 10, y: 28, width: 22, height: 22 })
+      expect(d.items).toMatchObject([{ kind: 'group', opacity: 0.4 }])
+      // The drawn copy is drawn the same when it is described again.
+      expect(describeDrawing(asDrawn(a), context)!.items).toMatchObject([
+        { kind: 'group', opacity: 0.4 },
+      ])
+      // An unmarked one stays opaque.
+      expect(
+        describeAnnotation(fileNote({ opacity: 0.4 }), context)!.items
+      ).toMatchObject([{ kind: 'group', opacity: 1 }])
     })
   })
 

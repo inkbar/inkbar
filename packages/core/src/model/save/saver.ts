@@ -13,8 +13,22 @@ import type { Quad, Rect } from '../geometry'
  */
 export interface SaveInput {
   remove?: readonly { page: number; objectNumber: number }[]
+  /** The file's own annotations changed in place: the engine's `UpdateAnnotation`s fit. */
+  update?: readonly SaveUpdate[]
   annotations?: readonly object[]
   fields?: Readonly<Record<string, { value: string | readonly string[]; text?: string }>>
+}
+
+/**
+ * @internal One of the file's annotations changed where it is, by its page and object number:
+ * the whole annotation as it now is, in Gloss form, with a new drawing when its look changed and
+ * the data Inkbar stores with it. The engine's `UpdateAnnotation`, by shape.
+ */
+export interface SaveUpdate {
+  ref: { page: number; objectNumber: number }
+  annotation: object
+  appearance?: object
+  data?: string
 }
 
 /**

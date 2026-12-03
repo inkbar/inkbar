@@ -32,12 +32,13 @@ const FILE_ID_PREFIX = 'pdf:'
 
 /**
  * The data to store with `a`, written with an appearance whose bounds are `bounds` (the /Rect
- * the engine writes). A reply is written without an appearance and gets its own `rect` as its
- * /Rect, so its data records that and `bounds` is not used. `signs` is the full name of the
- * signature field `a` signs, if any.
+ * the engine writes). A reply of the session's is written without an appearance and gets its own
+ * `rect` as its /Rect, so its data records that and `bounds` is not used. One of the file's own
+ * annotations, a reply or not, is changed where it is: `bounds` is the /Rect it has after the
+ * change. `signs` is the full name of the signature field `a` signs, if any.
  */
 export function savedDataFor(a: Annotation, bounds: Rect, signs?: string): string {
-  const box = a.inReplyTo === undefined ? bounds : a.rect
+  const box = a.inReplyTo === undefined || a.source === 'pdf' ? bounds : a.rect
   const data: SavedData = {
     v: 1,
     annotation: toGloss(a),

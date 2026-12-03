@@ -1,14 +1,17 @@
 // What a save hands the engine: each session annotation with the appearance core paints for it
-// and the data that brings it back on open, the file copies to remove, and the form values.
-import { describeDrawing, dimmingMask } from '../annotations/drawing/describe'
+// and the data that brings it back on open, the file's own annotations an edit changed, the file
+// copies to remove, and the form values.
+import { asRedrawn, describeDrawing, dimmingMask } from '../annotations/drawing/describe'
 import { paintDrawing, type PaintHelpers } from '../annotations/drawing/pdf/paint'
 import { standardMeasure } from '../annotations/drawing/text/measure'
+import { undrawnFileReply } from '../annotations/file-lock'
 import { toGloss } from '../annotations/json'
 import { savedDataFor } from '../annotations/saved-data'
 import { isReply } from '../annotations/threads'
 
 import type { FieldChange } from './changes'
 import type { DrawContext, Drawing, TextMeasure } from '../annotations/drawing/types'
+import type { FileSaveFacts } from '../annotations/embedded'
 import type { Annotation } from '../annotations/types'
 import type { FormField } from '../form/types'
 import type { Rect } from '../geometry'
@@ -20,6 +23,7 @@ import type {
   WriteField,
   WriteInput,
 } from '@inkbar/engine/bare'
+import type { Annotation as GlossAnnotation } from 'gloss-format'
 
 /**
  * One annotation could not be made ready for writing: its drawing needs a helper the save was
@@ -117,6 +121,121 @@ export async function writeAnnotation(
 }
 
 /**
+ * One of the file's own annotations an edit changed, as the engine changes it in place: the
+ * engine's `UpdateAnnotation`, by shape.
+ */
+export interface FileUpdate {
+  ref: AnnotationRef
+  annotation: GlossAnnotation
+  appearance?: Appearance
+  data?: string
+}
+
+/** One of the file's own annotations that differs from the file's copy, for `writeFileUpdate`. */
+export interface FileUpdateSource {
+  /** The annotation as the list has it now. */
+  annotation: Annotation
+  /** The file's copy, as the store first held it (`_fileOriginal`). */
+  original: Annotation
+  /** Where it is in the file. */
+  ref: AnnotationRef
+  /** Its drawing differs from the file's (`needsRedraw`): it gets a new appearance. */
+  redraw: boolean
+  /** What the file holds for it beyond the model. */
+  facts: FileSaveFacts
+}
+
+/**
+ * A text entry an update writes: the text now, when there is any; the empty text when the file
+ * had the entry, or the annotation had text it no longer has; otherwise none, so the entry stays
+ * absent. The import reads an entry the file does not have as no text, and writing it back empty
+ * would add one.
+ */
+function textEntry(
+  now: string | undefined,
+  was: string | undefined,
+  fileHas: boolean
+): string | undefined {
+  if (now) return now
+  return fileHas || was ? (now ?? '') : undefined
+}
+
+/**
+ * `bounds` grown up and to the left to reach `corner`, the top-left corner the annotation's
+ * `/Rect` should keep, when the drawing lies inside it there: the engine moves an annotation's
+ * pop-up as far as that corner moves. A drawing that reaches past `corner` keeps its own edge.
+ */
+function anchored(bounds: Rect, corner: { x: number; top: number }): Rect {
+  const top = bounds.y + bounds.height
+  const x = Math.min(bounds.x, corner.x)
+  const newTop = Math.max(top, corner.top)
+  if (x === bounds.x && newTop === top) return bounds
+  return {
+    x,
+    y: bounds.y,
+    width: bounds.x + bounds.width - x,
+    height: newTop - bounds.y,
+  }
+}
+
+/**
+ * How one of the file's annotations is changed in place. The Gloss form is the annotation as it
+ * is drawn (a note in its icon box, a note with no appearance at the opacity it is drawn at; see
+ * `asRedrawn`), with `contents` and `author` sent only as `textEntry` says. With `redraw`, the
+ * appearance is painted from the same drawing the overlay shows; its bounds, which become the
+ * `/Rect`, are grown to keep the file `/Rect`'s top-left corner, moved as far as the annotation
+ * moved, so its pop-up moves only as it did. A note's bounds are its 22-point icon box, whose
+ * top-left is its `/Rect`'s. Inkbar's data, keyed by the annotation's file id, goes with every
+ * appearance, and with a text-only change of an annotation that carries data from an earlier
+ * save, recording the `/Rect` it keeps. A reply that is never drawn gets no appearance. Rejects
+ * as `writeAnnotation` does when the drawing cannot be painted.
+ */
+export async function writeFileUpdate(
+  source: FileUpdateSource,
+  options: {
+    page: DrawContext['page']
+    helpers: Omit<PaintHelpers, 'page'>
+    measure?: TextMeasure | undefined
+  }
+): Promise<FileUpdate> {
+  const { annotation: a, original, ref, facts } = source
+  const redraw = source.redraw && !undrawnFileReply(a)
+  const drawn = redraw ? asRedrawn(a) : a
+  const {
+    contents: _contents,
+    author: _author,
+    ...rest
+  } = toGloss(drawn) as GlossAnnotation & { contents?: string; author?: string }
+  const contents = textEntry(a.contents, original.contents, facts.contents)
+  const author = textEntry(a.author, original.author, facts.author)
+  const annotation = {
+    ...rest,
+    ...(contents !== undefined ? { contents } : {}),
+    ...(author !== undefined ? { author } : {}),
+  } as GlossAnnotation
+  const fileRect = facts.rect ?? original.rect
+  if (!redraw)
+    return facts.savedData
+      ? { ref, annotation, data: savedDataFor(a, fileRect) }
+      : { ref, annotation }
+  const drawing = describeDrawing(drawn, {
+    page: options.page,
+    measure: options.measure ?? standardMeasure,
+  })
+  if (!drawing) throw new Error(`An annotation of type ${a.type} has no drawing`)
+  const painted = boxed(await paintDrawing(drawing, { ...options.helpers, page: a.page }))
+  const corner = {
+    x: fileRect.x + (a.rect.x - original.rect.x),
+    top:
+      fileRect.y +
+      fileRect.height +
+      (a.rect.y + a.rect.height - (original.rect.y + original.rect.height)),
+  }
+  const appearance = { ...painted, bounds: anchored(painted.bounds, corner) }
+  return { ref, annotation, appearance, data: savedDataFor(drawn, appearance.bounds) }
+}
+
+/**
  * The form values to write, and the signature links, by annotation id, to store with their
  * annotations. A signature is never a field value in the file. An emptied field is written as
  * its empty value: `''`, `'Off'` or no options.
@@ -153,6 +272,8 @@ export function writeFields(
  * to. `lifted` are the file copies of the annotations lifted at open, removed first.
  * `fileParents` are the file's own annotations a reply can hang from (notes and text markup
  * that stay in the file, locked), by id: a reply to one of them is written linked to it.
+ * `fileEdits` are the file's own annotations the session changed, each changed in place
+ * (`writeFileUpdate`), and those it deleted, removed with the lifted copies, each object once.
  * Rejects with an `AnnotationUnwritable` naming the annotation whose drawing could not be
  * painted.
  */
@@ -160,6 +281,12 @@ export async function buildWriteInput(state: {
   annotations: readonly Annotation[]
   pages: readonly PageInfo[]
   lifted: readonly AnnotationRef[]
+  fileEdits?:
+    | {
+        updated: readonly FileUpdateSource[]
+        removed: readonly AnnotationRef[]
+      }
+    | undefined
   fields: Readonly<Record<string, WriteField>>
   signs: ReadonlyMap<string, string>
   helpers: Omit<PaintHelpers, 'page'>
@@ -228,7 +355,34 @@ export async function buildWriteInput(state: {
       })
     )
   }
-  return plainData({ remove: state.lifted, annotations: written, fields: state.fields })
+  const update: FileUpdate[] = []
+  for (const source of state.fileEdits?.updated ?? []) {
+    const { annotation: a } = source
+    const page = state.pages[a.page]
+    if (!page) throw new RangeError(`Page ${a.page} does not exist`)
+    update.push(
+      await writeFileUpdate(source, {
+        page: { box: page.box, rotate: page.rotate, userUnit: page.userUnit },
+        helpers: state.helpers,
+        measure: state.measure,
+      }).catch((cause: unknown) => {
+        throw new AnnotationUnwritable(a.id, cause)
+      })
+    )
+  }
+  const seen = new Set<string>()
+  const remove = [...state.lifted, ...(state.fileEdits?.removed ?? [])].filter((r) => {
+    const key = `${r.page}:${r.objectNumber}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return plainData({
+    remove,
+    ...(update.length > 0 ? { update } : {}),
+    annotations: written,
+    fields: state.fields,
+  })
 }
 
 /**

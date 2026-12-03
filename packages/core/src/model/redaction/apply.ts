@@ -8,6 +8,7 @@ import {
   plainData,
   writeAnnotation,
   writeFields,
+  type FileUpdateSource,
 } from '../save/write-input'
 
 import { redactionOverlay } from './overlay'
@@ -42,6 +43,11 @@ export interface RedactionContext extends RedactionState {
   pages: readonly PageInfo[]
   /** The file copies of the annotations lifted at open, removed first, as a save removes them. */
   lifted: readonly FileRef[]
+  /**
+   * The file's own annotations the session changed, changed in place before the marks so a mark
+   * covers them where they are now, and those it deleted, removed first, as a save writes them.
+   */
+  fileEdits?: { updated: readonly FileUpdateSource[]; removed: readonly FileRef[] }
   fileParents: ReadonlyMap<string, FileRef>
   helpers: Omit<PaintHelpers, 'page'>
   measure?: TextMeasure | undefined
@@ -122,6 +128,7 @@ export async function applyRedactions(
       annotations: p.kept,
       pages: context.pages,
       lifted: context.lifted,
+      fileEdits: context.fileEdits,
       fields,
       signs,
       helpers: context.helpers,

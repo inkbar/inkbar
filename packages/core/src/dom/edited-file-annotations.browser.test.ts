@@ -517,8 +517,16 @@ describe('the engine stops while an annotation is redrawn or removed', () => {
     await page.renderer.rendered
     await engines.stop(doc)
     engines.allow()
+    const draws = watchDraws(doc)
     await doc.restartEngine()
     await page.renderer.rendered
+    // The page is drawn again after the restart, and each draw leaves both copies out.
+    const after = draws.requests().filter((r) => r.page === 0)
+    expect(after.length).toBeGreaterThan(0)
+    for (const req of after) {
+      expect(draws.hides(req, '37R')).toBe(true)
+      expect(draws.hides(req, '40R')).toBe(true)
+    }
     expect(doc.annotations.get(SQUARE)!.color).toBe('#00AA00')
     expect(page.onCanvas(SQUARE)).toBe(false)
     expect(samePixels(page.canvas(), await engineRender(doc, ['37R', '40R']))).toBe(true)

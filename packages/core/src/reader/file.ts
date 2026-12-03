@@ -86,6 +86,14 @@ export interface FileAnnotationWritten {
   pageCut?: true
   /** The dictionary has `/INKB_Gloss`, whatever it holds. */
   savedData?: true
+  /**
+   * The id of its pop-up (`12R`): the `/Popup` reference, when the same page lists a Popup under
+   * it whose `/Parent` is this annotation. Absent for any other `/Popup`: one that is missing,
+   * off the page, or another's.
+   */
+  popup?: string
+  /** `/Rect` as written, left, bottom, right, top; absent when it is not four numbers. */
+  rect?: [number, number, number, number]
   /** `/Contents` is bytes that are not text. */
   contentsBytes?: true
   /** `/T` is bytes that are not text. */
