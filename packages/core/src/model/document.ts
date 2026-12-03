@@ -47,9 +47,11 @@ import {
   canonical,
   canonicalAnnotation,
   changedFields,
+  fileEdits,
   hasChanges,
   takeSnapshot,
   type FieldChange,
+  type FileEdits,
   type Snapshot,
 } from './save/changes'
 import { createSaver, type BorrowedEngine } from './save/saver'
@@ -341,6 +343,12 @@ export interface InkDocument {
   readonly _lifted: Readable<ReadonlySet<string>>
   /** @internal `embedded` as a readable, for a binding to follow when lifting changes it. */
   readonly _embedded: Readable<readonly EmbeddedSummary[]>
+  /**
+   * @internal Ids of the file's annotations an edit changed in what their drawing shows (see
+   * `needsRedraw`): drawn by core, not the engine. Empty again when the edits are undone or put
+   * back by hand.
+   */
+  readonly _redrawn: Readable<ReadonlySet<string>>
   /**
    * @internal The PDF.js id of the file copy of `a`, when `a` is an annotation lifted from the
    * file and unchanged since: the canvas may still paint that copy until a render leaves it out.
@@ -840,6 +848,25 @@ export async function openDocument(
     password: options.password,
   })
   const changed = writable(false)
+  /** What the session did to the file's own annotations, as the list now has them. */
+  let edits: { list: unknown; removed: unknown; edits: FileEdits } | undefined
+  const fileEditsNow = (): FileEdits => {
+    const list = store.list.get()
+    const removed = store._fileRemoved.get()
+    if (edits?.list !== list || edits.removed !== removed)
+      edits = {
+        list,
+        removed,
+        edits: fileEdits(list, (id) => store._fileOriginal(id), removed),
+      }
+    return edits.edits
+  }
+  const redrawn = writable<ReadonlySet<string>>(new Set())
+  const followRedrawn = (): void => {
+    const next = fileEditsNow().redrawn
+    const now = redrawn.get()
+    if (next.size !== now.size || [...next].some((id) => !now.has(id))) redrawn.set(next)
+  }
   /**
    * The text each field shows now that `ready` has resolved, taken as the file's own: nothing
    * runs between `ready` and here, so a host has had no turn to set a value yet.
@@ -906,6 +933,7 @@ export async function openDocument(
   let update = (): void => undefined
   // The host's first push after the lift is its answer: from then on its list is the session.
   const unwatch: (() => void)[] = [
+    store.list.subscribe(followRedrawn),
     store.on('change', (c) => {
       if (!liftPending || c.kind !== 'replace' || c.reason !== 'sync') return
       liftPending = false
@@ -931,7 +959,13 @@ export async function openDocument(
       fields,
     })
     const from = baseline
-    update = () => changed.set(hasChanges(snapshot(), from))
+    // An edit or a removal of one of the file's own annotations is a change too.
+    update = () => {
+      const files = fileEditsNow()
+      changed.set(
+        files.edited.size > 0 || files.removed.size > 0 || hasChanges(snapshot(), from)
+      )
+    }
     unwatch.push(
       store.list.subscribe(update),
       form.values.subscribe(update),
@@ -1252,6 +1286,7 @@ export async function openDocument(
     },
     _lifted: readonly(lifted),
     _embedded: readonly(embedded),
+    _redrawn: readonly(redrawn),
     _fileCopyOf(a) {
       const from = liftedFrom.get(a.id)
       if (!from) return undefined

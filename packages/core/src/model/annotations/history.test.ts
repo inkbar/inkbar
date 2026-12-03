@@ -393,7 +393,6 @@ describe('history.batch', () => {
       createdAt: '2026-10-12T12:00:00.000Z',
       modifiedAt: '2026-10-12T12:00:00.000Z',
       source: 'pdf',
-      locked: true,
     }
     s._setEmbedded([embedded])
     const h = createHistory(s)

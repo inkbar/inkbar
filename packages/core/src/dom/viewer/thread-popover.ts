@@ -11,7 +11,7 @@
  * draft in it, stays until the popover moves to another thread or the root is gone.
  */
 import { formatDate, type InkMessages } from '../../messages'
-import { editsRefused } from '../../model/annotations/file-lock'
+import { removalRefused } from '../../model/annotations/file-lock'
 import {
   isAbandonedNote,
   isThreadRoot,
@@ -77,7 +77,7 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
     return a ? threadRoot(list, a) : null
   }
 
-  const editingRoot = (n: ThreadRoot): boolean => !editsRefused(n) && !n.contents?.trim()
+  const editingRoot = (n: ThreadRoot): boolean => writesRoot(n)
 
   /** A note that closing now would remove. */
   function isEmptyRoot(n: ThreadRoot): boolean {
@@ -118,7 +118,11 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
     if (n) {
       const hadFocus = popover.panel.contains(document.activeElement)
       const opening = popover.panel.hidden
-      form = createThreadForm(n, words, { submit, remove: removeThread, close })
+      form = createThreadForm(n, words, store.mode, {
+        submit,
+        remove: removeThread,
+        close,
+      })
       popover.panel.replaceChildren(form.element)
       popover.panel.setAttribute('aria-label', threadPopoverLabel(n, words()))
       renderThread(n)
@@ -148,10 +152,10 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
       })
   }
 
-  /** Locked roots cannot be removed: Delete is not offered for them. */
+  /** Roots that cannot be removed: Delete is not offered for them. */
   function removeThread(): void {
     const n = shown()
-    if (!n || editsRefused(n)) return
+    if (!n || removalRefused(n, store.mode)) return
     focusReturn.beforeRemove(popover.anchor)
     dropped.add(n.id)
     store.remove(n.id)
@@ -221,9 +225,19 @@ interface ThreadForm {
   sync(n: ThreadRoot): void
 }
 
+/**
+ * Whether the form writes the root's own text, not a reply: an empty, unlocked note or markup of
+ * the session's. A note from the file keeps the text its author gave it, empty or not: what is
+ * typed in its thread is a reply.
+ */
+function writesRoot(n: ThreadRoot): boolean {
+  return n.source !== 'pdf' && n.locked !== true && !n.contents?.trim()
+}
+
 function createThreadForm(
   n: ThreadRoot,
   words: () => InkMessages,
+  mode: AnnotationStore['mode'],
   actions: { submit: (text: string) => void; remove: () => void; close: () => void }
 ): ThreadForm {
   const textarea = h('textarea', { rows: '2' })
@@ -253,14 +267,13 @@ function createThreadForm(
 
   function sync(root: ThreadRoot): void {
     const m = words()
-    const label =
-      !editsRefused(root) && !root.contents?.trim() ? m.notes.comment : m.notes.reply
+    const label = writesRoot(root) ? m.notes.comment : m.notes.reply
     textarea.setAttribute('aria-label', label)
     textarea.placeholder = label
     send.textContent = label
     remove.textContent = threadDeleteLabel(root, m)
     closeButton.textContent = m.notes.close
-    if (editsRefused(root)) remove.remove()
+    if (removalRefused(root, mode)) remove.remove()
     else if (!remove.isConnected) send.after(remove)
   }
   sync(n)

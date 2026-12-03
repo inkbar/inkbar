@@ -1,0 +1,72 @@
+// What an edit of one of the file's own annotations (`source: 'pdf'`) changed, measured against
+// the file's copy as the store first held it with its lock state: the imported values, so an
+// edit put back exactly is no edit, whatever rounding the import did to the file's entries.
+import type { Annotation } from './types'
+
+/** The viewer's own state on an annotation: never an edit. */
+const VIEWER_STATE: ReadonlySet<string> = new Set([
+  'source',
+  'locked',
+  'lockReason',
+  'deletable',
+  'textLocked',
+  'hasAppearance',
+])
+
+/** What every edit sets, and so never an edit by itself. */
+const STAMP = 'modifiedAt'
+
+/**
+ * Keys an annotation's drawing does not show, for every type but a free text: its text, which
+ * a pop-up or the thread shows, and its author. A free text's text is its drawing.
+ */
+const UNDRAWN: ReadonlySet<string> = new Set(['contents', 'author'])
+
+/** The keys whose values differ between `a` and `b`, viewer state and `modifiedAt` left out. */
+function differing(a: Annotation, b: Annotation): string[] {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  return [...keys].filter(
+    (k) =>
+      k !== STAMP &&
+      !VIEWER_STATE.has(k) &&
+      !same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])
+  )
+}
+
+/** Structural equality of plain JSON values; a key holding `undefined` counts as absent. */
+function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null)
+    return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ra = a as Record<string, unknown>
+  const rb = b as Record<string, unknown>
+  const keys = new Set([...Object.keys(ra), ...Object.keys(rb)])
+  return [...keys].every((k) => same(ra[k], rb[k]))
+}
+
+/**
+ * Whether `current` is a reply the viewer never draws: one from another program
+ * (`inReplyTo`), other than a free text, whose text is its drawing (see `fileLock`).
+ */
+const undrawnReply = (a: Annotation): boolean =>
+  a.inReplyTo !== undefined && a.type !== 'freetext'
+
+/**
+ * True when `current` differs from the file's `original` in something its drawing shows, so
+ * Inkbar must draw it in place of the file's copy. False when only its text (but a free text's,
+ * which is its drawing), its author or `modifiedAt` differ, and always false for a reply the
+ * viewer never draws (any reply but a free text): its edits are its text alone.
+ */
+export function needsRedraw(original: Annotation, current: Annotation): boolean {
+  if (original === current || undrawnReply(original)) return false
+  const freeText = current.type === 'freetext'
+  return differing(original, current).some(
+    (k) => !UNDRAWN.has(k) || (freeText && k === 'contents')
+  )
+}
+
+/** True when `current` differs from `original` at all, ignoring viewer state and modifiedAt. */
+export function edited(original: Annotation, current: Annotation): boolean {
+  return original !== current && differing(original, current).length > 0
+}

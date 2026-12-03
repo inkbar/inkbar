@@ -59,8 +59,9 @@ describe('popovers', () => {
       .toHaveAccessibleName('Note thread')
     await expect.poll(count(`${POPOVER} [data-ink-thread-item]`)).toBe(3)
     expect(qa(`${POPOVER} [data-ink-thread-item]`)[0]!.textContent).toContain('Root note')
-    // Embedded notes are locked: no Delete.
-    expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
+    // The file's root note is locked for its colour and may still be deleted, once its lock
+    // state has arrived.
+    await expect.poll(() => byRole(popover, 'button', 'Delete').elements().length).toBe(1)
 
     const textarea = browserPage.elementLocator(
       await q(`${POPOVER} textarea[aria-label="Reply"]`)
@@ -91,11 +92,15 @@ describe('popovers', () => {
     const textarea = await q<HTMLTextAreaElement>(
       `${POPOVER} textarea[aria-label="Reply"]`
     )
+    // The file's root note may be deleted once its lock state has arrived.
+    await expect.poll(() => byRole(popover, 'button', 'Delete').elements().length).toBe(1)
     textarea.focus()
     await browserPage.elementLocator(textarea).fill('x')
-    // Tab cycles inside the popover: textarea, Reply, Close, then back round.
+    // Tab cycles inside the popover: textarea, Reply, Delete, Close, then back round.
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Reply').element())
+    await userEvent.tab()
+    await expect.poll(focused).toBe(byRole(popover, 'button', 'Delete').element())
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Close').element())
     await userEvent.tab()
@@ -290,13 +295,14 @@ describe('popovers', () => {
     consoleGuard.clear()
   })
 
-  // React: 'a locked note has no Delete, and the slot remove keeps the popover and the note'
-  it('a locked note has no Delete, and the snippet remove keeps the popover and the note', async () => {
+  // React: 'a note from the file under a controlled host has no Delete, and the slot remove keeps the popover and the note'
+  it('a note from the file under a controlled host has no Delete, and the snippet remove keeps the popover and the note', async () => {
     for (const customNote of [false, true]) {
       const screen = await harness({
         src: fixtureUrl('annotated-notes-threaded'),
         assets,
         customNote,
+        controlled: true,
       })
       await expect.poll(count('[data-annotation]')).toBe(2)
       const rootNote = stored().find((a) => a.contents === 'Root note')!

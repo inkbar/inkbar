@@ -58,8 +58,9 @@ test('note popover opens on activation, shows the thread, adds a reply and close
   const items = popover.locator('[data-ink-thread-item]')
   await expect(items).toHaveCount(3)
   await expect(items.first()).toContainText('Root note')
-  // Embedded notes are locked: no Delete.
-  await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+  // The file's root note is locked for its colour and may still be deleted, once its lock
+  // state has arrived.
+  await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(1)
 
   await popover.locator('textarea[aria-label="Reply"]').fill('Looks fine')
   await popover.getByRole('button', { name: 'Reply' }).click()
@@ -90,11 +91,15 @@ test('note popover keeps focus inside, closes on Escape and can reopen', async (
   const popover = page.locator('[data-ink-thread-popover]')
   await expect(popover).toBeVisible()
   const textarea = popover.locator('textarea[aria-label="Reply"]')
+  // The file's root note may be deleted once its lock state has arrived.
+  await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(1)
   await textarea.focus()
   await textarea.fill('x')
-  // Tab cycles inside the popover: textarea, Reply, Close, then back round.
+  // Tab cycles inside the popover: textarea, Reply, Delete, Close, then back round.
   await page.keyboard.press('Tab')
   await expect(popover.getByRole('button', { name: 'Reply' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(popover.getByRole('button', { name: 'Delete' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(popover.getByRole('button', { name: 'Close' })).toBeFocused()
   await page.keyboard.press('Tab')
@@ -275,13 +280,18 @@ test('with a slow controlled host, deleting a note still moves focus past the re
   consoleGuard.clear()
 })
 
-test('a locked note has no Delete, and the slot remove keeps the popover and the note', async ({
+test('a note from the file under a controlled host has no Delete, and the slot remove keeps the popover and the note', async ({
   mount,
   page,
 }) => {
   for (const customNote of [false, true]) {
     const cmp = await mount(
-      harness({ src: fixtureUrl('annotated-notes-threaded'), assets, customNote })
+      harness({
+        src: fixtureUrl('annotated-notes-threaded'),
+        assets,
+        customNote,
+        controlled: true,
+      })
     )
     await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
     const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!

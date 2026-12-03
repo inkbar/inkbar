@@ -46,10 +46,16 @@
     return () => observer.disconnect()
   })
 
-  // The file's own annotations take no edits here yet, whether or not they are locked.
-  const locked = $derived(annotation.locked === true || annotation.source === 'pdf')
   const selected = $derived(ctx.selection.includes(annotation.id))
   const store = () => ctx.document?.annotations
+  // As core's overlay: locked, a reply from the file that is never drawn, or any of the file's
+  // own annotations under a controlled host, which does not hold their edits yet.
+  const locked = $derived(
+    annotation.locked === true ||
+      (annotation.source === 'pdf' &&
+        (store()?.mode === 'controlled' ||
+          (annotation.inReplyTo !== undefined && annotation.type !== 'freetext')))
+  )
   const slotProps = $derived<AnnotationSlotProps>({
     annotation,
     state: observed ?? (selected ? 'selected' : 'idle'),

@@ -50,14 +50,42 @@ const thread = computed<Annotation[]>(() =>
   note.value ? threadOf(annotations.value, note.value) : []
 )
 
-/** Locked, or from the file: the file's own annotations take no edits here yet. */
-const fixed = computed(
-  () => note.value !== null && (note.value.locked === true || note.value.source === 'pdf')
-)
-/** True while the default form writes the root's own text rather than a reply. */
+/** Whether the host holds the list: the file's own annotations then take no edits here yet. */
+const controlled = computed(() => ctx.document.value?.annotations.mode === 'controlled')
+/**
+ * The root cannot be removed, as core's store decides: locked, but a note from the file that
+ * may still be deleted.
+ */
+const fixed = computed(() => {
+  const root = note.value
+  if (root === null) return false
+  if (root.source !== 'pdf') return root.locked === true
+  return controlled.value || (root.locked === true && root.deletable !== true)
+})
+/** The root's text cannot change, as core's store decides. */
+const textFixed = computed(() => {
+  const root = note.value
+  if (root === null) return false
+  if (root.source !== 'pdf') return root.locked === true
+  return (
+    controlled.value ||
+    root.textLocked === true ||
+    (root.locked === true && root.lockReason === undefined)
+  )
+})
+/**
+ * True while the default form writes the root's own text rather than a reply: an empty,
+ * unlocked root of the session's. A note from the file keeps its author's text: what is typed
+ * in its thread is a reply.
+ */
 const editingRoot = computed(() => {
   const root = note.value
-  return root !== null && !fixed.value && !root.contents?.trim()
+  return (
+    root !== null &&
+    root.source !== 'pdf' &&
+    root.locked !== true &&
+    !root.contents?.trim()
+  )
 })
 
 const draft = ref('')
@@ -116,7 +144,7 @@ function submit(): void {
     draft.value = ''
   } else reply(text)
 }
-/** Locked roots cannot be removed: removing one does nothing and keeps the popover. */
+/** Roots that cannot be removed: removing one does nothing and keeps the popover. */
 function removeThread(): void {
   const root = note.value
   if (!root || fixed.value) return
@@ -127,7 +155,7 @@ function removeThread(): void {
   ctx.setActivated(null)
 }
 function updateContents(contents: string): void {
-  if (!note.value || fixed.value) return
+  if (!note.value || textFixed.value) return
   if (contents.trim()) written.add(note.value.id)
   update(note.value.id, { contents })
 }

@@ -365,16 +365,39 @@ describe('which file annotations can be changed', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('still refuses edits and deletion of an editable file annotation', async () => {
+  it('lets an editable file annotation be edited and deleted in the list', async () => {
     const { doc, file } = await settledFileAnnotations('other-c')
     const ink = file.find((a) => a.type === 'ink')!
     expect(ink.locked).toBeUndefined()
-    expect(
-      doc.annotations.update(ink.id, { rect: { x: 0, y: 0, width: 5, height: 5 } })
-    ).toBe(undefined)
-    expect(doc.annotations.update(ink.id, { contents: 'New text' })).toBe(undefined)
-    expect(doc.annotations.remove(ink.id)).toBe(false)
-    expect(doc.annotations.get(ink.id)).toEqual(ink)
-    expect(doc.changed.get()).toBe(false)
+    const rect = { x: 0, y: 0, width: 5, height: 5 }
+    expect(doc.annotations.update(ink.id, { rect })).toMatchObject({ rect })
+    expect(doc.annotations.update(ink.id, { contents: 'New text' })).toMatchObject({
+      contents: 'New text',
+    })
+    expect(doc.changed.get()).toBe(true)
+    expect(doc.annotations.remove(ink.id)).toBe(true)
+    expect(doc.annotations.get(ink.id)).toBeUndefined()
+  })
+
+  it('refuses edits and deletion of each author-locked annotation as its flags say', async () => {
+    const { doc, file } = await settledFileAnnotations('other-locked')
+    const named = (author: string) => file.find((a) => a.author === author)!
+    const rect = { x: 0, y: 0, width: 5, height: 5 }
+    const readOnly = named('read-only')
+    expect(doc.annotations.update(readOnly.id, { rect })).toBeUndefined()
+    expect(doc.annotations.update(readOnly.id, { contents: 'x' })).toBeUndefined()
+    expect(doc.annotations.remove(readOnly.id)).toBe(false)
+    const locked = named('locked')
+    expect(doc.annotations.update(locked.id, { rect })).toBeUndefined()
+    expect(doc.annotations.remove(locked.id)).toBe(false)
+    expect(doc.annotations.update(locked.id, { contents: 'x' })?.contents).toBe('x')
+    const lockedContents = named('locked-contents')
+    expect(doc.annotations.update(lockedContents.id, { contents: 'x' })).toBeUndefined()
+    expect(doc.annotations.update(lockedContents.id, { rect })).toMatchObject({ rect })
+    expect(doc.annotations.remove(lockedContents.id)).toBe(true)
+    // Locked for what a redraw would lose: deletable, never moved.
+    const measure = named('measure')
+    expect(doc.annotations.update(measure.id, { rect })).toBeUndefined()
+    expect(doc.annotations.remove(measure.id)).toBe(true)
   })
 })

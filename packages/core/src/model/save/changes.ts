@@ -1,5 +1,6 @@
 // What a save has to write: the session's annotations and the form values that differ from the
 // file's, as a snapshot whose key two snapshots compare by.
+import { edited, needsRedraw } from '../annotations/file-edits'
 import { sameValue } from '../form/values'
 
 import type { Annotation } from '../annotations/types'
@@ -113,4 +114,36 @@ export function changedFields(
     out[f.name] = { value: value ?? null, ...(text === undefined ? {} : { text }) }
   }
   return out
+}
+
+/** What the session did to the file's own annotations (`source: 'pdf'`), by id. */
+export interface FileEdits {
+  /** Those in the list that differ from the file's copy (see `edited`). */
+  readonly edited: ReadonlySet<string>
+  /** Those of `edited` whose drawing differs, which Inkbar draws (see `needsRedraw`). */
+  readonly redrawn: ReadonlySet<string>
+  /** Those removed. */
+  readonly removed: ReadonlySet<string>
+}
+
+/**
+ * The file's annotations in `list` that differ from their file copy (`original`, the store's
+ * `_fileOriginal`; one with none is not judged), and those `removed`. An edit put back exactly,
+ * by undo or by hand, is no edit.
+ */
+export function fileEdits(
+  list: readonly Annotation[],
+  original: (id: string) => Annotation | undefined,
+  removed: ReadonlySet<string>
+): FileEdits {
+  const changed = new Set<string>()
+  const redrawn = new Set<string>()
+  for (const a of list) {
+    if (a.source !== 'pdf') continue
+    const from = original(a.id)
+    if (!from || from === a || !edited(from, a)) continue
+    changed.add(a.id)
+    if (needsRedraw(from, a)) redrawn.add(a.id)
+  }
+  return { edited: changed, redrawn, removed }
 }

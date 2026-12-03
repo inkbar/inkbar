@@ -1,5 +1,4 @@
 import { isTextMarkup } from './edit'
-import { editsRefused } from './file-lock'
 
 import type { Annotation, NoteAnnotation, TextMarkupAnnotation } from './types'
 
@@ -72,11 +71,18 @@ export function threadOf(list: readonly Annotation[], root: ThreadRoot): Annotat
 }
 
 /**
- * An unlocked root note with no text and no replies: nothing a reader would miss. Always
- * false for text markup, which is worth keeping without a comment.
+ * An unlocked root note of the session's with no text and no replies: nothing a reader would
+ * miss. Always false for text markup, which is worth keeping without a comment, and for a note
+ * from the file, which its author left as it is.
  */
 export function isAbandonedNote(a: Annotation, list: readonly Annotation[]): boolean {
-  if (a.type !== 'text' || editsRefused(a) || a.inReplyTo || a.contents?.trim())
+  if (
+    a.type !== 'text' ||
+    a.source === 'pdf' ||
+    a.locked === true ||
+    a.inReplyTo ||
+    a.contents?.trim()
+  )
     return false
   return repliesTo(list, a.id).length === 0
 }

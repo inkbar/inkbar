@@ -49,11 +49,17 @@ onBeforeUnmount(() => observer?.disconnect())
 const slotProps = computed<AnnotationSlotProps>(() => {
   const { id } = props.annotation
   const store = () => ctx.document.value?.annotations
+  const a = props.annotation
   return {
-    annotation: props.annotation,
+    annotation: a,
     state: observed.value ?? (ctx.selection.value.includes(id) ? 'selected' : 'idle'),
-    // The file's own annotations take no edits here yet, whether or not they are locked.
-    locked: props.annotation.locked === true || props.annotation.source === 'pdf',
+    // As core's overlay: locked, a reply from the file that is never drawn, or any of the file's
+    // own annotations under a controlled host, which does not hold their edits yet.
+    locked:
+      a.locked === true ||
+      (a.source === 'pdf' &&
+        (store()?.mode === 'controlled' ||
+          (a.inReplyTo !== undefined && a.type !== 'freetext'))),
     select: () => store()?.select([id]),
     remove: () => void store()?.remove(id),
   }

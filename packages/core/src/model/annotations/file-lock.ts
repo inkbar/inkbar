@@ -17,13 +17,55 @@ import { isKnown, LINE_ENDINGS, PDF_NAME } from './pdf-names'
 import type { Annotation } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
 
+/** The store's mode, which decides what of a file annotation may change (see `editsRefused`). */
+type EditMode = 'uncontrolled' | 'controlled'
+
+/** What the edit rules read of an annotation. */
+type LockState = Pick<
+  Annotation,
+  'locked' | 'lockReason' | 'deletable' | 'textLocked' | 'source' | 'inReplyTo' | 'type'
+>
+
 /**
- * @internal Whether the viewer refuses to move, resize, restyle, retype or delete `a`: a locked
- * annotation, and for now every annotation from the file, whose edits nothing writes to the file
- * yet. An unlocked one (see `fileLock`) is let through once they are.
+ * @internal Whether `a` is a reply from the file that is never drawn: one from another program
+ * (`inReplyTo`), other than a free text, whose text is its drawing. Only its text and author
+ * change (see `fileLock`).
  */
-export const editsRefused = (a: Pick<Annotation, 'locked' | 'source'>): boolean =>
-  a.locked === true || a.source === 'pdf'
+export const undrawnFileReply = (a: LockState): boolean =>
+  a.source === 'pdf' && a.inReplyTo !== undefined && a.type !== 'freetext'
+
+/**
+ * @internal Whether the viewer refuses to move, resize, restyle or redraw `a`: a locked
+ * annotation, a reply from the file that is never drawn, and in controlled mode every annotation
+ * from the file, whose edits a host does not hold yet.
+ */
+export const editsRefused = (a: LockState, mode: EditMode): boolean =>
+  a.locked === true ||
+  (a.source === 'pdf' && (mode === 'controlled' || undrawnFileReply(a)))
+
+/**
+ * @internal Whether the viewer refuses to change `a`'s text (`contents`) and author. A locked
+ * annotation of the session's; one from the file whose text is locked (`textLocked`), or that is
+ * locked with no reason yet (each is, until the reads after `ready` settle); and in controlled
+ * mode every annotation from the file.
+ */
+export function textRefused(a: LockState, mode: EditMode): boolean {
+  if (a.source !== 'pdf') return a.locked === true
+  return (
+    mode === 'controlled' ||
+    a.textLocked === true ||
+    (a.locked === true && a.lockReason === undefined)
+  )
+}
+
+/**
+ * @internal Whether the viewer refuses to remove `a`: a locked annotation, but one from the file
+ * that may still be deleted (`deletable`); and in controlled mode every annotation from the file.
+ */
+export function removalRefused(a: LockState, mode: EditMode): boolean {
+  if (a.source !== 'pdf') return a.locked === true
+  return mode === 'controlled' || (a.locked === true && a.deletable !== true)
+}
 
 /** Why a file annotation cannot be changed. */
 export type LockReason = 'unsupported' | 'author' | 'inline' | 'cut' | 'host' | 'mark'

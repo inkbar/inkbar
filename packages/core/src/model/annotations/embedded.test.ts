@@ -432,16 +432,19 @@ describe('embedded import of PDF names and callouts', () => {
     doc.destroy()
   })
 
-  it('keeps an edit made before the fill lands, and its undo', async () => {
+  it('refuses an edit before the fill lands, and keeps one made after it, and its undo', async () => {
     const doc = await open('standard-callout')
     await doc.ready
     const [original] = doc.annotations.list.get()
     const id = original!.id
-    doc.annotations.update(id, { color: '#00FF00' })
+    // Locked until the reads after `ready` settle: the fill would overwrite an edit.
+    expect(doc.annotations.update(id, { color: '#00FF00' })).toBeUndefined()
     const filled = { callout: twin.callout, fringe: twin.fringe, head: twin.head }
-    await vi.waitFor(() =>
-      expect(doc.annotations.get(id)).toMatchObject({ ...filled, color: '#00FF00' })
-    )
+    await doc._liftSettled
+    expect(doc.annotations.get(id)).toMatchObject(filled)
+    expect(doc.annotations.get(id)?.locked).toBeUndefined()
+    doc.annotations.update(id, { color: '#00FF00' })
+    expect(doc.annotations.get(id)).toMatchObject({ ...filled, color: '#00FF00' })
     doc.history.undo()
     expect(doc.annotations.get(id)).toMatchObject(filled)
     expect(doc.annotations.get(id)?.color).toBe(original!.color)
