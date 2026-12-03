@@ -7,10 +7,7 @@ import { useReadable } from '../use-readable'
 import type { RedactionResult } from '@inkbar/core'
 
 export interface RedactionHandle {
-  /**
-   * True while the document is ready and holds a redaction
-   * mark (or, in an encrypted file, a locked one Inkbar may have saved earlier).
-   */
+  /** True while the document is ready and holds a redaction mark. */
   canRedact: boolean
   /** True from the confirmation until the redacted file is ready or the apply has failed. */
   busy: boolean

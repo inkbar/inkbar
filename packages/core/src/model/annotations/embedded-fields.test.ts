@@ -192,7 +192,6 @@ describe('readEmbeddedFields', () => {
       id,
       subtype: 'FreeText',
       rect: RECT,
-      daFont: 'Helv',
     })
 
     /** The callout's real object id in the fixture, from what PDF.js imported. */

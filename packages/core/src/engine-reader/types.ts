@@ -169,7 +169,10 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   paperMetadata?: true
   /** `/Parent`, when it is a reference: a popup's annotation. */
   parent?: ObjectRefShape
-  /** Present, and true, when `/INKB_Gloss` is a stream: the engine reads it on its own. */
+  /**
+   * Present, and true, when the dictionary has `/INKB_Gloss`, whatever it holds; `annotationData`
+   * gives the data when it is a stream the engine can decode.
+   */
   savedData?: true
   /** Present, and true, when the dictionary has the key `/Popup`, whatever it holds. */
   popup?: true

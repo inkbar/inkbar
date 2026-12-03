@@ -143,7 +143,7 @@ export interface WidgetExtras {
   tooltip?: string
 }
 
-/** @internal Form details read from the file's own objects. */
+/** @internal Form details worked out from the facts the engine reports of the file. */
 export interface FormExtras {
   /** SubmitForm actions, by widget id. */
   submits: Map<string, WidgetAction>
@@ -159,7 +159,7 @@ export interface FormExtras {
   widgets: Map<string, WidgetExtras>
   /**
    * The page a widget's GoTo goes to, by widget id: from its `/A`, or its `/Dest` when it has no
-   * `/A`. Named destinations are in only when the reader was given a resolver.
+   * `/A`. A named destination is in when the engine finds the name and it goes to a page of the file.
    */
   destPages: Map<string, number>
   /** Widgets whose own `/A` is a JavaScript action (not one that only has JavaScript in `/Next`). */

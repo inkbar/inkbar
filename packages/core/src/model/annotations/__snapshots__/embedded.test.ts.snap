@@ -607,7 +607,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "Helv",
         "id": "pdf:0:12R",
         "rect": [
           72,
@@ -826,7 +825,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "Helv",
         "id": "pdf:0:8R",
         "rect": [
           56.5,
@@ -877,7 +875,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "Helv",
         "id": "pdf:0:5R",
         "rect": [
           56.5,
@@ -928,7 +925,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "Helv",
         "id": "pdf:0:8R",
         "rect": [
           56.5,
@@ -979,7 +975,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "Helv",
         "id": "pdf:0:8R",
         "rect": [
           56.5,
@@ -2326,7 +2321,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "F1",
         "id": "pdf:0:7R",
         "rect": [
           72,
@@ -2337,7 +2331,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "FreeText",
       },
       {
-        "daFont": "Helv",
         "id": "pdf:0:8R",
         "rect": [
           72,
@@ -2348,7 +2341,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "FreeText",
       },
       {
-        "daFont": "F2",
         "id": "pdf:0:9R",
         "rect": [
           72,
@@ -2359,7 +2351,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "FreeText",
       },
       {
-        "daFont": "F3",
         "id": "pdf:0:10R",
         "rect": [
           72,
@@ -3959,7 +3950,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "Text",
       },
       {
-        "daFont": "Helv",
         "id": "pdf:0:32R",
         "rect": [
           300,
@@ -4449,7 +4439,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "Text",
       },
       {
-        "daFont": "Helv",
         "id": "pdf:0:15R",
         "rect": [
           300,
@@ -4939,7 +4928,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "Text",
       },
       {
-        "daFont": "Helv",
         "id": "pdf:0:15R",
         "rect": [
           300,
@@ -5493,7 +5481,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
         "subtype": "Text",
       },
       {
-        "daFont": "Helv",
         "id": "pdf:0:32R",
         "rect": [
           300,
@@ -5978,7 +5965,6 @@ exports[`embedded import across the fixtures > imports every fixture page from t
     },
     "targets": [
       {
-        "daFont": "Helv",
         "id": "pdf:0:8R",
         "rect": [
           56.5,

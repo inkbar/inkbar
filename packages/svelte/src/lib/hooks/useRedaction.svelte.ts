@@ -6,10 +6,7 @@ import { useReadable } from '../use-readable.svelte.js'
 import type { RedactionResult } from '@inkbar/core'
 
 export interface RedactionHandle {
-  /**
-   * True while the document is ready and holds a redaction
-   * mark (or, in an encrypted file, a locked one Inkbar may have saved earlier).
-   */
+  /** True while the document is ready and holds a redaction mark. */
   readonly canRedact: boolean
   /** True from the confirmation until the redacted file is ready or the apply has failed. */
   readonly busy: boolean
