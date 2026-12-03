@@ -47,8 +47,8 @@ export function withEmbeddedFields(
  * the schema, is left out. Never throws: a read that fails leaves its annotation as it is.
  *
  * `unread`, when given, collects the ids of the targets whose fields the model may lack: a read
- * that failed or gave nothing, a target named by no object reference, and fields the annotation
- * could not take.
+ * that failed or gave nothing, a target named by no object reference or missing from
+ * `annotations`, and fields the annotation could not take.
  */
 export async function readEmbeddedFields(
   annotations: readonly Annotation[],
@@ -66,8 +66,7 @@ export async function readEmbeddedFields(
     const current = byId.get(target.id)
     const [, page, pdfjsId] = target.id.split(':')
     const ref = refOfPdfjsId(pdfjsId ?? '')
-    if (!current) continue
-    if (!ref) {
+    if (!current || !ref) {
       unread?.add(target.id)
       continue
     }

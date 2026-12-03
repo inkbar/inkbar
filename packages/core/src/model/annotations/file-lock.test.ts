@@ -53,7 +53,9 @@ function ordinary(
       appearance: 'stream',
       appearanceStates: [],
       ...(subtype === 'Text' ? { name: 'Comment' } : {}),
-      ...(subtype === 'FreeText' ? { defaultAppearanceOperators: ['Tf', 'rg'] } : {}),
+      ...(subtype === 'FreeText'
+        ? { defaultAppearanceOperators: ['Tf', 'rg'], font: { fontFamily: 'Helvetica' } }
+        : {}),
       ...(['Square', 'Circle', 'Line', 'Polygon', 'PolyLine', 'Ink', 'FreeText'].includes(
         subtype
       )
@@ -504,6 +506,35 @@ describe('fileLock', () => {
         ).toBe(undefined)
     })
 
+    it('locks a free text whose /DA font Inkbar maps to no family', () => {
+      const { font: _, ...written } = ordinary('FreeText').written!
+      const custom = { ...ordinary('FreeText'), written }
+      expect(unsupportedBy(custom)).toBe('font')
+      expect(fileLock(custom, EDITABLE)).toEqual(UNSUPPORTED)
+      // Not a free text: the model's font is not drawn.
+      expect(unsupportedBy(ordinary('Square'))).toBe(undefined)
+    })
+
+    it('locks a callout whose filled ending /IC would draw otherwise', () => {
+      const callout = (lineEnding: string, ...keys: string[]) =>
+        withKeys(
+          ordinary(
+            'FreeText',
+            { intent: 'FreeTextCallout' },
+            { callout: [1, 2, 3, 4], lineEnding, interiorColor: [0, 0, 0] }
+          ),
+          'LE',
+          'CL',
+          'IT',
+          ...keys
+        )
+      expect(unsupportedBy(callout('OpenArrow'))).toBe(undefined)
+      for (const ending of ['ClosedArrow', 'RClosedArrow', 'Circle', 'Square', 'Diamond'])
+        expect(unsupportedBy(callout(ending)), ending).toBe('line-fill')
+      // With /IC, the key ISO 32000 does not give a free text locks first.
+      expect(unsupportedBy(callout('ClosedArrow', 'IC'))).toBe('key')
+    })
+
     it('leaves a free text aligned as the import reads /Q, and locks any other /Q', () => {
       const aligned = (alignment: number | null) =>
         withKeys(ordinary('FreeText', {}, { alignment }), 'Q')
@@ -647,7 +678,8 @@ describe('fileLock', () => {
           }
         )
       expect(unsupportedBy(states(['Off', 'On'], 'On'))).toBe('appearance')
-      expect(unsupportedBy(states(['On'], 'On'))).toBe(undefined)
+      // One state that /AS selects: the engine reports no opacities or blend modes for it.
+      expect(unsupportedBy(states(['On'], 'On'))).toBe('appearance')
       expect(unsupportedBy(states(['On']))).toBe('appearance')
       expect(unsupportedBy(states(['On'], 'Off'))).toBe('appearance')
       const { appearance: _, ...rest } = ordinary('Square').written!
@@ -701,6 +733,50 @@ describe('fileLock', () => {
         expect(unsupportedBy(rich(twoSpans))).toBe('rich-text')
         expect(unsupportedBy(rich(undefined))).toBe('rich-text')
       })
+      it('reads a later declaration over an earlier one, in rich text as CSS does', () => {
+        const styled = (style: string) =>
+          rich(`<body style="${style}"><p>Box around the figure</p></body>`, 'FreeText')
+        expect(unsupportedBy(styled('font: 12pt Helvetica; font-size: 14pt'))).toBe(
+          'rich-text'
+        )
+        expect(unsupportedBy(styled('font-size: 14pt; font: 12pt Helvetica'))).toBe(
+          undefined
+        )
+      })
+
+      it('reads a weight or slant written as a word of the family', () => {
+        const styled = (family: string, font?: object) =>
+          withKeys(
+            ordinary(
+              'FreeText',
+              { contents: 'Box around the figure' },
+              {
+                ...(font ? { font } : {}),
+                richText: `<body style="font-family:${family}"><p>Box around the figure</p></body>`,
+              }
+            ),
+            'RC'
+          )
+        expect(unsupportedBy(styled('Helvetica Bold'))).toBe('rich-text')
+        expect(unsupportedBy(styled('Helvetica Oblique'))).toBe('rich-text')
+        expect(unsupportedBy(styled('Helvetica Light'))).toBe('rich-text')
+        // Against a bold model, the bold name is the model's font.
+        expect(
+          unsupportedBy(
+            styled('Helvetica Bold', { fontFamily: 'Helvetica', fontWeight: 'bold' })
+          )
+        ).toBe(undefined)
+        expect(
+          unsupportedBy(
+            styled('Helvetica Bold Oblique', {
+              fontFamily: 'Helvetica',
+              fontWeight: 'bold',
+              fontStyle: 'italic',
+            })
+          )
+        ).toBe(undefined)
+      })
+
       it('locks a free text whose plain rich text is in a font or size the model is not', () => {
         const styled = (style: string) =>
           rich(`<body style="${style}"><p>Box around the figure</p></body>`, 'FreeText')
@@ -747,6 +823,15 @@ describe('fileLock', () => {
           ordinary('FreeText', {}, defaultStyle === undefined ? {} : { defaultStyle }),
           'DS'
         )
+      it('reads a later declaration over an earlier one, in /DS as CSS does', () => {
+        expect(unsupportedBy(styled('font: 12pt Helvetica; font-size: 14pt'))).toBe(
+          'default-style'
+        )
+        expect(unsupportedBy(styled('font-size: 14pt; font: 12pt Helvetica'))).toBe(
+          undefined
+        )
+        expect(unsupportedBy(styled('font-family: Helvetica Bold'))).toBe('default-style')
+      })
       it('leaves a plain default style in the model’s font and size, the shorthand read', () => {
         expect(
           unsupportedBy(
@@ -896,6 +981,22 @@ describe('fileLock', () => {
       expect(
         unsupportedBy({ ...reply, written: { ...reply.written, contentsBytes: true } })
       ).toBe('text')
+    })
+
+    it('judges a free text that replies as any free text', () => {
+      const reply = ordinary(
+        'FreeText',
+        { inReplyTo: '7R' },
+        { defaultAppearanceOperators: ['RG', 'rg', 'Tf'] }
+      )
+      expect(unsupportedBy(reply)).toBe('default-appearance')
+      expect(fileLock(reply, EDITABLE)).toEqual(UNSUPPORTED)
+      expect(
+        fileLock(ordinary('FreeText', { inReplyTo: '7R' }), { ...EDITABLE, unread: true })
+      ).toEqual(UNSUPPORTED)
+      expect(fileLock(ordinary('FreeText', { inReplyTo: '7R' }), EDITABLE)).toEqual(
+        UNLOCKED
+      )
     })
 
     it('locks a reply whose late fields were not read no more than its text says', () => {

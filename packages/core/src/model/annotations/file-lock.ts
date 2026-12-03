@@ -372,6 +372,13 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   ['line-fill', 'drawing', lineFillRule],
   ['fringe', 'drawing', fringeRule],
   ['default-appearance', 'drawing', defaultAppearanceRule],
+  // A free text's `/DA` font one Inkbar maps to a family: any other (a custom or embedded font)
+  // would be drawn in Helvetica on the first redraw.
+  [
+    'font',
+    'drawing',
+    (a, w) => a.subtype !== 'FreeText' || w.font?.fontFamily !== undefined,
+  ],
   // `/Q` as the import reads it: 0, 1 or 2.
   [
     'alignment',
@@ -393,7 +400,8 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * 32000 does not define, lock. A reply is not judged by this: it is never drawn.
  */
 function flagsRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
-  if (!Number.isInteger(w.flags) || w.flags < 0) return false
+  // Read unsigned, a negative `/F` sets bits ISO 32000 does not define, and locks.
+  if (!Number.isInteger(w.flags)) return false
   return ((w.flags >>> 0) & ~HARMLESS_FLAGS) === 0
 }
 
@@ -407,7 +415,9 @@ function richTextRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (w.richText === undefined) return false
   const style = readPlainRichText(w.richText, a.contents ?? '')
   if (style === false) return false
-  return a.subtype !== 'FreeText' || fitsFreeText(a, w, declarations(style)!)
+  // As written, so a later declaration overrides an earlier one, as CSS reads them.
+  const set = declarations(style)
+  return set !== undefined && (a.subtype !== 'FreeText' || fitsFreeText(a, w, set))
 }
 
 /**
@@ -423,11 +433,45 @@ function defaultStyleRule(a: FileAnnotation, w: FileAnnotationWritten): boolean 
   return a.subtype !== 'FreeText' || fitsFreeText(a, w, set)
 }
 
+/** Words in a family name that set a weight or a slant, as the name's suffix would. */
+const BOLD_WORDS =
+  /^(bold|black|heavy|semibold|demibold|demi|extrabold|ultrabold|ultra)$/i
+const ITALIC_WORDS = /^(italic|oblique|slanted|inclined)$/i
+/** Words that set a weight, width or style the model cannot hold: the family is refused. */
+const REFUSED_WORDS =
+  /^(light|thin|hairline|extralight|ultralight|medium|book|regular|roman|condensed|narrow|compressed|extended|expanded|wide|cond|semi|extra)$/i
+
+/**
+ * The font a CSS family name stands for, as the import maps a `/DA` font (`fontFromBaseName`),
+ * with words such as `Bold` or `Oblique` after a space read as the suffix after a hyphen would be.
+ * Undefined for a name it cannot map, or one with a word for a weight, width or style the model
+ * does not hold.
+ */
+function cssFont(name: string): ReturnType<typeof fontFromBaseName> {
+  const words = name.split(/\s+/).filter((word) => word !== '')
+  const family: string[] = []
+  let bold = false
+  let italic = false
+  for (const word of words) {
+    if (BOLD_WORDS.test(word)) bold = true
+    else if (ITALIC_WORDS.test(word)) italic = true
+    else if (REFUSED_WORDS.test(word)) return undefined
+    else family.push(word)
+  }
+  if (family.length === 0) return undefined
+  const font = fontFromBaseName(family.join(' '))
+  if (!font) return undefined
+  return {
+    ...font,
+    ...(bold || font.fontWeight ? { fontWeight: 'bold' as const } : {}),
+    ...(italic || font.fontStyle ? { fontStyle: 'italic' as const } : {}),
+  }
+}
+
 /**
  * Whether a plain style's font and size are the free text's: the first family it names, mapped
- * as the import maps a `/DA` font, the model's family, weight and style; and its size, when it
- * gives one, the model's within 0.01. The colour need not be: the drawn one is read from the
- * appearance.
+ * as `cssFont` maps it, the model's family, weight and style; and its size, when it gives one,
+ * the model's within 0.01. The colour need not be: the drawn one is read from the appearance.
  */
 function fitsFreeText(
   a: FileAnnotation,
@@ -440,14 +484,14 @@ function fitsFreeText(
       .split(',')[0]!
       .trim()
       .replace(/^["']|["']$/g, '')
-    const font = fontFromBaseName(first)
+    const font = cssFont(first)
     const model = w.font
     if (
       !font ||
-      (font.fontFamily ?? '').toLowerCase() !==
-        (model?.fontFamily ?? DEFAULT_FAMILY).toLowerCase() ||
-      font.fontWeight !== model?.fontWeight ||
-      font.fontStyle !== model?.fontStyle
+      !model ||
+      (font.fontFamily ?? '').toLowerCase() !== (model.fontFamily ?? '').toLowerCase() ||
+      font.fontWeight !== model.fontWeight ||
+      font.fontStyle !== model.fontStyle
     )
       return false
   }
@@ -460,25 +504,17 @@ function fitsFreeText(
   return true
 }
 
-/** The family a free text is drawn in when its `/DA` names none Inkbar maps. */
-const DEFAULT_FAMILY = 'Helvetica'
-
 /**
- * One normal appearance: a stream, or a dictionary of one state that `/AS` selects. With `/AS`
- * missing, or naming another state, nothing is drawn, and a redraw would draw it.
+ * One normal appearance, written as a stream. A dictionary of states locks, whatever `/AS`
+ * selects: with two or more a redraw would drop the others, and even with one the engine reports
+ * the opacities and blend modes of a single stream only, so what it draws with cannot be told.
  */
 function appearanceRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
-  if (!has(w, 'AP')) return true
-  if (w.appearance === 'stream') return true
-  return (
-    w.appearance === 'states' &&
-    w.appearanceStates.length === 1 &&
-    w.appearanceState === w.appearanceStates[0]
-  )
+  return !has(w, 'AP') || w.appearance === 'stream'
 }
 
 /**
- * `/C` in RGB or grey, as the update writes it (a grey converts exactly to RGB of equal parts);
+ * `/C` in RGB or grey, as the update writes it (a grey becomes RGB of equal parts, each rounded to 8 bits as any colour is);
  * CMYK, or a count a reader refuses, locks. With no `/C` the model gives the type's default
  * colour, so only a free text, whose `/C` is its background, may have none (or an empty one).
  * `/IC` in RGB or grey, or empty for no fill.
@@ -543,23 +579,29 @@ function intentRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 }
 
 /**
- * A line's or polyline's filled endings. ISO 32000 fills a closed ending with `/IC`, and leaves
- * it hollow without one; Inkbar fills it with `/C`. So with a filled ending the first redraw
- * would change the fill unless `/IC` is there and the same as `/C`: absent, empty or different,
- * it locks. With no filled ending, `/IC` draws nothing. A line Inkbar has redrawn already fills
- * with `/C`, so one whose stored data still matches it must not lock again after Inkbar's own
- * recolour leaves `/IC` behind or without one: that exemption, for both cases, comes with the
- * test that reads such data back in place.
+ * A line's, polyline's or free text callout's filled endings. ISO 32000 fills a closed ending
+ * (ClosedArrow, RClosedArrow, Circle, Square, Diamond) with `/IC`, and leaves it hollow without
+ * one. Inkbar fills a line's with `/C`, and a callout's with the colour its line is stroked in:
+ * the box's border colour, else the text colour (`calloutStroke` in `callout.ts`), which for an
+ * imported free text is the text colour. So with a filled ending the first redraw would change
+ * the fill unless `/IC` is there and is that colour: absent, empty or different, it locks. (ISO
+ * 32000 gives a free text no `/IC`, so on a free text it locks by its key as well.) With no filled
+ * ending, `/IC` draws nothing. A line Inkbar has redrawn already fills with `/C`, so one whose
+ * stored data still matches it must not lock again after Inkbar's own recolour leaves `/IC`
+ * behind or without one: that exemption, for both cases, comes with the test that reads such
+ * data back in place.
  */
 function lineFillRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
-  if (a.subtype !== 'Line' && a.subtype !== 'PolyLine') return true
-  const filled = (w.lineEndings ?? []).some(
+  const freeText = a.subtype === 'FreeText'
+  if (a.subtype !== 'Line' && a.subtype !== 'PolyLine' && !freeText) return true
+  const endings = freeText ? [w.lineEnding] : (w.lineEndings ?? [])
+  const filled = endings.some(
     (e) => typeof e === 'string' && (FILLED_ENDINGS as ReadonlySet<string>).has(e)
   )
   if (!filled) return true
-  if (!has(w, 'IC') || !a.interiorColor || !a.color) return false
-  const color = a.color
-  return a.interiorColor.every((n, i) => Math.round(n) === Math.round(color[i]!))
+  const fill = freeText ? a.defaultAppearance?.color : a.color
+  if (!has(w, 'IC') || !a.interiorColor || !fill) return false
+  return a.interiorColor.every((n, i) => Math.round(n) === Math.round(fill[i]!))
 }
 
 /**
@@ -622,7 +664,8 @@ function failing(
 ): { name: string; kind: RuleKind }[] {
   const w = a.written
   if (!w) return [{ name: 'facts', kind: 'text' }]
-  const reply = a.inReplyTo !== undefined
+  // A reply is never redrawn, but for a free text, whose text is its drawing.
+  const reply = a.inReplyTo !== undefined && a.subtype !== 'FreeText'
   const out = RULES.filter(
     ([, kind, rule]) => !(reply && kind === 'drawing') && !rule(a, w)
   ).map(([name, kind]) => ({ name, kind }))
@@ -655,19 +698,22 @@ export function unsupportedBy(
  * `reason: 'author'` and `textLocked`); a Redact annotation still in the list was not adopted as
  * a mark (editing it would make a mark "Apply redactions" never applies); and one that fails a
  * rule of `unsupportedBy` carries something a redraw would lose. When several hold, `reason` is
- * the first of host, cut, inline, author, mark, unsupported, and each of `deletable` and
- * `textLocked` takes the strictest answer among them.
+ * the first of host, cut, inline, author, mark, unsupported among the reasons that lock the
+ * annotation, passing over the author's lock of its text alone when another reason locks all of
+ * it (LockedContents with an unsupported feature reports `unsupported`); each of `deletable` and
+ * `textLocked` takes the strictest answer among them all.
  *
  * An `unsupported` lock locks the text too when the annotation is a free text (its text is its
  * drawing), or when a rule about the text fails: a key that may mirror it, contents or author as
  * bytes, formatted rich text, a cut report. Any other annotation locked only for what a redraw
  * would lose may still take a change of its text, which never redraws it.
  *
- * A reply (`inReplyTo`) is never redrawn, so it is judged only by its text: the cut report, its
- * keys, the author's flags, its contents and author, its rich text and its reply type; not by
- * its colour, border, endings, flags such as Hidden, or drawing. A reply that passes is not
- * locked, which does not mean it may be drawn: every task that edits a file annotation must
- * branch on `inReplyTo` and send a reply, hidden or not and of whatever type, text-only updates.
+ * A reply (`inReplyTo`) other than a free text is never redrawn, so it is judged only by its
+ * text: the cut report, its keys, the author's flags, its contents and author, its rich text and
+ * its reply type; not by its colour, border, endings, flags such as Hidden, or drawing. A reply
+ * that passes is not locked, which does not mean it may be drawn: every task that edits a file
+ * annotation must branch on `inReplyTo` and send such a reply, hidden or not, text-only updates.
+ * A free text that replies is judged as any free text is, since its text is its drawing.
  */
 export function fileLock(a: FileAnnotation, context: FileLockContext): FileLock {
   /** Each reason that holds; `full` when it locks the annotation, not only its text. */
@@ -829,20 +875,6 @@ function plainStyle(style: string): boolean {
 /** Whitespace as markup shows it: every run one space, none at the ends. */
 const collapsed = (s: string) => s.replace(/[ \t\r\n]+/g, ' ').trim()
 
-/** A style attribute's declarations in one order, so two that set the same compare equal. */
-const styleKey = (style: string): string =>
-  style
-    .split(';')
-    .map((d) =>
-      d
-        .trim()
-        .toLowerCase()
-        .replace(/\s*:\s*/, ':')
-    )
-    .filter((d) => d !== '')
-    .sort()
-    .join(';')
-
 /**
  * Whether `richText` (`/RC`) is `contents` and nothing more: a `body` holding one or more `p`,
  * each with its text either directly in it or in a single `span`. Every paragraph is in the same
@@ -860,8 +892,9 @@ export function plainRichText(richText: string, contents: string): boolean {
 }
 
 /**
- * `plainRichText`, giving the one style the text is in (its declarations in one order, `''` for
- * none), or false when the rich text is not plain.
+ * `plainRichText`, giving the one style the text is in as its first paragraph writes it (`''`
+ * for none), or false when the rich text is not plain. Paragraphs are in the same style when they
+ * set the same declarations, in any order.
  */
 function readPlainRichText(richText: string, contents: string): string | false {
   let rest = richText.trim().replace(/^<\?xml[^?]*\?>\s*/, '')
@@ -918,7 +951,7 @@ function readPlainRichText(richText: string, contents: string): string | false {
         if (value === undefined || !PLAIN_ATTRIBUTES[tag]!(name, value)) return false
         if (name === 'style') {
           if (!plainStyle(value)) return false
-          style = styleKey(value)
+          style = value
         }
       }
       if (tag === 'body') bodyStyle = style
@@ -949,7 +982,12 @@ function readPlainRichText(richText: string, contents: string): string | false {
     paragraph.text += read
   }
   if (!closed || paragraphs.length === 0) return false
-  if (paragraphs.some((p) => p.style !== paragraphs[0]!.style)) return false
+  // What each style sets, a later declaration over an earlier one, compared in one order.
+  const key = (style: string | undefined) =>
+    style === undefined
+      ? ''
+      : JSON.stringify([...(declarations(style) ?? new Map<string, string>())].sort())
+  if (paragraphs.some((p) => key(p.style) !== key(paragraphs[0]!.style))) return false
   const lines = contents.replace(/\r\n?/g, '\n').split('\n')
   const same =
     lines.length === paragraphs.length &&

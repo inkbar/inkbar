@@ -222,7 +222,7 @@ Annotations made by other programs come in as the file's own (`source: 'pdf'`), 
 - `locked`: true when the annotation can't be changed. An annotation without it can be.
 - `lockReason`: why the annotation, or part of it, can't be changed. `'unsupported'` means it holds something Inkbar couldn't draw again or didn't read, such as formatted rich text, a measurement, a cloud border, a blend mode or a key Inkbar doesn't know. `'author'` means its author locked it. `'inline'` means it is written inline in the page's annotation list, and `'cut'` that its page holds more annotations than the engine reports in full. `'mark'` is another program's Redact annotation that didn't open as a mark, and `'host'` comes from the option below.
 - `deletable`: true on a locked annotation you may still delete.
-- `textLocked`: true when its text can't change. An annotation whose author locked only its text has `lockReason: 'author'` and `textLocked` without `locked`.
+- `textLocked`: true when its text can't change. An annotation whose author locked only its text has `lockReason: 'author'` and `textLocked` without `locked`. When that annotation is also locked for another reason, `lockReason` gives that reason instead.
 
 To tell the file's own annotations from the session's, read `source`. Pass `fileAnnotations: 'locked'` to `openDocument` or `createViewer` to keep every one locked, with `lockReason: 'host'`; the default is `'editable'`.
 

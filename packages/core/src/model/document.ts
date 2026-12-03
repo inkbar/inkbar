@@ -741,8 +741,10 @@ export async function openDocument(
         (page, ref, rect) => from.embeddedFields(page, ref, rect),
         missed
       ).then((patched) => {
+        // What the list could not take is as unread as what the file could not give.
+        if (!destroyed && patched.size > 0)
+          for (const id of store._patchEmbedded(patched)) missed.add(id)
         unread = missed
-        if (!destroyed && patched.size > 0) store._patchEmbedded(patched)
       })
       // A reply Inkbar saved to one of the file's own annotations lifts with that one in place.
       // Only a note or text markup takes replies, as when a save writes one.

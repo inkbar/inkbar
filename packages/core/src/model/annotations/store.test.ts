@@ -499,14 +499,19 @@ describe('AnnotationStore embedded guard (uncontrolled)', () => {
     const s = make()
     const fn = vi.fn()
     s.on('change', fn)
-    s._patchEmbedded(
-      new Map<string, EmbeddedFieldPatch>([
-        ['pdf:0:9R', { icon: 'Key' }],
-        // A note takes no callout.
-        [embedded.id, { head: 'Slash' }],
-      ])
+    // It says which it could not merge, so they can stay locked.
+    expect(
+      s._patchEmbedded(
+        new Map<string, EmbeddedFieldPatch>([
+          ['pdf:0:9R', { icon: 'Key' }],
+          // A note takes no callout.
+          [embedded.id, { head: 'Slash' }],
+        ])
+      )
+    ).toEqual(new Set(['pdf:0:9R', embedded.id]))
+    expect(s._patchEmbedded(new Map([[embedded.id, { icon: 'not a name' }]]))).toEqual(
+      new Set([embedded.id])
     )
-    s._patchEmbedded(new Map([[embedded.id, { icon: 'not a name' }]]))
     expect(fn).not.toHaveBeenCalled()
     expect(s.get(embedded.id)).toBe(embedded)
   })
@@ -520,7 +525,7 @@ describe('AnnotationStore embedded guard (uncontrolled)', () => {
     s._setEmbedded([embedded])
     const changes: AnnotationChange[] = []
     s.on('change', (c) => changes.push(c))
-    s._patchEmbedded(new Map([[embedded.id, { icon: 'Key' }]]))
+    expect(s._patchEmbedded(new Map([[embedded.id, { icon: 'Key' }]]))).toEqual(new Set())
     expect(s.get(embedded.id)).toEqual({ ...embedded, icon: 'Key' })
     expect(onChange).not.toHaveBeenCalled()
     expect(changes).toMatchObject([{ kind: 'replace', reason: 'embedded' }])

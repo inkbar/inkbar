@@ -110,9 +110,10 @@ export interface AnnotationStore {
    * current version (only ids still present with `source: 'pdf'`; a merge that fails the schema
    * is skipped). A host edit to a read field made before the pass lands is overwritten by the
    * read value. Applied directly in both modes and never passed to `onChange`. Emits
-   * `{ kind: 'replace', reason: 'embedded', fields }` when anything changed.
+   * `{ kind: 'replace', reason: 'embedded', fields }` when anything changed. Returns the ids it
+   * could not merge into the list: gone from it, no longer embedded, or failing the schema.
    */
-  _patchEmbedded(fields: ReadonlyMap<string, EmbeddedFieldPatch>): void
+  _patchEmbedded(fields: ReadonlyMap<string, EmbeddedFieldPatch>): ReadonlySet<string>
   /**
    * @internal Lifts annotations Inkbar saved into the file: removes the embedded annotations
    * `embeddedIds` names (their file copies) and adds `list` as session annotations, in order,
@@ -644,7 +645,9 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       emitter.emit('change', { kind: 'replace', reason: 'import' })
     },
     _patchEmbedded(fields) {
-      if (destroyed) return
+      const missed = (applied: ReadonlyMap<string, unknown>): ReadonlySet<string> =>
+        new Set([...fields.keys()].filter((id) => !applied.has(id)))
+      if (destroyed) return missed(new Map())
       const applied = new Map<string, EmbeddedFieldPatch>()
       const merge = (items: readonly Annotation[]): Annotation[] =>
         items.map((a) => {
@@ -655,11 +658,13 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
           return merged
         })
       const next = merge(list.get())
-      if (applied.size === 0) return
+      if (applied.size === 0) return missed(applied)
+      const merged = new Map(applied)
       list.set(next)
       // A pending controlled proposal holds the embedded items too.
       if (proposed) proposed = merge(proposed)
-      emitter.emit('change', { kind: 'replace', reason: 'embedded', fields: applied })
+      emitter.emit('change', { kind: 'replace', reason: 'embedded', fields: merged })
+      return missed(merged)
     },
     _setLifted(items, embeddedIds) {
       if (destroyed) return
