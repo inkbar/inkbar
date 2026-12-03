@@ -437,13 +437,21 @@ interface Face {
   italic: boolean
 }
 
-/** A table of names, each lower case, for the face it stands for. */
-const faces = (
-  rows: readonly (readonly [Face['family'], boolean, boolean, readonly string[]])[]
-): ReadonlyMap<string, Face> =>
+/** Rows of a table of faces: the family, bold, slanted, and the names the face goes by. */
+type FaceRows = readonly (readonly [
+  Face['family'],
+  boolean,
+  boolean,
+  readonly string[],
+])[]
+
+/** A table of names for the face each stands for; with `lower`, each name lower case. */
+const faces = (rows: FaceRows, lower = true): ReadonlyMap<string, Face> =>
   new Map(
     rows.flatMap(([family, bold, italic, names]) =>
-      names.map((name) => [name.toLowerCase(), { family, bold, italic }] as const)
+      names.map(
+        (name) => [lower ? name.toLowerCase() : name, { family, bold, italic }] as const
+      )
     )
   )
 
@@ -451,11 +459,12 @@ const faces = (
  * The names a `/DA` font may have: the PostScript names of the twelve standard faces of
  * Helvetica, Times and Courier (ISO 32000-2, 9.6.2.2), and the three resource names programs
  * give the regular ones in `/AcroForm /DR`. A redraw writes `/DA` with the standard face, so the
- * drawn font is the same one only when it is one of these. A name is matched whole, whatever its
- * case: one that only starts as a standard one does (`HelveticaNeue-Light`, `TimesTen-Roman`), a
- * subset of an embedded font (`ABCDEF+Helvetica`) and any other font are not on it.
+ * drawn font is the same one only when it is one of these. A name is matched whole and in
+ * its case: a PDF name is case-sensitive, so `HELVETICA` is not the standard font. One that only
+ * starts as a standard one does (`HelveticaNeue-Light`, `TimesTen-Roman`), a subset of an
+ * embedded font (`ABCDEF+Helvetica`) and any other font are not on it.
  */
-const STANDARD_FACES = faces([
+const STANDARD_ROWS: FaceRows = [
   ['Helvetica', false, false, ['Helvetica', 'Helv']],
   ['Helvetica', true, false, ['Helvetica-Bold']],
   ['Helvetica', false, true, ['Helvetica-Oblique']],
@@ -468,7 +477,8 @@ const STANDARD_FACES = faces([
   ['Courier', true, false, ['Courier-Bold']],
   ['Courier', false, true, ['Courier-Oblique']],
   ['Courier', true, true, ['Courier-BoldOblique']],
-])
+]
+const STANDARD_FACES = faces(STANDARD_ROWS, false)
 
 /**
  * The names a CSS family (in `/RC` or `/DS`) may have: those of `STANDARD_FACES`, the families'
@@ -476,7 +486,7 @@ const STANDARD_FACES = faces([
  * standard three. Matched whole after `familyName` tidies it; any other family is refused.
  */
 const CSS_FACES: ReadonlyMap<string, Face> = new Map([
-  ...STANDARD_FACES,
+  ...faces(STANDARD_ROWS),
   ...faces([
     ['Helvetica', false, false, ['Arial', 'ArialMT']],
     ['Helvetica', true, false, ['Arial-BoldMT']],
@@ -526,8 +536,7 @@ const sameFace = (face: Face, model: FileAnnotationWritten['font']): boolean =>
  */
 function fontRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'FreeText') return true
-  const face =
-    w.fontName === undefined ? undefined : STANDARD_FACES.get(w.fontName.toLowerCase())
+  const face = w.fontName === undefined ? undefined : STANDARD_FACES.get(w.fontName)
   return face !== undefined && sameFace(face, w.font)
 }
 
@@ -573,7 +582,7 @@ function fitsFreeText(
   }
   const size = set.get('font-size')
   if (size !== undefined) {
-    const points = /^([\d.]+)\s*(pt)?$/.exec(size)
+    const points = /^([\d.]+)\s*pt$/.exec(size)
     const model = a.defaultAppearance?.fontSize
     const given = points ? Number(points[1]) : Number.NaN
     if (!model || !Number.isFinite(given) || Math.abs(given - model) > EPSILON)
@@ -844,7 +853,8 @@ export function fileLock(a: FileAnnotation, context: FileLockContext): FileLock 
 
 /** The CSS properties one plain style may set, each with the values it may take. */
 const PLAIN_STYLE: Readonly<Record<string, RegExp>> = {
-  'font-size': /^[\d.]+\s*(pt|px)?$/,
+  'font-size': /^[\d.]+\s*(pt|px)$/,
+  // Each family in the list a name, or a quoted one, none empty: see `FAMILY`.
   'font-family': /^[^;]+$/,
   color: /^(#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\))$/,
   'text-align': /^(left|start)$/,
@@ -911,8 +921,15 @@ function unescaped(text: string): string | undefined {
   return bad ? undefined : out
 }
 
-/** A size the `font` shorthand may give: a number, in points or pixels or bare. */
-const SHORTHAND_SIZE = /^[\d.]+(pt|px)?$/
+/** A size the `font` shorthand may give: a number, in points or pixels. */
+const SHORTHAND_SIZE = /^(\d+(\.\d*)?|\.\d+)(pt|px)$/
+/**
+ * One family of a `font-family` list: a name with no quote in it, or one in matching quotes.
+ * A list with an empty entry (a trailing or doubled comma) or a stray quote is refused.
+ */
+const FAMILY = /^([^'",]+|'[^']*'|"[^"]*")$/
+const familyList = (value: string): boolean =>
+  value.split(',').every((entry) => FAMILY.test(entry.trim()))
 /** A word that is not part of a family: one the shorthand's other values are written with. */
 const SHORTHAND_WORD =
   /^(normal|italic|oblique|bold|bolder|lighter|[1-9]00|[\d.]+(pt|px|em|%)?|small-caps|.*condensed|.*expanded|.*\/.*)$/
@@ -921,12 +938,14 @@ const SHORTHAND_WORD =
  * A CSS style's declarations, by property, lower case, with the `font` shorthand read as the
  * `font-style`, `font-weight`, `font-size` and `font-family` it sets. The shorthand is read as
  * CSS writes it: `normal`, a slant (`italic`, `oblique`) and a weight (`bold`, `400`, `700`) in
- * any order, then a size, then a family. Undefined when a declaration cannot be read, or the
- * shorthand has no size or no family, puts the family first, or holds anything else: small
- * capitals, a width, another weight, a line height after a slash, a system font such as
- * `caption`, or one of those words after the size, where CSS reads none. Undefined too when the shorthand follows a `font-weight` or `font-style` that is not
- * normal and does not give its own: CSS would reset it, and this does not guess which a writer
- * meant.
+ * any order, then a size, then a family; or, when what follows those words is not a size, a
+ * family and then a size as the last word, as a desktop editor writes it. A size carries its
+ * unit. Undefined when a declaration cannot be read, or the shorthand has no size or no family,
+ * puts anything after the size that follows a family, or holds anything else: small capitals, a
+ * width, another weight, a line height after a slash, a system font such as `caption`, or one of
+ * those words among the family's, where CSS reads none. Undefined too when the shorthand follows
+ * a `font-weight` or `font-style` that is not normal and does not give its own: CSS would reset
+ * it, and this does not guess which a writer meant.
  */
 function declarations(style: string): Map<string, string> | undefined {
   const out = new Map<string, string>()
@@ -952,8 +971,13 @@ function declarations(style: string): Map<string, string> | undefined {
       else if (t === 'bold' || t === '400' || t === '700') weight = t
       else break
     }
-    const size = tokens[at]
-    const words = tokens.slice(at + 1)
+    // A size then a family, as CSS writes it; or, only when what follows the keywords is not a
+    // size, a family then a size as the last word, as a desktop editor writes every free text's
+    // `/DS` (`font: Helvetica,sans-serif 12.0pt`).
+    const first = tokens[at]
+    const sizeFirst = first !== undefined && SHORTHAND_SIZE.test(first)
+    const size = sizeFirst ? first : tokens.at(-1)
+    const words = sizeFirst ? tokens.slice(at + 1) : tokens.slice(at, -1)
     const family = words.join(' ')
     if (size === undefined || !SHORTHAND_SIZE.test(size) || family === '')
       return undefined
@@ -980,7 +1004,11 @@ function plainDeclarations(set: ReadonlyMap<string, string>, face = false): bool
   return [...set].every(([name, value]) => {
     const allowed =
       face && Object.hasOwn(FACE_STYLE, name) ? FACE_STYLE[name] : PLAIN_STYLE[name]
-    return Object.hasOwn(PLAIN_STYLE, name) && allowed!.test(value)
+    return (
+      Object.hasOwn(PLAIN_STYLE, name) &&
+      allowed!.test(value) &&
+      (name !== 'font-family' || familyList(value))
+    )
   })
 }
 
