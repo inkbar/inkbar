@@ -96,8 +96,6 @@ export interface EmbeddedTarget {
   subtype: 'FreeText' | 'Text'
   /** The annotation's `/Rect` as the reader gives it, `[x1, y1, x2, y2]`. */
   rect: readonly number[]
-  /** FreeText only: the `/DA` font resource name. */
-  daFont?: string
 }
 
 /**
@@ -150,8 +148,7 @@ function targetOf(id: string, d: FileAnnotation): EmbeddedTarget | undefined {
   if (d.subtype === 'Text')
     return d.icon === 'NoIcon' ? { id, subtype: 'Text', rect } : undefined
   if (d.subtype !== 'FreeText') return undefined
-  const daFont = d.defaultAppearance?.fontName
-  return { id, subtype: 'FreeText', rect, ...(daFont ? { daFont } : {}) }
+  return { id, subtype: 'FreeText', rect }
 }
 
 /**

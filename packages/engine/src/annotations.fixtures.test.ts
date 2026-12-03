@@ -1168,14 +1168,15 @@ describe('annotation saved data', () => {
   })
 
   test('an annotation with no saved data resolves undefined', async () => {
-    await fixture('saved-annotations', async (doc) => {
+    // Each annotation on saved-annotations' first page has saved data; these shapes have none.
+    await fixture('annotated-shapes', async (doc) => {
       const { annotations } = await doc.pageAnnotations(0)
       const plain = annotations.find((a) => !a.savedData && a.objectNumber !== undefined)
-      if (!plain) return
+      expect(plain).toBeDefined()
       await expect(
         doc.annotationData(0, {
-          objectNumber: plain.objectNumber!,
-          generation: plain.generation!,
+          objectNumber: plain!.objectNumber!,
+          generation: plain!.generation!,
         })
       ).resolves.toBeUndefined()
     })
@@ -1196,10 +1197,10 @@ describe('annotation saved data', () => {
     await fixture('saved-annotations', async (doc) => {
       await expect(
         doc.annotationData(0, { objectNumber: -1, generation: 0 })
-      ).rejects.toBeInstanceOf(Error)
+      ).rejects.toBeInstanceOf(RangeError)
       await expect(
         doc.annotationData(0, { objectNumber: 1.5, generation: 0 })
-      ).rejects.toBeInstanceOf(Error)
+      ).rejects.toBeInstanceOf(RangeError)
     })
   })
 

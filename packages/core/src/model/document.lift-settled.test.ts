@@ -7,7 +7,7 @@ import { openDocument, type InkDocument } from './document'
 
 import type * as EmbeddedFields from './annotations/embedded-fields'
 
-// The lift pass waits on the file's objects for as long as the test says.
+// The lift pass waits for as long as the test says, as on a reader that does not answer.
 const lifting = vi.hoisted(() => ({ hang: false }))
 vi.mock('./annotations/embedded-fields', async (importOriginal) => {
   const real = await importOriginal<typeof EmbeddedFields>()

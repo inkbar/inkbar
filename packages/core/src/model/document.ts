@@ -318,8 +318,7 @@ export interface InkDocument {
   }>
   /**
    * What `applyRedactions()` would do, without loading the engine: the marks, the pages they are
-   * on, the other annotations they overlap, whether the file is signed, and the locked marks an
-   * encrypted file may hold from an earlier save.
+   * on, the other annotations they overlap, and whether the file is signed.
    */
   redactionPreview(): RedactionPreview
   destroy(): void
@@ -771,7 +770,14 @@ export async function openDocument(
         })
       })
       void fields.catch(() => undefined)
-      await lift
+      try {
+        await lift
+      } finally {
+        // Nothing reads the pages and the form these passes asked for after them, so the reader
+        // does not hold them: a later read asks again.
+        await fields.catch(() => undefined)
+        from.forgetAnnotations()
+      }
     },
     () => undefined
   )
@@ -783,7 +789,8 @@ export async function openDocument(
   // the reader is stopped, each write starts an engine of its own.
   const saver = createSaver({
     borrow: lendEngine,
-    // A copy each time: core goes on reading its own bytes, whatever an engine does with these.
+    // A copy each time: the document keeps the bytes it was opened from for `getData` and later
+    // saves, whatever an engine does with these.
     bytes: fileData,
     password: options.password,
   })

@@ -11,12 +11,7 @@ import {
   type SavedAnnotations,
 } from '../reader/file-extras'
 
-import {
-  defaultAppearanceText,
-  parseDefaultAppearance,
-  rectOf,
-  refId,
-} from './file-values'
+import { rectOf, refId } from './file-values'
 import { formExtrasOf } from './form-extras'
 import { freeTextFieldsOf, savedAnnotationsOf, savedText, textIconOf } from './saved'
 
@@ -124,10 +119,7 @@ function notesOf(r: Read) {
       if (a.objectNumber === undefined) return []
       if (a.subtype !== 'FreeText' && a.subtype !== 'Text') return []
       const ref = { objectNumber: a.objectNumber, generation: a.generation ?? 0 }
-      const da = parseDefaultAppearance(
-        defaultAppearanceText(a.defaultAppearance, r.form.defaultAppearance)
-      )
-      return [{ a, id: refId(ref), rect: rectOf(a), daFont: da.fontName || undefined }]
+      return [{ a, id: refId(ref), rect: rectOf(a) }]
     })
   )
 }

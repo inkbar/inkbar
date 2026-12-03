@@ -1518,15 +1518,21 @@ export async function createEngineReader(
       return Object.keys(fields).length > 0 ? fields : undefined
     }, page)
 
-  /** The page a named destination goes to: an explicit one whose page is a page of the file. */
-  const namedPage = (name: Uint8Array): Promise<number | undefined> =>
-    orElse(
-      async (onGone) => {
-        const d = await run((doc) => doc.namedDestination(name), { onGone })
-        return d && !('name' in d) && d.pageRef && d.page >= 0 ? d.page : undefined
-      },
-      () => undefined
-    )
+  /**
+   * The page a named destination goes to: an explicit one whose page is a page of the file. A
+   * lookup that fails for any reason, even one no engine could answer, gives no page, so a name
+   * tree that stops the engine leaves the widget without a page and the open goes on. Rejects
+   * only once the reader is destroyed.
+   */
+  const namedPage = async (name: Uint8Array): Promise<number | undefined> => {
+    try {
+      const d = await run((doc) => doc.namedDestination(name))
+      return d && !('name' in d) && d.pageRef && d.page >= 0 ? d.page : undefined
+    } catch {
+      if (destroyed) throw destroyedError()
+      return undefined
+    }
+  }
 
   const formExtras = (widgetIds: readonly string[]): Promise<FormExtras> =>
     ownCall(async () => {

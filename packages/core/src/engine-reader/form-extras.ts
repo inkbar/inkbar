@@ -26,7 +26,10 @@ import type {
 } from './types'
 import type { TabsOrder, WidgetAction } from '../model/form/types'
 
-/** Deep enough for any real form; it also stops a `/Kids` cycle. */
+/**
+ * Deep enough for any real form; it also stops a `/Kids` cycle. 32 is the depth the object reader
+ * walked to, so a form names the same fields it named then.
+ */
 const MAX_DEPTH = 32
 
 const TABS: ReadonlySet<string> = new Set(['R', 'C', 'S', 'W', 'A'])
@@ -39,7 +42,10 @@ const SUBMIT_GET = 8
 const SUBMIT_XFDF = 32
 const SUBMIT_PDF = 256
 
-/** How deep the engine walks the field tree, and how many dictionaries it takes. */
+/**
+ * How deep the engine walks the field tree, and how many dictionaries it takes: the engine's own
+ * limits, so the replay stops where its walk stopped and `walkIndex` matches.
+ */
 const ENGINE_WALK_DEPTH = 1000
 const ENGINE_WALK_FIELDS = 50_000
 

@@ -2285,6 +2285,46 @@ describe("the file's facts, annotations, form and Tab order", () => {
     await reader.destroy()
   })
 
+  it('gives a widget whose named destination stops the engine no page, and the rest of the form', async () => {
+    const name = new TextEncoder().encode('Chapter')
+    const field = textField(1)
+    const formFields = () =>
+      Promise.resolve({
+        ...formWithText(),
+        fields: [
+          {
+            ...field,
+            widgets: [{ ...field.widgets[0]!, destination: { name } }],
+          },
+        ],
+      })
+    const found = await opened({
+      formFields,
+      namedDestination: () =>
+        Promise.resolve(
+          explicitDest(1, 'Fit', [], {
+            pageKind: 'ref',
+            pageRef: { objectNumber: 5, generation: 0 },
+          })
+        ),
+    })
+    await expect(found.reader.formExtras(['20R'])).resolves.toMatchObject({
+      destPages: new Map([['20R', 1]]),
+    })
+    await found.reader.destroy()
+
+    const { t, reader } = await opened({
+      formFields,
+      namedDestination: () => Promise.reject(engineError('engine-failure')),
+    })
+    await reader.pageInfo(0)
+    const extras = await reader.formExtras(['20R'])
+    expect(extras.destPages).toEqual(new Map())
+    expect(extras.widgets.has('20R')).toBe(true)
+    expect(t.engines[0]!.doc.namedDestination).toHaveBeenCalled()
+    await reader.destroy()
+  })
+
   it('rejects when no engine can answer, rather than giving nothing', async () => {
     const { reader } = await opened({
       documentFacts: () => Promise.reject(engineError('engine-failure')),

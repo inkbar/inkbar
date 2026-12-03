@@ -514,7 +514,7 @@
     "file": "saved-odd-data.pdf",
     "pages": 3,
     "opens": true,
-    "describes": "text-simple with four squares Inkbar wrote, three of them with /INKB_Gloss changed: the first as written (it lifts), the second a string instead of a stream, the third a Flate stream that inflates to 9 MB of zeros (past the 8 MB limit), the fourth a stream holding its data with one byte that is not UTF-8; saved-odd-data.annotations.json lists the four as the session had them",
+    "describes": "text-simple with four squares Inkbar wrote. The first is unchanged and lifts. The other three have /INKB_Gloss changed: the second holds a string instead of a stream, the third a Flate stream that inflates to 9 MB of zeros (past the 8 MB limit), the fourth a stream holding its data with one byte that is not UTF-8; saved-odd-data.annotations.json lists the four as the session had them",
     "annotations": {
       "Square": 4
     }

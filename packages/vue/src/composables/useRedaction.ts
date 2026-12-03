@@ -8,10 +8,7 @@ import type { RedactionResult } from '@inkbar/core'
 import type { Ref } from 'vue'
 
 export interface RedactionHandle {
-  /**
-   * True while the document is ready and holds a redaction
-   * mark (or, in an encrypted file, a locked one Inkbar may have saved earlier).
-   */
+  /** True while the document is ready and holds a redaction mark. */
   canRedact: Readonly<Ref<boolean>>
   /** True from the confirmation until the redacted file is ready or the apply has failed. */
   busy: Readonly<Ref<boolean>>
