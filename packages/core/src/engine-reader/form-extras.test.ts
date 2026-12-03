@@ -509,7 +509,7 @@ describe('formExtrasOf actions', () => {
     ])
   })
 
-  it('drops a Named action with an empty name, a recorded difference: the object reader kept it', () => {
+  it('drops a Named action with an empty name', () => {
     const next: FieldActionShape[] = [{ kind: 'Named', name: '' }]
     expect(
       extrasFor({ kind: 'URI', uri: new Uint8Array(), next }).next.get(widgetId(5))

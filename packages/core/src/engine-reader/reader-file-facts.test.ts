@@ -83,7 +83,7 @@ const refOf = (a: { objectNumber?: number; generation?: number }): PdfRef | unde
 
 const latin1 = (b: Uint8Array) => String.fromCharCode(...b)
 
-/** Named destinations resolved the way the object reader's comparison resolves them. */
+/** Named destinations, each resolved once to the page it goes to. */
 async function namedPages(
   doc: EngineDocument,
   form: Awaited<ReturnType<typeof factsOf>>['form']
