@@ -778,14 +778,18 @@ describe('fileLock', () => {
   })
 
   describe('what the appearance draws with', () => {
-    it('locks a blend mode Inkbar does not draw with, a highlight’s Multiply included', () => {
+    it('locks a blend mode Inkbar does not draw with, but a highlight’s Multiply', () => {
       const blended = (subtype: string, ...appearanceBlend: string[]) =>
         ordinary(subtype, {}, { appearanceBlend })
       expect(unsupportedBy(blended('Square', 'Normal'))).toBe(undefined)
       expect(unsupportedBy(blended('Square', 'Compatible', 'Normal'))).toBe(undefined)
       expect(unsupportedBy(blended('Square', 'Screen'))).toBe('blend')
-      expect(unsupportedBy(blended('Highlight', 'Multiply'))).toBe('blend')
-      expect(fileLock(blended('Highlight', 'Multiply'), EDITABLE)).toEqual(DRAWING)
+      // A highlight drawn with Multiply, as most programs draw one: its redraw's look is accepted.
+      expect(unsupportedBy(blended('Highlight', 'Multiply'))).toBe(undefined)
+      expect(fileLock(blended('Highlight', 'Multiply'), EDITABLE)).toEqual(UNLOCKED)
+      expect(unsupportedBy(blended('Highlight', 'Screen'))).toBe('blend')
+      expect(unsupportedBy(blended('Underline', 'Multiply'))).toBe('blend')
+      expect(unsupportedBy(blended('Square', 'Multiply'))).toBe('blend')
     })
 
     it('locks a fill or stroke opacity other than the annotation’s /CA', () => {

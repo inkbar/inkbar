@@ -278,10 +278,16 @@ const BORDERED = new Set([
 /**
  * The blend modes Inkbar's drawing matches. Inkbar draws every type, highlights included, in the
  * normal blend mode (`model/annotations/drawing/markup.ts` paints a highlight as plain filled
- * polygons; only the search layer multiplies, in the theme), so a highlight drawn with
- * `Multiply` would change on a redraw like any other.
+ * polygons; only the search layer multiplies, in the theme).
  */
 const DRAWN_BLENDS: ReadonlySet<string> = new Set(['Normal', 'Compatible'])
+
+/**
+ * A highlight may also be drawn with `Multiply`, as most programs draw one. Inkbar's drawing of a
+ * type differs visibly from the original on the first edit, a highlight's blend among them, and
+ * that cost is accepted: it is paid only for an annotation the user chose to change.
+ */
+const HIGHLIGHT_BLENDS: ReadonlySet<string> = new Set([...DRAWN_BLENDS, 'Multiply'])
 
 /** How far a written number may be from the one the import keeps and still count as it. */
 const EPSILON = 0.01
@@ -351,7 +357,10 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   [
     'blend',
     'drawing',
-    (_, w) => (w.appearanceBlend ?? []).every((b) => DRAWN_BLENDS.has(b)),
+    (a, w) =>
+      (w.appearanceBlend ?? []).every((b) =>
+        (a.subtype === 'Highlight' ? HIGHLIGHT_BLENDS : DRAWN_BLENDS).has(b)
+      ),
   ],
   ['alpha', 'drawing', alphaRule],
   ['border', 'drawing', borderRule],

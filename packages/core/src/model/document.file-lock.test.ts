@@ -104,34 +104,20 @@ describe('which file annotations can be changed', () => {
   /** Locked, its text too. */
   const whole = { reason: 'unsupported', deletable: true, textLocked: true }
 
-  it('leaves a browser viewer’s file editable but its highlights, drawn with Multiply', async () => {
+  it('leaves every annotation of a file from a browser viewer editable, its Multiply highlights included', async () => {
     const { doc, file } = await settledFileAnnotations('other-c')
     expect(file).toHaveLength(5)
-    expect(file.map((a) => [a.type, a.locked === true])).toEqual([
-      ['highlight', true],
-      ['highlight', true],
-      ['ink', false],
-      ['ink', false],
-      ['freetext', false],
-    ])
-    for (const a of file.filter((a) => a.locked))
-      expect({
-        reason: a.lockReason,
-        deletable: a.deletable,
-        textLocked: a.textLocked,
-      }).toEqual({ reason: 'unsupported', deletable: true, textLocked: undefined })
-    for (const a of file.filter((a) => !a.locked)) {
+    for (const a of file) {
+      expect(a.locked, a.id).toBeUndefined()
       expect(a.lockReason, a.id).toBeUndefined()
       expect(a.deletable, a.id).toBeUndefined()
       expect(a.textLocked, a.id).toBeUndefined()
     }
-    expect(Object.values(await rulesOf(doc))).toEqual([
-      'blend',
-      'blend',
-      undefined,
-      undefined,
-      undefined,
-    ])
+    const raw = await doc._reader.annotations(0)
+    expect(
+      raw.filter((a) => a.subtype === 'Highlight').map((a) => a.written?.appearanceBlend)
+    ).toEqual([['Multiply'], ['Multiply']])
+    expect(Object.values(await rulesOf(doc)).every((r) => r === undefined)).toBe(true)
   })
 
   it.each(['other-a', 'other-a-encrypted'] as const)(
@@ -140,8 +126,8 @@ describe('which file annotations can be changed', () => {
       const { doc, file } = await settledFileAnnotations(name)
       // Its Redact annotation, 'Private name', was adopted as a mark and left the list.
       expect(states(file)).toEqual({
-        // Drawn with Multiply, which Inkbar does not draw with: its text may still change.
-        'Worth keeping': drawing,
+        // Drawn with Multiply, as most programs draw a highlight.
+        'Worth keeping': 'editable',
         'Check this figure': 'editable',
         'Remove these words': 'editable',
         'Spelling?': 'editable',
@@ -159,7 +145,7 @@ describe('which file annotations can be changed', () => {
         'Signed off': 'editable',
       })
       const rules = await rulesOf(doc)
-      expect(rules['Worth keeping']).toBe('blend')
+      expect(rules['Worth keeping']).toBe(undefined)
       expect(rules['Approved for the second draft']).toBe('default-appearance')
       expect(rules['Move this line up']).toBe('default-appearance')
     }
@@ -181,12 +167,12 @@ describe('which file annotations can be changed', () => {
       expect(rule, contents).toBe('key')
   })
 
-  it('leaves a browser-based editor’s annotations editable, their /Rotate 0, but its highlight', async () => {
+  it('leaves a browser-based editor’s annotations editable, their /Rotate 0', async () => {
     const { doc, file } = await settledFileAnnotations('other-d')
-    expect(file.map((a) => a.locked)).toEqual([true, undefined, undefined])
+    expect(file.map((a) => a.locked)).toEqual([undefined, undefined, undefined])
     const raw = await doc._reader.annotations(0)
     expect(raw.map((a) => a.written?.rotate)).toEqual([0, 0, 0])
-    expect(Object.values(await rulesOf(doc))).toEqual(['blend', undefined, undefined])
+    expect(Object.values(await rulesOf(doc))).toEqual([undefined, undefined, undefined])
   })
 
   it('leaves another program’s replies editable, the hidden state reply included', async () => {
@@ -334,10 +320,7 @@ describe('which file annotations can be changed', () => {
     doc.annotations.on('change', (c) =>
       changes.push({
         reason: c.kind === 'replace' ? c.reason : undefined,
-        // The inks and the free text: the highlights stay locked.
-        locked: doc.annotations.list
-          .get()
-          .some((a) => a.locked && a.type !== 'highlight'),
+        locked: doc.annotations.list.get().some((a) => a.locked),
       })
     )
     await doc._liftSettled
@@ -361,8 +344,7 @@ describe('which file annotations can be changed', () => {
         .get()
         .filter((a) => a.source === 'pdf')
         .map((a) => a.locked)
-    // The highlights stay locked, the rest do not.
-    const settled = [true, true, undefined, undefined, undefined]
+    const settled = [undefined, undefined, undefined, undefined, undefined]
     expect(states()).toEqual(settled)
     doc.history.undo()
     expect(doc.annotations.list.get().some((a) => a.source === 'session')).toBe(false)
@@ -376,13 +358,7 @@ describe('which file annotations can be changed', () => {
     const { file } = await settledFileAnnotations('other-c', {
       annotations: { mode: 'controlled', initial: [], onChange },
     })
-    expect(file.map((a) => a.locked)).toEqual([
-      true,
-      true,
-      undefined,
-      undefined,
-      undefined,
-    ])
+    expect(file.every((a) => a.locked === undefined)).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
   })
 
