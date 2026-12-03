@@ -703,9 +703,12 @@ describe('save', () => {
     expect(back.info.isEncrypted).toBe(true)
     expect(embedded(back)).toEqual([])
     const list = back.annotations.list.get()
-    expect(list.filter((a) => a.id === square.id)).toEqual([
-      expect.objectContaining({ rect }),
-    ])
+    const moved = list.filter((a) => a.id === square.id)
+    expect(moved).toHaveLength(1)
+    // The whole square came back as it was, moved: only its rect and modifiedAt may differ.
+    const { modifiedAt: _after, ...after } = moved[0]!
+    const { modifiedAt: _before, ...before } = square
+    expect(after).toEqual({ ...before, rect })
     expect(byId(list)).toEqual(
       byId(expected.map((a) => (a.id === square.id ? back.annotations.get(a.id)! : a)))
     )

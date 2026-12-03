@@ -213,8 +213,23 @@ describe('form details', () => {
         )
       )
       const expected = formExtrasOf(form, pages, widgetIds, await namedPages(doc, form))
-      expect(await reader.formExtras(widgetIds)).toStrictEqual(expected)
-      if (name === 'form-actions') expect(widgetIds.length).toBeGreaterThan(0)
+      const got = await reader.formExtras(widgetIds)
+      expect(got).toStrictEqual(expected)
+      if (name !== 'form-actions') return
+      // What the fixture holds, as its generator writes it.
+      expect(got.submits.get('9R')).toEqual({
+        kind: 'submit',
+        url: 'https://example.com/submit-uf',
+        format: 'html',
+        method: 'POST',
+        include: true,
+        fields: ['amount'],
+      })
+      // goto-named, through the name chapter-2, and goto-page both go to the second page.
+      expect(got.destPages.get('10R')).toBe(1)
+      expect(got.destPages.get('11R')).toBe(1)
+      expect(got.next.get('12R')?.map((a) => a.kind)).toEqual(['uri', 'named', 'reset'])
+      expect(got.lockedFields).toEqual(new Set(['amount']))
     }
   )
 })
