@@ -2,6 +2,8 @@
 // of each page, its pixels, its text, links and annotations, and the document's outline and
 // destinations, its form fields and Tab order, and its JavaScript.
 import type { FileAnnotation, FileFacts, FileField, FileScripts } from './file'
+import type { FormExtras, PdfRef, SavedAnnotations } from './file-extras'
+import type { EmbeddedFieldPatch } from '../model/annotations/embedded'
 import type { Destination, RawDestination } from '../model/destination'
 import type { Rect } from '../model/geometry'
 import type { PageLink } from '../model/links'
@@ -112,6 +114,33 @@ export interface DocumentReader {
    * left out.
    */
   form(): Promise<FileField[]>
+  /**
+   * What the pages hold that lifting reads: the annotations that carry Inkbar's data, every
+   * reply link and other programs' redaction marks. Reads each page's annotations once, reusing
+   * a read already made. A page whose annotations cannot be read, or that is blocked, has none;
+   * no saved data is fetched.
+   */
+  savedAnnotations(): Promise<SavedAnnotations>
+  /**
+   * The saved text of the annotation `ref` names on `page`; `undefined` when it has none it can
+   * give: no data, data too large or not decodable, or text that is not UTF-8.
+   */
+  savedData(page: number, ref: PdfRef): Promise<string | undefined>
+  /**
+   * The callout, fringe, line ending and font of the FreeText `ref` names on `page`, or the icon
+   * of a note. `rect` is the annotation's `/Rect` as the reader gave it. `undefined` when the
+   * file adds nothing, or `ref` names neither.
+   */
+  embeddedFields(
+    page: number,
+    ref: PdfRef,
+    rect: readonly number[]
+  ): Promise<EmbeddedFieldPatch | undefined>
+  /**
+   * The form details `buildFormFields` takes, for the widgets `widgetIds` name (`12R`). Empty
+   * when the form cannot be read.
+   */
+  formExtras(widgetIds: readonly string[]): Promise<FormExtras>
   /**
    * The page's annotation ids in its structure tree's order. `[]` when the page has no structure
    * order or it cannot be read.

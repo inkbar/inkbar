@@ -175,6 +175,12 @@ function setup(
     documentFacts?: (engine: EngineState) => Promise<FactsResult>
     /** What `pageAnnotations` answers; by default none. A rejection stops the engine. */
     pageAnnotations?: (index: number, engine: EngineState) => Promise<AnnotationsResult>
+    /** What `annotationData` answers; by default none. A rejection stops the engine. */
+    annotationData?: (
+      index: number,
+      ref: { objectNumber: number; generation: number },
+      engine: EngineState
+    ) => Promise<Uint8Array | undefined>
     /** What `formFields` answers; by default no form. A rejection stops the engine. */
     formFields?: (engine: EngineState) => Promise<FormResult>
     /** What `structureOrder` answers; by default no order. */
@@ -297,6 +303,11 @@ function setup(
           opts.pageAnnotations
             ? opts.pageAnnotations(index, state)
             : { annotations: [], truncated: false }
+        )
+      ),
+      annotationData: vi.fn<ReaderEngineDocument['annotationData']>((index, ref) =>
+        stopping(() =>
+          opts.annotationData ? opts.annotationData(index, ref, state) : undefined
         )
       ),
       formFields: vi.fn<ReaderEngineDocument['formFields']>(() =>
@@ -2457,6 +2468,158 @@ describe("the file's facts, annotations, form and Tab order", () => {
     await expect(reader.pageScripts(0)).rejects.toMatchObject({
       code: 'EngineUnavailable',
     })
+    await reader.destroy()
+  })
+})
+
+describe('the saved annotations, saved data, embedded fields and form details', () => {
+  const square = squareAndWidget.annotations[0]!
+  const flagged = { ...square, savedData: true as const }
+  const freeText = {
+    ...square,
+    index: 1,
+    subtype: 'FreeText',
+    objectNumber: 11,
+    callout: [10, 10, 20, 20],
+  }
+  const note = { ...square, index: 2, subtype: 'Text', objectNumber: 12, icon: 'Key' }
+  const text = (n: number) => new TextEncoder().encode(`{"n":${n}}`)
+
+  /** A two-page reader: page 0 holds a flagged Square (object 9), a FreeText and a note. */
+  const opened = async (over: Parameters<typeof setup>[0] = {}) => {
+    const t = setup({
+      pageCount: 2,
+      pageAnnotations: (index) =>
+        Promise.resolve(
+          index === 0
+            ? { annotations: [flagged, freeText, note], truncated: false }
+            : { annotations: [], truncated: false }
+        ),
+      annotationData: () => Promise.resolve(text(1)),
+      ...over,
+    })
+    return { t, reader: await t.open() }
+  }
+
+  it('lists the places without fetching any saved data, and fetches one on request', async () => {
+    const { t, reader } = await opened()
+    const saved = await reader.savedAnnotations()
+    expect(saved.places).toMatchObject([
+      { page: 0, ref: { kind: 'ref', num: 9, gen: 0 }, popup: false },
+    ])
+    const doc = t.engines[0]!.doc
+    expect(doc.annotationData).not.toHaveBeenCalled()
+    await expect(reader.savedData(0, saved.places[0]!.ref)).resolves.toBe('{"n":1}')
+    expect(doc.annotationData).toHaveBeenCalledTimes(1)
+    expect(doc.annotationData).toHaveBeenCalledWith(0, { objectNumber: 9, generation: 0 })
+    await reader.destroy()
+  })
+
+  it('gives no text for data that is missing or not UTF-8', async () => {
+    const { reader } = await opened({
+      annotationData: (_, ref) =>
+        Promise.resolve(
+          ref.objectNumber === 9 ? new Uint8Array([0xff, 0xfe]) : undefined
+        ),
+    })
+    await expect(
+      reader.savedData(0, { kind: 'ref', num: 9, gen: 0 })
+    ).resolves.toBeUndefined()
+    await expect(
+      reader.savedData(0, { kind: 'ref', num: 10, gen: 0 })
+    ).resolves.toBeUndefined()
+    await reader.destroy()
+  })
+
+  it('makes no saved data call for a file with no flagged annotation', async () => {
+    const { t, reader } = await opened({
+      pageAnnotations: () => Promise.resolve({ annotations: [square], truncated: false }),
+    })
+    await expect(reader.savedAnnotations()).resolves.toEqual({
+      places: [],
+      replies: [],
+      marks: [],
+    })
+    expect(t.engines[0]!.doc.annotationData).not.toHaveBeenCalled()
+    await reader.destroy()
+  })
+
+  it('reuses the annotations a read already made', async () => {
+    const { t, reader } = await opened()
+    await reader.annotations(0)
+    await reader.savedAnnotations()
+    await reader.embeddedFields(0, { kind: 'ref', num: 12, gen: 0 }, [0, 0, 10, 10])
+    const calls = vi.mocked(t.engines[0]!.doc.pageAnnotations).mock.calls.map((c) => c[0])
+    expect(calls.filter((page) => page === 0)).toHaveLength(1)
+    reader.forgetAnnotations()
+    await reader.savedAnnotations()
+    expect(
+      vi.mocked(t.engines[0]!.doc.pageAnnotations).mock.calls.filter((c) => c[0] === 0)
+    ).toHaveLength(2)
+    await reader.destroy()
+  })
+
+  it('leaves out a blocked page, and gives the others', async () => {
+    const { reader } = await opened({
+      pageAnnotations: (index) =>
+        index === 0
+          ? Promise.resolve({ annotations: [flagged], truncated: false })
+          : Promise.reject(engineError('engine-failure')),
+    })
+    await reader.pageInfo(0)
+    await expect(reader.annotations(1)).rejects.toMatchObject({
+      code: 'EngineUnavailable',
+      details: { page: 1 },
+    })
+    const saved = await reader.savedAnnotations()
+    expect(saved.places.map((p) => [p.page, p.ref.num])).toEqual([[0, 9]])
+    await expect(reader.formExtras([])).resolves.toMatchObject({ submits: new Map() })
+    expect(reader.unavailable()).toBeUndefined()
+    await reader.destroy()
+  })
+
+  it('gives a FreeText its callout and a note its icon, and nothing for any other', async () => {
+    const { reader } = await opened()
+    const rect = [0, 0, 100, 50]
+    await expect(
+      reader.embeddedFields(0, { kind: 'ref', num: 11, gen: 0 }, rect)
+    ).resolves.toEqual({
+      callout: [
+        { x: 10, y: 10 },
+        { x: 20, y: 20 },
+      ],
+    })
+    await expect(
+      reader.embeddedFields(0, { kind: 'ref', num: 12, gen: 0 }, rect)
+    ).resolves.toEqual({ icon: 'Key' })
+    await expect(
+      reader.embeddedFields(0, { kind: 'ref', num: 9, gen: 0 }, rect)
+    ).resolves.toBeUndefined()
+    await expect(
+      reader.embeddedFields(0, { kind: 'ref', num: 99, gen: 0 }, rect)
+    ).resolves.toBeUndefined()
+    await reader.destroy()
+  })
+
+  it('rejects once the engine cannot answer', async () => {
+    const { reader } = await opened({
+      pageCount: 4,
+      pageAnnotations: () => Promise.reject(engineError('engine-failure')),
+    })
+    await expect(reader.savedAnnotations()).rejects.toMatchObject({
+      code: 'EngineUnavailable',
+    })
+    await reader.destroy()
+  })
+
+  it('rejects a page the file lacks', async () => {
+    const { reader } = await opened()
+    await expect(
+      reader.savedData(5, { kind: 'ref', num: 9, gen: 0 })
+    ).rejects.toMatchObject({ code: 'PageOutOfRange' })
+    await expect(
+      reader.embeddedFields(5, { kind: 'ref', num: 9, gen: 0 }, [0, 0, 1, 1])
+    ).rejects.toMatchObject({ code: 'PageOutOfRange' })
     await reader.destroy()
   })
 })
