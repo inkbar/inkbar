@@ -883,6 +883,24 @@ describe('popovers', () => {
       await expect.poll(count(POPOVER)).toBe(0)
     })
 
+    it('keeps focus in the edit box when core replaces the annotation’s element', async () => {
+      await harness({ src: fixtureUrl('text-simple'), assets })
+      await q(`${FIRST} canvas`)
+      const id = addNote('Chekc the figure')
+      await activate(await q(`[data-annotation="${id}"]`))
+      ;(await editOf(id)).click()
+      await expect.poll(focused).toBe(await boxArea())
+      // Core draws the mark again, as after a page is redrawn: the popover's content closes
+      // with the old element and opens again on the new one.
+      const mark = await q(`[data-annotation="${id}"]`)
+      const parent = mark.parentElement!
+      mark.remove()
+      await expect.poll(count(POPOVER)).toBe(0)
+      parent.append(mark)
+      await expect.poll(count(BOX)).toBe(1)
+      await expect.poll(async () => focused() === (await boxArea())).toBe(true)
+    })
+
     it('offers no Edit on a comment whose text is locked', async () => {
       await harness({ src: fixtureUrl('annotated-notes-threaded'), assets })
       await expect.poll(count('[data-annotation]')).toBe(2)

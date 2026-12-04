@@ -253,9 +253,13 @@ function keepOpenWhileEditing(event: KeyboardEvent): void {
  * slot content has no such form and keeps the library's choice.
  */
 function focusForm(event: Event): void {
+  // The content also opens again when core replaces the annotation's element, which can happen
+  // during an edit: focus then stays in the edit box.
   const textarea =
     event.target instanceof Element
-      ? event.target.querySelector<HTMLElement>('[data-ink-thread-reply] textarea')
+      ? (event.target.querySelector<HTMLElement>(
+          '[data-ink-thread-edit-form] textarea'
+        ) ?? event.target.querySelector<HTMLElement>('[data-ink-thread-reply] textarea'))
       : null
   if (!textarea) return
   event.preventDefault()
