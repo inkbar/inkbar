@@ -425,13 +425,40 @@ export interface AnnotationFacts extends AppearanceFacts {
    */
   defaultAppearanceFont?: string
   /**
-   * For a free text with a normal appearance stream that shows text: the font size and fill
-   * colour in force where the first text is drawn. A key is absent when the stream gives no
-   * answer. The object is absent when the stream shows no text, and when the engine does not
-   * read it: a stream stored in over 2 MB, one that decodes past 1 MB, or one with any filter but
-   * a single FlateDecode.
+   * For a free text with a normal appearance stream that shows text: what is in force where the
+   * first text is drawn, the forms the stream paints followed in content order. `fontSize` is the
+   * font size and `color` the fill colour, by its components as set (1, 3 or 4). `origin` is
+   * where that text starts, `[x, y]` in page user space: the text position through the text
+   * matrix, the transformation matrix and the fit of the appearance's `/BBox` onto `/Rect`; the
+   * page's `/Rotate` plays no part. `font` is the `/BaseFont` of the font resource in force, and
+   * `fontEmbedded` is present, and true, when that font (or its descendant) holds a font file.
+   * No font is loaded for either. A key is absent when the stream gives no answer: for `origin`,
+   * a `/Rect` or `/BBox` that is not four finite numbers or is under 0.001 wide or high; for
+   * `font`, resources that lack the font or a font with no `/BaseFont` name. The object is
+   * absent when the stream shows no text, and when the engine does not read it: a stream stored
+   * in over 2 MB, one that decodes past 1 MB, or one with any filter but a single FlateDecode.
    */
-  appearanceText?: { fontSize?: number; color?: number[] }
+  appearanceText?: {
+    fontSize?: number
+    color?: number[]
+    origin?: [number, number]
+    font?: string
+    fontEmbedded?: true
+  }
+  /**
+   * For a free text whose normal appearance strokes a path: `color` is the stroke colour in
+   * force at the first operator that strokes one (`S`, `s`, `B`, `B*`, `b`, `b*`), the forms the
+   * stream paints included, by its components as set (1, 3 or 4; `[0]` when none was set).
+   * `rect` is present, and true, when that first stroked path is one closed rectangle and
+   * nothing else, with some width and height and its sides along the axes once the matrices in
+   * force are applied: a box's border, where an underline or a leader line has none. Where it
+   * lies against `/Rect` is not judged. `mixed` is present, and true, when a later stroke is in a colour with other components or
+   * in one that cannot be given; `[0]` and `[0, 0, 0]` differ. Text in a stroking rendering mode
+   * is not a stroke, and line width, clipping and opacity are not judged. Absent when nothing is
+   * stroked, when the first stroke's colour is in a space that is not gray, RGB or CMYK, and
+   * when the engine does not read the stream (as for `appearanceText`).
+   */
+  appearanceStroke?: { color: number[]; rect?: true; mixed?: true }
   /**
    * `/RC`, the rich text: a text string, or a stream that decodes to at most 1 MB with no filter
    * or one FlateDecode. Absent when the dictionary has no `/RC`, or one the engine does not read
@@ -445,25 +472,28 @@ export interface AnnotationFacts extends AppearanceFacts {
   defaultStyle?: FileText
   /**
    * The opacities the normal appearance sets, when `/AP /N` is one stream: the distinct `/ca`
-   * (`fill`) and `/CA` (`stroke`) numbers of the graphics states in that stream's own
-   * `/Resources /ExtGState`, each list in ascending order and absent when none sets it. The
-   * stream's content is not read, and a form it paints is not entered, so a graphics state set
-   * inside a nested form is not seen. At most 64 graphics states are read and 16 values kept in
-   * each list; past either the entry says `truncated`. Absent when nothing is found.
+   * (`fill`) and `/CA` (`stroke`) numbers of the graphics states in that stream's
+   * `/Resources /ExtGState` and in those of every form its content paints, to the depth PDFium
+   * draws (40 forms). Each list is in ascending order, and one of them may be empty. Every
+   * graphics state of an appearance's or a form's own resources counts, used or not; of the
+   * page's, only those the content names. At most 64 graphics states are read for one
+   * annotation, over its appearance and its forms, and 16 values kept in each list; past either
+   * the entry says `truncated`, as it does when a form could not be read. Absent when nothing is
+   * found.
    */
   appearanceAlpha?: { fill?: number[]; stroke?: number[] }
   /**
    * The distinct blend modes (`/BM`, its first name when it is a list) of those same graphics
-   * states, in byte order; absent when none sets one. A nested form's are not seen.
+   * states, the painted forms' included, in byte order; absent when none sets one. A `/BM` with
+   * no characters is left out.
    */
   appearanceBlend?: string[]
   /**
    * Present, and true, when that same stream's own content paints a form XObject (`Do` of a
-   * stream with `/Subtype /Form`; an image does not count). `appearanceAlpha` and
-   * `appearanceBlend` cover only the stream itself, so with a form they may not be complete: a
-   * highlight that sets `/BM /Multiply` inside a form it paints reports no `Multiply`. The form is
-   * not entered. A stream whose content cannot be read within the report's bounds makes the entry
-   * `truncated`, as this cannot then be told. Absent when the stream paints no form.
+   * stream with `/Subtype /Form`; an image does not count). The forms' graphics states are in
+   * `appearanceAlpha` and `appearanceBlend`, so this says only that the appearance is built from
+   * forms. Absent when the stream paints no form, and when its content could not be read (the
+   * entry then says `truncated`).
    */
   appearanceForms?: true
   /**
@@ -483,9 +513,12 @@ export interface AnnotationFacts extends AppearanceFacts {
   /**
    * Present, and true, when this entry was cut: a string past its cap, `/QuadPoints`,
    * `/Vertices` and `/InkList` past 1,000,000 numbers in all, more than 256 keys, more than 64
-   * graphics states or 16 opacities or blend modes, an appearance whose content could not be read
-   * for `appearanceForms`, an `/RC` stream past the report's 64 MB for rich text, or the report's
-   * 16 MB spent.
+   * graphics states or 16 opacities or blend modes, an `/RC` stream past the report's 64 MB for
+   * rich text, or the report's 16 MB spent. Also whenever the engine could not follow the whole
+   * normal appearance, so what it draws may not all be in the facts: a stream or a painted form
+   * past the bounds or with a filter it does not read, an inline image it cannot size, a form
+   * nested deeper than 40 or one that paints itself, a pattern that is a stream, a Type 3 font,
+   * a graphics state with a soft mask, or the report's reading budget spent.
    */
   truncated?: true
 }
