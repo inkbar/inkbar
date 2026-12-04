@@ -1,6 +1,7 @@
 // What a save hands the engine: each session annotation with the appearance core paints for it
 // and the data that brings it back on open, the file's own annotations an edit changed, the file
 // copies to remove, and the form values.
+import { freeTextBox, type Fringe } from '../annotations/callout'
 import { asRedrawn, describeDrawing, dimmingMask } from '../annotations/drawing/describe'
 import { paintDrawing, type PaintHelpers } from '../annotations/drawing/pdf/paint'
 import { standardMeasure } from '../annotations/drawing/text/measure'
@@ -13,7 +14,7 @@ import { isReply } from '../annotations/threads'
 import type { FieldChange } from './changes'
 import type { DrawContext, Drawing, TextMeasure } from '../annotations/drawing/types'
 import type { FileSaveFacts } from '../annotations/embedded'
-import type { Annotation } from '../annotations/types'
+import type { Annotation, FreeTextAnnotation } from '../annotations/types'
 import type { FormField } from '../form/types'
 import type { Rect } from '../geometry'
 import type { PageInfo } from '../pages'
@@ -177,21 +178,45 @@ function textEntry(
 }
 
 /**
- * `bounds` grown up and to the left to reach `corner`, the top-left corner the annotation's
- * `/Rect` should keep, when the drawing lies inside it there: the engine moves an annotation's
- * pop-up as far as that corner moves. A drawing that reaches past `corner` keeps its own edge.
+ * The `/Rect` an update writes: `bounds`, the drawing's box, grown to hold `rect`, the
+ * annotation's own rect, and grown up and to the left to reach `corner`, the top-left corner the
+ * `/Rect` should keep (the engine moves an annotation's pop-up as far as that corner moves). A
+ * drawing that reaches past `corner` keeps its own edge. Holding `rect` keeps the box Inkbar
+ * selects and hit-tests the annotation by inside its `/Rect`: a line's or ink's rect is the box
+ * the file first gave it, which may reach past Inkbar's drawing of it.
  */
-function anchored(bounds: Rect, corner: { x: number; top: number }): Rect {
-  const top = bounds.y + bounds.height
-  const x = Math.min(bounds.x, corner.x)
-  const newTop = Math.max(top, corner.top)
-  if (x === bounds.x && newTop === top) return bounds
-  return {
-    x,
-    y: bounds.y,
-    width: bounds.x + bounds.width - x,
-    height: newTop - bounds.y,
+function anchored(bounds: Rect, corner: { x: number; top: number }, rect: Rect): Rect {
+  const left = Math.min(bounds.x, corner.x, rect.x)
+  const bottom = Math.min(bounds.y, rect.y)
+  const right = Math.max(bounds.x + bounds.width, rect.x + rect.width)
+  const top = Math.max(bounds.y + bounds.height, corner.top, rect.y + rect.height)
+  if (
+    left === bounds.x &&
+    bottom === bounds.y &&
+    right === bounds.x + bounds.width &&
+    top === bounds.y + bounds.height
+  )
+    return bounds
+  return { x: left, y: bottom, width: right - left, height: top - bottom }
+}
+
+/**
+ * A free text's `/RD` for the `/Rect` `written`: the insets from it to the text box Inkbar draws
+ * (`freeTextBox`), so the file says where its text box is whatever the `/Rect` grew to hold (a
+ * callout reaching past the rect). None when the free text has no fringe and its text box is the
+ * `/Rect` itself.
+ */
+function fringeFor(a: FreeTextAnnotation, written: Rect): Fringe | undefined {
+  const box = freeTextBox(a)
+  const fringe = {
+    left: box.x - written.x,
+    top: written.y + written.height - (box.y + box.height),
+    right: written.x + written.width - (box.x + box.width),
+    bottom: box.y - written.y,
   }
+  if (a.fringe === undefined && Object.values(fringe).every((n) => n === 0))
+    return undefined
+  return fringe
 }
 
 /**
@@ -199,9 +224,10 @@ function anchored(bounds: Rect, corner: { x: number; top: number }): Rect {
  * is drawn (a note in its icon box, at its own opacity; see `asRedrawn`), with `contents` and
  * `author` sent only as `textEntry` says. With `redraw`, the
  * appearance is painted from the same drawing the overlay shows; its bounds, which become the
- * `/Rect`, are grown to keep the file `/Rect`'s top-left corner, moved as far as the annotation
- * moved, so its pop-up moves only as it did. A note's bounds are its 22-point icon box, whose
- * top-left is its `/Rect`'s. Inkbar's data, keyed by the annotation's file id, goes with every
+ * `/Rect`, are grown to hold the annotation's own rect and to keep the file `/Rect`'s top-left
+ * corner, moved as far as the annotation moved, so its pop-up moves only as it did (`anchored`).
+ * A note's bounds are its 22-point icon box, whose top-left is its `/Rect`'s. A free text's `/RD`
+ * is written for that `/Rect` (`fringeFor`). Inkbar's data, keyed by the annotation's file id, goes with every
  * appearance, and with a text-only change of an annotation that carries data from an earlier
  * save or whose `custom` data differs from the file's, recording the `/Rect` it keeps: a host's
  * `custom` is held nowhere else in the file. A reply that is never drawn gets no appearance. Rejects
@@ -251,10 +277,19 @@ export async function writeFileUpdate(
       fileRect.height +
       (a.rect.y + a.rect.height - (original.rect.y + original.rect.height)),
   }
-  const appearance = { ...painted, bounds: anchored(painted.bounds, corner) }
+  const appearance = { ...painted, bounds: anchored(painted.bounds, corner, drawn.rect) }
+  const fringe =
+    drawn.type === 'freetext' ? fringeFor(drawn, appearance.bounds) : undefined
+  const { fringe: _fringe, ...unfringed } = annotation as GlossAnnotation & {
+    fringe?: Fringe
+  }
+  const written =
+    drawn.type === 'freetext'
+      ? ({ ...unfringed, ...(fringe ? { fringe } : {}) } as GlossAnnotation)
+      : annotation
   return {
     ref,
-    annotation,
+    annotation: written,
     appearance,
     data: savedDataFor(drawn, appearance.bounds, undefined, interior),
   }

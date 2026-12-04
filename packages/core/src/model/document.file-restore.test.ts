@@ -782,6 +782,75 @@ describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", ()
     expect(back).not.toHaveProperty('cornerRadius')
   })
 
+  describe('a callout free text whose data puts its text box elsewhere', () => {
+    const BOX = { x: 20, y: 100, width: 60, height: 30 }
+    const CALLOUT = [
+      { x: 150, y: 20 },
+      { x: 80, y: 110 },
+    ]
+    const text = (rect: typeof BOX, fringe?: object) =>
+      ({
+        id: 'pdf:0:4R',
+        type: 'freetext',
+        page: 0,
+        rect,
+        contents: 'Hello',
+        width: 0,
+        opacity: 1,
+        intent: 'FreeTextCallout',
+        callout: CALLOUT,
+        defaultStyle: {
+          color: '#000000',
+          fontFamily: 'Arial',
+          fontSize: 12,
+          textAlign: 'left',
+        },
+        ...(fringe ? { fringe } : {}),
+        createdAt: AT,
+        modifiedAt: AT,
+        source: 'pdf',
+        custom: PROBE,
+      }) as Annotation
+    /**
+     * The file as Inkbar's redraw of the box `BOX` leaves it: its /Rect the drawing's box (the
+     * callout reaching past the box), its /RD the insets to the box. The data says `data`.
+     */
+    const file = (data: Annotation) => {
+      const box = { x: 0, y: 0, width: 200, height: 200 }
+      const w = drawnBounds(text(BOX), { box, rotate: 0, userUnit: 1 })!
+      const rd = [
+        BOX.x - w.x,
+        w.y + w.height - (BOX.y + BOX.height),
+        w.x + w.width - (BOX.x + BOX.width),
+        BOX.y - w.y,
+      ]
+      const bytes = page(
+        `<< /Type /Annot /Subtype /FreeText /IT /FreeTextCallout /Rect [${w.x} ${w.y} ${w.x + w.width} ${w.y + w.height}] /CL [150 20 80 110] /RD [${rd.join(' ')}] /Contents (Hello) /DA (/Helv 12 Tf 0 g) ${M} /INKB_Gloss 5 0 R >>`,
+        dataStream(savedDataFor(data, w))
+      )
+      const [left, top, right, bottom] = rd as [number, number, number, number]
+      return { bytes, fringe: { left, top, right, bottom } }
+    }
+
+    it('uses data whose text box is the one the /Rect and /RD give', async () => {
+      const { bytes } = file(text(BOX))
+      expect(byId(await openBytes(bytes), 'pdf:0:4R')).toMatchObject({
+        custom: PROBE,
+        rect: BOX,
+      })
+    })
+
+    it.each([
+      ['of no size', { x: 30, y: 30, width: 0, height: 0 }],
+      ['in a corner', { x: 140, y: 20, width: 10, height: 10 }],
+    ])('ignores data whose text box is %s, all else matching', async (_, rect) => {
+      const { fringe } = file(text(BOX))
+      const back = byId(await openBytes(file(text(rect, fringe)).bytes), 'pdf:0:4R')
+      expect(back).not.toHaveProperty('custom')
+      expect(back.rect).not.toEqual(rect)
+    })
+  })
+
   describe('ink whose data puts its rect away from its strokes', () => {
     const strokes = [
       [
@@ -806,18 +875,19 @@ describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", ()
         custom: PROBE,
       }) as Annotation
     /**
-     * The file as Inkbar's redraw of `rect`'s ink leaves it: its /Rect the drawing's box, grown
-     * left and up to the rect's top-left corner.
+     * The file as Inkbar's redraw of `rect`'s ink leaves it: its /Rect the drawing's box grown to
+     * hold the rect.
      */
     const file = (rect: { x: number; y: number; width: number; height: number }) => {
       const box = { x: 0, y: 0, width: 200, height: 200 }
       const drawn = drawnBounds(ink(rect), { box, rotate: 0, userUnit: 1 })!
       const left = Math.min(drawn.x, rect.x)
+      const bottom = Math.min(drawn.y, rect.y)
+      const right = Math.max(drawn.x + drawn.width, rect.x + rect.width)
       const top = Math.max(drawn.y + drawn.height, rect.y + rect.height)
-      const right = drawn.x + drawn.width
-      const written = { x: left, y: drawn.y, width: right - left, height: top - drawn.y }
+      const written = { x: left, y: bottom, width: right - left, height: top - bottom }
       return page(
-        `<< /Type /Annot /Subtype /Ink /Rect [${left} ${drawn.y} ${right} ${top}] /InkList [[20 20 40 40 60 30]] /C [1 0 0] /BS << /W 2 >> /Border [0 0 2] ${M} /INKB_Gloss 5 0 R >>`,
+        `<< /Type /Annot /Subtype /Ink /Rect [${left} ${bottom} ${right} ${top}] /InkList [[20 20 40 40 60 30]] /C [1 0 0] /BS << /W 2 >> /Border [0 0 2] ${M} /INKB_Gloss 5 0 R >>`,
         dataStream(savedDataFor(ink(rect), written))
       )
     }
@@ -828,7 +898,7 @@ describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", ()
         custom: PROBE,
         rect: around,
       })
-      // Down and to the right: inside the /Rect's top-left, off the strokes.
+      // Down and to the right of the strokes, the /Rect grown to hold it: off the strokes.
       const away = { x: 45, y: -60, width: 44, height: 24 }
       const back = byId(await openBytes(file(away)), 'pdf:0:4R')
       expect(back).not.toHaveProperty('custom')

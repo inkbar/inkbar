@@ -4,11 +4,11 @@
 // the same form `exportAnnotations` writes, and read back the way `importAnnotations` reads one.
 import { parsePdfDate } from '../pdf-date'
 
+import { freeTextBox } from './callout'
 import { resolveFont } from './drawing/text/measure'
 import { fromGloss, toGloss } from './json'
 
-import type { Fringe } from './callout'
-import type { Annotation } from './types'
+import type { Annotation, FreeTextAnnotation } from './types'
 import type { Rect } from '../geometry'
 import type { Annotation as GlossAnnotation } from 'gloss-format'
 
@@ -323,17 +323,19 @@ const reachesPast = (a: Annotation) =>
  *
  * - An update that does not redraw leaves the `/Rect` as it is, and the data records the model's
  *   rect, which is that `/Rect` as the import read it: all four edges are the `/Rect`'s.
- * - An update that redraws writes `anchored(drawn, corner)` (`model/save/write-input.ts`): the
- *   drawing's box, grown left and up only, to the top-left corner the `/Rect` had before, moved
- *   as the rect moved. So the right and bottom edges are the drawing's, and the left and top lie
- *   at or past both the drawing's and the rect's.
+ * - An update that redraws writes `anchored` (`model/save/write-input.ts`): the drawing's box
+ *   grown to hold the rect, and grown left and up only to the top-left corner the `/Rect` had
+ *   before, moved as the rect moved. So the right and bottom edges are the farther of the
+ *   drawing's and the rect's, exactly, and the left and top lie at or past both: the rect is
+ *   always inside the `/Rect`.
  * - A note, square, circle, free text without a callout or redaction mark without quads draws
  *   within its rect's top-left (a border wider than a square reaches past it on every side, and
  *   its drawing's box is then the `/Rect`), so the corner the `/Rect` keeps is always its rect's
  *   own: the left and top are the farther of the drawing's and the rect's, exactly.
  * - Any other (`reachesPast`) may have reached further at an earlier save, and the corner keeps
- *   that reach, by any amount: so its rect must hold all its points, as the model's own edits keep
- *   it, or it could lie away from its drawing.
+ *   that reach, by any amount. One drawn from its points must hold them all in its rect, as the
+ *   model's own edits keep it, or it could lie away from its drawing; a free text with a callout
+ *   is held by its text box instead (see `agrees`).
  *
  * Measured on every type's own save of `other-a`, recoloured, widened, dashed, moved, scaled, an
  * end moved, given a corner radius, a callout or a bubble, endings, faded or only custom data,
@@ -347,8 +349,10 @@ function placedAsWritten(a: Annotation, file: FileReading): boolean {
   const [left, bottom, right, top] = written
   const drawn = corners(file.drawn)
   const leftmost = Math.min(drawn[0], own[0])
+  const bottommost = Math.min(drawn[1], own[1])
+  const rightmost = Math.max(drawn[2], own[2])
   const topmost = Math.max(drawn[3], own[3])
-  if (!near(right, drawn[2]) || !near(bottom, drawn[1])) return false
+  if (!near(right, rightmost) || !near(bottom, bottommost)) return false
   if (left > leftmost + GEOMETRY_TOLERANCE || top < topmost - GEOMETRY_TOLERANCE)
     return false
   if (!reachesPast(a)) return near(left, leftmost) && near(top, topmost)
@@ -421,15 +425,16 @@ function writtenSize(style: FreeTextStyle): number | undefined {
   return size > 0 ? size : undefined
 }
 
-/** A free text's `/RD` insets: none on both, or each within 0.01. */
-function sameFringe(a: Fringe | undefined, b: Fringe | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b
-  return (
-    near(a.left, b.left) &&
-    near(a.top, b.top) &&
-    near(a.right, b.right) &&
-    near(a.bottom, b.bottom)
-  )
+/**
+ * Whether a free text's text box (its rect inset by its fringe, `freeTextBox`) is the file's: the
+ * `/Rect` inset by `/RD`, as the import reads them, each edge within 0.01. A redraw writes `/RD`
+ * for the `/Rect` it writes (`fringeFor` in `model/save/write-input.ts`), so the two are the same
+ * box however far a callout grew the `/Rect` past the rect.
+ */
+function sameTextBox(a: FreeTextAnnotation, b: FreeTextAnnotation): boolean {
+  const mine = corners(freeTextBox(a))
+  const theirs = corners(freeTextBox(b))
+  return mine.every((n, i) => near(n, theirs[i]!))
 }
 
 /**
@@ -449,7 +454,7 @@ function sameFringe(a: Fringe | undefined, b: Fringe | undefined): boolean {
  *   within 0.01; the corner radius `/Border` carries (`sameRadius`); `intent`; line endings
  *   (`None` when there are none); a note's icon (`Note` when none); a free text's alignment
  *   (left, centre, right), font size within 0.01, standard face (family class, bold, italic) and
- *   `/RD` insets within 0.01; a redaction mark's overlay text.
+ *   text box (`/Rect` inset by `/RD`) within 0.01; a redaction mark's overlay text.
  * - Geometry: quads, a line's ends, vertices, ink strokes and a free text's callout point by point
  *   within 0.01, which covers the import's rounding of vertices and ink to 32-bit floats (an
  *   error under 0.001 point on a page under 10,000 points); and the rect where a save leaves it
@@ -522,7 +527,7 @@ export function agrees(
           : read !== undefined && near(size, read)) &&
         theirs.fontFamily !== undefined &&
         faceOf(mine, DEFAULT_FONT_FAMILY) === faceOf(theirs) &&
-        sameFringe(restored.fringe, imported.fringe) &&
+        sameTextBox(restored, imported) &&
         (restored.callout === undefined) === (imported.callout === undefined) &&
         samePoints(restored.callout ?? [], imported.callout ?? [])
       )

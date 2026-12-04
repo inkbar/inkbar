@@ -598,18 +598,32 @@ describe('agrees', () => {
     const at = (rect: Rect, written: Rect) =>
       agrees({ ...ink, rect }, ink, { rect: written, drawn, border: [0, 0, 2] })
 
-    it('agrees with a rect larger than its drawing, the /Rect grown to its top-left', () => {
-      // The box another program gave it, larger than Inkbar's drawing below and to the right.
+    it('agrees with a rect larger than its drawing, the /Rect grown to hold it', () => {
+      // The box another program gave it, larger than Inkbar's drawing: the /Rect is that box.
+      const given = { x: 10, y: 0, width: 80, height: 50 }
+      expect(at(given, given)).toBe(true)
+      // Past the drawing on the right only, and a /Rect grown further left and up by an earlier
+      // save's wider drawing.
       expect(
         at(
-          { x: 10, y: 0, width: 80, height: 50 },
-          { x: 10, y: 19, width: 51, height: 31 }
+          { x: 19, y: 19, width: 50, height: 22 },
+          { x: 19, y: 19, width: 50, height: 22 }
         )
       ).toBe(true)
-      // A /Rect grown further left and up by an earlier save's wider drawing.
       expect(
-        at({ x: 10, y: 0, width: 80, height: 50 }, { x: 8, y: 19, width: 53, height: 34 })
+        at(
+          { x: 19, y: 19, width: 50, height: 22 },
+          { x: 17, y: 19, width: 52, height: 25 }
+        )
       ).toBe(true)
+    })
+
+    it('disagrees with a rect reaching past the /Rect on any side', () => {
+      const written = { x: 10, y: 0, width: 80, height: 50 }
+      expect(at({ x: 10, y: 0, width: 81, height: 50 }, written)).toBe(false)
+      expect(at({ x: 10, y: -1, width: 80, height: 51 }, written)).toBe(false)
+      expect(at({ x: 9, y: 0, width: 81, height: 50 }, written)).toBe(false)
+      expect(at({ x: 10, y: 0, width: 80, height: 51 }, written)).toBe(false)
     })
 
     it('disagrees with a rect that does not hold its points', () => {
