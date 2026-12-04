@@ -157,6 +157,10 @@ export interface TouchPinchOptions {
  * page from zooming as well; the tool controller turns off one-finger panning on the pages
  * element while a drag tool is ready, and two fingers still land here. A finger
  * that lands alone starts afresh, so an end the browser never sent leaves nothing behind.
+ *
+ * The scroll and the preview are applied at most once an animation frame: the first move of a
+ * frame is applied as it arrives, and any more before the next frame are folded into one
+ * application at that frame. A pinch that ends first applies what is waiting before it commits.
  */
 export function attachTouchPinch(opts: TouchPinchOptions): { destroy(): void } {
   const { container, preview } = opts
@@ -171,9 +175,62 @@ export function attachTouchPinch(opts: TouchPinchOptions): { destroy(): void } {
         scrolled: Point
         /** The midpoint between the fingers at the latest move. */
         mid: Point
+        /** Where the fingers were at the latest move. */
+        now: [Point, Point]
+        /** Whether the latest move belonged to a native scroll. */
+        native: boolean
       }
     | undefined
   let spent = false
+  const win = container.ownerDocument.defaultView ?? window
+  /** The animation frame the latest application is good until; 0 when none is waiting. */
+  let tick = 0
+  /** Whether a move arrived after this frame's application. */
+  let waiting = false
+
+  function stopTick(): void {
+    if (tick) win.cancelAnimationFrame(tick)
+    tick = 0
+    waiting = false
+  }
+
+  const onTick = (): void => {
+    tick = 0
+    if (!waiting || !pinch) return
+    waiting = false
+    apply()
+    tick = win.requestAnimationFrame(onTick)
+  }
+
+  /** Scrolls and previews the pinch as the latest move left it. */
+  function apply(): void {
+    if (!pinch) return
+    const frame = pinchFrame(
+      pinch.start,
+      pinch.now,
+      pinch.scale,
+      opts.minZoom,
+      opts.maxZoom
+    )
+    // Scroll the content along with the travel not yet scrolled. What the scroll takes moves
+    // the start point with it; the preview's pan covers the rest, so the start point stays
+    // under the fingers either way.
+    const { scrolled } = pinch
+    if (!pinch.native) {
+      const took = opts.scrollBy({
+        x: frame.pan.x - scrolled.x,
+        y: frame.pan.y - scrolled.y,
+      })
+      scrolled.x += took.x
+      scrolled.y += took.y
+    }
+    pinch.last = {
+      ...frame,
+      anchor: { x: frame.anchor.x + scrolled.x, y: frame.anchor.y + scrolled.y },
+      pan: { x: frame.pan.x - scrolled.x, y: frame.pan.y - scrolled.y },
+    }
+    preview.show(pinch.last.factor, pinch.last.anchor, pinch.last.pan)
+  }
   /** The touches that went down on the container, by identifier. */
   const mine = new Set<number>()
   const down = (list: TouchList): Touch[] =>
@@ -197,6 +254,7 @@ export function attachTouchPinch(opts: TouchPinchOptions): { destroy(): void } {
       if (pinch) preview.clear()
       pinch = undefined
       spent = false
+      stopTick()
     }
     if (pinch || spent || fingers.length < 2) return
     const [a, b] = fingers as [Touch, Touch]
@@ -209,6 +267,8 @@ export function attachTouchPinch(opts: TouchPinchOptions): { destroy(): void } {
       last: pinchFrame(start, start, scale, opts.minZoom, opts.maxZoom),
       scrolled: { x: 0, y: 0 },
       mid: midpoint(start[0], start[1]),
+      now: start,
+      native: false,
     }
   }
 
@@ -235,31 +295,25 @@ export function attachTouchPinch(opts: TouchPinchOptions): { destroy(): void } {
       ]
     }
     pinch.mid = mid
-    const frame = pinchFrame(pinch.start, now, pinch.scale, opts.minZoom, opts.maxZoom)
-    // Scroll the content along with the travel not yet scrolled. What the scroll takes moves
-    // the start point with it; the preview's pan covers the rest, so the start point stays
-    // under the fingers either way.
-    const { scrolled } = pinch
-    if (!native) {
-      const took = opts.scrollBy({
-        x: frame.pan.x - scrolled.x,
-        y: frame.pan.y - scrolled.y,
-      })
-      scrolled.x += took.x
-      scrolled.y += took.y
+    pinch.now = now
+    pinch.native = native
+    if (tick) {
+      // This frame's application is done: the move waits for the next frame.
+      waiting = true
+      return
     }
-    pinch.last = {
-      ...frame,
-      anchor: { x: frame.anchor.x + scrolled.x, y: frame.anchor.y + scrolled.y },
-      pan: { x: frame.pan.x - scrolled.x, y: frame.pan.y - scrolled.y },
-    }
-    preview.show(pinch.last.factor, pinch.last.anchor, pinch.last.pan)
+    apply()
+    tick = win.requestAnimationFrame(onTick)
   }
 
   const onEnd = (e: TouchEvent): void => {
     const ended = [...e.changedTouches].map((t) => t.identifier)
     for (const id of ended) mine.delete(id)
     if (pinch && pinch.ids.some((id) => ended.includes(id))) {
+      // A move still waiting for its frame is applied now, so the commit is where the fingers
+      // left off.
+      if (waiting) apply()
+      stopTick()
       const { last } = pinch
       pinch = undefined
       spent = true
@@ -285,6 +339,7 @@ export function attachTouchPinch(opts: TouchPinchOptions): { destroy(): void } {
       mine.clear()
       pinch = undefined
       spent = false
+      stopTick()
     },
   }
 }

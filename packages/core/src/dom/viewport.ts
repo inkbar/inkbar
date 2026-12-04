@@ -38,6 +38,12 @@ import type { Point, Rect } from '../model/geometry'
 
 export type ZoomValue = number | 'fit-width' | 'fit-page'
 
+/**
+ * How far a pinch's zoom must be from the zoom it started at before page mounts are held: past
+ * the drift two fingers have while they only pan.
+ */
+const PINCH_HOLD = 0.05
+
 export interface ViewportOptions {
   container: HTMLElement
   document: InkDocument
@@ -360,13 +366,28 @@ export function createViewport(opts: ViewportOptions): Viewport {
     }
   }
 
+  /**
+   * True while a pinch previews a zoom other than the one laid out. Pages its scrolling would
+   * bring in are not mounted then: each would be drawn at a zoom the pinch is about to replace,
+   * and at a high zoom on a phone those draws make the pinch stutter. They mount when the
+   * pinch ends, or when it comes back to the zoom it started at (a two-finger pan mounts
+   * pages as any scroll does).
+   */
+  let zoomPreviewed = false
   let scrollFrame = 0
   const onScroll = (): void => {
     if (scrollFrame) return
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0
-      sync()
+      if (!zoomPreviewed) sync()
     })
+  }
+  function setZoomPreviewed(next: boolean): void {
+    if (next === zoomPreviewed) return
+    zoomPreviewed = next
+    // What the scroll passed while pages were held is mounted on the next frame; by then a
+    // pinch that ended has committed its zoom.
+    if (!next) onScroll()
   }
   container.addEventListener('scroll', onScroll, { passive: true })
 
@@ -506,8 +527,18 @@ export function createViewport(opts: ViewportOptions): Viewport {
   const basePreview = pinchZoom ? createZoomPreview(container, pagesEl) : undefined
   const preview: ZoomPreview | undefined = basePreview && {
     ...basePreview,
-    show: (factor, anchor, pan) =>
-      basePreview.show(factor, anchor, previewPan(factor, anchor, pan)),
+    show: (factor, anchor, pan) => {
+      setZoomPreviewed(Math.abs(factor - 1) > PINCH_HOLD)
+      basePreview.show(factor, anchor, previewPan(factor, anchor, pan))
+    },
+    clear: () => {
+      setZoomPreviewed(false)
+      basePreview.clear()
+    },
+    destroy: () => {
+      zoomPreviewed = false
+      basePreview.destroy()
+    },
   }
   const pinch = preview
     ? attachTouchPinch({
