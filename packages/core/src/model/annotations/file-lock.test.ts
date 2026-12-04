@@ -541,6 +541,46 @@ describe('fileLock', () => {
         ).toBe(undefined)
     })
 
+    it('locks a bordered free text whose text is coloured and whose border colour is not stated', () => {
+      const text = (
+        width: number,
+        color: [number, number, number] | undefined,
+        ops = ['Tf', 'rg']
+      ) =>
+        ordinary(
+          'FreeText',
+          {
+            border: { width, style: 'S' },
+            defaultAppearance: {
+              fontSize: 12,
+              fontName: 'Helv',
+              ...(color ? { color } : {}),
+            },
+          },
+          { borderWidth: width, defaultAppearanceOperators: ops }
+        )
+      // A redraw would draw the border in the text's colour, whatever the file drew.
+      expect(unsupportedBy(text(1, [255, 0, 0]))).toBe('border-colour')
+      expect(fileLock(text(1, [255, 0, 0]), EDITABLE)).toEqual(UNSUPPORTED)
+      expect(unsupportedBy(text(2, [0, 0, 128], ['Tf', 'g']))).toBe('border-colour')
+      // No colour in /DA: the model's text colour is not black either.
+      expect(unsupportedBy(text(1, undefined, ['Tf']))).toBe('border-colour')
+      // Black text: the border a reader draws by default.
+      expect(unsupportedBy(text(1, [0, 0, 0]))).toBe(undefined)
+      // No border.
+      expect(unsupportedBy(text(0, [255, 0, 0]))).toBe(undefined)
+      // A stroke colour in /DA is the rule before.
+      expect(unsupportedBy(text(1, [255, 0, 0], ['Tf', 'rg', 'RG']))).toBe(
+        'default-appearance'
+      )
+      // Inkbar's own redraw writes /DA without a stroke colour, and its data holds the border's.
+      expect(
+        unsupportedBy(text(1, [255, 0, 0]), {
+          restored: { type: 'freetext' } as Annotation,
+        })
+      ).toBe(undefined)
+    })
+
     describe('a free text’s /DA font', () => {
       /** A free text whose `/DA` names `fontName`, with the font the import gives the model. */
       const named = (fontName: string, known = false) => {

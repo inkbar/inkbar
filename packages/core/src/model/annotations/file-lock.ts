@@ -510,6 +510,7 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   ['line-fill', 'drawing', lineFillRule],
   ['fringe', 'drawing', fringeRule],
   ['default-appearance', 'drawing', defaultAppearanceRule],
+  ['border-colour', 'drawing', borderColourRule],
   ['font', 'drawing', fontRule],
   // `/Q` as the import reads it: 0, 1 or 2.
   [
@@ -538,6 +539,10 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  *   holds them, and a line's only when `/IC` is the one it recorded (`agrees`, `restorable`), so
  *   another program's change to any of them since leaves the rule asked.
  *
+ * - `border-colour`: Inkbar writes a free text's `/DA` with its text colour alone (`rg`), and its
+ *   border colour only in the appearance and in its data, so its own bordered free text with
+ *   coloured text states no border colour. The data holds the border colour the redraw drew
+ *   with, so the next redraw draws the same.
  * - `blend-form`: Inkbar draws a translucent underline, strikeout or squiggly in the normal blend
  *   as a group painted with `Do`, so its own redraw reports a form and no `Multiply`. The data
  *   holds the model the redraw drew from, which draws the same again; it is read back only when
@@ -555,7 +560,11 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * it is the restored annotation's own. One whose read after `ready` did not land is never
  * restored: its data has nothing to be compared with.
  */
-const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill', 'blend-form'])
+const RESTORED_PASSES: ReadonlySet<string> = new Set([
+  'line-fill',
+  'blend-form',
+  'border-colour',
+])
 
 /**
  * Flags Table 167 defines and the model can live with. Hidden locks an annotation (Inkbar's
@@ -914,6 +923,21 @@ function defaultAppearanceRule(a: FileAnnotation, w: FileAnnotationWritten): boo
     ops.includes('Tf') &&
     ops.every((op) => op === 'Tf' || op === 'rg' || op === 'g')
   )
+}
+
+/**
+ * A bordered free text's border colour, where the file does not state it. The model draws the
+ * border in its border colour, else the text colour, and the import reads none: so a `/DA` with
+ * no stroke colour (one with one is the `default-appearance` rule's) leaves the border in the text
+ * colour on the first redraw, whatever the file's appearance drew. Black text is let through: a
+ * reader strokes in black where nothing says otherwise.
+ */
+function borderColourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+  if (a.subtype !== 'FreeText' || (a.border?.width ?? 0) <= 0) return true
+  const ops = w.defaultAppearanceOperators ?? []
+  if (ops.some((op) => op === 'RG' || op === 'G' || op === 'K')) return true
+  const color = a.defaultAppearance?.color
+  return color !== undefined && color.every((n) => Math.round(n) === 0)
 }
 
 /** A free text's `/CL`: four or six numbers, read only with the callout intent. */

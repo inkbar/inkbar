@@ -414,6 +414,13 @@ describe.skipIf(!qpdfAvailable)('a free text Inkbar redrew, end to end', () => {
       },
     ],
     [
+      'a border and coloured text, its border colour not in /DA',
+      {
+        width: 2,
+        defaultStyle: { color: '#C02020', fontFamily: 'Helvetica', fontSize: 12 },
+      },
+    ],
+    [
       'a speech bubble: a callout with a corner radius',
       {
         callout: [
