@@ -1707,6 +1707,23 @@ describe('plainRichText', () => {
     expect(plainRichText(twoSpans, contents)).toBe(false)
   })
 
+  it('refuses a character reference to a code point XML does not allow', () => {
+    for (const reference of [
+      '&#0;',
+      '&#x1;',
+      '&#xB;',
+      '&#xD800;',
+      '&#xFFFE;',
+      '&#x110000;',
+    ])
+      expect(plainRichText(`<body><p>Box${reference}</p></body>`, 'Box'), reference).toBe(
+        false
+      )
+    expect(
+      plainRichText('<body><p>Box&#x9;&#x10FFFF;</p></body>', 'Box \u{10FFFF}')
+    ).toBe(true)
+  })
+
   it('refuses a body with a text-decoration', () => {
     const underlined =
       '<body xmlns="http://www.w3.org/1999/xhtml" style="font-size:12pt;text-decoration:underline"><p>Box around the figure</p></body>'

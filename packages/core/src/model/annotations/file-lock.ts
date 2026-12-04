@@ -1144,7 +1144,22 @@ const ENTITIES: Readonly<Record<string, string>> = {
   apos: "'",
 }
 
-/** Text with its character references read; undefined for a reference XML does not define. */
+/** Whether XML 1.0 allows the code point as a character (its `Char` production). */
+function xmlChar(code: number): boolean {
+  return (
+    code === 0x9 ||
+    code === 0xa ||
+    code === 0xd ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff)
+  )
+}
+
+/**
+ * Text with its character references read; undefined for a reference XML does not define, or
+ * one to a code point XML does not allow.
+ */
 function unescaped(text: string): string | undefined {
   let bad = false
   const out = text.replace(/&([^;&\s]*);?/g, (match, name: string) => {
@@ -1158,8 +1173,8 @@ function unescaped(text: string): string | undefined {
         ? Number.parseInt(name.slice(1), 10)
         : undefined
     if (code !== undefined) {
-      if (code > 0x10ffff) bad = true
-      return code > 0x10ffff ? match : String.fromCodePoint(code)
+      if (!xmlChar(code)) bad = true
+      return xmlChar(code) ? String.fromCodePoint(code) : match
     }
     if (Object.hasOwn(ENTITIES, name)) return ENTITIES[name]!
     bad = true
