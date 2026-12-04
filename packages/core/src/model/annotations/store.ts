@@ -91,10 +91,10 @@ export interface AnnotationStore {
    */
   update(id: string, patch: AnnotationPatch): Annotation | undefined
   /**
-   * Removes an annotation and its replies, whatever the author's flags on them: a reply goes
-   * with what it replies to. A locked one is refused, but an embedded one that is `deletable`;
-   * so is one whose replies include an embedded one a save cannot address (locked for `host`,
-   * `cut` or `inline`). In controlled mode the deletion of an embedded one is proposed to the
+   * Removes an annotation and its replies: a reply goes with what it replies to. A locked one is
+   * refused, but an embedded one that is `deletable`; so is one whose replies include an
+   * embedded one a save cannot address (locked for `host`, `cut` or `inline`), or one its author
+   * locked against deletion (ReadOnly or Locked). In controlled mode the deletion of an embedded one is proposed to the
    * host as its entry marked `removed: true`, one for each embedded annotation that goes.
    */
   remove(id: string): boolean
@@ -240,7 +240,8 @@ export interface AnnotationStore {
   /**
    * Whether `remove` would take an annotation now: false for a locked one, unless it is one of
    * the file's that is `deletable`, and for one whose replies (which go with it) include one of
-   * the file's that a save cannot address (locked for `host`, `cut` or `inline`). Takes the
+   * the file's that a save cannot address (locked for `host`, `cut` or `inline`) or that its
+   * author locked against deletion (ReadOnly or Locked). Takes the
    * annotation, or its id; an id the list does not hold is false. The same in both modes.
    */
   canRemove(annotation: Annotation | string): boolean

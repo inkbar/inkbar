@@ -859,7 +859,7 @@ describe('a controlled host holding the file’s annotations', () => {
         expect(h.value().slice(0, -1)).toEqual([{ ...unsupported, removed: true }])
       })
 
-      it.each(['host', 'cut', 'inline'] as const)(
+      it.each(['host', 'cut', 'inline', 'author'] as const)(
         'ignores a marker on a thread whose reply is locked for %s',
         (reason) => {
           const locks = new Map(LOCKS)

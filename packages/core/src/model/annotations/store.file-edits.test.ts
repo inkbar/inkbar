@@ -6,6 +6,7 @@ import { staticDefaults } from './defaults'
 import { createHistory } from './history'
 import { createAnnotationStore, type AnnotationChange } from './store'
 
+import type { FileLock } from './file-lock'
 import type { Annotation } from './types'
 
 const at = '2026-12-01T10:00:00.000Z'
@@ -115,9 +116,21 @@ const LOCKS = new Map([
   ],
 ])
 
+/** `LOCKS`, the read-only answer's author having locked only its text (LockedContents). */
+const textLockedAnswer: ReadonlyMap<string, FileLock> = new Map([
+  ...LOCKS,
+  [
+    readOnlyAnswer.id,
+    { locked: false, reason: 'author' as const, deletable: true, textLocked: true },
+  ],
+])
+
 let tick = 0
 /** A store holding the file's annotations, as the document leaves it once the reads settle. */
-function settled(mode: 'uncontrolled' | 'controlled' = 'uncontrolled') {
+function settled(
+  mode: 'uncontrolled' | 'controlled' = 'uncontrolled',
+  locks: ReadonlyMap<string, FileLock> = LOCKS
+) {
   const onChange = vi.fn<(next: Annotation[], change: AnnotationChange) => void>()
   const s = createAnnotationStore({
     mode:
@@ -129,7 +142,7 @@ function settled(mode: 'uncontrolled' | 'controlled' = 'uncontrolled') {
   })
   // Each is locked until the reads after `ready` settle.
   s._setEmbedded(FILE.map((a) => ({ ...a, locked: true })))
-  s._setFileLocks(LOCKS)
+  s._setFileLocks(locks)
   return { s, onChange, get: (id: string) => s.get(id)! }
 }
 
@@ -249,8 +262,9 @@ describe('removing a file annotation', () => {
     )
   })
 
-  it('takes its replies with it, the read-only one too, and one undo puts all back as they were', () => {
-    const { s } = settled()
+  it('takes its replies with it, one whose author locked its text too, and one undo puts all back as they were', () => {
+    // The second answer's author locked its text only: it may still be deleted.
+    const { s } = settled('uncontrolled', textLockedAnswer)
     const h = createHistory(s)
     const mine = s.add({
       type: 'text',
@@ -368,7 +382,7 @@ describe('the file’s own copy', () => {
 
 describe('in controlled mode, the file’s annotations', () => {
   it('take an edit and a removal as proposals to the host, as session ones do', () => {
-    const { s, onChange, get } = settled('controlled')
+    const { s, onChange, get } = settled('controlled', textLockedAnswer)
     const before = get(square.id)
     const rect = { x: 0, y: 0, width: 5, height: 5 }
     expect(s.update(square.id, { rect, contents: 'new' })).toMatchObject({ rect })
@@ -380,6 +394,17 @@ describe('in controlled mode, the file’s annotations', () => {
     expect(get(square.id)).toBe(before)
     expect(s.remove(note.id)).toBe(true)
     expect(s._fileRemoved.get()).toEqual(new Set())
+  })
+
+  it('refuse to remove a thread holding a reply its author locked, as uncontrolled', () => {
+    const { s, onChange, get } = settled('controlled')
+    const calls = onChange.mock.calls.length
+    expect(s.canRemove(get(note.id))).toBe(false)
+    expect(s.remove(note.id)).toBe(false)
+    expect(onChange.mock.calls.length).toBe(calls)
+    // The reply itself may not be deleted either; its sibling may.
+    expect(s.canRemove(get(readOnlyAnswer.id))).toBe(false)
+    expect(s.canRemove(get(answer.id))).toBe(true)
   })
 })
 
@@ -422,21 +447,29 @@ describe('replaceAll with a history list holds to the removal rule', () => {
     expect(s._fileRemoved.get()).toEqual(new Set())
   })
 
-  it('drops what remove would take: a deletable one, and its replies whatever their flags', () => {
-    const { s } = settled()
-    const gone = new Set([unsupported.id, note.id, answer.id, readOnlyAnswer.id])
-    s.replaceAll(
-      s.list.get().filter((a) => !gone.has(a.id)),
-      'history'
+  it('drops what remove would take: a deletable one, and its replies, but no thread holding a reply its author locked', () => {
+    const left = (locks?: ReadonlyMap<string, FileLock>) => {
+      const { s } = settled('uncontrolled', locks)
+      const gone = new Set([unsupported.id, note.id, answer.id, readOnlyAnswer.id])
+      s.replaceAll(
+        s.list.get().filter((a) => !gone.has(a.id)),
+        'history'
+      )
+      return s._fileRemoved.get()
+    }
+    // The read-only answer keeps its thread's root; the other answer may go on its own.
+    expect(left()).toEqual(new Set([unsupported.id, answer.id]))
+    // With its text alone locked, the thread goes. The free text reply was left in the list, so
+    // it stays.
+    expect(left(textLockedAnswer)).toEqual(
+      new Set([unsupported.id, note.id, answer.id, readOnlyAnswer.id])
     )
-    // The free text reply was left in the list, so it stays.
-    expect(s._fileRemoved.get()).toEqual(gone)
   })
 })
 
 describe('a thread whose replies a save cannot address', () => {
   /** A note whose reply from the file is locked for `reason`, which deletion does not lift. */
-  function withReply(reason: 'host' | 'cut' | 'inline' | 'author') {
+  function withReply(reason: 'host' | 'cut' | 'inline' | 'author', textLocked = true) {
     const s = createAnnotationStore({
       mode: { mode: 'uncontrolled' },
       defaults: staticDefaults,
@@ -445,7 +478,7 @@ describe('a thread whose replies a save cannot address', () => {
     s._setFileLocks(
       new Map([
         [note.id, { locked: false, deletable: true, textLocked: false }],
-        [answer.id, { locked: true, reason, deletable: false, textLocked: true }],
+        [answer.id, { locked: true, reason, deletable: false, textLocked }],
       ])
     )
     return s
@@ -467,8 +500,39 @@ describe('a thread whose replies a save cannot address', () => {
     }
   )
 
-  it('removes the whole thread when the reply is only its author’s to lock', () => {
-    const s = withReply('author')
+  it.each([
+    ['read-only', true],
+    ['locked', false],
+  ] as const)(
+    'refuses to remove a root whose reply its author made %s',
+    (_, textLocked) => {
+      const s = withReply('author', textLocked)
+      expect(s.canRemove(s.get(note.id)!)).toBe(false)
+      expect(s.remove(note.id)).toBe(false)
+      expect(s.get(answer.id)).toBeDefined()
+      s.replaceAll(
+        s.list.get().filter((a) => a.id !== note.id && a.id !== answer.id),
+        'history'
+      )
+      expect(s._fileRemoved.get()).toEqual(new Set())
+    }
+  )
+
+  it('removes the whole thread when the reply’s author locked only its text', () => {
+    const s = createAnnotationStore({
+      mode: { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    s._setEmbedded([note, answer].map((a) => ({ ...a, locked: true })))
+    s._setFileLocks(
+      new Map([
+        [note.id, { locked: false, deletable: true, textLocked: false }],
+        [
+          answer.id,
+          { locked: false, reason: 'author', deletable: true, textLocked: true },
+        ],
+      ])
+    )
     expect(s.canRemove(s.get(note.id)!)).toBe(true)
     expect(s.remove(note.id)).toBe(true)
     expect(s._fileRemoved.get()).toEqual(new Set([note.id, answer.id]))
@@ -593,7 +657,7 @@ describe('canEdit, canEditText and canRemove', () => {
 
 describe('undo and redo of edits and removals of the file’s annotations', () => {
   it('a deletion, then an addition: two undos put the list back', () => {
-    const { s } = settled()
+    const { s } = settled('uncontrolled', textLockedAnswer)
     const h = createHistory(s)
     const before = s.list.get()
     s.remove(note.id)

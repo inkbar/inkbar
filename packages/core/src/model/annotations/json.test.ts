@@ -736,6 +736,67 @@ describe('the file’s own annotations in an export and an import', () => {
     }
   )
 
+  it('never deletes a thread holding a reply its author locked, through a marker an import keeps', () => {
+    const note: Annotation = {
+      ...square,
+      id: 'pdf:0:6R',
+      type: 'text',
+      icon: 'Comment',
+    }
+    const reply: Annotation = { ...note, id: 'pdf:0:7R', inReplyTo: note.id }
+    for (const mode of ['uncontrolled', 'controlled'] as const) {
+      let value: Annotation[] = []
+      const s = createAnnotationStore({
+        mode:
+          mode === 'controlled'
+            ? {
+                mode: 'controlled',
+                initial: [],
+                onChange: (next) => {
+                  value = next
+                },
+              }
+            : { mode: 'uncontrolled' },
+        defaults: staticDefaults,
+      })
+      s._setEmbedded([note, reply].map((a) => ({ ...a, locked: true })))
+      s._setFileLocks(
+        new Map([
+          [note.id, { locked: false, deletable: true, textLocked: false }],
+          [
+            reply.id,
+            {
+              locked: true,
+              reason: 'author' as const,
+              deletable: false,
+              textLocked: true,
+            },
+          ],
+        ])
+      )
+      if (mode === 'controlled') {
+        // The host's list holds a marker of the root's deletion; an import keeps it.
+        s.setControlledValue([{ ...note, removed: true }])
+        expect(s.get(note.id), mode).toBeDefined()
+      }
+      const result = importAnnotations(
+        s,
+        {
+          format: GLOSS_FORMAT,
+          version: 1,
+          // A marker in the file is no deletion: Gloss items carry no `removed`.
+          annotations: [{ ...note, source: undefined, removed: true }] as never,
+        },
+        { mode: 'replace' }
+      )
+      expect(result.errors, mode).toEqual([])
+      if (mode === 'controlled') s.setControlledValue(value)
+      expect(s.get(note.id), mode).toBeDefined()
+      expect(s.get(reply.id), mode).toBeDefined()
+      expect(s._fileRemoved.get(), mode).toEqual(new Set())
+    }
+  })
+
   it('in controlled mode the import proposes the host’s list, its markers kept', () => {
     const { s, onChange, apply, value } = opened('controlled')
     s.remove(removed.id)

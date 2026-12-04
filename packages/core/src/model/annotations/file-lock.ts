@@ -79,10 +79,21 @@ export function replyChain<T extends Pick<Annotation, 'id' | 'inReplyTo'>>(
 }
 
 /**
+ * Whether reply `r` keeps the thread it is in: one from the file that a save cannot address
+ * (`UNADDRESSABLE`), or that its author locked against deletion (ReadOnly or Locked, which lock
+ * it and leave it not `deletable`; LockedContents locks only its text, and leaves it unlocked).
+ */
+const keepsThread = (r: LockState): boolean =>
+  r.source === 'pdf' &&
+  r.lockReason !== undefined &&
+  (UNADDRESSABLE.has(r.lockReason) ||
+    (r.lockReason === 'author' && r.locked === true && r.deletable !== true))
+
+/**
  * @internal Whether the viewer refuses to remove `a` from `list`: a locked annotation, but one
- * from the file that may still be deleted (`deletable`); and one whose replies in `list` (which go
- * with it, whatever the author's flags on them) include one from the file that a save cannot
- * address (`UNADDRESSABLE`). The same in both of the store's modes.
+ * from the file that may still be deleted (`deletable`); and one whose replies in `list`, which
+ * would go with it, include one that keeps its thread (`keepsThread`): one from the file that a
+ * save cannot address, or that its author locked. The same in both of the store's modes.
  */
 export function removalRefused(
   a: LockState & Pick<Annotation, 'id'>,
@@ -90,10 +101,7 @@ export function removalRefused(
 ): boolean {
   if (a.source !== 'pdf' ? a.locked === true : a.locked === true && a.deletable !== true)
     return true
-  return replyChain(list, a.id).some(
-    (r) =>
-      r.source === 'pdf' && r.lockReason !== undefined && UNADDRESSABLE.has(r.lockReason)
-  )
+  return replyChain(list, a.id).some(keepsThread)
 }
 
 /** Why a file annotation cannot be changed. */
