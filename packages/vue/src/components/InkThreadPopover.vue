@@ -186,6 +186,7 @@ function onOpenChange(next: boolean): void {
           :update="updateContents"
           :remove="removeThread"
           :close="close"
+          :lock-sentence="lockSentence"
         >
           <ol v-if="!editingRoot || thread.length > 1" class="ink-thread" data-ink-thread>
             <li

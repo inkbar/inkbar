@@ -28,12 +28,15 @@ import {
   InkZoomSelect,
 } from '@inkbar/react'
 import '@inkbar/theme/theme.css'
+import { useEffect, useRef } from 'react'
 import { assets } from 'virtual:inkbar-assets'
 
+import { changeSummary } from '../../shared/annotation-change'
 import { FileUp } from '../../shared/file-up'
 import { storage } from '../../shared/signatures'
 
 import type { ScenarioProps } from '../../frameworks/types'
+import type { InkDocument } from '@inkbar/core'
 
 export default function EditAnnotations({
   source,
@@ -44,6 +47,20 @@ export default function EditAnnotations({
   onDocument,
   openFile,
 }: ScenarioProps) {
+  /** Stops following the open document's annotation changes. */
+  const unfollow = useRef<() => void>(undefined)
+  useEffect(() => () => unfollow.current?.(), [])
+
+  function onReady(doc: InkDocument) {
+    log('onReady', { pages: doc.pages.length })
+    // Each document has its own annotation list: follow its changes while it is open.
+    unfollow.current?.()
+    unfollow.current = doc.annotations.on('change', (change) =>
+      log('annotations.change', changeSummary(change))
+    )
+    onDocument(doc)
+  }
+
   return (
     <InkRoot
       src={source}
@@ -52,10 +69,7 @@ export default function EditAnnotations({
       assets={assets}
       storage={storage}
       fileAnnotations="editable"
-      onReady={(doc) => {
-        log('onReady', { pages: doc.pages.length })
-        onDocument(doc)
-      }}
+      onReady={onReady}
       onError={(error) => log('onError', { code: error.code })}
       onToolChange={(tool) => log('onToolChange', tool)}
       className="scenario-root"

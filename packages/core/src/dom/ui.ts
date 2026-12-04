@@ -1,6 +1,7 @@
 // Vocabulary the framework packages share: labels, zoom levels and the props they hand to
 // host-rendered content. Core owns these so Vue and React cannot drift apart.
 import { resolveLabel, type InkMessages } from '../messages'
+import { isTextMarkup } from '../model/annotations/edit'
 import { isKnown, LINE_ENDINGS } from '../model/annotations/pdf-names'
 
 import { PALETTE } from './palette'
@@ -564,12 +565,17 @@ export function threadDeleteLabel(
  * Why one of the file's own annotations cannot be changed, in one sentence; undefined for one
  * that can, and for one of the session's. `deletable`: whether the viewer offers Delete for it
  * now, so the sentence offers Delete only where Delete works. One locked for what Inkbar cannot
- * draw again whose text may still change says so. An annotation written inline, on a page whose
- * report was cut short, or another program's redaction mark Inkbar did not adopt, is told as one
- * with features Inkbar cannot change: a user can do nothing more about it than about that.
+ * draw again says what its thread still offers when it is a note or text markup whose text may
+ * still change: a reply. One its author locked in place whose text the viewer still edits, a
+ * free text, says so. An annotation written inline, on a page whose report was cut short, or
+ * another program's redaction mark Inkbar did not adopt, is told as one with features Inkbar
+ * cannot change: a user can do nothing more about it than about that.
  */
 export function fileLockSentence(
-  a: Pick<Annotation, 'source' | 'locked' | 'lockReason' | 'textLocked'>,
+  a: Pick<
+    Annotation,
+    'source' | 'locked' | 'lockReason' | 'textLocked' | 'type' | 'inReplyTo'
+  >,
   m: InkMessages,
   deletable: boolean
 ): string | undefined {
@@ -580,10 +586,14 @@ export function fileLockSentence(
     case 'host':
       return t.host
     case 'author':
-      return t.author
+      return a.type === 'freetext' && a.textLocked !== true ? t.authorText : t.author
     default:
       if (!deletable) return t.unsupported
-      return a.textLocked === true ? t.unsupportedDeletable : t.unsupportedComment
+      return a.textLocked !== true &&
+        a.inReplyTo === undefined &&
+        (a.type === 'text' || isTextMarkup(a))
+        ? t.unsupportedComment
+        : t.unsupportedDeletable
   }
 }
 
@@ -595,6 +605,12 @@ export interface ThreadPopoverSlotProps {
   update: (contents: string) => void
   remove: () => void
   close: () => void
+  /**
+   * Why the root cannot be changed, in one sentence, as the default form shows it above its
+   * text box (`fileLockSentence`); undefined for a root that can be, and for one of the
+   * session's.
+   */
+  lockSentence?: string | undefined
 }
 
 /** The dialog's tabs, in order. */

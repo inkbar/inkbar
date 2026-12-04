@@ -53,7 +53,29 @@ export function ControlledHost({
       {addOnReady ? <AddOnReady /> : null}
       <output data-testid="host-count">{list.length}</output>
       <output data-testid="host-list">
-        {JSON.stringify(list.map(({ id, color, removed }) => ({ id, color, removed })))}
+        {JSON.stringify(
+          list.map(
+            ({
+              id,
+              color,
+              removed,
+              locked,
+              lockReason,
+              deletable,
+              textLocked,
+              source,
+            }) => ({
+              id,
+              color,
+              removed,
+              locked,
+              lockReason,
+              deletable,
+              textLocked,
+              source,
+            })
+          )
+        )}
       </output>
       <button type="button" data-testid="bump" onClick={() => setBumps((n) => n + 1)}>
         {bumps}

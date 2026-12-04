@@ -66,7 +66,10 @@ onBeforeUnmount(() => ((window as HostWindow).__inkHostRemove = undefined))
         </template>
       </InkViewport>
     </div>
-    <InkThreadPopover v-if="customNote" v-slot="{ remove, update }">
+    <InkThreadPopover v-if="customNote" v-slot="{ remove, update, lockSentence }">
+      <output v-if="lockSentence !== undefined" data-testid="custom-lock">{{
+        lockSentence
+      }}</output>
       <button type="button" data-testid="custom-remove" @click="remove">Remove</button>
       <button
         type="button"

@@ -62,6 +62,8 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
    */
   const fixed = note !== null && (!store || !store.canRemove(note))
   const textFixed = note !== null && (!store || !store.canEditText(note))
+  /** Why the root cannot be changed, for one of the file's that is locked. */
+  const lockSentence = note ? fileLockSentence(note, ctx.messages, !fixed) : undefined
   /**
    * True while the default form writes the root's own text rather than a reply: an empty,
    * unlocked root of the session's. A note from the file keeps its author's text: what is typed
@@ -168,6 +170,7 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
                 update: updateContents,
                 remove: removeThread,
                 close,
+                lockSentence,
               })
             ) : (
               <>
@@ -196,7 +199,7 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
                   key={note.id}
                   editingRoot={editingRoot}
                   locked={fixed}
-                  lockSentence={fileLockSentence(note, ctx.messages, !fixed)}
+                  lockSentence={lockSentence}
                   deleteLabel={threadDeleteLabel(note, ctx.messages)}
                   messages={ctx.messages}
                   onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}

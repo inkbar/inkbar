@@ -381,13 +381,62 @@ test("a note from the file says in its thread why it cannot be changed, as core'
   const sentence = popover.locator('p.ink-thread-locked[data-ink-thread-locked]')
   // Locked for its colour, its text free and Delete offered.
   await expect(sentence).toHaveText(
-    'Made in another program with features Inkbar cannot change. You can still edit its comment or delete it.'
+    'Made in another program with features Inkbar cannot change. You can still reply to it or delete it.'
   )
   await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(1)
   // The host's lock: no Delete, and the sentence says so.
   await hostLock(page, rootNote.id)
   await expect(sentence).toHaveText('Annotations in this file cannot be changed here.')
   await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+})
+
+test('a note from the file locked for its drawing takes a reply and Delete, as its sentence says', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(Harness, {
+    props: { src: fixtureUrl('annotated-notes-threaded'), assets },
+  })
+  await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
+  const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!
+  await docOf(page).evaluate(
+    (el) =>
+      (el as HTMLElement & { __inkDocument?: { _liftSettled: Promise<void> } })
+        .__inkDocument!._liftSettled
+  )
+  await cmp.locator(`[data-annotation="${rootNote.id}"]`).focus()
+  await page.keyboard.press('Enter')
+  const popover = page.locator('[data-ink-thread-popover]')
+  await expect(popover.locator('[data-ink-thread-locked]')).toContainText(
+    'You can still reply to it or delete it.'
+  )
+  const before = (await stored(docOf(page))).length
+  await popover.getByRole('textbox', { name: 'Reply' }).fill('An answer')
+  await popover.getByRole('button', { name: 'Reply' }).click()
+  await expect.poll(async () => (await stored(docOf(page))).length).toBe(before + 1)
+  const after = await stored(docOf(page))
+  expect(after.find((a) => a.id === rootNote.id)?.contents).toBe('Root note')
+  expect(after.find((a) => a.contents === 'An answer')).toMatchObject({
+    inReplyTo: rootNote.id,
+  })
+  await popover.getByRole('button', { name: 'Delete' }).click()
+  await expect
+    .poll(async () => (await stored(docOf(page))).some((a) => a.id === rootNote.id))
+    .toBe(false)
+})
+
+test('the thread slot receives the lock sentence', async ({ mount, page }) => {
+  const cmp = await mount(Harness, {
+    props: { src: fixtureUrl('annotated-notes-threaded'), assets, customNote: true },
+  })
+  await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
+  const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!
+  await hostLock(page, rootNote.id)
+  await cmp.locator(`[data-annotation="${rootNote.id}"]`).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('custom-lock')).toHaveText(
+    'Annotations in this file cannot be changed here.'
+  )
 })
 
 test("an editable note from the file, and one of the session's, show no lock sentence", async ({

@@ -731,6 +731,20 @@ describe('InkRoot', () => {
     return a ? { color: a.color, locked: a.locked, lockReason: a.lockReason } : null
   }
   type HostEntry = { id: string; color?: string; removed?: boolean }
+  /** Viewer state the host's list never carries for the file's annotations. */
+  const VIEWER_STATE = [
+    'locked',
+    'lockReason',
+    'deletable',
+    'textLocked',
+    'source',
+  ] as const
+  /** Each entry under a file id holds none of the viewer's state. */
+  const expectNoViewerState = (list: readonly HostEntry[]): void => {
+    for (const entry of list)
+      for (const key of VIEWER_STATE)
+        expect(entry, `${entry.id} ${key}`).not.toHaveProperty(key)
+  }
   const entries = (): HostEntry[] =>
     JSON.parse(
       document.querySelector('[data-testid="host-list"]')?.textContent || '[]'
@@ -778,6 +792,7 @@ describe('InkRoot', () => {
       { id: SQUARE, color: '#00AA00' },
       { id: HIGHLIGHT, removed: true },
     ])
+    expectNoViewerState(hostList())
     await expect.poll(highlight).toBe(false)
 
     await screen.getByTestId('undo').click()
@@ -798,6 +813,7 @@ describe('InkRoot', () => {
       { id: SQUARE, color: '#00AA00' },
       { id: HIGHLIGHT, removed: true },
     ])
+    expectNoViewerState(hostList())
     await expect.poll(highlight).toBe(false)
     await expect.poll(attr(probe, 'data-can-redo')).toBe('false')
     // The annotation nobody touched is still the file's, and the adopted mark is still the host's.

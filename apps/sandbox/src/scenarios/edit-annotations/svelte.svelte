@@ -29,8 +29,10 @@
     InkZoomSelect,
   } from '@inkbar/svelte'
   import '@inkbar/theme/theme.css'
+  import { onDestroy } from 'svelte'
   import { assets } from 'virtual:inkbar-assets'
 
+  import { changeSummary } from '../../shared/annotation-change'
   import { FileUp } from '../../shared/file-up'
   import { storage } from '../../shared/signatures'
 
@@ -40,8 +42,17 @@
   let { source, messages, locale, labels, log, onDocument, openFile }: ScenarioProps =
     $props()
 
+  /** Stops following the open document's annotation changes. */
+  let unfollow = (): void => undefined
+  onDestroy(() => unfollow())
+
   function onReady(doc: InkDocument): void {
     log('onReady', { pages: doc.pages.length })
+    // Each document has its own annotation list: follow its changes while it is open.
+    unfollow()
+    unfollow = doc.annotations.on('change', (change) =>
+      log('annotations.change', changeSummary(change))
+    )
     onDocument(doc)
   }
 </script>

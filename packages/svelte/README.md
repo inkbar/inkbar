@@ -189,6 +189,8 @@ The [forms guide](https://inkbar.dev/docs/guides/forms/) covers controlled field
 
 `InkThreadPopover` opens the comment thread of the activated note or text markup (a highlight, underline, strikeout or squiggly). A new note or highlight has no text yet, so the form first writes its own `contents` (labelled "Comment"); after that it adds replies. A highlight with a comment shows a small marker at its end. Replies show in the thread only; the page draws just the note or highlight they answer.
 
+A note or highlight from the file keeps the text its author gave it, so what you type in its thread is a reply. When one of them is locked, the form says why in one sentence (`p.ink-thread-locked`) above the text box. A thread you render yourself with a `children` snippet receives that sentence as `lockSentence`, which is undefined when there is nothing to say.
+
 A root note with no text and no replies is removed when its popover closes, or when activation moves to another annotation, so abandoned notes do not stay on the page. A highlight stays: the mark is the point. Locked annotations are never removed. If you add notes yourself (`add({ type: 'text', ... })`), give them `contents`, or they will be removed the first time someone opens and closes them.
 
 The highlight tool leaves `contents` free for the comment. `await doc.text(page)` returns the page's text content; match the markup's `quads` against its `items` to get the marked text. `InkHighlightMenu` is a split button for the tool: it picks the markup kind and its colour.

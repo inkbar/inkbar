@@ -244,10 +244,15 @@ export interface InkMessages {
     unsupported: string
     /** As `unsupported`, and it may be deleted. */
     unsupportedDeletable: string
-    /** As `unsupported`, and its comment may still change and it may be deleted. */
+    /**
+     * As `unsupported`, for a note or text markup that may still be deleted and replied to in its
+     * thread.
+     */
     unsupportedComment: string
     /** Its author's flags lock it. */
     author: string
+    /** Its author's flags lock it in place, and its text may still change: a free text. */
+    authorText: string
     /** The host locks every annotation the file holds. */
     host: string
   }

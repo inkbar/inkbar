@@ -419,8 +419,8 @@ describe('a locked file annotation', () => {
     expect(title('pdf:0:8R')).toBe(en.fileAnnotationLocked.unsupportedDeletable)
     expect(title('pdf:0:p0i11')).toBe(en.fileAnnotationLocked.unsupported)
     expect(title('pdf:0:25R')).toBe(en.fileAnnotationLocked.author)
-    // Locked for a redraw only, its comment may still change.
-    expect(title('pdf:0:12R')).toBe(en.fileAnnotationLocked.unsupportedComment)
+    // Locked for a redraw only, its text may still change, but no form here edits a line's text.
+    expect(title('pdf:0:12R')).toBe(en.fileAnnotationLocked.unsupportedDeletable)
     // The author locked its text only: it can still be moved, and says nothing here.
     expect(title('pdf:0:29R')).toBe('')
 
@@ -432,6 +432,40 @@ describe('a locked file annotation', () => {
       .element('pdf:0:p0i11')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
     expect(doc.annotations.get('pdf:0:p0i11')).toBeDefined()
+  })
+
+  it('locked in place by its author, a free text says its text can still change, and its editor opens', async () => {
+    const doc = await open('other-a')
+    const page = mount(doc, 0, 'select')
+    doc.annotations._setFileLocks(
+      new Map([
+        [
+          FREE_TEXT,
+          { locked: true, reason: 'author', deletable: false, textLocked: false },
+        ],
+      ])
+    )
+    await nextFrame()
+    const el = page.element(FREE_TEXT)!
+    expect(el.title).toBe(en.fileAnnotationLocked.authorText)
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    const field = el.querySelector<HTMLElement>('[data-ink-editor]')
+    expect(field).not.toBeNull()
+    field!.textContent = 'Changed in place'
+    field!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextFrame()
+    expect(doc.annotations.get(FREE_TEXT)?.contents).toBe('Changed in place')
+    // Its text locked too, it says only that its author locked it.
+    doc.annotations._setFileLocks(
+      new Map([
+        [
+          FREE_TEXT,
+          { locked: true, reason: 'author', deletable: false, textLocked: true },
+        ],
+      ])
+    )
+    await nextFrame()
+    expect(page.element(FREE_TEXT)!.title).toBe(en.fileAnnotationLocked.author)
   })
 
   it('locked by the host says so', async () => {

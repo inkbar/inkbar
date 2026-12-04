@@ -68,7 +68,10 @@
     Pin {annotation.type}
   </button>
 {/snippet}
-{#snippet noteRemove({ remove, update }: ThreadPopoverSlotProps)}
+{#snippet noteRemove({ remove, update, lockSentence }: ThreadPopoverSlotProps)}
+  {#if lockSentence !== undefined}
+    <output data-testid="custom-lock">{lockSentence}</output>
+  {/if}
   <button type="button" data-testid="custom-remove" onclick={remove}>Remove</button>
   <button
     type="button"

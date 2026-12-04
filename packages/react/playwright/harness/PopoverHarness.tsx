@@ -75,8 +75,11 @@ export function PopoverHarness(props: PopoverHarnessProps) {
       </div>
       {props.customNote ? (
         <InkThreadPopover>
-          {({ remove, update }) => (
+          {({ remove, update, lockSentence }) => (
             <>
+              {lockSentence !== undefined ? (
+                <output data-testid="custom-lock">{lockSentence}</output>
+              ) : null}
               <button type="button" data-testid="custom-remove" onClick={remove}>
                 Remove
               </button>

@@ -18,7 +18,20 @@ defineProps<{
 const list = ref<Annotation[]>([])
 /** The host's entries, as much of each as the tests read. */
 const entries = computed(() =>
-  JSON.stringify(list.value.map(({ id, color, removed }) => ({ id, color, removed })))
+  JSON.stringify(
+    list.value.map(
+      ({ id, color, removed, locked, lockReason, deletable, textLocked, source }) => ({
+        id,
+        color,
+        removed,
+        locked,
+        lockReason,
+        deletable,
+        textLocked,
+        source,
+      })
+    )
+  )
 )
 </script>
 

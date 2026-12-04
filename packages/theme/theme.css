@@ -2144,6 +2144,12 @@
     white-space: pre-wrap;
   }
 
+  /* Why a note from the file cannot be changed, above the form. */
+  :where(.ink-thread-locked) {
+    margin: 0 0 0.5rem;
+    color: var(--ink-muted-fg);
+  }
+
   :where(.ink-thread-reply textarea) {
     box-sizing: border-box;
     width: 100%;

@@ -387,13 +387,57 @@ describe('popovers', () => {
     await expect
       .poll(sentence)
       .toBe(
-        'Made in another program with features Inkbar cannot change. You can still edit its comment or delete it.'
+        'Made in another program with features Inkbar cannot change. You can still reply to it or delete it.'
       )
     expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(1)
     // The host's lock: no Delete, and the sentence says so.
     await hostLock(rootNote.id)
     await expect.poll(sentence).toBe('Annotations in this file cannot be changed here.')
     expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
+  })
+
+  // React: 'a note from the file locked for its drawing takes a reply and Delete, as its sentence says'
+  it('a note from the file locked for its drawing takes a reply and Delete, as its sentence says', async () => {
+    await harness({ src: fixtureUrl('annotated-notes-threaded'), assets })
+    await expect.poll(count('[data-annotation]')).toBe(2)
+    await settledDoc()
+    const rootNote = stored().find((a) => a.contents === 'Root note')!
+    await activate(await q(`[data-annotation="${rootNote.id}"]`))
+    const popover = await q(POPOVER)
+    await expect
+      .poll(() => popover.querySelector('[data-ink-thread-locked]')?.textContent ?? '')
+      .toContain('You can still reply to it or delete it.')
+    const before = stored().length
+    const textarea = browserPage.elementLocator(
+      await q(`${POPOVER} textarea[aria-label="Reply"]`)
+    )
+    await textarea.fill('An answer')
+    await byRole(popover, 'button', 'Reply').click()
+    await expect.poll(() => stored().length).toBe(before + 1)
+    expect(stored().find((a) => a.id === rootNote.id)?.contents).toBe('Root note')
+    expect(stored().find((a) => a.contents === 'An answer')).toMatchObject({
+      inReplyTo: rootNote.id,
+    })
+    await byRole(popover, 'button', 'Delete').click()
+    await expect.poll(() => stored().some((a) => a.id === rootNote.id)).toBe(false)
+  })
+
+  // React: 'the thread slot receives the lock sentence'
+  it('the thread snippet receives the lock sentence', async () => {
+    await harness({
+      src: fixtureUrl('annotated-notes-threaded'),
+      assets,
+      customNote: true,
+    })
+    await expect.poll(count('[data-annotation]')).toBe(2)
+    const rootNote = stored().find((a) => a.contents === 'Root note')!
+    await hostLock(rootNote.id)
+    await activate(await q(`[data-annotation="${rootNote.id}"]`))
+    await expect
+      .poll(
+        () => document.querySelector('[data-testid="custom-lock"]')?.textContent ?? ''
+      )
+      .toBe('Annotations in this file cannot be changed here.')
   })
 
   // React: 'an editable note from the file, and one of the session's, show no lock sentence'

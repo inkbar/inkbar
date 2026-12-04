@@ -71,6 +71,10 @@
       note !== null && store.annotations.length >= 0 && (!doc || !doc.canRemove(note))
     )
   })
+  /** Why the root cannot be changed, for one of the file's that is locked. */
+  const lockSentence = $derived(
+    note ? fileLockSentence(note, ctx.messages, !fixed) : undefined
+  )
   const textFixed = $derived.by(() => {
     const doc = ctx.document?.annotations
     return note !== null && (!doc || !doc.canEditText(note))
@@ -199,6 +203,7 @@
             update: updateContents,
             remove: removeThread,
             close,
+            lockSentence,
           })}
         {:else}
           {#if !editingRoot || thread.length > 1}
@@ -225,9 +230,7 @@
             <ThreadForm
               {editingRoot}
               locked={fixed}
-              lockSentence={note
-                ? fileLockSentence(note, ctx.messages, !fixed)
-                : undefined}
+              {lockSentence}
               deleteLabel={threadDeleteLabel(note, ctx.messages)}
               onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}
               onRemove={removeThread}

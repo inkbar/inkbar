@@ -27,6 +27,7 @@ import {
 import '@inkbar/theme/theme.css'
 import { assets } from 'virtual:inkbar-assets'
 
+import { changeSummary } from '../../shared/annotation-change'
 import { FileUp } from '../../shared/file-up'
 import { storage } from '../../shared/signatures'
 
@@ -53,6 +54,8 @@ export function mount(
     return g
   }
 
+  /** Stops following the open document's annotation changes. */
+  let unfollow = (): void => undefined
   const viewer = createViewer(el, {
     storage,
     source,
@@ -62,6 +65,11 @@ export function mount(
     fileAnnotations: 'editable',
     onReady: (doc) => {
       log('onReady', { pages: doc.pages.length })
+      // Each document has its own annotation list: follow its changes while it is open.
+      unfollow()
+      unfollow = doc.annotations.on('change', (change) =>
+        log('annotations.change', changeSummary(change))
+      )
       onDocument(doc)
     },
     onError: (error) => log('onError', { code: error.code }),
@@ -159,6 +167,7 @@ export function mount(
     destroy() {
       unfollowTool()
       unfollowTools()
+      unfollow()
       viewer.destroy()
     },
   }

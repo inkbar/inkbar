@@ -158,6 +158,14 @@ for (const framework of FRAMEWORK_ORDER) {
       await square.focus()
       await page.keyboard.press('Delete')
       await expect(square).toHaveCount(0)
+      // The deletion is logged, naming the square.
+      const removal = events(page)
+        .filter({
+          has: page.locator('[data-event-name]', { hasText: /^annotations\.change$/ }),
+        })
+        .first()
+      await expect(removal.locator('.event-payload')).toContainText('"remove"')
+      await expect(removal.locator('.event-payload')).toContainText('pdf:0:37R')
       await viewer(page).getByRole('button', { name: 'Undo' }).click()
       await expect(square).toHaveCount(1)
     })
