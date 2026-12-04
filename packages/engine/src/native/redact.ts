@@ -5,6 +5,7 @@ import { buildAppearance } from './appearance.ts'
 import { formFieldNames, writeFields } from './fields.ts'
 import { groupByPage, inspectFile, isCount, isRecord, readReport } from './inspect.ts'
 import { withFloats, withInts, type Heap } from './strings.ts'
+import { applyUpdate, checkUpdates } from './update.ts'
 
 import type { Rect, RedactInput, RedactResult, WriteAnnotation } from '../types.ts'
 
@@ -249,9 +250,9 @@ function writeMark(heap: Heap, doc: number, page: number, item: WriteAnnotation)
 }
 
 /**
- * Applies the marks of `input` to `doc` and sanitises it, in order: removes `remove`, writes
- * the marks, applies them page by page, writes `annotations`, writes the `fields` whose widgets
- * survive, and sanitises. Only the marks given are applied. Every page is visited, to count the
+ * Applies the marks of `input` to `doc` and sanitises it, in order: removes `remove`, makes the
+ * `update`s, writes the marks, applies them page by page, writes `annotations`, writes the
+ * `fields` whose widgets survive, and sanitises. Only the marks given are applied. Every page is visited, to count the
  * Redact annotations left in the file. A failure leaves the document partly changed, so the
  * caller discards it.
  */
@@ -293,8 +294,10 @@ export function applyRedactions(
 
   const marksByPage = groupByPage(input.marks)
 
-  // Before anything is removed or written: a mark the apply cannot honour changes nothing.
+  // Before anything is removed or written: a mark the apply cannot honour, or an update that
+  // cannot be made, changes nothing.
   refuseUnremovable(heap, doc, marksByPage, context, withPage)
+  const updates = checkUpdates(heap, doc, input.update ?? [], input.remove ?? [])
 
   for (const [index, refs] of groupByPage(input.remove ?? []))
     withPage(index, (page) => {
@@ -305,6 +308,15 @@ export function applyRedactions(
             `The annotation in object ${ref.objectNumber} on page ${index} could not be removed.`,
             { page: index }
           )
+    })
+
+  // The updates, after the removals and before the marks, so what a mark overlaps is decided
+  // on the changed positions.
+  for (const [index, list] of groupByPage(
+    updates.map((u) => ({ ...u, page: u.item.ref.page }))
+  ))
+    withPage(index, (page) => {
+      for (const checked of list) applyUpdate(heap, doc, page, checked)
     })
 
   /**
@@ -319,8 +331,6 @@ export function applyRedactions(
           page,
           count === 0 ? 0 : pointer,
           count,
-          // Never apply the file's own Redact annotations as well.
-          0,
           removed,
           left
         )

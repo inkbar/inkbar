@@ -377,6 +377,7 @@ test('a file with no form gives kind none and no fields', async () => {
   expect(form).toEqual({
     kind: 'none',
     needAppearances: false,
+    signatures: [],
     fields: [],
     groups: [],
     fieldsRoot: [],
@@ -1257,5 +1258,139 @@ describe('the facts a page reports for an annotation', () => {
       return out
     })
     expect(flagged.reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
+  })
+})
+
+describe('key names and rich text', () => {
+  test("other-a lists each annotation's own keys and gives its rich text", async () => {
+    const { annotations } = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    const highlight = annotations.find((a) => a.subtype === 'Highlight')!
+    expect(highlight.keys).toEqual([
+      'AP',
+      'C',
+      'CA',
+      'Contents',
+      'CreationDate',
+      'F',
+      'M',
+      'NM',
+      'P',
+      'Popup',
+      'QuadPoints',
+      'RC',
+      'Rect',
+      'Subj',
+      'Subtype',
+      'T',
+      'Type',
+    ])
+    expect(highlight.richText).toMatch(
+      /^<\?xml[\s\S]*<p dir="ltr">Worth keeping<\/p><\/body>$/
+    )
+    const popup = annotations.find((a) => a.subtype === 'Popup')!
+    expect(popup.keys).toEqual(['F', 'Open', 'P', 'Parent', 'Rect', 'Subtype', 'Type'])
+    expect(popup.richText).toBeUndefined()
+    for (const annotation of annotations)
+      expect([...annotation.keys].sort()).toEqual(annotation.keys)
+  })
+
+  test("gives an annotation's own /Rotate and its /RT", async () => {
+    const rotated = await fixture('other-d', (doc) => doc.pageAnnotations(0))
+    expect(rotated.annotations.map((a) => [a.keys.includes('Rotate'), a.rotate])).toEqual(
+      [
+        [true, 0],
+        [true, 0],
+        [true, 0],
+      ]
+    )
+    const threaded = await fixture('annotated-notes-threaded', (doc) =>
+      doc.pageAnnotations(0)
+    )
+    expect(threaded.annotations.map((a) => a.replyType)).toEqual([
+      undefined,
+      'R',
+      'R',
+      undefined,
+    ])
+    const plain = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    for (const a of plain.annotations) {
+      expect(a.rotate).toBeUndefined()
+      expect(a.replyType).toBeUndefined()
+    }
+  })
+
+  test("gives /DS and the opacities and blend modes of an appearance's graphics states", async () => {
+    const page = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    const by = (n: number) => page.annotations.find((a) => a.objectNumber === n)!
+    expect(by(7).appearanceBlend).toEqual(['Multiply'])
+    expect(by(7).appearanceAlpha).toBeUndefined()
+    expect(by(37).appearanceAlpha).toEqual({ fill: [0.7], stroke: [0.7] })
+    expect(by(37).appearanceBlend).toBeUndefined()
+    expect(by(34).defaultStyle).toBe(
+      'font: Helvetica,sans-serif 12.0pt; text-align:left; color:#1A1A80'
+    )
+    expect(by(37).defaultStyle).toBeUndefined()
+    const plain = await fixture('other-c', (doc) => doc.pageAnnotations(0))
+    const ink = plain.annotations.find((a) => a.subtype === 'Ink')!
+    expect(ink.appearanceAlpha).toBeUndefined()
+    expect(ink.appearanceBlend).toBeUndefined()
+  })
+
+  test('the encrypted copy gives the same keys and rich text', async () => {
+    const plain = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    const encrypted = await fixture('other-a-encrypted', (doc) => doc.pageAnnotations(0))
+    expect(encrypted.annotations.map((a) => [a.keys, a.richText])).toEqual(
+      plain.annotations.map((a) => [a.keys, a.richText])
+    )
+  })
+
+  test('other-b lists the private keys another program wrote', async () => {
+    const { annotations } = await fixture('other-b', (doc) => doc.pageAnnotations(0))
+    const ink = annotations.find((a) => a.subtype === 'Ink')!
+    expect(ink.keys).toEqual(expect.arrayContaining(['XVWR_Order', 'XVWR_Version']))
+    expect(ink.keys.some((key) => key.startsWith('XVWR:'))).toBe(true)
+    const note = annotations.find((a) => a.subtype === 'Text')!
+    expect(note.keys).not.toContain('AP')
+  })
+
+  test('a key written as null is listed, and an /RC stream gives its text', async () => {
+    const rc = 'Rich <b>text</b>'
+    const bytes = onePage('[4 0 R 5 0 R]', [
+      '<< /Type /Annot /Subtype /FreeText /Rect [0 0 50 50] /Zz null /RC 6 0 R >>',
+      `<< /Type /Annot /Subtype /Square /Rect [0 0 50 50] /RC (${rc}) >>`,
+      `<< /Length ${rc.length} >>\nstream\n${rc}\nendstream`,
+    ])
+    const { annotations } = await opened(bytes, (doc) => doc.pageAnnotations(0))
+    expect(annotations[0]).toMatchObject({
+      keys: ['RC', 'Rect', 'Subtype', 'Type', 'Zz'],
+      richText: rc,
+    })
+    expect(annotations[1]).toMatchObject({
+      keys: ['RC', 'Rect', 'Subtype', 'Type'],
+      richText: rc,
+    })
+  })
+})
+
+describe('signatures ahead of the fields', () => {
+  test('signed lists its signature field with its value', async () => {
+    const form = await fixture('signed', (doc) => doc.formFields())
+    expect(form.signatures.map((s) => s.field)).toEqual(['sig'])
+    expect(form.signatures[0]?.signature).toEqual(
+      form.fields.find((f) => f.name === 'sig')?.signature
+    )
+  })
+
+  test("form-fieldmdp lists the signed field's lock", async () => {
+    const form = await fixture('form-fieldmdp', (doc) => doc.formFields())
+    const approved = form.signatures.find((s) => s.field === 'approved')
+    expect(approved?.lock).toEqual(form.fields.find((f) => f.name === 'approved')?.lock)
+    expect(approved?.lock?.fields).toEqual(['amount'])
+  })
+
+  test('a form with no signature lists none', async () => {
+    const form = await fixture('form-fields', (doc) => doc.formFields())
+    // Its two signature fields are empty: no /V and no /Lock.
+    expect(form.signatures).toEqual([])
   })
 })

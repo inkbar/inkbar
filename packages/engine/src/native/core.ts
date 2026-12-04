@@ -22,6 +22,7 @@ import {
 } from './render.ts'
 import { withBytes } from './strings.ts'
 import { readPageText } from './text.ts'
+import { applyUpdate, checkUpdates } from './update.ts'
 
 import type { AnnotationRequestOptions, RenderRequestOptions } from '../protocol.ts'
 import type {
@@ -182,10 +183,11 @@ function checkRedactInput(input: unknown): void {
   }
   list('marks', true)
   list('remove', false)
+  list('update', false)
   list('annotations', false)
   if (input.fields !== undefined && !isRecord(input.fields))
     throw new ArgumentError('fields must be an object')
-  for (const key of ['marks', 'annotations'])
+  for (const key of ['marks', 'update', 'annotations'])
     for (const item of (input[key] as Record<string, unknown>[] | undefined) ?? [])
       if (!isRecord(item.annotation))
         throw new ArgumentError(`every item of ${key} must hold an annotation`)
@@ -987,6 +989,7 @@ export class EngineCore {
     if (Object.keys(input.fields ?? {}).length > 0)
       for (let i = 0; i < entry.pageCount; i++) pages.add(i)
     for (const ref of input.remove ?? []) pages.add(ref.page)
+    for (const item of input.update ?? []) pages.add(item.ref.page)
     for (const item of input.annotations ?? []) {
       pages.add(item.page)
       if (item.replyTo) pages.add(item.replyTo.page)
@@ -1024,6 +1027,26 @@ export class EngineCore {
         throw new ArgumentError(
           `object number ${ref.objectNumber} is not a whole number above 0`
         )
+    }
+    const updates: unknown = input.update ?? []
+    if (!Array.isArray(updates)) throw new ArgumentError('update must be a list')
+    for (const item of input.update ?? []) {
+      const raw: unknown = item
+      if (!isRecord(raw) || !isRecord(raw.annotation) || !isRecord(raw.ref))
+        throw new ArgumentError('every item of update must hold a ref and an annotation')
+      const { ref } = item
+      const id: unknown = item.annotation.id
+      if (typeof id !== 'string')
+        throw new ArgumentError('an annotation has no string id')
+      this.#checkIndex(entry, ref.page)
+      if (!Number.isInteger(ref.objectNumber) || ref.objectNumber <= 0)
+        throw new ArgumentError(
+          `annotation ${id}: object number ${ref.objectNumber} is not a whole number above 0`
+        )
+      if (item.data !== undefined && typeof item.data !== 'string')
+        throw new ArgumentError(`annotation ${id}: data must be a string`)
+      if (item.appearance !== undefined)
+        checkAppearance(item.appearance, `annotation ${id}`)
     }
     for (const item of input.annotations ?? []) {
       this.#checkIndex(entry, item.page)
@@ -1100,6 +1123,7 @@ export class EngineCore {
     checkRedactInput(input)
     this.#checkWrite(entry, {
       ...(input.remove && { remove: input.remove }),
+      ...(input.update && { update: input.update }),
       annotations: [...input.marks, ...(input.annotations ?? [])],
       ...(input.fields && { fields: input.fields }),
     })
@@ -1182,17 +1206,20 @@ export class EngineCore {
   }
 
   /**
-   * Sets form values first, then removes annotations, then appends, in input order. A page
-   * stays loaded until its last use, or to the end when it holds the parent of a reply, whose
-   * handle stays open for the reply to link to.
+   * Checks the updates, then sets form values, removes annotations, updates and appends, in
+   * input order. A page stays loaded until its last use, or to the end when it holds the parent
+   * of a reply, whose handle stays open for the reply to link to.
    */
   #apply(doc: number, input: WriteInput): void {
     const fn = this.#fn
-    writeFields(this.#heap, doc, input.fields ?? {})
     const remove = input.remove ?? []
+    // Before anything is written: an update that cannot be made changes nothing.
+    const updates = checkUpdates(this.#heap, doc, input.update ?? [], remove)
+    writeFields(this.#heap, doc, input.fields ?? {})
     const annotations = input.annotations ?? []
     const steps = [
       ...remove.map((ref) => ref.page),
+      ...updates.map((checked) => checked.item.ref.page),
       ...annotations.map((item) => item.page),
     ]
     const lastUse = new Map<number, number>()
@@ -1229,6 +1256,11 @@ export class EngineCore {
           )
         done(ref.page, step)
       })
+      updates.forEach((checked, index) => {
+        const at = checked.item.ref.page
+        applyUpdate(this.#heap, doc, page(at), checked)
+        done(at, remove.length + index)
+      })
       annotations.forEach((item, index) => {
         const id = item.annotation.id
         const target = item.replyTo
@@ -1247,7 +1279,7 @@ export class EngineCore {
           parents.set(id, annot)
           pinned.add(item.page)
         } else fn.FPDFPage_CloseAnnot(annot)
-        done(item.page, remove.length + index)
+        done(item.page, remove.length + updates.length + index)
       })
     } finally {
       if (!this.#stopped) {

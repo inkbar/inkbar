@@ -9,8 +9,8 @@ import { expect, test } from 'vitest'
 import type { createEngine as CreateBareEngine } from './bare.ts'
 import type { createEngine as CreateEngine } from './index.ts'
 
-// The worker gzips to about 30,700 bytes minified, and to about 51,800 bytes unminified.
-const WORKER_GZIP_LIMIT = 34_000
+// The worker gzips to about 34,300 bytes minified; unminified it is about two thirds larger.
+const WORKER_GZIP_LIMIT = 37_000
 
 // Runs against the built package; turbo builds it before `test`.
 test('the built package finds its own wasm and opens a document', async () => {

@@ -372,6 +372,17 @@ export interface AnnotationFacts extends AppearanceFacts {
   icon?: string
   /** `/IRT`, when it is a reference. It may name the annotation itself. */
   inReplyTo?: ObjectRef
+  /**
+   * `/RT`, how the annotation relates to the one `/IRT` names (`R`, a reply, or `Group`), when it
+   * is a name. Absent when the entry is absent or not a name; `keys` still lists `RT` then.
+   */
+  replyType?: string
+  /**
+   * The annotation's own `/Rotate`, when it is a number. ISO 32000 defines no `/Rotate` on an
+   * annotation, but some writers put the page's rotation there. Absent when the entry is absent
+   * or not a number; `keys` still lists `Rotate` then.
+   */
+  rotate?: number
   /** `/IT`. */
   intent?: string
   /** `/L`. */
@@ -422,8 +433,40 @@ export interface AnnotationFacts extends AppearanceFacts {
    */
   appearanceText?: { fontSize?: number; color?: number[] }
   /**
+   * `/RC`, the rich text: a text string, or a stream that decodes to at most 1 MB with no filter
+   * or one FlateDecode. Absent when the dictionary has no `/RC`, or one the engine does not read
+   * (`keys` still lists `RC` then).
+   */
+  richText?: FileText
+  /**
+   * `/DS`, the default style string of the rich text, when it is a text string. Absent for any
+   * other `/DS` (`keys` still lists `DS` then).
+   */
+  defaultStyle?: FileText
+  /**
+   * The opacities the normal appearance sets, when `/AP /N` is one stream: the distinct `/ca`
+   * (`fill`) and `/CA` (`stroke`) numbers of the graphics states in that stream's own
+   * `/Resources /ExtGState`, each list in ascending order and absent when none sets it. The
+   * stream's content is not read, and a form it paints is not entered, so a graphics state set
+   * inside a nested form is not seen. At most 64 graphics states are read and 16 values kept in
+   * each list; past either the entry says `truncated`. Absent when nothing is found.
+   */
+  appearanceAlpha?: { fill?: number[]; stroke?: number[] }
+  /**
+   * The distinct blend modes (`/BM`, its first name when it is a list) of those same graphics
+   * states, in byte order; absent when none sets one. A nested form's are not seen.
+   */
+  appearanceBlend?: string[]
+  /**
+   * The names of the dictionary's own keys, in byte order, at most 256 (the entry says
+   * `truncated` when it has more). A key is listed whatever it holds. The keys of `/AP` and of
+   * other dictionaries inside it are not listed.
+   */
+  keys: string[]
+  /**
    * Present, and true, when this entry was cut: a string past its cap, `/QuadPoints`,
-   * `/Vertices` and `/InkList` past 1,000,000 numbers in all, or the report's 16 MB spent.
+   * `/Vertices` and `/InkList` past 1,000,000 numbers in all, more than 256 keys, an `/RC` stream
+   * past the report's 64 MB for rich text, or the report's 16 MB spent.
    */
   truncated?: true
 }
@@ -684,6 +727,21 @@ export interface FieldFacts {
 }
 
 /**
+ * A signature field with a value or a lock, as `FormFacts.signatures` lists it: its signature and
+ * `/Lock` as its entry in `fields` gives them.
+ */
+export interface SignatureFacts {
+  /** The field's full name. */
+  field: FileText
+  /** As `FieldFacts.signature`. */
+  signature?: { references: TransformReference[] }
+  /** As `FieldFacts.lock`. */
+  lock?: FieldLock
+  /** Present, and true, when the entry was cut. The list ends with a cut entry. */
+  truncated?: true
+}
+
+/**
  * One entry of a field dictionary's `/Kids`, or of `/AcroForm /Fields`, as the file lists it.
  * The keys after `dictionary` are present only when the entry resolves to a dictionary.
  */
@@ -773,6 +831,14 @@ export interface FormFacts {
    * signature field's are.
    */
   docMdp?: { references: TransformReference[] }
+  /**
+   * Every signature field (`/FT /Sig`, inherited) whose own `/V` or own `/Lock` is a dictionary,
+   * in the order of `fields`. It is read before the fields, so a form whose fields the report
+   * cuts, or that is `tooLarge`, still gives them. For a `tooLarge` form it lists the
+   * dictionaries of the first 50,000 of the field tree's walk, so it may miss some and may list
+   * a second dictionary of the same name; take it as complete only when `tooLarge` is false.
+   */
+  signatures: SignatureFacts[]
   /**
    * The fields: the `/Fields` tree merged by full name, then fields whose widgets only a page's
    * `/Annots` reaches. A field with no name is left out. Empty when `tooLarge`.
@@ -1074,6 +1140,53 @@ export interface WriteAnnotation {
 }
 
 /**
+ * A change to an annotation already in the file, made where it is: it keeps its object, so its
+ * object number, its pop-up, the replies that point at it and every dictionary entry the update
+ * does not own stay as they are. `/NM`, `/F`, `/CreationDate`, `/IRT` and `/Popup` are never
+ * written.
+ *
+ * Every update writes the text entries from `annotation`: `/Contents` and `/T` from `contents`
+ * and `author`, each removed when the annotation has none; `/M` from `modifiedAt`, which an
+ * update must have (one without it is refused); and `/Subj` from `subject` when it has one. A
+ * `/Subj` is never removed: the engine's report does not give it, so a caller cannot hand it
+ * back. When `contents` differs from the file's `/Contents`, the rich text (`/RC` and `/DS`) is
+ * removed, so it cannot disagree with it.
+ *
+ * The drawing entries (geometry, colours, opacity, border, line endings, intent, and a free
+ * text's `/DA`, `/Q`, `/RD` and callout) are written only with an `appearance`. Then every entry
+ * the annotation's type owns is set from `annotation`, or removed when it has no value: a fill
+ * removed leaves no `/IC`, an opacity of 1 no `/CA`, a solid border no dash, and quads, vertices
+ * and ink strokes replace the old ones. The appearance becomes `/AP` with only a normal
+ * appearance (the rollover and down appearances go), its bounds become `/Rect`, the rich text is
+ * removed, the pop-up window's rectangle moves as far as the top-left corner of `/Rect` moved
+ * (not at all within 0.01 pt), and the annotation moves to the end of its page's `/Annots`. Without an appearance the file's
+ * drawing and every drawing entry stay as they are. The engine's README lists the entries each
+ * type owns.
+ *
+ * The pop-up follows `/Rect`, and the engine cannot tell an annotation that moved from one whose
+ * new drawing is padded more or less than its old one: an appearance whose bounds grow round an
+ * unmoved shape moves the pop-up by the padding. A caller that wants the pop-up to stay gives
+ * bounds whose top-left corner is the old `/Rect`'s.
+ */
+export interface UpdateAnnotation {
+  /** The annotation to change: its page and object number. */
+  ref: AnnotationRef
+  /**
+   * The whole annotation as it now is, in Gloss form. Its `type` must correspond to the object's
+   * `/Subtype`: `highlight` to `Highlight`, `text` to `Text`, and so on for the thirteen types
+   * other than `stamp`. Its `id` names it in errors and is not written.
+   */
+  annotation: GlossAnnotation
+  /** The new drawing. Present when the annotation's look changed; see above. */
+  appearance?: Appearance
+  /**
+   * Text stored with the annotation under `/INKB_Gloss`, replacing what was there, with or
+   * without an appearance; an empty string removes it. Absent leaves it as it is.
+   */
+  data?: string
+}
+
+/**
  * A form value for `EngineDocument.write`. A name the form lacks, or a value its field cannot
  * take, rejects with `write-failed` naming the field.
  */
@@ -1098,6 +1211,14 @@ export interface WriteInput {
   /** Annotations already in the document to remove. */
   remove?: readonly AnnotationRef[]
   /**
+   * Annotations already in the document to change in place, after the removals and before the
+   * annotations added. Each is checked before anything is written: one whose `ref` names no
+   * annotation on its page, names one that `remove` removes or another update already changes,
+   * or names one whose `/Subtype` does not correspond to its type, rejects the whole call with
+   * `write-failed` naming the annotation, and nothing is written.
+   */
+  update?: readonly UpdateAnnotation[]
+  /**
    * Annotations to add, each appended to its page in the order given. A reply comes after the
    * annotation it replies to.
    */
@@ -1110,6 +1231,12 @@ export interface WriteInput {
 export interface RedactInput {
   /** File annotations to remove first, such as Inkbar's earlier copies, as in `WriteInput`. */
   remove?: readonly AnnotationRef[]
+  /**
+   * Annotations to change in place, as in `WriteInput`: after the removals and before the marks
+   * are written, so what a mark overlaps is decided on the changed positions. A mark that
+   * overlaps a changed annotation removes it.
+   */
+  update?: readonly UpdateAnnotation[]
   /**
    * The marks: Gloss `redact` annotations. Each one removes what lies under its `quads`, or
    * under its `rect` when it has none. Its `appearance` is the overlay left in its place.

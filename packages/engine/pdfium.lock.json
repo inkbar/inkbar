@@ -1,5 +1,5 @@
 {
-  "version": "v8165.11",
-  "url": "https://github.com/inkbar/pdfium/releases/download/v8165.11/inkbar-pdfium-wasm32-v8165.11.tar.gz",
-  "sha256": "30a2cfb87fa12d7c182bded79492869dc24bdc0aafe5a4d7aae424f32878580d"
+  "version": "v8165.12",
+  "url": "https://github.com/inkbar/pdfium/releases/download/v8165.12/inkbar-pdfium-wasm32-v8165.12.tar.gz",
+  "sha256": "479c720f6eb528d36d0be4783ad109a3045514e719231f9226ecd91888338295"
 }

@@ -99,6 +99,7 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     subtype: cutName(item, 'subtype', what) ?? '',
     ...objectId(item, what),
     ...appearanceFacts(item, what),
+    keys: [],
   }
   for (const key of ['quads', 'color', 'interiorColor', 'line', 'vertices'] as const)
     if (present(item[key])) entry[key] = numbers(item[key], what, key)
@@ -112,6 +113,8 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
       if (value !== undefined) entry[key] = value
     }
   if (present(item.inReplyTo)) entry.inReplyTo = ref(item.inReplyTo, what, 'inReplyTo')
+  if (present(item.replyType)) entry.replyType = name(item.replyType, what, 'replyType')
+  if (present(item.rotate)) entry.rotate = number(item.rotate, what, 'rotate')
   if (present(item.lineEndings))
     entry.lineEndings = array(item.lineEndings, what, 'lineEndings').map((n) =>
       n === null ? null : name(n, what, 'lineEndings')
@@ -141,8 +144,33 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     )
   if (present(item.appearanceText))
     entry.appearanceText = appearanceText(item.appearanceText, what)
+  if (present(item.richText)) entry.richText = fileText(item.richText, what, 'richText')
+  if (present(item.defaultStyle))
+    entry.defaultStyle = fileText(item.defaultStyle, what, 'defaultStyle')
+  if (present(item.appearanceAlpha))
+    entry.appearanceAlpha = appearanceAlpha(item.appearanceAlpha, what)
+  if (present(item.appearanceBlend))
+    entry.appearanceBlend = array(item.appearanceBlend, what, 'appearanceBlend').map(
+      (n) => name(n, what, 'appearanceBlend')
+    )
+  entry.keys = array(item.keys, what, 'keys').map((key) => name(key, what, 'keys'))
   if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
   return entry
+}
+
+/** `appearanceAlpha`: each list of finite numbers, absent when the stream sets none. */
+function appearanceAlpha(
+  raw: unknown,
+  what: string
+): NonNullable<AnnotationFacts['appearanceAlpha']> {
+  const item = object(raw, what, 'appearanceAlpha')
+  const alpha: NonNullable<AnnotationFacts['appearanceAlpha']> = {}
+  for (const key of ['fill', 'stroke'] as const)
+    if (present(item[key]))
+      alpha[key] = array(item[key], what, `appearanceAlpha.${key}`).map((n) =>
+        number(n, what, `appearanceAlpha.${key}`)
+      )
+  return alpha
 }
 
 /** `appearanceText`: a key is absent when the stream gave no answer. */

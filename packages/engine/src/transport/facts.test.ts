@@ -192,6 +192,8 @@ describe.each(['in-thread', 'worker'] as const)('over the %s transport', (transp
             hasAppearance: false,
             appearance: null,
             contents: bytesOf,
+            richText: bytesOf,
+            keys: ['Contents', 'RC', 'Rect', 'Subtype'],
           },
         ],
         truncated: false,
@@ -199,6 +201,7 @@ describe.each(['in-thread', 'worker'] as const)('over the %s transport', (transp
       JSON.stringify({
         kind: 'acroform',
         needAppearances: true,
+        signatures: [{ field: bytesOf }],
         fields: [
           {
             name: 'f',
@@ -236,8 +239,17 @@ describe.each(['in-thread', 'worker'] as const)('over the %s transport', (transp
     const expected = { bytes: new Uint8Array([0, 255]) }
     expect(result.annotations).toMatchObject({
       tabs: 'S',
-      annotations: [{ subtype: 'Text', rect: null, contents: expected }],
+      annotations: [
+        {
+          subtype: 'Text',
+          rect: null,
+          contents: expected,
+          richText: expected,
+          keys: ['Contents', 'RC', 'Rect', 'Subtype'],
+        },
+      ],
     })
+    expect(result.form.signatures).toEqual([{ field: expected }])
     expect(result.form.fields[0]?.widgets[0]).toMatchObject({
       scripts: { A: ['go()'] },
       action: { kind: 'URI', uri: new TextEncoder().encode('hi') },
@@ -250,6 +262,7 @@ describe.each(['in-thread', 'worker'] as const)('over the %s transport', (transp
     const form = JSON.stringify({
       kind: 'acroform',
       needAppearances: false,
+      signatures: [],
       fields: [
         {
           name: 'f',
@@ -469,6 +482,7 @@ describe.each(['in-thread', 'worker'] as const)('over the %s transport', (transp
     const form = JSON.stringify({
       kind: 'none',
       needAppearances: false,
+      signatures: [],
       fields: [],
       groups: [],
       fieldsRoot: [],

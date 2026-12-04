@@ -16,6 +16,10 @@ const exported = readFileSync(
   .split('\n')
 const wasmPath = new URL('../../vendor/inkbar-pdfium.wasm', import.meta.url)
 
+test('the binary exports 117 functions', () => {
+  expect(exported).toHaveLength(117)
+})
+
 test('every function the engine binds is in the binary', () => {
   expect(Object.keys(FUNCTIONS).filter((n) => !exported.includes(n))).toEqual([])
 })

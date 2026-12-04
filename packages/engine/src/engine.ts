@@ -169,8 +169,10 @@ export interface EngineDocument {
   ): Promise<RenderedAnnotations>
   /**
    * Writes form values and annotations into the document: sets each of `fields` and redraws its
-   * widgets, removes the annotations in `remove`, then appends each of `annotations` to its page,
-   * in order, with its dictionary written from its Gloss form, the appearance given and its data.
+   * widgets, removes the annotations in `remove`, changes each of `update` where it is in the
+   * file (see `UpdateAnnotation`: drawing entries are written only with an appearance), then
+   * appends each of `annotations` to its page, in order, with its dictionary written from its
+   * Gloss form, the appearance given and its data.
    * Each call starts from the document as it was opened, so writing again replaces the last write
    * rather than adding to it. `save` then gives the result. The file's permission flags do not
    * stop a write: a file that forbids annotating or filling its form takes both.
@@ -190,9 +192,9 @@ export interface EngineDocument {
    * Applies redaction marks: removes the text, image samples and drawing under each mark and the
    * annotations a mark overlaps, leaves the mark's appearance in its place as part of the page,
    * and removes the file's metadata, attached files, scripts, thumbnails and private application
-   * data. In order: removes `remove`, writes the marks, applies them page by page, writes
-   * `annotations`, writes `fields`, and sanitises. Like `write`, each call starts from the
-   * document as it was opened. `save` then gives the result, always by rewriting the file.
+   * data. In order: removes `remove`, makes the `update`s, writes the marks, applies them page by
+   * page, writes `annotations`, writes `fields`, and sanitises. Like `write`, each call starts
+   * from the document as it was opened. `save` then gives the result, always by rewriting the file.
    *
    * A mark with no area, or wholly outside its page's box, is skipped. Only the marks given are
    * applied: Redact annotations already in the file are left in place and counted. Bad input

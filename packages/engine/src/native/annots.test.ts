@@ -13,6 +13,7 @@ const annot = (extra: object = {}) => ({
   flags: 4,
   hasAppearance: false,
   appearance: null,
+  keys: ['Rect', 'Subtype'],
   ...extra,
 })
 
@@ -38,6 +39,8 @@ test('every key the fork writes is read, in its public name', () => {
           modified: 'D:2027',
           icon: 'Comment',
           inReplyTo: [12, 0],
+          replyType: 'Group',
+          rotate: 90,
           intent: 'FreeTextCallout',
           line: [1, 2, 3, 4],
           lineEndings: ['None', null],
@@ -49,6 +52,11 @@ test('every key the fork writes is read, in its public name', () => {
           q: 1,
           pmd: true,
           parent: [9, 0],
+          richText: { bytes: '3c70' },
+          defaultStyle: 'font: 12pt Helvetica',
+          appearanceAlpha: { fill: [0.5], stroke: [0.25, 1] },
+          appearanceBlend: ['Multiply', 'Normal'],
+          keys: ['NM', 'RC', 'XYZ\u00e9'],
           truncated: true,
         }),
         annot({ index: 2, objectNumber: undefined, generation: undefined }),
@@ -82,6 +90,8 @@ test('every key the fork writes is read, in its public name', () => {
         modified: 'D:2027',
         icon: 'Comment',
         inReplyTo: { objectNumber: 12, generation: 0 },
+        replyType: 'Group',
+        rotate: 90,
         intent: 'FreeTextCallout',
         line: [1, 2, 3, 4],
         lineEndings: ['None', null],
@@ -93,6 +103,11 @@ test('every key the fork writes is read, in its public name', () => {
         alignment: 1,
         paperMetadata: true,
         parent: { objectNumber: 9, generation: 0 },
+        richText: { bytes: new Uint8Array([0x3c, 0x70]) },
+        defaultStyle: 'font: 12pt Helvetica',
+        appearanceAlpha: { fill: [0.5], stroke: [0.25, 1] },
+        appearanceBlend: ['Multiply', 'Normal'],
+        keys: ['NM', 'RC', 'XYZ\u00e9'],
         truncated: true,
       },
       {
@@ -103,9 +118,46 @@ test('every key the fork writes is read, in its public name', () => {
         flags: 4,
         hasAppearance: false,
         appearanceStates: [],
+        keys: ['Rect', 'Subtype'],
       },
     ],
   })
+})
+
+test('a /Rotate or /RT of the wrong type is absent, its key still named', () => {
+  const page = parsePageAnnotations(report([annot({ keys: ['RT', 'Rect', 'Rotate'] })]))
+  const [entry] = page.annotations
+  expect(entry).not.toHaveProperty('rotate')
+  expect(entry).not.toHaveProperty('replyType')
+  expect(entry?.keys).toEqual(['RT', 'Rect', 'Rotate'])
+  // A report that writes them as something else is refused.
+  expect(() => parsePageAnnotations(report([annot({ rotate: '90' })]))).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ replyType: 3 })]))).toThrow()
+})
+
+test('an appearance alpha with one list is read, the other absent', () => {
+  const page = parsePageAnnotations(
+    report([annot({ appearanceAlpha: { stroke: [0.5] } })])
+  )
+  expect(page.annotations[0]?.appearanceAlpha).toEqual({ stroke: [0.5] })
+  expect(page.annotations[0]).not.toHaveProperty('defaultStyle')
+  expect(page.annotations[0]).not.toHaveProperty('appearanceBlend')
+})
+
+test('a default style, alpha or blend mode of the wrong type is refused', () => {
+  expect(() => parsePageAnnotations(report([annot({ defaultStyle: 3 })]))).toThrow()
+  expect(() =>
+    parsePageAnnotations(report([annot({ appearanceAlpha: { fill: ['x'] } })]))
+  ).toThrow()
+  expect(() =>
+    parsePageAnnotations(report([annot({ appearanceAlpha: [0.5] })]))
+  ).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ appearanceBlend: [3] })]))).toThrow()
+})
+
+test('an entry without its key names is refused', () => {
+  expect(() => parsePageAnnotations(report([annot({ keys: undefined })]))).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ keys: ['A', 3] })]))).toThrow()
 })
 
 test('a name the budget cut is null only in a cut entry', () => {

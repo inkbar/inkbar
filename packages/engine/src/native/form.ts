@@ -39,6 +39,7 @@ import type {
   FileText,
   FormFacts,
   ScriptFacts,
+  SignatureFacts,
   TransformReference,
   WidgetFacts,
 } from '../types.ts'
@@ -483,6 +484,7 @@ export function parseForm(text: string): FormFacts {
   const form: FormFacts = {
     kind: oneOf(FORM_KINDS, root.kind, what, 'kind'),
     needAppearances: boolean(root.needAppearances, what, 'needAppearances'),
+    signatures: signatures(root.signatures, what),
     fields,
     groups,
     fieldsRoot,
@@ -497,6 +499,24 @@ export function parseForm(text: string): FormFacts {
   if ('q' in root) form.alignment = numberOrNull(root.q, what, 'q')
   if (present(root.docMdp)) form.docMdp = signature(root.docMdp, what, 'docMdp')
   return form
+}
+
+/** `signatures`: each entry's field name, and its signature and lock as a field's are read. */
+function signatures(raw: unknown, what: string): SignatureFacts[] {
+  const list = array(raw, what, 'signatures').map((value) => {
+    const item = object(value, what, 'signatures')
+    const entry: SignatureFacts = {
+      field: fileText(item.field, what, 'signatures.field'),
+    }
+    if (present(item.signature))
+      entry.signature = signature(item.signature, what, 'signature')
+    if (present(item.lock)) entry.lock = lockFacts(object(item.lock, what, 'lock'), what)
+    if (onlyTrue(item.truncated, what, 'truncated')) entry.truncated = true
+    return entry
+  })
+  if (list.slice(0, -1).some((entry) => entry.truncated))
+    throw bad(what, 'signatures', 'a cut entry only at the end')
+  return list
 }
 
 /** The JSON `INK_Scripts` returns, for a document of `pageCount` pages. */

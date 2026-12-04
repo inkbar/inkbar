@@ -44,6 +44,8 @@ export const FUNCTIONS = {
   INK_Appearance_AddFont: { args: ['ptr', 'ptr', 'ptr'], ret: 'i32' },
   // (INK_APPEARANCE* a, const char* name, float fill, float stroke)
   INK_Appearance_AddOpacity: { args: ['ptr', 'ptr', 'f32', 'f32'], ret: 'i32' },
+  // (INK_APPEARANCE* a, const char* name, int mode)
+  INK_Appearance_AddBlend: { args: ['ptr', 'ptr', 'i32'], ret: 'i32' },
   // (INK_APPEARANCE* a, const char* name, int format, const unsigned char* data, size_t len)
   INK_Appearance_AddImage: { args: ['ptr', 'ptr', 'i32', 'ptr', 'i32'], ret: 'i32' },
   // (INK_APPEARANCE* a, const char* name, int page_index)
@@ -55,6 +57,15 @@ export const FUNCTIONS = {
   INK_Annot_SetAppearance: { args: ['ptr', 'ptr'], ret: 'i32' },
   // (FPDF_ANNOTATION annot, const unsigned char* json, size_t len)
   INK_Annot_SetData: { args: ['ptr', 'ptr', 'i32'], ret: 'i32' },
+  // (FPDF_ANNOTATION annot, const char* key) -> 1 removed, 0 absent, -1 refused
+  INK_Annot_RemoveKey: { args: ['ptr', 'ptr'], ret: 'i32' },
+  // (FPDF_ANNOTATION annot, float left, float top, float right, float bottom) -> 1, -1 refused
+  INK_Annot_SetFringe: { args: ['ptr', 'f32', 'f32', 'f32', 'f32'], ret: 'i32' },
+  // (FPDF_PAGE page, FPDF_ANNOTATION annot) -> 1 moved or already last, 0 refused
+  INK_Annot_MoveToEnd: { args: ['ptr', 'ptr'], ret: 'i32' },
+  // (FPDF_PAGE page, FPDF_ANNOTATION annot) -> the pop-up's handle, closed with
+  //  FPDFPage_CloseAnnot, or NULL
+  INK_Annot_Popup: { args: ['ptr', 'ptr'], ret: 'ptr' },
   // (FPDF_PAGE page, FS_RECTF* rect)
   FPDF_GetPageBoundingBox: { args: ['ptr', 'ptr'], ret: 'i32' },
   // (FPDF_DOCUMENT document, FPDF_BOOL enabled)
@@ -158,14 +169,11 @@ export const FUNCTIONS = {
   // (FPDF_DOCUMENT doc, FPDF_ANNOTATION annot, INK_APPEARANCE* appearance); takes the appearance
   INK_Redact_SetOverlay: { args: ['ptr', 'ptr', 'ptr'], ret: 'i32' },
   // (FPDF_DOCUMENT doc, FPDF_PAGE page, const FPDF_ANNOTATION* marks, int count,
-  //  int own_locked, unsigned* out_removed, unsigned* out_left) -> 1 applied, 0 none, -1 failed
+  //  unsigned* out_removed, unsigned* out_left) -> 1 applied, 0 none, -1 failed
   INK_Redact_ApplyPage: {
-    args: ['ptr', 'ptr', 'ptr', 'i32', 'i32', 'ptr', 'ptr'],
+    args: ['ptr', 'ptr', 'ptr', 'i32', 'ptr', 'ptr'],
     ret: 'i32',
   },
-  // (FPDF_DOCUMENT doc, FPDF_PAGE page, float* out, int capacity) -> total quads, -1 failed.
-  //  Writes the quads of the page's REDACT annotations that carry /INKB_Gloss, 8 floats each.
-  INK_Redact_OwnLockedQuads: { args: ['ptr', 'ptr', 'ptr', 'i32'], ret: 'i32' },
   // (FPDF_DOCUMENT doc, int page_index, const float* quads, int count) -> char* JSON report of
   //  what the apply cannot remove under each quad, freed with INK_Inspect_Free; NULL when it
   //  could not look
