@@ -84,6 +84,11 @@ export const de: SandboxStrings = {
       blurb:
         'Ihre App verwaltet die Liste der Anmerkungen und erfährt von jeder Änderung.',
     },
+    'edit-annotations': {
+      title: 'Anmerkungen aus einem anderen Programm bearbeiten',
+      blurb:
+        'Dieses PDF wurde in einem anderen Programm kommentiert. Verschieben Sie seine Anmerkungen, färben Sie sie um oder löschen Sie sie. Herunterladen schreibt die Änderungen in die Datei.',
+    },
     search: {
       title: 'Ein langes Dokument durchsuchen',
       blurb:

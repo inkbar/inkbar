@@ -233,6 +233,14 @@ describe('theme.css', () => {
     )
   })
 
+  it("sets a thread's lock sentence in the muted colour, spaced from the list", () => {
+    const locked = declsFor(':where(.ink-thread-locked)')
+    expect(locked).toMatch(/color:\s*var\(--ink-muted-fg\)/)
+    expect(locked).toMatch(/margin:\s*0 0 0\.5rem/)
+    // The same space below as the thread list leaves.
+    expect(declsFor(':where(.ink-thread)')).toMatch(/margin:\s*0 0 0\.5rem/)
+  })
+
   it('marks the match in a card excerpt with the search highlight token', () => {
     expect(declsFor('.ink-card-excerpt mark')).toMatch(/var\(--ink-search-hit\)/)
     expect(declsFor('.ink-card-excerpt')).not.toBe('')

@@ -455,7 +455,7 @@ describe('a thread whose replies a save cannot address', () => {
     'refuses to remove a root whose reply is locked for %s',
     (reason) => {
       const s = withReply(reason)
-      expect(s._removalRefused(s.get(note.id)!)).toBe(true)
+      expect(s.canRemove(s.get(note.id)!)).toBe(false)
       expect(s.remove(note.id)).toBe(false)
       expect(s.get(answer.id)).toBeDefined()
       // Nor through a history list.
@@ -469,7 +469,7 @@ describe('a thread whose replies a save cannot address', () => {
 
   it('removes the whole thread when the reply is only its author’s to lock', () => {
     const s = withReply('author')
-    expect(s._removalRefused(s.get(note.id)!)).toBe(false)
+    expect(s.canRemove(s.get(note.id)!)).toBe(true)
     expect(s.remove(note.id)).toBe(true)
     expect(s._fileRemoved.get()).toEqual(new Set([note.id, answer.id]))
   })
@@ -478,23 +478,116 @@ describe('a thread whose replies a save cannot address', () => {
 describe('the rules the store gives every interface', () => {
   it('follow the lock state alike in both modes', () => {
     const { s, get } = settled()
-    expect(s._editsRefused(get(square.id))).toBe(false)
-    expect(s._editsRefused(get(answer.id))).toBe(true)
-    expect(s._editsRefused(get(freeTextAnswer.id))).toBe(false)
-    expect(s._editsRefused(get(unsupported.id))).toBe(true)
-    expect(s._textRefused(get(answer.id))).toBe(false)
-    expect(s._textRefused(get(lockedContents.id))).toBe(true)
-    expect(s._removalRefused(get(unsupported.id))).toBe(false)
-    expect(s._removalRefused(get(hostLocked.id))).toBe(true)
+    expect(s.canEdit(get(square.id))).toBe(true)
+    expect(s.canEdit(get(answer.id))).toBe(false)
+    expect(s.canEdit(get(freeTextAnswer.id))).toBe(true)
+    expect(s.canEdit(get(unsupported.id))).toBe(false)
+    expect(s.canEditText(get(answer.id))).toBe(true)
+    expect(s.canEditText(get(lockedContents.id))).toBe(false)
+    expect(s.canRemove(get(unsupported.id))).toBe(true)
+    expect(s.canRemove(get(hostLocked.id))).toBe(false)
     // The same in controlled mode.
     const c = settled('controlled')
     for (const id of [square.id, freeTextAnswer.id]) {
-      expect(c.s._editsRefused(c.get(id))).toBe(false)
-      expect(c.s._textRefused(c.get(id))).toBe(false)
-      expect(c.s._removalRefused(c.get(id))).toBe(false)
+      expect(c.s.canEdit(c.get(id))).toBe(true)
+      expect(c.s.canEditText(c.get(id))).toBe(true)
+      expect(c.s.canRemove(c.get(id))).toBe(true)
     }
-    expect(c.s._editsRefused(c.get(answer.id))).toBe(true)
-    expect(c.s._removalRefused(c.get(hostLocked.id))).toBe(true)
+    expect(c.s.canEdit(c.get(answer.id))).toBe(false)
+    expect(c.s.canRemove(c.get(hostLocked.id))).toBe(false)
+  })
+})
+
+describe('canEdit, canEditText and canRemove', () => {
+  it('let a session annotation be changed and removed until it is locked', () => {
+    const s = createAnnotationStore({
+      mode: { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    const mine = s.add({ type: 'square', page: 0, rect: square.rect })
+    expect([s.canEdit(mine), s.canEditText(mine), s.canRemove(mine)]).toEqual([
+      true,
+      true,
+      true,
+    ])
+    const locked: Annotation = {
+      ...square,
+      id: 'mine-locked',
+      source: 'session',
+      locked: true,
+    }
+    const c = createAnnotationStore({
+      mode: { mode: 'controlled', initial: [locked], onChange: vi.fn() },
+      defaults: staticDefaults,
+    })
+    expect([c.canEdit(locked), c.canEditText(locked), c.canRemove(locked)]).toEqual([
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it("refuse every change to the file's annotations while their lock state is pending", () => {
+    const s = createAnnotationStore({
+      mode: { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    s._setEmbedded(FILE.map((a) => ({ ...a, locked: true })))
+    for (const a of s.list.get()) {
+      expect(s.canEdit(a), a.id).toBe(false)
+      expect(s.canEditText(a), a.id).toBe(false)
+      expect(s.canRemove(a), a.id).toBe(false)
+    }
+  })
+
+  it.each([
+    ['editable', square.id, [true, true, true]],
+    ['unsupported, deletable', unsupported.id, [false, true, true]],
+    ['locked by its author', authorLocked.id, [false, true, false]],
+    ['its text locked by its author', lockedContents.id, [true, false, true]],
+    ['locked by the host', hostLocked.id, [false, false, false]],
+    ['a reply that is never drawn', answer.id, [false, true, true]],
+  ] as const)('follow the lock state of one %s', (_kind, id, expected) => {
+    for (const mode of ['uncontrolled', 'controlled'] as const) {
+      const { s, get } = settled(mode)
+      expect(
+        [s.canEdit(get(id)), s.canEditText(get(id)), s.canRemove(get(id))],
+        mode
+      ).toEqual(expected)
+      // By id, the same answers; an id the list does not hold is refused.
+      expect([s.canEdit(id), s.canEditText(id), s.canRemove(id)], mode).toEqual(expected)
+    }
+  })
+
+  it.each(['mark', 'inline', 'cut'] as const)(
+    'refuse a change to one locked for %s',
+    (reason) => {
+      const s = createAnnotationStore({
+        mode: { mode: 'uncontrolled' },
+        defaults: staticDefaults,
+      })
+      s._setEmbedded([{ ...square, locked: true }])
+      s._setFileLocks(
+        new Map([
+          [
+            square.id,
+            { locked: true, reason, deletable: reason === 'mark', textLocked: true },
+          ],
+        ])
+      )
+      expect(s.canEdit(square.id)).toBe(false)
+      expect(s.canEditText(square.id)).toBe(false)
+      expect(s.canRemove(square.id)).toBe(reason === 'mark')
+    }
+  )
+
+  it('refuse an id the list does not hold', () => {
+    const { s } = settled()
+    expect([s.canEdit('pdf:9:99R'), s.canEditText('nope'), s.canRemove('nope')]).toEqual([
+      false,
+      false,
+      false,
+    ])
   })
 })
 

@@ -76,6 +76,11 @@ export const en: SandboxStrings = {
       title: 'Controlled annotations',
       blurb: 'Your app owns the annotation list and hears every change.',
     },
+    'edit-annotations': {
+      title: "Edit another program's annotations",
+      blurb:
+        'This PDF was marked up in another program. Move its annotations, recolour them or delete them. Download writes the changes into the file.',
+    },
     search: {
       title: 'Search a long document',
       blurb:

@@ -35,7 +35,7 @@ const empty: Annotation = {
 
 type Lock = {
   locked: boolean
-  reason?: 'host' | 'inline' | 'author'
+  reason?: 'host' | 'inline' | 'author' | 'unsupported'
   deletable: boolean
   textLocked: boolean
 }
@@ -180,5 +180,38 @@ describe('the thread of a locked annotation from the file', () => {
     // An editable one says nothing.
     activated.set(third.id)
     expect(sentence()).toBeUndefined()
+  })
+
+  it('locked for a redraw only, a note offers what its sentence says: a reply and Delete', () => {
+    const root = { ...empty, contents: 'From the file' }
+    const { activated, store } = mountLocked(
+      new Map<string, Lock>([
+        [
+          root.id,
+          { locked: true, reason: 'unsupported', deletable: true, textLocked: false },
+        ],
+      ]),
+      root
+    )
+    activated.set(root.id)
+    expect(sentence()).toBe(en.fileAnnotationLocked.unsupportedComment)
+    expect(sentence()).toContain('reply to it or delete it')
+    const form = document.querySelector<HTMLFormElement>('[data-ink-thread-reply]')!
+    const textarea = form.querySelector('textarea')!
+    expect(textarea.getAttribute('aria-label')).toBe(en.notes.reply)
+    textarea.value = 'An answer'
+    textarea.dispatchEvent(new Event('input'))
+    form.requestSubmit()
+    // A reply; the root keeps its text.
+    expect(store.get(root.id)?.contents).toBe('From the file')
+    expect(store.list.get()).toMatchObject([
+      { id: root.id },
+      { contents: 'An answer', inReplyTo: root.id },
+    ])
+    const remove = [...form.querySelectorAll('button')].find(
+      (b) => b.textContent === en.notes.delete
+    )!
+    remove.click()
+    expect(store.list.get()).toEqual([])
   })
 })

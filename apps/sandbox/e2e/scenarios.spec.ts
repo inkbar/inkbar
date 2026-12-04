@@ -42,6 +42,7 @@ const TOOLBARS: Record<string, string[]> = {
   forms: SELECT_TOOLS,
   save: [...SELECT_TOOLS, 'highlight', 'note'],
   controlled: [...SELECT_TOOLS, ...CREATION_TOOLS],
+  'edit-annotations': SELECT_TOOLS,
   redactions: [...SELECT_TOOLS, ...CREATION_TOOLS],
   search: SELECT_TOOLS,
   sidebars: SELECT_TOOLS,
@@ -139,6 +140,34 @@ for (const framework of FRAMEWORK_ORDER) {
       await highlight(1)
       await expect(changes.first().locator('.event-payload')).toHaveText('{"count":2}')
       await expect(marks).toHaveCount(before + 2)
+    })
+
+    test(`${framework} edit-annotations: another program's annotations can be deleted, and a locked one says why`, async ({
+      page,
+    }) => {
+      await page.goto(`./#/${framework}/edit-annotations`)
+      await waitForViewer(page)
+      // The square may be changed once the reads after opening settle; the bordered text box
+      // carries what Inkbar cannot draw again.
+      const square = viewer(page).locator('[data-annotation="pdf:0:37R"]')
+      await expect(square).not.toHaveAttribute('data-locked', '')
+      await expect(viewer(page).locator('[data-annotation="pdf:0:28R"]')).toHaveAttribute(
+        'title',
+        'Made in another program with features Inkbar cannot change. You can delete it.'
+      )
+      await square.focus()
+      await page.keyboard.press('Delete')
+      await expect(square).toHaveCount(0)
+      // The deletion is logged, naming the square.
+      const removal = events(page)
+        .filter({
+          has: page.locator('[data-event-name]', { hasText: /^annotations\.change$/ }),
+        })
+        .first()
+      await expect(removal.locator('.event-payload')).toContainText('"remove"')
+      await expect(removal.locator('.event-payload')).toContainText('pdf:0:37R')
+      await viewer(page).getByRole('button', { name: 'Undo' }).click()
+      await expect(square).toHaveCount(1)
     })
   })
 }

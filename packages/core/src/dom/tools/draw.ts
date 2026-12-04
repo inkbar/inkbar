@@ -59,7 +59,7 @@ export function drawTool(): Tool {
         joined && joined.page === s.page && s.startedAt - joined.endedAt <= JOIN_GAP_MS
           ? (c.store._getProposed(joined.id) ?? c.store.get(joined.id))
           : undefined
-      if (current?.type === 'ink' && !c.store._editsRefused(current)) {
+      if (current?.type === 'ink' && c.store.canEdit(current)) {
         join(c, current, s.points, s.pressure)
         session = { id: current.id, page: current.page, endedAt: Date.now() }
         return

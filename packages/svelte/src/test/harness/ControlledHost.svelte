@@ -13,6 +13,7 @@
     history,
     addOnReady = false,
     spreadOnRender = false,
+    fileAnnotations,
   }: {
     src: string
     assets: PdfAssets
@@ -21,6 +22,7 @@
     addOnReady?: boolean
     /** Hand InkRoot a new array with the same content every time the binding is read. */
     spreadOnRender?: boolean
+    fileAnnotations?: 'editable' | 'locked' | undefined
   } = $props()
 
   let list = $state.raw<Annotation[]>([])
@@ -39,9 +41,26 @@
   {assets}
   bind:annotations={() => bound, (next: Annotation[]) => (list = next)}
   {history}
+  {fileAnnotations}
 >
   <HookProbe />
   {#if addOnReady}<AddOnReady />{/if}
   <output data-testid="host-count">{list.length}</output>
+  <output data-testid="host-list"
+    >{JSON.stringify(
+      list.map(
+        ({ id, color, removed, locked, lockReason, deletable, textLocked, source }) => ({
+          id,
+          color,
+          removed,
+          locked,
+          lockReason,
+          deletable,
+          textLocked,
+          source,
+        })
+      )
+    )}</output
+  >
   <button type="button" data-testid="bump" onclick={() => (bumps += 1)}>{bumps}</button>
 </InkRoot>

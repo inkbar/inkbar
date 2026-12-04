@@ -18,9 +18,16 @@
    * stays hidden until there is something in it; after that the form adds replies. Closing a
    * note that is still empty and has no replies removes it, so an abandoned note does not stay
    * on the page. Markup stays: the mark is the point.
+   *
+   * A root from the file that is locked, or whose text is, says why in one sentence
+   * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
    */
   import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
-  import { threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
+  import {
+    fileLockSentence,
+    threadDeleteLabel,
+    threadPopoverLabel,
+  } from '@inkbar/core/dom'
   import { Popover } from 'bits-ui'
   import { untrack } from 'svelte'
 
@@ -61,14 +68,16 @@
   const fixed = $derived.by(() => {
     const doc = ctx.document?.annotations
     return (
-      note !== null &&
-      store.annotations.length >= 0 &&
-      (!doc || doc._removalRefused(note))
+      note !== null && store.annotations.length >= 0 && (!doc || !doc.canRemove(note))
     )
   })
+  /** Why the root cannot be changed, for one of the file's that is locked. */
+  const lockSentence = $derived(
+    note ? fileLockSentence(note, ctx.messages, !fixed) : undefined
+  )
   const textFixed = $derived.by(() => {
     const doc = ctx.document?.annotations
-    return note !== null && (!doc || doc._textRefused(note))
+    return note !== null && (!doc || !doc.canEditText(note))
   })
   /**
    * True while the default form writes the root's own text rather than a reply: an empty,
@@ -194,6 +203,7 @@
             update: updateContents,
             remove: removeThread,
             close,
+            lockSentence,
           })}
         {:else}
           {#if !editingRoot || thread.length > 1}
@@ -220,6 +230,7 @@
             <ThreadForm
               {editingRoot}
               locked={fixed}
+              {lockSentence}
               deleteLabel={threadDeleteLabel(note, ctx.messages)}
               onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}
               onRemove={removeThread}

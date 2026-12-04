@@ -596,6 +596,132 @@ test('controlled hosts get a ref-based undo stack through useHistory', async ({
   await expect(probe).toHaveAttribute('data-can-redo', 'false')
 })
 
+/** `other-a`'s square, its highlight and its circle, each editable once the reads after `ready` settle. */
+const SQUARE = 'pdf:0:37R'
+const HIGHLIGHT = 'pdf:0:7R'
+const CIRCLE = 'pdf:0:40R'
+
+type FileDoc = {
+  _liftSettled: Promise<void>
+  annotations: {
+    get(id: string): { color?: string; locked?: boolean; lockReason?: string } | undefined
+    update(id: string, patch: unknown): void
+    remove(id: string): void
+  }
+}
+type FileRoot = HTMLElement & { __inkDocument?: FileDoc }
+
+/** Waits until the file's annotations have their lock state. */
+const fileLocksSettled = (page: Page) =>
+  page
+    .locator('[data-ink-root]')
+    .evaluate((el) => (el as FileRoot).__inkDocument!._liftSettled)
+
+/** What the viewer shows for `id` now: its colour and lock, or null when it is gone. */
+const viewed = (page: Page, id: string) =>
+  page.locator('[data-ink-root]').evaluate((el, target) => {
+    const a = (el as FileRoot).__inkDocument!.annotations.get(target)
+    return a ? { color: a.color, locked: a.locked, lockReason: a.lockReason } : null
+  }, id)
+
+type HostEntry = { id: string; color?: string; removed?: boolean }
+/** Viewer state the host's list never carries for the file's annotations. */
+const VIEWER_STATE = [
+  'locked',
+  'lockReason',
+  'deletable',
+  'textLocked',
+  'source',
+] as const
+/** Each entry under a file id holds none of the viewer's state. */
+function expectNoViewerState(list: readonly HostEntry[]): void {
+  for (const entry of list)
+    for (const key of VIEWER_STATE)
+      expect(entry, `${entry.id} ${key}`).not.toHaveProperty(key)
+}
+
+test('fileAnnotations reaches the document: locked keeps every file annotation locked for the host', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(ControlledHost, {
+    props: { src: fixtureUrl('other-a'), assets, fileAnnotations: 'locked' },
+  })
+  await expect(cmp.getByTestId('probe')).toHaveAttribute('data-ready', 'true')
+  await fileLocksSettled(page)
+  expect(await viewed(page, SQUARE)).toMatchObject({ locked: true, lockReason: 'host' })
+})
+
+test("with history, an edit and a deletion of the file's annotations sit in the host's list, and undo and redo walk them", async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(ControlledHost, {
+    props: { src: fixtureUrl('other-a'), assets, history: true },
+  })
+  const probe = cmp.getByTestId('probe')
+  await expect(probe).toHaveAttribute('data-ready', 'true')
+  await fileLocksSettled(page)
+  const entries = async (): Promise<HostEntry[]> =>
+    JSON.parse((await cmp.getByTestId('host-list').textContent()) ?? '[]') as HostEntry[]
+  /** The host's entries under the file's ids; the list also holds the mark lifting adopted. */
+  const hostList = async () => (await entries()).filter((e) => e.id.startsWith('pdf:'))
+  /** Whether the viewer shows the highlight. */
+  const highlight = async () => (await viewed(page, HIGHLIGHT)) !== null
+  const fileColor = (await viewed(page, SQUARE))!.color
+  expect(await viewed(page, SQUARE)).toMatchObject({ locked: undefined })
+  expect(await hostList()).toEqual([])
+  const lifted = await entries()
+  expect(lifted).toHaveLength(1)
+  await expect(probe).toHaveAttribute('data-can-undo', 'false')
+
+  const root = page.locator('[data-ink-root]')
+  await root.evaluate(
+    (el, id) =>
+      (el as FileRoot).__inkDocument!.annotations.update(id, { color: '#00AA00' }),
+    SQUARE
+  )
+  // The edit is an entry under the file's id, with no viewer state.
+  await expect.poll(hostList).toEqual([{ id: SQUARE, color: '#00AA00' }])
+  expect((await viewed(page, SQUARE))?.color).toBe('#00AA00')
+  await root.evaluate(
+    (el, id) => (el as FileRoot).__inkDocument!.annotations.remove(id),
+    HIGHLIGHT
+  )
+  // The deletion is the same entry marked as removed.
+  await expect.poll(hostList).toMatchObject([
+    { id: SQUARE, color: '#00AA00' },
+    { id: HIGHLIGHT, removed: true },
+  ])
+  expectNoViewerState(await hostList())
+  await expect.poll(highlight).toBe(false)
+
+  await cmp.getByTestId('undo').click()
+  await expect.poll(hostList).toEqual([{ id: SQUARE, color: '#00AA00' }])
+  await expect.poll(highlight).toBe(true)
+  await cmp.getByTestId('undo').click()
+  // No entry: the file's own copy is back.
+  await expect.poll(hostList).toEqual([])
+  await expect.poll(async () => (await viewed(page, SQUARE))?.color).toBe(fileColor)
+  await expect(probe).toHaveAttribute('data-can-undo', 'false')
+
+  await cmp.getByTestId('redo').click()
+  await expect.poll(hostList).toEqual([{ id: SQUARE, color: '#00AA00' }])
+  await expect.poll(async () => (await viewed(page, SQUARE))?.color).toBe('#00AA00')
+  await expect.poll(highlight).toBe(true)
+  await cmp.getByTestId('redo').click()
+  await expect.poll(hostList).toMatchObject([
+    { id: SQUARE, color: '#00AA00' },
+    { id: HIGHLIGHT, removed: true },
+  ])
+  expectNoViewerState(await hostList())
+  await expect.poll(highlight).toBe(false)
+  await expect(probe).toHaveAttribute('data-can-redo', 'false')
+  // The annotation nobody touched is still the file's, and the adopted mark is still the host's.
+  expect(await viewed(page, CIRCLE)).not.toBeNull()
+  expect((await entries()).filter((e) => !e.id.startsWith('pdf:'))).toEqual(lifted)
+})
+
 test('controlled hosts without history get inert undo', async ({ mount }) => {
   const cmp = await mount(ControlledHost, {
     props: { src: fixtureUrl('text-simple'), assets },

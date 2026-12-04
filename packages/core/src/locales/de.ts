@@ -253,8 +253,10 @@ export const de: InkMessages = {
     unsupportedDeletable:
       'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können sie löschen.',
     unsupportedComment:
-      'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können ihren Kommentar noch bearbeiten oder sie löschen.',
+      'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können noch darauf antworten oder sie löschen.',
     author: 'Von der verfassenden Person gesperrt.',
+    authorText:
+      'Von der verfassenden Person gesperrt. Sie können ihren Text noch ändern.',
     host: 'Die Anmerkungen in dieser Datei können hier nicht geändert werden.',
   },
   signature: {

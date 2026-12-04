@@ -9,9 +9,12 @@
  * until there is something in it; after that the form adds replies. Closing a note that is
  * still empty and has no replies removes it, so an abandoned note does not stay on the page.
  * Markup stays: the mark is the point.
+ *
+ * A root from the file that is locked, or whose text is, says why in one sentence
+ * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
  */
 import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
-import { threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
+import { fileLockSentence, threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
 import { PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 
@@ -58,16 +61,18 @@ const fixed = computed(() => {
   const root = note.value
   const store = ctx.document.value?.annotations
   return (
-    root !== null &&
-    annotations.value.length >= 0 &&
-    (!store || store._removalRefused(root))
+    root !== null && annotations.value.length >= 0 && (!store || !store.canRemove(root))
   )
 })
 const textFixed = computed(() => {
   const root = note.value
   const store = ctx.document.value?.annotations
-  return root !== null && (!store || store._textRefused(root))
+  return root !== null && (!store || !store.canEditText(root))
 })
+/** Why the root cannot be changed, for one of the file's that is locked. */
+const lockSentence = computed(() =>
+  note.value ? fileLockSentence(note.value, messages.value, !fixed.value) : undefined
+)
 /**
  * True while the default form writes the root's own text rather than a reply: an empty,
  * unlocked root of the session's. A note from the file keeps its author's text: what is typed
@@ -181,6 +186,7 @@ function onOpenChange(next: boolean): void {
           :update="updateContents"
           :remove="removeThread"
           :close="close"
+          :lock-sentence="lockSentence"
         >
           <ol v-if="!editingRoot || thread.length > 1" class="ink-thread" data-ink-thread>
             <li
@@ -200,6 +206,13 @@ function onOpenChange(next: boolean): void {
             </li>
           </ol>
           <form class="ink-thread-reply" data-ink-thread-reply @submit.prevent="submit">
+            <p
+              v-if="lockSentence !== undefined"
+              class="ink-thread-locked"
+              data-ink-thread-locked
+            >
+              {{ lockSentence }}
+            </p>
             <textarea
               v-model="draft"
               :aria-label="editingRoot ? messages.notes.comment : messages.notes.reply"

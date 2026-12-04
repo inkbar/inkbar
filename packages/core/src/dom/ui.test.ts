@@ -5,6 +5,7 @@ import { en, resolveMessages, template } from '../messages'
 import { findAnnouncer, findCountText } from './search/find-text'
 import {
   colorMenuModel,
+  fileLockSentence,
   highlightMenuModel,
   lineStyleMenuModel,
   shapeMenuModel,
@@ -76,6 +77,58 @@ describe('models take messages', () => {
     const m = resolveMessages({ notes: { noteThread: 'Fil', deleteHighlight: 'Suppr' } })
     expect(threadPopoverLabel({ type: 'text' }, m)).toBe('Fil')
     expect(threadDeleteLabel({ type: 'highlight' }, m)).toBe('Suppr')
+  })
+})
+
+describe('fileLockSentence', () => {
+  const t = en.fileAnnotationLocked
+  const file = { source: 'pdf', locked: true } as const
+
+  it('promises a reply and Delete only for a note or text markup whose text may change', () => {
+    const unsupported = { ...file, lockReason: 'unsupported', textLocked: false } as const
+    expect(fileLockSentence({ ...unsupported, type: 'text' }, en, true)).toBe(
+      t.unsupportedComment
+    )
+    expect(fileLockSentence({ ...unsupported, type: 'highlight' }, en, true)).toBe(
+      t.unsupportedComment
+    )
+    // A shape or a line has no thread, and no form edits its text: Delete is all it offers.
+    expect(fileLockSentence({ ...unsupported, type: 'line' }, en, true)).toBe(
+      t.unsupportedDeletable
+    )
+    // A reply is answered through its root.
+    expect(
+      fileLockSentence({ ...unsupported, type: 'text', inReplyTo: 'pdf:0:1R' }, en, true)
+    ).toBe(t.unsupportedDeletable)
+    expect(
+      fileLockSentence({ ...unsupported, type: 'text', textLocked: true }, en, true)
+    ).toBe(t.unsupportedDeletable)
+    expect(fileLockSentence({ ...unsupported, type: 'text' }, en, false)).toBe(
+      t.unsupported
+    )
+  })
+
+  it('says a free text its author locked in place can still take new text', () => {
+    const author = { ...file, lockReason: 'author' } as const
+    expect(
+      fileLockSentence({ ...author, type: 'freetext', textLocked: false }, en, false)
+    ).toBe(t.authorText)
+    expect(
+      fileLockSentence({ ...author, type: 'freetext', textLocked: true }, en, false)
+    ).toBe(t.author)
+    // A note's text has no editor here: its author's lock is all it says.
+    expect(
+      fileLockSentence({ ...author, type: 'square', textLocked: false }, en, false)
+    ).toBe(t.author)
+  })
+
+  it("says nothing for one that can change, or one of the session's", () => {
+    expect(
+      fileLockSentence({ source: 'pdf', type: 'square', locked: false }, en, true)
+    ).toBeUndefined()
+    expect(
+      fileLockSentence({ source: 'session', type: 'square', locked: true }, en, false)
+    ).toBeUndefined()
   })
 })
 

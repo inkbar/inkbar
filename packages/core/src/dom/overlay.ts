@@ -284,7 +284,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     syncHandles(
       node,
       a &&
-        !store._editsRefused(a) &&
+        store.canEdit(a) &&
         !store._isPinned(id) &&
         state === 'selected' &&
         editsSelection()
@@ -366,7 +366,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   function applyAttributes(node: HTMLElement, a: Annotation): void {
     node.dataset.type = a.type
     node.dataset.source = a.source
-    setFlag(node, 'locked', store._editsRefused(a))
+    setFlag(node, 'locked', !store.canEdit(a))
     setFlag(node, 'inkPinned', store._isPinned(a.id))
     node.setAttribute('aria-label', ariaLabel(a, messages.get().messages))
     applyLockSentence(node, a, messages.get().messages)
@@ -378,8 +378,8 @@ export function createOverlay(opts: OverlayOptions): Overlay {
    * users see on hover and screen readers announce as its description. Nothing for the others.
    */
   function applyLockSentence(node: HTMLElement, a: Annotation, m: InkMessages): void {
-    const sentence = store._editsRefused(a)
-      ? fileLockSentence(a, m, !store._removalRefused(a))
+    const sentence = !store.canEdit(a)
+      ? fileLockSentence(a, m, store.canRemove(a))
       : undefined
     if (sentence === undefined) node.removeAttribute('title')
     else if (node.title !== sentence) node.title = sentence
@@ -600,7 +600,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     if (!step || !e.shiftKey) return false
     e.preventDefault()
     const a = store.get(id)
-    if (!a || store._editsRefused(a) || store._isPinned(id)) return true
+    if (!a || !store.canEdit(a) || store._isPinned(id)) return true
     if (e.ctrlKey || e.metaKey) {
       if (a.type === 'freetext')
         store.update(id, resizedBox(a, resizedRect(freeTextBox(a), step.x, -step.y)))
@@ -629,7 +629,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         // the rest of the selection. `preventDefault` tells the select tool to stand down.
         e.preventDefault()
         const a = store.get(id)
-        if (a && !store._removalRefused(a)) store.remove(id)
+        if (a && store.canRemove(a)) store.remove(id)
         break
       }
       case 'Escape':

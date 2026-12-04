@@ -5,6 +5,7 @@
   let {
     editingRoot,
     locked,
+    lockSentence,
     deleteLabel,
     onSubmit,
     onRemove,
@@ -12,6 +13,8 @@
   }: {
     editingRoot: boolean
     locked: boolean
+    /** Why the root cannot be changed, for one of the file's that is locked. */
+    lockSentence: string | undefined
     deleteLabel: string
     onSubmit: (text: string) => void
     onRemove: () => void
@@ -32,6 +35,9 @@
 </script>
 
 <form class="ink-thread-reply" data-ink-thread-reply="" onsubmit={submit}>
+  {#if lockSentence !== undefined}
+    <p class="ink-thread-locked" data-ink-thread-locked="">{lockSentence}</p>
+  {/if}
   <textarea bind:value={draft} aria-label={action} rows="2" placeholder={action}
   ></textarea>
   <div class="ink-thread-actions">

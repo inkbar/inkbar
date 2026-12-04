@@ -226,6 +226,8 @@ Annotations made by other programs come in as the file's own (`source: 'pdf'`), 
 
 To tell the file's own annotations from the session's, read `source`. Pass `fileAnnotations: 'locked'` to `openDocument` or `createViewer` to keep every one locked, with `lockReason: 'host'`; the default is `'editable'`.
 
+To ask what the user may do with an annotation, call `doc.annotations.canEdit(a)` (move, resize, restyle or redraw), `canEditText(a)` (its text and author) or `canRemove(a)` (whether `remove` would take it, replies included). Each takes the annotation or its id, applies these keys to the file's own and `locked` to the session's, and answers false for one of the file's until its lock state arrives. The viewer and the framework packages ask the same three.
+
 ### Where the saved file differs from the screen
 
 - Text with characters outside the standard fonts, such as Chinese, Arabic or emoji, is saved as a picture of the line, at four pixels per point. It blurs at high zoom and cannot be selected. The annotation's contents keep the text.

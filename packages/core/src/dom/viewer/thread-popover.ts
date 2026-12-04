@@ -157,7 +157,7 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
   /** Roots that cannot be removed: Delete is not offered for them. */
   function removeThread(): void {
     const n = shown()
-    if (!n || store._removalRefused(n)) return
+    if (!n || !store.canRemove(n)) return
     focusReturn.beforeRemove(popover.anchor)
     dropped.add(n.id)
     store.remove(n.id)
@@ -277,7 +277,7 @@ function createThreadForm(
     send.textContent = label
     remove.textContent = threadDeleteLabel(root, m)
     closeButton.textContent = m.notes.close
-    const refused = store._removalRefused(root)
+    const refused = !store.canRemove(root)
     if (refused) remove.remove()
     else if (!remove.isConnected) send.after(remove)
     const sentence = fileLockSentence(root, m, !refused)

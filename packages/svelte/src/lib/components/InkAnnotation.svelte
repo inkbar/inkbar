@@ -49,9 +49,7 @@
   const selected = $derived(ctx.selection.includes(annotation.id))
   const store = () => ctx.document?.annotations
   // As core's overlay decides, in the store's mode.
-  const locked = $derived(
-    store()?._editsRefused(annotation) ?? annotation.locked === true
-  )
+  const locked = $derived(!(store()?.canEdit(annotation) ?? annotation.locked !== true))
   const slotProps = $derived<AnnotationSlotProps>({
     annotation,
     state: observed ?? (selected ? 'selected' : 'idle'),

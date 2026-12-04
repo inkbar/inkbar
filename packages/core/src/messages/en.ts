@@ -231,8 +231,9 @@ export const en: InkMessages = {
     unsupportedDeletable:
       'Made in another program with features Inkbar cannot change. You can delete it.',
     unsupportedComment:
-      'Made in another program with features Inkbar cannot change. You can still edit its comment or delete it.',
+      'Made in another program with features Inkbar cannot change. You can still reply to it or delete it.',
     author: 'Locked by its author.',
+    authorText: 'Locked by its author. You can still change its text.',
     host: 'Annotations in this file cannot be changed here.',
   },
   signature: {
