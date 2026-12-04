@@ -173,6 +173,15 @@ export interface AnnotationStore {
    */
   readonly _fileRemoved: Readable<ReadonlySet<string>>
   /**
+   * @internal Takes the drawing of the file annotation `id` from the page while a gesture or an
+   * editor works on it, before anything about it has changed: the overlay draws it, and the page's
+   * renders leave the file's copy out, as for one an edit changed (`_redrawn` on the document).
+   * Returns the release, which may be called more than once. Does nothing for any other id.
+   */
+  _holdDrawing(id: string): () => void
+  /** @internal The ids `_holdDrawing` holds now. */
+  readonly _held: Readable<ReadonlySet<string>>
+  /**
    * @internal Whether `a` refuses a move, resize, restyle or redraw in this store's mode (see
    * `editsRefused`). The rule every interface asks, the bindings' included.
    */
@@ -461,6 +470,9 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
   /** The last version the list held of each of the file's annotations, by id. */
   const lastHeld = new Map<string, Annotation>()
   const fileRemoved = writable<ReadonlySet<string>>(new Set())
+  /** How many holds each file annotation's drawing has (`_holdDrawing`). */
+  const holds = new Map<string, number>()
+  const held = writable<ReadonlySet<string>>(new Set())
   /**
    * Follows the list: which of the file's annotations it holds and how, and which it lost. The
    * first subscriber, so whoever follows the list after it reads `_fileRemoved` as it now is.
@@ -642,6 +654,26 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     _getProposed: (id) => findIn(basis(), id),
     _fileOriginal: (id) => originals.get(id),
     _fileRemoved: readonly(fileRemoved),
+    _holdDrawing(id) {
+      const a = list.get().find((x) => x.id === id)
+      if (destroyed || a?.source !== 'pdf') return () => undefined
+      holds.set(id, (holds.get(id) ?? 0) + 1)
+      if (!held.get().has(id)) held.set(new Set([...held.get(), id]))
+      let released = false
+      return () => {
+        if (released) return
+        released = true
+        const left = (holds.get(id) ?? 1) - 1
+        if (left > 0) {
+          holds.set(id, left)
+          return
+        }
+        holds.delete(id)
+        if (destroyed) return
+        held.set(new Set([...held.get()].filter((x) => x !== id)))
+      }
+    },
+    _held: readonly(held),
     byPage: (page) => list.get().filter((a) => a.page === page),
     completeInput,
     add(input) {

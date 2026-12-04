@@ -570,7 +570,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
     const el = ctx.root.querySelector<HTMLElement>(
       `[data-annotation="${CSS.escape(id)}"]`
     )
-    if (!canEditFreeText(a, el) || !el) return
+    if (!canEditFreeText(a, el, ctx.store) || !el) return
     e.preventDefault()
     editFreeTextIn(ctx.store, el, id, ctx.viewport.transformFor(a.page), {
       label: ctx.messages?.annotations.freetext,

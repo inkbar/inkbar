@@ -19,10 +19,11 @@ const VIEWER_STATE: ReadonlySet<string> = new Set([
 const STAMP = 'modifiedAt'
 
 /**
- * Keys an annotation's drawing does not show, for every type but a free text: its text, which
- * a pop-up or the thread shows, and its author. A free text's text is its drawing.
+ * Keys an annotation's drawing does not show: its text, which a pop-up or the thread shows (but a
+ * free text's, which is its drawing), its author, its subject and a host's `custom` data. A
+ * change to these alone leaves the file's drawing in place.
  */
-const UNDRAWN: ReadonlySet<string> = new Set(['contents', 'author'])
+const UNDRAWN: ReadonlySet<string> = new Set(['contents', 'author', 'subject', 'custom'])
 
 /** The keys whose values differ between `a` and `b`, viewer state and `modifiedAt` left out. */
 function differing(a: Annotation, b: Annotation): string[] {
@@ -56,7 +57,8 @@ function same(a: unknown, b: unknown): boolean {
 /**
  * True when `current` differs from the file's `original` in something its drawing shows, so
  * Inkbar must draw it in place of the file's copy. False when only its text (but a free text's,
- * which is its drawing), its author or `modifiedAt` differ, and always false for a reply the
+ * which is its drawing), its author, its subject, its `custom` data or `modifiedAt` differ (each
+ * still an edit: see `edited`), and always false for a reply the
  * viewer never draws (any reply but a free text): its edits are its text alone.
  */
 export function needsRedraw(original: Annotation, current: Annotation): boolean {

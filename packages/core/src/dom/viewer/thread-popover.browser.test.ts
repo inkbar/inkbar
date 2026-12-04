@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
+import { en } from '../../messages'
 import { staticDefaults } from '../../model/annotations/defaults'
 import { createAnnotationStore } from '../../model/annotations/store'
 import { writable } from '../../model/readable'
@@ -149,5 +150,35 @@ describe('the thread of a note from the file', () => {
     expect(buttons()).toEqual(['Reply', 'Close'])
     activated.set(root.id)
     expect(buttons()).toEqual(['Reply', 'Close'])
+  })
+})
+
+describe('the thread of a locked annotation from the file', () => {
+  const sentence = () =>
+    document.querySelector('[data-ink-thread-popover] [data-ink-thread-locked]')
+      ?.textContent
+
+  it('says in one sentence why it cannot be changed', () => {
+    const other = { ...empty, id: 'pdf:0:2R', contents: 'Another' }
+    const third = { ...empty, id: 'pdf:0:3R', contents: 'A third' }
+    const { activated } = mountLocked(
+      new Map<string, Lock>([
+        [
+          empty.id,
+          { locked: true, reason: 'author', deletable: false, textLocked: true },
+        ],
+        [other.id, { locked: true, reason: 'host', deletable: false, textLocked: true }],
+      ]),
+      empty,
+      other,
+      third
+    )
+    activated.set(empty.id)
+    expect(sentence()).toBe(en.fileAnnotationLocked.author)
+    activated.set(other.id)
+    expect(sentence()).toBe(en.fileAnnotationLocked.host)
+    // An editable one says nothing.
+    activated.set(third.id)
+    expect(sentence()).toBeUndefined()
   })
 })

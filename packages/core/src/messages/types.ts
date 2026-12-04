@@ -235,6 +235,22 @@ export interface InkMessages {
     delete: string
     deleteHighlight: string
   }
+  /**
+   * Why one of the file's own annotations cannot be changed, in one sentence, shown where it is
+   * selected and in its thread.
+   */
+  fileAnnotationLocked: {
+    /** It carries what Inkbar cannot draw again, and cannot be deleted either. */
+    unsupported: string
+    /** As `unsupported`, and it may be deleted. */
+    unsupportedDeletable: string
+    /** As `unsupported`, and its comment may still change and it may be deleted. */
+    unsupportedComment: string
+    /** Its author's flags lock it. */
+    author: string
+    /** The host locks every annotation the file holds. */
+    host: string
+  }
   signature: {
     sign: string
     trigger: string

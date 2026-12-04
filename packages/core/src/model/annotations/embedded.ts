@@ -89,6 +89,15 @@ export function importedId(page: number, pdfjsId: string): string {
 }
 
 /**
+ * @internal The page and the file copy's id (`12R`, or `p<page>i<index>` for a direct object)
+ * of an imported id, as `importedId` made it; undefined for any other id.
+ */
+export function fileCopyOfId(id: string): { page: number; pdfjsId: string } | undefined {
+  const m = /^pdf:(\d+):(.+)$/.exec(id)
+  return m ? { page: Number(m[1]), pdfjsId: m[2]! } : undefined
+}
+
+/**
  * @internal An imported annotation whose fields PDF.js leaves out, to be read from the file itself once
  * the document is ready: a FreeText's `/CL`, `/RD`, `/LE` and `/DA` font, or a note's `/Name`
  * when PDF.js reports `NoIcon`.

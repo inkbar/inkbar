@@ -14,14 +14,14 @@
  * Thumbnails ignore the viewer's rotation; only the page's own /Rotate applies.
  */
 import { resolveLabel, type Label } from '../../messages'
-import { dimmingMask, paintedByCanvas } from '../../model/annotations/drawing/describe'
-import { withoutReplies } from '../../model/annotations/threads'
+import { asRedrawn, dimmingMask } from '../../model/annotations/drawing/describe'
 import { drawingFor } from '../drawing-context'
 import { paintDrawing } from '../drawing-svg'
 import { ENGLISH, type MessageState } from '../messages-state'
 import { annotationBox } from '../overlay-render'
 import { canvasCopies } from '../page-mount'
 import { createPageRenderer, type PageRenderer } from '../page-renderer'
+import { onPage, paintedOnCanvas } from '../painted'
 import { toCssName } from '../plugins/api/marks'
 import { createPageTransform, type PageTransform } from '../transform'
 import { createUndrawnGuard } from '../undrawn'
@@ -37,6 +37,7 @@ import type { InkDocument } from '../../model/document'
 import type { PageInfo } from '../../model/pages'
 import type { Readable } from '../../model/readable'
 import type { RecordBase } from '../../model/records'
+import type { CanvasCopies } from '../overlay'
 import type { PluginHost } from '../plugins/host'
 
 /** Width in CSS pixels when neither `width` nor `height` is given and `--ink-thumbnail-width` is unset. */
@@ -224,15 +225,15 @@ export function createThumbnailPainter(
     )
   }
 
-  /** Stops following which lifted annotations the canvas still paints. */
+  /** Stops following what the canvas on screen paints and leaves out. */
   let stopCopies: (() => void) | null = null
-  /** Whether the canvas paints `a` for now: a lifted annotation whose file copy it still shows. */
-  let copiesOnCanvas: (a: Annotation) => boolean = () => false
+  /** What the canvas on screen paints and leaves out, while there is a canvas. */
+  let copies: CanvasCopies | undefined
 
   function dropCanvas(): void {
     stopCopies?.()
     stopCopies = null
-    copiesOnCanvas = () => false
+    copies = undefined
     renderer?.destroy()
     renderer = null
     painting = null
@@ -262,10 +263,10 @@ export function createThumbnailPainter(
       background: true,
     })
     painting = { doc: current, page: opts.page, transform }
-    // A lifted annotation shows once: from the canvas until the render without its file copy
-    // lands, from the annotations layer after.
-    const copies = canvasCopies(current, renderer)
-    copiesOnCanvas = (a) => copies.onCanvas(a)
+    // Each annotation shows once: a lifted one from the canvas until the render without its
+    // file copy lands, from the annotations layer after; a file one handed back to the page from
+    // the annotations layer until the render that paints it lands.
+    copies = canvasCopies(current, renderer)
     stopCopies = copies.subscribe(drawAnnotations)
   }
 
@@ -276,11 +277,13 @@ export function createThumbnailPainter(
 
   function drawAnnotations(): void {
     if (!annotationsLayer) return
-    // What the page's overlay draws: no replies, and nothing the canvas has painted already.
+    // What the page's overlay draws: no replies but those it draws in place of the file's
+    // copy, and nothing the canvas has painted already.
+    const takenOver = current?._takenOver.get()
     const shown =
-      seen && current && transform
-        ? withoutReplies(current.annotations.list.get()).filter(
-            (a) => a.page === opts.page && !paintedByCanvas(a) && !copiesOnCanvas(a)
+      seen && current && transform && takenOver
+        ? onPage(current.annotations.list.get(), opts.page, takenOver, copies).filter(
+            (a) => !paintedOnCanvas(a, takenOver, copies)
           )
         : []
     // A page-wide drawing (a mask's dimming) goes under the rest, as it does on a page, and a
@@ -319,11 +322,12 @@ export function createThumbnailPainter(
   function draw({ a, t, node }: { a: Annotation; t: PageTransform; node: HTMLElement }) {
     node.dataset.type = a.type
     const drawing = guard.value(a, 'was left undrawn', () => drawingFor(a, t))
-    // A page-wide drawing is painted over the whole page; the others over their own box.
+    // A page-wide drawing is painted over the whole page; the others over their own box (a file
+    // note's icon box).
     const box =
       drawing?.layer === 'page'
         ? { left: 0, top: 0, width: t.cssWidth, height: t.cssHeight }
-        : annotationBox(a, t)
+        : annotationBox(asRedrawn(a), t)
     node.style.left = `${box.left}px`
     node.style.top = `${box.top}px`
     node.style.width = `${box.width}px`
@@ -376,10 +380,16 @@ export function createThumbnailPainter(
 
   function followAnnotations(): void {
     stopAnnotations?.()
-    stopAnnotations =
-      annotationsLayer && current
-        ? current.annotations.list.subscribe(drawAnnotations)
-        : null
+    if (!annotationsLayer || !current) {
+      stopAnnotations = null
+      return
+    }
+    // The list, and which of the file's annotations Inkbar draws in place of the file's copy.
+    const stops = [
+      current.annotations.list.subscribe(drawAnnotations),
+      current._takenOver.subscribe(drawAnnotations),
+    ]
+    stopAnnotations = () => stops.forEach((stop) => stop())
   }
 
   function followRecords(): void {

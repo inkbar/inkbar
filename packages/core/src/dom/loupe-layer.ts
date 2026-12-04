@@ -14,7 +14,7 @@ import { loupeRegion } from '../model/annotations/drawing/loupe'
 import { watchDevicePixelRatio, type DprWatch } from './dpr-watch'
 import { hiddenFromIds, regionCanvasSize } from './draw-request'
 import { drawingFor } from './drawing-context'
-import { hiddenAppearances } from './hidden-appearances'
+import { hiddenAppearances, hiddenCopiesOn } from './hidden-appearances'
 
 import type { PageTransform } from './transform'
 import type { LoupeAnnotation } from '../model/annotations/types'
@@ -59,6 +59,8 @@ interface Lens {
   key: string | undefined
   timer: ReturnType<typeof setTimeout> | undefined
   controller: AbortController | undefined
+  /** The page's set of file copies left out (`hiddenCopiesOn`) the last render was asked with. */
+  hidden: ReadonlySet<string> | undefined
   /** The last `attach`, replayed when the device pixel ratio changes. */
   last:
     { el: HTMLElement; a: LoupeAnnotation; t: PageTransform; hidden: boolean } | undefined
@@ -93,7 +95,7 @@ export function createLoupeLayer(opts: LoupeLayerOptions): LoupeLayer {
    * Draws `region` of `page` at `zoom` CSS px per point (the view's zoom times the
    * magnification) and `pixelRatio`, turned by `rotation`, into a canvas sized to it. Form widgets
    * are drawn as the file draws them, so field values filled in the session are not magnified,
-   * and file annotations lifted into the session are left out.
+   * and the file copies the page leaves out (`hiddenCopiesOn`) are left out.
    */
   async function render(
     lens: Lens,
@@ -107,6 +109,7 @@ export function createLoupeLayer(opts: LoupeLayerOptions): LoupeLayer {
     lens.controller = controller
     const doc = lens.canvas.ownerDocument
     const next = doc.createElement('canvas')
+    lens.hidden = hiddenCopiesOn(opts.document, page)
     try {
       const info = opts.document.pages[page]!
       await opts.document._reader.draw(
@@ -117,7 +120,7 @@ export function createLoupeLayer(opts: LoupeLayerOptions): LoupeLayer {
           pixelRatio,
           ...regionCanvasSize(info, region, zoom * pixelRatio, rotation),
           region,
-          hide: hiddenFromIds(hiddenAppearances(opts.document), page),
+          hide: hiddenFromIds(hiddenAppearances(opts.document, page), page),
         },
         next,
         controller.signal
@@ -152,6 +155,7 @@ export function createLoupeLayer(opts: LoupeLayerOptions): LoupeLayer {
       key: undefined,
       timer: undefined,
       controller: undefined,
+      hidden: undefined,
       last: undefined,
     }
     lenses.set(id, lens)
@@ -210,15 +214,23 @@ export function createLoupeLayer(opts: LoupeLayerOptions): LoupeLayer {
     }, LOUPE_RENDER_DELAY)
   }
 
-  /** Renders each lens again, at once. */
-  const renderAll = (): void => {
+  /** Renders again at once each lens `which` picks, every one by default. */
+  const renderAll = (which: (lens: Lens) => boolean = () => true): void => {
     for (const lens of lenses.values()) {
+      if (!which(lens)) continue
       lens.key = undefined
       if (lens.last) attach(lens.last.el, lens.last.a, lens.last.t, lens.last.hidden)
     }
   }
-  // File annotations lifted into the session leave the magnified page too.
-  const stopLifted = opts.document._lifted.subscribe(renderAll)
+  // The file copies a page leaves out leave the magnified page too: the lenses over a page whose
+  // set changed render again, the others stay.
+  const stopHidden = opts.document._hiddenCopies.subscribe(() =>
+    renderAll(
+      (lens) =>
+        lens.last !== undefined &&
+        hiddenCopiesOn(opts.document, lens.last.a.page) !== lens.hidden
+    )
+  )
   // A document that has stopped reading and starts again: a lens drawn meanwhile failed.
   const stopRestart = opts.document.engineStopped.subscribe((stopped) => {
     if (!stopped) renderAll()
@@ -236,7 +248,7 @@ export function createLoupeLayer(opts: LoupeLayerOptions): LoupeLayer {
     destroy() {
       if (destroyed) return
       destroyed = true
-      stopLifted()
+      stopHidden()
       stopRestart()
       dprWatch?.destroy()
       for (const lens of lenses.values()) {

@@ -9,6 +9,9 @@
  * another annotation, while still empty and without replies is removed; markup stays, since
  * the mark is the point. The thread list re-renders on every store change; the form, and the
  * draft in it, stays until the popover moves to another thread or the root is gone.
+ *
+ * A root from the file that is locked, or whose text is, says why in one sentence
+ * (`p.ink-thread-locked`) above the form.
  */
 import { formatDate, type InkMessages } from '../../messages'
 import {
@@ -19,7 +22,7 @@ import {
   type ThreadRoot,
 } from '../../model/annotations/threads'
 import { ENGLISH, type MessageState } from '../messages-state'
-import { threadDeleteLabel, threadPopoverLabel } from '../ui'
+import { fileLockSentence, threadDeleteLabel, threadPopoverLabel } from '../ui'
 
 import { button, h } from './dom'
 import { createPopover } from './popover'
@@ -244,6 +247,8 @@ function createThreadForm(
   const remove = button(threadDeleteLabel(n, words()), actions.remove)
   const closeButton = button(words().notes.close, actions.close)
   const actionRow = h('div', { class: 'ink-thread-actions' }, send, remove, closeButton)
+  /** Why the root cannot be changed, for one of the file's that is locked. */
+  const locked = h('p', { class: 'ink-thread-locked', 'data-ink-thread-locked': '' })
   const element = h(
     'form',
     { class: 'ink-thread-reply', 'data-ink-thread-reply': '' },
@@ -272,8 +277,15 @@ function createThreadForm(
     send.textContent = label
     remove.textContent = threadDeleteLabel(root, m)
     closeButton.textContent = m.notes.close
-    if (store._removalRefused(root)) remove.remove()
+    const refused = store._removalRefused(root)
+    if (refused) remove.remove()
     else if (!remove.isConnected) send.after(remove)
+    const sentence = fileLockSentence(root, m, !refused)
+    if (sentence === undefined) locked.remove()
+    else {
+      locked.textContent = sentence
+      if (!locked.isConnected) element.prepend(locked)
+    }
   }
   sync(n)
   syncSend()

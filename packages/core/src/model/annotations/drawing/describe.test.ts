@@ -4,7 +4,13 @@ import { oneOfEveryType } from '../../../test-support/annotations'
 import { staticDefaults } from '../defaults'
 import { createAnnotationStore } from '../store'
 
-import { asDrawn, describeAnnotation, describeDrawing, paintedByCanvas } from './describe'
+import {
+  asDrawn,
+  asRedrawn,
+  describeAnnotation,
+  describeDrawing,
+  paintedByCanvas,
+} from './describe'
 import { standardMeasure } from './text/measure'
 
 import type { Annotation } from '../types'
@@ -42,7 +48,9 @@ describe('describeAnnotation', () => {
   test('an annotation embedded in the file has none: the page canvas paints it', () => {
     const a: Annotation = { ...store().add(drawn[0]!), source: 'pdf' }
     expect(describeAnnotation(a, context)).toBeUndefined()
-    expect(paintedByCanvas(a)).toBe(true)
+    expect(paintedByCanvas(a, new Set())).toBe(true)
+    expect(paintedByCanvas(a, new Set([a.id]))).toBe(false)
+    expect(describeAnnotation(a, context, new Set([a.id]))).toBeDefined()
     // A draft or copy of it is still drawn.
     expect(describeDrawing(a, context)).toBeDefined()
   })
@@ -51,7 +59,7 @@ describe('describeAnnotation', () => {
     const note = store().add(drawn.find((i) => i.type === 'text')!)
     if (note.type !== 'text') throw new Error('not a note')
     const embedded: Annotation = { ...note, source: 'pdf', hasAppearance: false }
-    expect(paintedByCanvas(embedded)).toBe(false)
+    expect(paintedByCanvas(embedded, new Set())).toBe(false)
     expect(describeAnnotation(embedded, context)).toBeDefined()
     expect(
       describeAnnotation({ ...embedded, hasAppearance: true }, context)
@@ -100,6 +108,49 @@ describe('describeAnnotation', () => {
     test('gives the same drawn copy each time, so drawings cached by object are reused', () => {
       const a = fileNote()
       expect(asDrawn(a)).toBe(asDrawn(a))
+    })
+  })
+
+  describe("a file's note Inkbar draws in place of the file's copy", () => {
+    const note = (): Annotation => {
+      const a = store().add(drawn.find((i) => i.type === 'text')!)
+      return {
+        ...a,
+        source: 'pdf',
+        hasAppearance: true,
+        rect: { x: 10, y: 10, width: 60, height: 80 },
+        opacity: 0.5,
+      }
+    }
+
+    test('is its icon in the 22-point box at the top-left of its rect, at its own opacity', () => {
+      const a = note()
+      const drawnAs = asRedrawn(a)
+      expect(drawnAs).toMatchObject({
+        rect: { x: 10, y: 68, width: 22, height: 22 },
+        opacity: 0.5,
+      })
+      expect(asRedrawn(a)).toBe(drawnAs)
+      const d = describeAnnotation(a, context, new Set([a.id]))!
+      expect(d.bounds).toEqual({ x: 10, y: 68, width: 22, height: 22 })
+      expect(d.items).toMatchObject([{ kind: 'group', opacity: 0.5 }])
+      // The model keeps the file's rect.
+      expect(a.rect).toEqual({ x: 10, y: 10, width: 60, height: 80 })
+    })
+
+    test('one with no appearance is drawn as it always was', () => {
+      const a = { ...note(), hasAppearance: false } as Annotation
+      expect(asRedrawn(a)).toBe(asDrawn(a))
+    })
+
+    test("leaves Inkbar's own notes and every other type as they are", () => {
+      const own = { ...note(), source: 'session' } as Annotation
+      expect(asRedrawn(own)).toBe(own)
+      const square = {
+        ...store().add(drawn.find((i) => i.type === 'square')!),
+        source: 'pdf',
+      } as Annotation
+      expect(asRedrawn(square)).toBe(square)
     })
   })
 })

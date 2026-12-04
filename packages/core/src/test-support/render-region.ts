@@ -33,7 +33,7 @@ export function renderRegion(
       pixelRatio: 1,
       ...regionCanvasSize(info, userRect, scale, turn),
       region: userRect,
-      hide: hiddenFromIds(hiddenAppearances(doc), page),
+      hide: hiddenFromIds(hiddenAppearances(doc, page), page),
     },
     canvas,
     signal

@@ -163,14 +163,16 @@ describe('annotations lifted from a file Inkbar saved', () => {
     expect(meanDiff(mine, theirs)).toBeLessThan(TOLERANCE)
   })
 
-  describe('render again when the lifted set changes from empty', () => {
-    /** `doc` with a lifted set the test sets, empty to begin with. */
+  describe('render again when the lifted copies join the set the page leaves out', () => {
+    /** `doc` with the file copies its pages leave out set by the test, none to begin with. */
     async function withLiftedSet() {
       const saved = await open('saved-annotations')
       await saved._liftSettled
-      const lifted = writable<ReadonlySet<string>>(new Set())
-      const view = Object.create(saved, { _lifted: { value: lifted } }) as InkDocument
-      return { saved, view, lift: () => lifted.set(saved._lifted.get()) }
+      const hidden = writable<ReadonlyMap<number, ReadonlySet<string>>>(new Map())
+      const view = Object.create(saved, {
+        _hiddenCopies: { value: hidden },
+      }) as InkDocument
+      return { saved, view, lift: () => hidden.set(saved._hiddenCopies.get()) }
     }
 
     it('the page renderer', async () => {
@@ -269,14 +271,19 @@ describe('annotations lifted from a file Inkbar saved', () => {
 
   describe('while the page repaints without the file copies, each shows once', () => {
     /**
-     * `saved-annotations` lifted, seen through a document whose lifted set the test sets, and
+     * `saved-annotations` lifted, seen through a document whose lifted set (and so the file
+     * copies its pages leave out) the test sets, and
      * draws that wait for `release` while `hold` is on.
      */
     async function gap() {
       const saved = await open('saved-annotations')
       await saved._liftSettled
       const lifted = writable<ReadonlySet<string>>(new Set())
-      const view = Object.create(saved, { _lifted: { value: lifted } }) as InkDocument
+      const hidden = writable<ReadonlyMap<number, ReadonlySet<string>>>(new Map())
+      const view = Object.create(saved, {
+        _lifted: { value: lifted },
+        _hiddenCopies: { value: hidden },
+      }) as InkDocument
       const reader = saved._reader
       const draw = reader.draw.bind(reader)
       let held: Promise<void> | undefined
@@ -303,6 +310,7 @@ describe('annotations lifted from a file Inkbar saved', () => {
             }
           })
           lifted.set(saved._lifted.get())
+          hidden.set(saved._hiddenCopies.get())
         },
         release: () => release(),
       }

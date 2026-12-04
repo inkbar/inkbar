@@ -6,7 +6,7 @@ import { readonly, writable, type Readable } from '../model/readable'
 
 import { watchDevicePixelRatio } from './dpr-watch'
 import { hiddenFromIds, pageCanvasSize } from './draw-request'
-import { hiddenAppearances } from './hidden-appearances'
+import { hiddenAppearances, hiddenCopiesOn } from './hidden-appearances'
 
 import type { PageTransform } from './transform'
 import type { InkDocument } from '../model/document'
@@ -51,6 +51,13 @@ export interface PageRenderer {
    * render is pending (a failed or cancelled one included) or nothing is on screen yet.
    */
   readonly fileCopies: Readable<ReadonlySet<string>>
+  /**
+   * What the canvas on screen leaves out, by the ids the renders name (`12R`): what the page's
+   * set (`hiddenCopiesOn`) and the form widgets held when it was drawn. Empty while no canvas is
+   * on screen. The overlay draws a file annotation whose copy this holds, so that one an edit
+   * hands back to the page shows from the overlay until the canvas that paints it lands.
+   */
+  readonly leftOut: Readable<ReadonlySet<string>>
   update(transform: PageTransform): void
   destroy(): void
 }
@@ -82,6 +89,7 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
   /** What the canvas on screen left out; undefined while none is on screen. */
   let drawnHidden: ReadonlySet<string> | undefined
   const fileCopies = writable<ReadonlySet<string>>(new Set())
+  const leftOut = writable<ReadonlySet<string>>(new Set())
   /** Brings `fileCopies` up to date with the canvas on screen and the pending render. */
   function trackFileCopies(): void {
     const shown =
@@ -138,10 +146,12 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
       canvas.setAttribute('aria-hidden', 'true')
       canvas.style.cssText = 'position:absolute;left:0;top:0;'
       sizeCanvas(canvas, transform)
-      // Widgets the form layer draws, and file annotations lifted into the session, which the
-      // overlay draws.
+      // Widgets the form layer draws, and the file copies of annotations the overlay draws or
+      // that are gone.
+      hiddenOnPage = hiddenCopiesOn(doc, page)
       const hidden = hiddenAppearances(
         doc,
+        page,
         drawWidgets
           ? []
           : fields.flatMap((f) =>
@@ -170,6 +180,9 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
       current = canvas
       drawnHidden = hidden
       wrapper.append(canvas)
+      const was = leftOut.get()
+      if (was.size !== hidden.size || [...hidden].some((id) => !was.has(id)))
+        leftOut.set(hidden)
       opts.onRendered?.()
     } catch (error) {
       if (canvas && canvas !== current) release(canvas)
@@ -189,9 +202,13 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
       ? watchDevicePixelRatio(view, currentDpr, () => void render(latest))
       : undefined
 
-  // File annotations lifted into the session once the document has read them leave the page.
-  const stopLifted = doc._lifted.subscribe(() => {
-    if (!destroyed) void render(latest)
+  /** The page's set (`hiddenCopiesOn`) the latest render was asked with. */
+  let hiddenOnPage: ReadonlySet<string> | undefined
+  // The file copies the page leaves out changed: lifting landed, an edit handed an annotation to
+  // the overlay or back, or one was removed or restored. Only a change to this page's set draws
+  // it again.
+  const stopHidden = doc._hiddenCopies.subscribe(() => {
+    if (!destroyed && hiddenCopiesOn(doc, page) !== hiddenOnPage) void render(latest)
   })
   // A document that has stopped reading and starts again draws the page again: a draw made
   // meanwhile failed, leaving the bitmap from before or none.
@@ -207,6 +224,7 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
       return rendered
     },
     fileCopies: readonly(fileCopies),
+    leftOut: readonly(leftOut),
     update(transform) {
       if (destroyed) return
       void render(transform)
@@ -214,7 +232,7 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
     destroy() {
       if (destroyed) return
       destroyed = true
-      stopLifted()
+      stopHidden()
       stopRestart()
       dprWatch?.destroy()
       controller?.abort()
@@ -222,6 +240,7 @@ export function createPageRenderer(opts: PageRendererOptions): PageRenderer {
       if (current) release(current)
       current = undefined
       drawnHidden = undefined
+      leftOut.set(new Set())
       wrapper.remove()
       settle()
     },

@@ -24,6 +24,14 @@
 // selected unlocked annotation, in one history step. A pinned one (a signature in its field)
 // only selects, like a locked one, but it can be deleted.
 //
+// One of the file's own annotations, which the page paints, is taken over by the overlay from the
+// gesture's first movement (`_holdDrawing`): its drawing moves, resizes or previews with the
+// pointer as one of the session's does, and the page renders again without the file's copy,
+// which shows where it was only until that render lands. The release makes its change before it
+// lets the drawing go, so an edit that keeps it drawn by the overlay renders nothing more; a
+// gesture that changed nothing hands it back to the page, the overlay drawing it until the page
+// paints it again.
+//
 // Text boxes: a press inside one that can be edited (`canEditFreeText`) selects it and, on the
 // release, opens its editor with the caret where the press landed; it never moves the box. The
 // box moves by the band along its edge (`[data-ink-edge]`), or a speech bubble by its outline
@@ -133,6 +141,22 @@ export function createSelectionEdit(
   opts: SelectionEditOptions = {}
 ): SelectionEdit {
   let mode: Mode = { kind: 'idle' }
+  /**
+   * Releases of the drawings the gesture holds (`_holdDrawing`): a file annotation it moves or
+   * resizes is drawn by the overlay from its first movement, so the drawing moves with the
+   * pointer as one of the session's does, and the page re-renders without the file's copy.
+   */
+  let holds: (() => void)[] = []
+  const hold = (ids: readonly string[]): void => {
+    if (holds.length > 0) return
+    holds = ids.map((id) => ctx.store._holdDrawing(id))
+  }
+  /** The gesture's holds, which the caller releases; none are left. */
+  const takeHolds = (): (() => void)[] => {
+    const taken = holds
+    holds = []
+    return taken
+  }
   const guard = createUndrawnGuard()
   const batch = (fn: () => void): void => (ctx.history ? ctx.history.batch(fn) : fn())
   /** Locked, or pinned to what it fills (a signature in its field): it only selects. */
@@ -157,6 +181,7 @@ export function createSelectionEdit(
     }
     guard.clear()
     mode = { kind: 'idle' }
+    for (const release of takeHolds()) release()
   }
 
   const elementIn = (root: ParentNode, id: string): HTMLElement | undefined =>
@@ -230,6 +255,95 @@ export function createSelectionEdit(
     return true
   }
 
+  /** What a released gesture does: its one change to the store, or none. */
+  function finishGesture(current: Mode, e: PointerEvent): void {
+    if (current.kind !== 'idle' && !current.start.host.isConnected) return
+    switch (current.kind) {
+      case 'press':
+        // A click on a member of a multi-selection: just that one, as the overlay would.
+        if (current.narrow) {
+          ctx.store.select([current.id])
+          ctx.onActivate?.(current.id)
+        }
+        return
+      case 'edit': {
+        // Opened on the release, so the press's own focus change has already happened.
+        const el = elementIn(current.start.host, current.id)
+        const a = ctx.store.get(current.id)
+        if (!el || !canEditFreeText(a, el, ctx.store) || editorFor(el)) return
+        editFreeTextIn(ctx.store, el, a.id, ctx.viewport.transformFor(a.page), {
+          caret: current.caret,
+          label: ctx.messages?.annotations.freetext,
+        })
+        return
+      }
+      case 'move': {
+        const { start } = current
+        const end = start.transform.fromCss(cssIn(start.host, e))
+        const dx = end.x - start.user.x
+        const dy = end.y - start.user.y
+        batch(() => {
+          for (const id of current.ids) {
+            const a = ctx.store.get(id)
+            if (a && !fixed(a)) ctx.store.update(id, translated(a, dx, dy))
+          }
+        })
+        return
+      }
+      case 'resize': {
+        const { start, box } = current
+        const next = resizeCss(box, current.corner, cornerAt(current, e), minCss(start), {
+          aspect: current.locked || e.shiftKey,
+          page: start.transform,
+        })
+        if (
+          next.left === box.left &&
+          next.top === box.top &&
+          next.width === box.width &&
+          next.height === box.height
+        )
+          return
+        const a = ctx.store.get(current.id)
+        if (!a || fixed(a)) return
+        const to = userBox(start.transform, next)
+        if (a.type === 'freetext') {
+          ctx.store.update(a.id, resizedBox(a, to))
+          return
+        }
+        // A rect-shaped annotation's box is its rect; a point-based one's is its drawn box.
+        const from = hasRectGeometry(a) ? a.rect : start.transform.fromCssRect(box)
+        ctx.store.update(a.id, scaled(a, from, to))
+        return
+      }
+      case 'endpoint': {
+        const a = ctx.store.get(current.id)
+        if (!a || fixed(a)) return
+        const css = cssIn(current.start.host, e)
+        if (css.x === current.start.css.x && css.y === current.start.css.y) return
+        const patch = endPatch(a, current.which, endAt(current, e))
+        if (patch) ctx.store.update(a.id, patch)
+        return
+      }
+      case 'marquee': {
+        const { start } = current
+        const box = rectFromPoints(
+          start.user,
+          start.transform.fromCss(cssIn(start.host, e))
+        )
+        if (box.width === 0 && box.height === 0) return
+        // Replies have no element on the page, so a marquee never picks them.
+        const ids = withoutReplies(ctx.store.list.get())
+          .filter((a) => a.page === start.page && rectsIntersect(a.rect, box))
+          .map((a) => a.id)
+        ctx.store.select(
+          current.additive ? [...new Set([...ctx.store.selection.get(), ...ids])] : ids
+        )
+        return
+      }
+      default:
+    }
+  }
+
   return {
     reset,
     onPointerDown(e, hit, annotationId) {
@@ -257,7 +371,10 @@ export function createSelectionEdit(
           )
           return
         }
-        if (inText(e.target) && canEditFreeText(a, elementIn(hit.host, annotationId))) {
+        if (
+          inText(e.target) &&
+          canEditFreeText(a, elementIn(hit.host, annotationId), ctx.store)
+        ) {
           // Selected here, not by the overlay, which would also take the press for a move.
           e.stopPropagation()
           ctx.store.select([annotationId])
@@ -311,6 +428,7 @@ export function createSelectionEdit(
       }
       const { start } = mode
       if (mode.kind === 'edit') return
+      if (mode.kind === 'resize' || mode.kind === 'endpoint') hold([mode.id])
       if (mode.kind === 'resize') {
         const { box, el, preview } = mode
         const next = resizeCss(box, mode.corner, cornerAt(mode, e), minCss(start), {
@@ -364,6 +482,7 @@ export function createSelectionEdit(
         const els = ids
           .map((id) => elementIn(ctx.root, id))
           .filter((el): el is HTMLElement => el !== undefined)
+        hold(ids)
         mode = { kind: 'move', ids, start, els }
         // The theme shows the move cursor everywhere until the release.
         ctx.root.setAttribute('data-ink-dragging', '')
@@ -382,97 +501,13 @@ export function createSelectionEdit(
     },
     onPointerUp(e) {
       const current = mode
+      // Released after the gesture's own change, so a drawing it keeps holds the page as it is.
+      const held = takeHolds()
       reset()
-      if (current.kind !== 'idle' && !current.start.host.isConnected) return
-      switch (current.kind) {
-        case 'press':
-          // A click on a member of a multi-selection: just that one, as the overlay would.
-          if (current.narrow) {
-            ctx.store.select([current.id])
-            ctx.onActivate?.(current.id)
-          }
-          return
-        case 'edit': {
-          // Opened on the release, so the press's own focus change has already happened.
-          const el = elementIn(current.start.host, current.id)
-          const a = ctx.store.get(current.id)
-          if (!el || !canEditFreeText(a, el) || editorFor(el)) return
-          editFreeTextIn(ctx.store, el, a.id, ctx.viewport.transformFor(a.page), {
-            caret: current.caret,
-            label: ctx.messages?.annotations.freetext,
-          })
-          return
-        }
-        case 'move': {
-          const { start } = current
-          const end = start.transform.fromCss(cssIn(start.host, e))
-          const dx = end.x - start.user.x
-          const dy = end.y - start.user.y
-          batch(() => {
-            for (const id of current.ids) {
-              const a = ctx.store.get(id)
-              if (a && !fixed(a)) ctx.store.update(id, translated(a, dx, dy))
-            }
-          })
-          return
-        }
-        case 'resize': {
-          const { start, box } = current
-          const next = resizeCss(
-            box,
-            current.corner,
-            cornerAt(current, e),
-            minCss(start),
-            {
-              aspect: current.locked || e.shiftKey,
-              page: start.transform,
-            }
-          )
-          if (
-            next.left === box.left &&
-            next.top === box.top &&
-            next.width === box.width &&
-            next.height === box.height
-          )
-            return
-          const a = ctx.store.get(current.id)
-          if (!a || fixed(a)) return
-          const to = userBox(start.transform, next)
-          if (a.type === 'freetext') {
-            ctx.store.update(a.id, resizedBox(a, to))
-            return
-          }
-          // A rect-shaped annotation's box is its rect; a point-based one's is its drawn box.
-          const from = hasRectGeometry(a) ? a.rect : start.transform.fromCssRect(box)
-          ctx.store.update(a.id, scaled(a, from, to))
-          return
-        }
-        case 'endpoint': {
-          const a = ctx.store.get(current.id)
-          if (!a || fixed(a)) return
-          const css = cssIn(current.start.host, e)
-          if (css.x === current.start.css.x && css.y === current.start.css.y) return
-          const patch = endPatch(a, current.which, endAt(current, e))
-          if (patch) ctx.store.update(a.id, patch)
-          return
-        }
-        case 'marquee': {
-          const { start } = current
-          const box = rectFromPoints(
-            start.user,
-            start.transform.fromCss(cssIn(start.host, e))
-          )
-          if (box.width === 0 && box.height === 0) return
-          // Replies have no element on the page, so a marquee never picks them.
-          const ids = withoutReplies(ctx.store.list.get())
-            .filter((a) => a.page === start.page && rectsIntersect(a.rect, box))
-            .map((a) => a.id)
-          ctx.store.select(
-            current.additive ? [...new Set([...ctx.store.selection.get(), ...ids])] : ids
-          )
-          return
-        }
-        default:
+      try {
+        finishGesture(current, e)
+      } finally {
+        for (const done of held) done()
       }
     },
     onKeyDown(e) {
