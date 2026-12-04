@@ -44,6 +44,8 @@ export const FUNCTIONS = {
   INK_Appearance_AddFont: { args: ['ptr', 'ptr', 'ptr'], ret: 'i32' },
   // (INK_APPEARANCE* a, const char* name, float fill, float stroke)
   INK_Appearance_AddOpacity: { args: ['ptr', 'ptr', 'f32', 'f32'], ret: 'i32' },
+  // (INK_APPEARANCE* a, const char* name, int mode)
+  INK_Appearance_AddBlend: { args: ['ptr', 'ptr', 'i32'], ret: 'i32' },
   // (INK_APPEARANCE* a, const char* name, int format, const unsigned char* data, size_t len)
   INK_Appearance_AddImage: { args: ['ptr', 'ptr', 'i32', 'ptr', 'i32'], ret: 'i32' },
   // (INK_APPEARANCE* a, const char* name, int page_index)
