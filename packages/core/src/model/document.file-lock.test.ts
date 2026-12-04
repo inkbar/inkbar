@@ -425,3 +425,114 @@ describe('which file annotations can be changed', () => {
     expect(doc.annotations.remove(measure.id)).toBe(true)
   })
 })
+
+/** A PDF of `bodies`, object n at bodies[n - 1] and object 1 the catalog. */
+function pdf(bodies: string[]): Uint8Array {
+  let text = '%PDF-1.7\n'
+  const offsets: number[] = []
+  bodies.forEach((body, i) => {
+    offsets.push(text.length)
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xref = text.length
+  text += `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n`
+  for (const offset of offsets) text += `${String(offset).padStart(10, '0')} 00000 n \n`
+  text += `trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return new Uint8Array(Buffer.from(text, 'latin1'))
+}
+
+/** A stream object's body. */
+const stream = (dict: string, content: string) =>
+  `<< ${dict} /Length ${content.length} >>\nstream\n${content}\nendstream`
+
+/** A box as `/Rect` writes it: left, bottom, right, top. */
+type Box = readonly [number, number, number, number]
+
+/** An appearance stream over `[l b r t]` that fills it with `fill`. */
+const look = ([l, b, r, t]: Box, fill = '1 0 0 rg') =>
+  stream(
+    `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}]`,
+    `${fill} ${l} ${b} ${r - l} ${t - b} re f`
+  )
+
+/**
+ * A page turned by `rotate` holding, in order: a note with `noteFlags`, a square, a highlight and
+ * a line (each printable, none NoRotate), and a free text, each with an appearance of its own.
+ */
+function turnedPage(rotate: number, noteFlags: number): Uint8Array {
+  const note: Box = [100, 600, 120, 620]
+  const square: Box = [100, 400, 200, 460]
+  const mark: Box = [100, 300, 200, 320]
+  const line: Box = [100, 200, 200, 240]
+  const text: Box = [300, 600, 450, 640]
+  const quads = `${mark[0]} ${mark[3]} ${mark[2]} ${mark[3]} ${mark[0]} ${mark[1]} ${mark[2]} ${mark[1]}`
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate ${rotate} /Annots [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R] >>`,
+    `<< /Type /Annot /Subtype /Text /Rect [${note.join(' ')}] /F ${noteFlags} /C [1 1 0] /Name /Comment /Contents (A note) /AP << /N 5 0 R >> >>`,
+    look(note, '1 1 0 rg'),
+    `<< /Type /Annot /Subtype /Square /Rect [${square.join(' ')}] /F 4 /C [1 0 0] /BS << /W 1 >> /Contents (A square) /AP << /N 7 0 R >> >>`,
+    look(square),
+    `<< /Type /Annot /Subtype /Highlight /Rect [${mark.join(' ')}] /F 4 /C [1 1 0] /QuadPoints [${quads}] /Contents (A highlight) /AP << /N 9 0 R >> >>`,
+    look(mark, '1 1 0 rg'),
+    `<< /Type /Annot /Subtype /Line /Rect [${line.join(' ')}] /F 4 /C [1 0 0] /L [${line[0]} ${line[1]} ${line[2]} ${line[3]}] /BS << /W 1 >> /Contents (A line) /AP << /N 11 0 R >> >>`,
+    look(line),
+    `<< /Type /Annot /Subtype /FreeText /Rect [${text.join(' ')}] /F 4 /DA (/Helv 12 Tf 0 0 0 rg) /Contents (Some words) /AP << /N 13 0 R >> >>`,
+    stream(
+      `/Type /XObject /Subtype /Form /BBox [${text.join(' ')}] /Resources << /Font << /Helv << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >>`,
+      `BT /Helv 12 Tf 0 0 0 rg ${text[0] + 2} ${text[3] - 14} Td (Some words) Tj ET`
+    ),
+  ])
+}
+
+describe('a file annotation on a turned page', () => {
+  /** The lock states of a hand-built file, by contents, once the reads after `ready` settled. */
+  async function lockStates(bytes: Uint8Array) {
+    const doc = await openDocument(bytes, { assets: nodeAssets() })
+    opened.push(doc)
+    await doc.ready
+    await doc._liftSettled
+    return {
+      doc,
+      states: states(doc.annotations.list.get().filter((a) => a.source === 'pdf')),
+    }
+  }
+  const drawing = { reason: 'unsupported', deletable: true, textLocked: false }
+  const whole = { reason: 'unsupported', deletable: true, textLocked: true }
+
+  it('keeps a NoRotate note and a free text locked, and leaves the rest editable', async () => {
+    const { doc, states: turned } = await lockStates(turnedPage(90, 4 | 16))
+    expect(doc.pages[0]!.rotate).toBe(90)
+    expect(turned).toEqual({
+      'A note': drawing,
+      'A square': 'editable',
+      'A highlight': 'editable',
+      'A line': 'editable',
+      'Some words': whole,
+    })
+    const raw = await doc._reader.annotations(0)
+    expect(
+      raw.map((a) => unsupportedBy(a, { pageRotate: doc.pages[0]!.rotate }))
+    ).toEqual(['no-rotate', undefined, undefined, undefined, 'rotated-free-text'])
+    // Still deletable.
+    const note = doc.annotations.list.get().find((a) => a.contents === 'A note')!
+    expect(doc.annotations.remove(note.id)).toBe(true)
+  })
+
+  it('leaves the note editable without NoRotate', async () => {
+    const { states: turned } = await lockStates(turnedPage(90, 4))
+    expect(turned['A note']).toBe('editable')
+  })
+
+  it('leaves the same NoRotate note and free text editable on an upright page', async () => {
+    const { states: upright } = await lockStates(turnedPage(0, 4 | 16))
+    expect(upright).toEqual({
+      'A note': 'editable',
+      'A square': 'editable',
+      'A highlight': 'editable',
+      'A line': 'editable',
+      'Some words': 'editable',
+    })
+  })
+})

@@ -319,6 +319,39 @@ describe.skipIf(!qpdfAvailable)(
   }
 )
 
+describe('a square on a turned page Inkbar redrew and saved', () => {
+  /** A page turned by `rotate` with one square of another program's over 100 400 200 460. */
+  const turned = (rotate: number) =>
+    pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate ${rotate} /Annots [4 0 R] >>`,
+      '<< /Type /Annot /Subtype /Square /Rect [100 400 200 460] /F 4 /C [1 0 0] /BS << /W 2 >> /Contents (A square) /AP << /N 5 0 R >> >>',
+      '<< /Type /XObject /Subtype /Form /BBox [100 400 200 460] /Length 31 >>\nstream\n1 0 0 RG 2 w 101 401 98 58 re S\nendstream',
+    ])
+
+  it.each([90, 180, 270])(
+    'comes back at /Rotate %s where it was saved, editable',
+    async (rotate) => {
+      const doc = await openBytes(turned(rotate))
+      const id = 'pdf:0:4R'
+      expect(byId(doc, id).locked).toBeUndefined()
+      doc.annotations.update(id, {
+        color: '#22AA44',
+        ...translated(byId(doc, id), 7, -5),
+      })
+      expect(doc._redrawn.get().has(id)).toBe(true)
+      const saved = byId(doc, id)
+      const back = await openBytes(await doc.save())
+      const again = byId(back, id)
+      expect(again.locked).toBeUndefined()
+      expect(again).toMatchObject({ source: 'pdf', color: '#22AA44' })
+      expect(again.rect).toEqual(saved.rect)
+      expect(plain(again)).toEqual(plain(asRedrawn(saved)))
+    }
+  )
+})
+
 describe("Inkbar's data under an annotation's own id", () => {
   it('is ignored when it is of another type than the object it is stored with', async () => {
     const at = '2026-12-03T10:00:00.000Z'
@@ -378,6 +411,25 @@ describe.skipIf(!qpdfAvailable)('a free text Inkbar redrew, end to end', () => {
         ],
         head: 'ClosedArrow',
         intent: 'FreeTextCallout',
+      },
+    ],
+    [
+      'a border and coloured text, its border colour not in /DA',
+      {
+        width: 2,
+        defaultStyle: { color: '#C02020', fontFamily: 'Helvetica', fontSize: 12 },
+      },
+    ],
+    [
+      'a speech bubble: a callout with a corner radius',
+      {
+        callout: [
+          { x: 250, y: 380 },
+          { x: 320, y: 450 },
+        ],
+        intent: 'FreeTextCallout',
+        cornerRadius: 6,
+        width: 1,
       },
     ],
     [

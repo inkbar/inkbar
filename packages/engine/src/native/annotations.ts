@@ -27,19 +27,45 @@ import type { Annotation as GlossAnnotation, Quad } from 'gloss-format'
 const HIDDEN = 2
 const PRINT = 4
 
-/** The PDF subtype an annotation is written as. A loupe or a mask is a stamp; a reply a note. */
-function subtypeOf(annotation: GlossAnnotation, reply: boolean): number | undefined {
-  if (reply) return SUBTYPE.Text
+/** Inkbar's own kind of a circle or square (`custom.inkbar.type`): a loupe or a mask. */
+function inkbarKind(annotation: GlossAnnotation): 'loupe' | 'mask' | undefined {
+  if (annotation.type !== 'circle' && annotation.type !== 'square') return undefined
   const inkbar = annotation.custom?.inkbar
   const kind =
     typeof inkbar === 'object' && inkbar !== null && 'type' in inkbar
       ? inkbar.type
       : undefined
-  if (
-    (annotation.type === 'circle' || annotation.type === 'square') &&
-    (kind === 'loupe' || kind === 'mask')
-  )
-    return SUBTYPE.Stamp
+  return kind === 'loupe' || kind === 'mask' ? kind : undefined
+}
+
+/** Whether an annotation is a mask: a circle or square marked as one in `custom.inkbar`. */
+export const isMask = (annotation: GlossAnnotation): boolean =>
+  inkbarKind(annotation) === 'mask'
+
+/**
+ * The annotations of `list` that are the first on their page and a mask, and the rest, each in
+ * the order given. Inkbar writes a page's dimming mask first among the page's annotations, so it
+ * lies under everything else on the page.
+ */
+export function leadingMasks<T extends { page: number; annotation: GlossAnnotation }>(
+  list: readonly T[]
+): { masks: T[]; rest: T[] } {
+  const seen = new Set<number>()
+  const masks: T[] = []
+  const rest: T[] = []
+  for (const item of list) {
+    const first = !seen.has(item.page)
+    seen.add(item.page)
+    if (first && isMask(item.annotation)) masks.push(item)
+    else rest.push(item)
+  }
+  return { masks, rest }
+}
+
+/** The PDF subtype an annotation is written as. A loupe or a mask is a stamp; a reply a note. */
+function subtypeOf(annotation: GlossAnnotation, reply: boolean): number | undefined {
+  if (reply) return SUBTYPE.Text
+  if (inkbarKind(annotation) !== undefined) return SUBTYPE.Stamp
   const subtypes: Record<GlossAnnotation['type'], number> = {
     highlight: SUBTYPE.Highlight,
     underline: SUBTYPE.Underline,

@@ -182,6 +182,38 @@ describe('the thread of a locked annotation from the file', () => {
     expect(sentence()).toBeUndefined()
   })
 
+  it('does not promise Delete for a note whose reply its author locked, nor offer it', () => {
+    const root = { ...empty, contents: 'From the file' }
+    const answer = {
+      ...empty,
+      id: 'pdf:0:3R',
+      contents: 'An answer',
+      inReplyTo: root.id,
+    }
+    const { activated, store } = mountLocked(
+      new Map<string, Lock>([
+        [
+          root.id,
+          { locked: true, reason: 'unsupported', deletable: true, textLocked: false },
+        ],
+        [
+          answer.id,
+          { locked: true, reason: 'author', deletable: false, textLocked: true },
+        ],
+      ]),
+      root,
+      answer
+    )
+    activated.set(root.id)
+    expect(store.canRemove(root.id)).toBe(false)
+    expect(sentence()).toBe(en.fileAnnotationLocked.unsupportedReply)
+    expect(
+      [...document.querySelectorAll('[data-ink-thread-popover] button')].map(
+        (b) => b.textContent
+      )
+    ).not.toContain('Delete')
+  })
+
   it('locked for a redraw only, a note offers what its sentence says: a reply and Delete', () => {
     const root = { ...empty, contents: 'From the file' }
     const { activated, store } = mountLocked(

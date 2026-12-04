@@ -295,6 +295,58 @@ describe('fileAnnotationsFromEngine', () => {
     expect(read([square(['Subj', 'DS'])])[0]!.written).not.toHaveProperty('textEscape')
   })
 
+  it('locks a line whose /L is not four numbers, which it would read at the origin', () => {
+    const line = (over: Partial<AnnotationFactsShape>) =>
+      annot(0, {
+        subtype: 'Line',
+        color: [1, 0, 0],
+        borderStyle: { width: 1, style: 'S' },
+        keys: ['BS', 'C', 'F', 'L', 'Rect', 'Subtype', 'Type'],
+        ...over,
+      })
+    const lockOf = (over: Partial<AnnotationFactsShape>) =>
+      fileLock(read([line(over)])[0]!, { cut: false, host: 'editable' })
+    expect(lockOf({ line: [12, 12, 48, 48] }).locked).toBe(false)
+    for (const l of [[12, 12, 48], [12, 12, 48, 48, 50], [12, 12, null, 48], []])
+      expect(lockOf({ line: l }), String(l)).toMatchObject({
+        locked: true,
+        reason: 'unsupported',
+      })
+    // No /L at all.
+    expect(lockOf({ keys: ['BS', 'C', 'F', 'Rect', 'Subtype', 'Type'] }).locked).toBe(
+      true
+    )
+  })
+
+  it('locks a dashed border whose dash is empty or all 0', () => {
+    const square = (dash: (number | null)[] | null) =>
+      annot(0, {
+        color: [1, 0, 0],
+        borderStyle: { width: 1, style: 'D', dash },
+        keys: ['BS', 'C', 'F', 'Rect', 'Subtype', 'Type'],
+      })
+    const lockOf = (dash: (number | null)[] | null) =>
+      fileLock(read([square(dash)])[0]!, { cut: false, host: 'editable' })
+    expect(lockOf([3]).locked).toBe(false)
+    // Empty: read as dashed, with nothing the model can draw.
+    expect(lockOf([])).toMatchObject({ locked: true, reason: 'unsupported' })
+    // All 0: read as width 0, as other readers take it, where the file writes 1 (the border
+    // rule's width test locked this before the dash test).
+    expect(lockOf([0, 0])).toMatchObject({ locked: true, reason: 'unsupported' })
+  })
+
+  it('carries whether the appearance paints a form into what the lock rules read', () => {
+    const [plain, forms] = read([
+      annot(0, { appearanceBlend: ['Normal'] }),
+      annot(1, { appearanceBlend: ['Normal'], appearanceForms: true }),
+    ])
+    expect(plain!.written).not.toHaveProperty('appearanceForms')
+    expect(forms!.written).toMatchObject({
+      appearanceBlend: ['Normal'],
+      appearanceForms: true,
+    })
+  })
+
   it("reads a popup's text, dates and colour from its parent", () => {
     const [square, popup] = read([
       annot(0, {

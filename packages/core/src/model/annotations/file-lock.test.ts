@@ -445,6 +445,29 @@ describe('fileLock', () => {
       ).toBe('border')
     })
 
+    it('locks a dashed border whose dash the model cannot hold: empty, all 0 or negative', () => {
+      const dashed = (dash: number[]) =>
+        ordinary('Square', { border: { width: 1, style: 'D', dash } })
+      for (const dash of [[], [0], [0, 0], [3, -1]])
+        expect(unsupportedBy(dashed(dash)), String(dash)).toBe('border')
+      expect(unsupportedBy(dashed([3]))).toBe(undefined)
+      expect(unsupportedBy(dashed([3, 0]))).toBe(undefined)
+      // No dash given: ISO 32000's default, which the model takes.
+      expect(
+        unsupportedBy(ordinary('Square', { border: { width: 1, style: 'D' } }))
+      ).toBe(undefined)
+      // Of no width, it draws no dashes.
+      expect(
+        unsupportedBy(
+          ordinary(
+            'Square',
+            { border: { width: 0, style: 'D', dash: [] } },
+            { borderWidth: 0 }
+          )
+        )
+      ).toBe(undefined)
+    })
+
     it('leaves a shape with neither /BS nor /Border, which the import gives the default width', () => {
       const bare = (subtype: string) => {
         const a = ordinary(subtype, { border: { width: 0 } })
@@ -474,8 +497,19 @@ describe('fileLock', () => {
     })
 
     it('locks opacity outside 0..1, or not a number', () => {
+      // Its appearance set to that opacity, as a program writes it (see the alpha rule).
       const withOpacity = (opacity: number | null) =>
-        withKeys(ordinary('Square', {}, { opacity }), 'CA')
+        withKeys(
+          ordinary(
+            'Square',
+            {},
+            {
+              opacity,
+              ...(opacity !== null ? { appearanceAlpha: { fill: [opacity] } } : {}),
+            }
+          ),
+          'CA'
+        )
       expect(unsupportedBy(withOpacity(0.5))).toBe(undefined)
       expect(unsupportedBy(withOpacity(1.5))).toBe('opacity')
       expect(unsupportedBy(withOpacity(-0.1))).toBe('opacity')
@@ -539,6 +573,46 @@ describe('fileLock', () => {
           unsupportedBy(ordinary('FreeText', {}, { defaultAppearanceOperators: ops })),
           ops.join(' ')
         ).toBe(undefined)
+    })
+
+    it('locks a bordered free text whose text is coloured and whose border colour is not stated', () => {
+      const text = (
+        width: number,
+        color: [number, number, number] | undefined,
+        ops = ['Tf', 'rg']
+      ) =>
+        ordinary(
+          'FreeText',
+          {
+            border: { width, style: 'S' },
+            defaultAppearance: {
+              fontSize: 12,
+              fontName: 'Helv',
+              ...(color ? { color } : {}),
+            },
+          },
+          { borderWidth: width, defaultAppearanceOperators: ops }
+        )
+      // A redraw would draw the border in the text's colour, whatever the file drew.
+      expect(unsupportedBy(text(1, [255, 0, 0]))).toBe('border-colour')
+      expect(fileLock(text(1, [255, 0, 0]), EDITABLE)).toEqual(UNSUPPORTED)
+      expect(unsupportedBy(text(2, [0, 0, 128], ['Tf', 'g']))).toBe('border-colour')
+      // No colour in /DA: the model's text colour is not black either.
+      expect(unsupportedBy(text(1, undefined, ['Tf']))).toBe('border-colour')
+      // Black text: the border a reader draws by default.
+      expect(unsupportedBy(text(1, [0, 0, 0]))).toBe(undefined)
+      // No border.
+      expect(unsupportedBy(text(0, [255, 0, 0]))).toBe(undefined)
+      // A stroke colour in /DA is the rule before.
+      expect(unsupportedBy(text(1, [255, 0, 0], ['Tf', 'rg', 'RG']))).toBe(
+        'default-appearance'
+      )
+      // Inkbar's own redraw writes /DA without a stroke colour, and its data holds the border's.
+      expect(
+        unsupportedBy(text(1, [255, 0, 0]), {
+          restored: { type: 'freetext' } as Annotation,
+        })
+      ).toBe(undefined)
     })
 
     describe('a free text’s /DA font', () => {
@@ -783,7 +857,7 @@ describe('fileLock', () => {
       })
     })
 
-    it('locks an appearance with more than one state, one /AS does not select, and one it cannot tell', () => {
+    it('locks an appearance written as a set of states, a set of one included, and none', () => {
       const states = (names: string[], selected?: string) =>
         ordinary(
           'Square',
@@ -1279,6 +1353,98 @@ describe('fileLock', () => {
         expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe('blend')
     })
 
+    it('locks text markup whose drawing paints a form, unless it multiplies outside it', () => {
+      const markup = ['Highlight', 'Underline', 'StrikeOut', 'Squiggly']
+      const formed = (subtype: string, ...appearanceBlend: string[]) =>
+        ordinary(
+          subtype,
+          {},
+          {
+            appearanceForms: true,
+            ...(appearanceBlend.length > 0 ? { appearanceBlend } : {}),
+          }
+        )
+      for (const subtype of markup) {
+        // The form may set Multiply where the engine does not look: a redraw in the normal blend
+        // would be an opaque block over the text.
+        expect(unsupportedBy(formed(subtype)), subtype).toBe('blend-form')
+        expect(unsupportedBy(formed(subtype, 'Normal')), subtype).toBe('blend-form')
+        expect(fileLock(formed(subtype), EDITABLE), subtype).toEqual(DRAWING)
+        // Multiply outside the form: the redraw multiplies too.
+        expect(unsupportedBy(formed(subtype, 'Multiply')), subtype).toBe(undefined)
+        expect(unsupportedBy(formed(subtype, 'Normal', 'Multiply')), subtype).toBe(
+          undefined
+        )
+        // No form: what the engine reports is the whole drawing.
+        expect(unsupportedBy(ordinary(subtype)), subtype).toBe(undefined)
+      }
+      // Other types are never multiplied, so a form does not change how they are redrawn.
+      for (const subtype of TYPES.filter((t) => !markup.includes(t)))
+        expect(unsupportedBy(formed(subtype)), subtype).toBe(undefined)
+    })
+
+    it("lets through only a restored translucent underline, strikeout or squiggly's form", () => {
+      /** Text markup whose appearance paints a form at `opacity`, its alpha set to match. */
+      const formed = (subtype: string, opacity: number) =>
+        withKeys(
+          ordinary(
+            subtype,
+            { opacity },
+            {
+              opacity,
+              appearanceForms: true,
+              appearanceAlpha: { fill: [opacity], stroke: [opacity] },
+            }
+          ),
+          'CA'
+        )
+      const restored = (type: string) => ({ restored: { type } as Annotation })
+      // Inkbar paints a form with no Multiply only for these, translucent in the normal blend.
+      for (const [subtype, type] of [
+        ['Underline', 'underline'],
+        ['StrikeOut', 'strikeout'],
+        ['Squiggly', 'squiggly'],
+      ] as const) {
+        expect(unsupportedBy(formed(subtype, 0.4), restored(type)), subtype).toBe(
+          undefined
+        )
+        expect(
+          fileLock(formed(subtype, 0.4), { ...EDITABLE, ...restored(type) }),
+          subtype
+        ).toEqual(UNLOCKED)
+        // Not restored: the form may hide a Multiply.
+        expect(unsupportedBy(formed(subtype, 0.4)), subtype).toBe('blend-form')
+      }
+      // Inkbar's own highlight carries its opacity on its fills and paints no form, and an opaque
+      // redraw paints none either: a form there is not Inkbar's drawing.
+      expect(unsupportedBy(formed('Highlight', 0.4), restored('highlight'))).toBe(
+        'blend-form'
+      )
+      expect(unsupportedBy(formed('Highlight', 1), restored('highlight'))).toBe(
+        'blend-form'
+      )
+      expect(
+        fileLock(formed('Highlight', 1), { ...EDITABLE, ...restored('highlight') })
+      ).toEqual(DRAWING)
+      expect(unsupportedBy(formed('Underline', 1), restored('underline'))).toBe(
+        'blend-form'
+      )
+    })
+
+    it('locks one whose appearance could not be read to tell whether it paints a form', () => {
+      // The engine marks the entry cut when it cannot read the stream's content.
+      for (const subtype of ['Highlight', 'Square'])
+        expect(unsupportedBy(ordinary(subtype, {}, { truncated: true })), subtype).toBe(
+          'cut'
+        )
+      expect(
+        fileLock(ordinary('Highlight', {}, { truncated: true }), {
+          ...EDITABLE,
+          restored: { type: 'highlight' } as Annotation,
+        })
+      ).toEqual(UNSUPPORTED)
+    })
+
     it('locks a fill or stroke opacity other than the annotation’s /CA', () => {
       const alpha = (
         opacity: number | undefined,
@@ -1302,6 +1468,39 @@ describe('fileLock', () => {
       expect(unsupportedBy(alpha(0.7, [0.5], [0.7]))).toBe('alpha')
       expect(unsupportedBy(alpha(undefined, [], [0.4]))).toBe('alpha')
     })
+
+    it('locks one whose /CA is below 1 when its appearance sets no opacity at all', () => {
+      const faded = (opacity: number, written: Partial<FileAnnotationWritten> = {}) =>
+        withKeys(ordinary('Square', { opacity }, { opacity, ...written }), 'CA')
+      // The file draws it opaque; a redraw would draw it at /CA.
+      expect(unsupportedBy(faded(0.5))).toBe('alpha')
+      expect(unsupportedBy(faded(0.5, { appearanceAlpha: {} }))).toBe('alpha')
+      expect(
+        unsupportedBy(faded(0.5, { appearanceAlpha: { fill: [], stroke: [] } }))
+      ).toBe('alpha')
+      expect(fileLock(faded(0.5), EDITABLE)).toEqual(DRAWING)
+      // At /CA 1 an appearance that sets none draws as a redraw would.
+      expect(unsupportedBy(faded(1))).toBe(undefined)
+      // Set to /CA, as Inkbar's own redraw always sets it.
+      expect(unsupportedBy(faded(0.5, { appearanceAlpha: { fill: [0.5] } }))).toBe(
+        undefined
+      )
+      expect(
+        unsupportedBy(faded(0.5), { restored: { type: 'square' } as Annotation })
+      ).toBe('alpha')
+      // A note with no appearance of its own is drawn by the viewer, at /CA.
+      const { appearance: _, ...bare } = ordinary('Text', {
+        hasAppearance: false,
+      }).written!
+      const note = withKeys(
+        {
+          ...ordinary('Text', { hasAppearance: false, opacity: 0.5 }),
+          written: { ...bare, opacity: 0.5, keys: bare.keys.filter((k) => k !== 'AP') },
+        },
+        'CA'
+      )
+      expect(unsupportedBy(note)).toBe(undefined)
+    })
   })
 
   describe('a read after ready that did not arrive', () => {
@@ -1323,6 +1522,53 @@ describe('fileLock', () => {
         expect(unsupportedBy(ordinary('Text', {}, { flags })), String(flags)).toBe(
           undefined
         )
+    })
+
+    it('locks one with NoRotate on a rotated page, its text free to change', () => {
+      const noRotate = (subtype: string) => ordinary(subtype, {}, { flags: 4 | 16 })
+      for (const subtype of TYPES.filter((t) => t !== 'FreeText')) {
+        for (const pageRotate of [90, 180, 270]) {
+          expect(unsupportedBy(noRotate(subtype), { pageRotate }), subtype).toBe(
+            'no-rotate'
+          )
+          expect(
+            fileLock(noRotate(subtype), { ...EDITABLE, pageRotate }),
+            subtype
+          ).toEqual(DRAWING)
+        }
+        // Upright, a viewer turns nothing back.
+        expect(unsupportedBy(noRotate(subtype), { pageRotate: 0 }), subtype).toBe(
+          undefined
+        )
+        expect(unsupportedBy(noRotate(subtype)), subtype).toBe(undefined)
+        // Without the flag, on a rotated page: editable.
+        expect(unsupportedBy(ordinary(subtype), { pageRotate: 90 }), subtype).toBe(
+          undefined
+        )
+      }
+      // A reply is never drawn.
+      expect(
+        fileLock(ordinary('Text', { inReplyTo: '7R' }, { flags: 4 | 16 }), {
+          ...EDITABLE,
+          pageRotate: 90,
+        })
+      ).toEqual(UNLOCKED)
+    })
+
+    it('locks a free text on a rotated page, with its text', () => {
+      for (const pageRotate of [90, 180, 270]) {
+        expect(unsupportedBy(ordinary('FreeText'), { pageRotate })).toBe(
+          'rotated-free-text'
+        )
+        expect(fileLock(ordinary('FreeText'), { ...EDITABLE, pageRotate })).toEqual(
+          UNSUPPORTED
+        )
+      }
+      expect(unsupportedBy(ordinary('FreeText'), { pageRotate: 0 })).toBe(undefined)
+      // With NoRotate too, the flag's rule names it first.
+      expect(
+        unsupportedBy(ordinary('FreeText', {}, { flags: 4 | 16 }), { pageRotate: 90 })
+      ).toBe('no-rotate')
     })
 
     it('locks a Hidden annotation, but not a hidden reply', () => {
@@ -1459,6 +1705,23 @@ describe('plainRichText', () => {
 
   it('refuses two spans with different weights', () => {
     expect(plainRichText(twoSpans, contents)).toBe(false)
+  })
+
+  it('refuses a character reference to a code point XML does not allow', () => {
+    for (const reference of [
+      '&#0;',
+      '&#x1;',
+      '&#xB;',
+      '&#xD800;',
+      '&#xFFFE;',
+      '&#x110000;',
+    ])
+      expect(plainRichText(`<body><p>Box${reference}</p></body>`, 'Box'), reference).toBe(
+        false
+      )
+    expect(
+      plainRichText('<body><p>Box&#x9;&#x10FFFF;</p></body>', 'Box \u{10FFFF}')
+    ).toBe(true)
   })
 
   it('refuses a body with a text-decoration', () => {

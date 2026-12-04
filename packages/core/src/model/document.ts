@@ -651,7 +651,8 @@ export async function openDocument(
             i,
             annotations,
             importedAt,
-            options.fileAnnotations ?? 'editable'
+            options.fileAnnotations ?? 'editable',
+            pages[i]?.rotate ?? 0
           ),
           hasWidgets,
           links,

@@ -2,7 +2,7 @@ import { ArgumentError, EngineError, fromPdfiumError } from '../errors.ts'
 import { createFontLoader, keysOf, type FontSources } from '../fonts.ts'
 import { anySignal } from '../signals.ts'
 
-import { writeAnnotation } from './annotations.ts'
+import { leadingMasks, writeAnnotation } from './annotations.ts'
 import { readAnnotationData, readPageAnnotations, readStructureOrder } from './annots.ts'
 import { checkAppearance } from './appearance.ts'
 import { hasSignature, writeFields } from './fields.ts'
@@ -26,6 +26,7 @@ import { applyUpdate, checkUpdates } from './update.ts'
 
 import type { AnnotationRequestOptions, RenderRequestOptions } from '../protocol.ts'
 import type {
+  AnnotationRef,
   DocumentFacts,
   FileDestination,
   FontKey,
@@ -47,6 +48,7 @@ import type {
   SaveMode,
   ScriptFacts,
   StructureOrder,
+  WriteAnnotation,
   WriteInput,
 } from '../types.ts'
 import type { Native } from './functions.ts'
@@ -1134,8 +1136,8 @@ export class EngineCore {
           size: entry.size,
           pageCount: entry.pageCount,
           pageBox: (page) => this.#pageBox(page),
-          writeAnnotations: (annotations) => {
-            this.#apply(doc, { annotations })
+          writeAnnotations: (annotations, raise) => {
+            this.#apply(doc, { annotations }, raise)
           },
         })
       )
@@ -1206,21 +1208,32 @@ export class EngineCore {
   }
 
   /**
-   * Checks the updates, then sets form values, removes annotations, updates and appends, in
-   * input order. A page stays loaded until its last use, or to the end when it holds the parent
-   * of a reply, whose handle stays open for the reply to link to.
+   * Checks the updates, then sets form values, removes annotations, appends each page's mask,
+   * updates, and appends the rest, in input order. A page's mask is the first annotation given
+   * for it when that is a mask (`leadingMasks`): it is appended before the updates, so a file
+   * annotation an update redraws, which the update moves to the end of its page's `/Annots`, lies
+   * above it, as Inkbar shows it. `raise` names annotations already in the document to move to
+   * the end in the same way after the masks (one no longer there is passed over): those a
+   * redaction's updates redrew, before its marks were applied. A page stays loaded until its last
+   * use, or to the end when it holds the parent of a reply, whose handle stays open for the reply
+   * to link to.
    */
-  #apply(doc: number, input: WriteInput): void {
+  #apply(doc: number, input: WriteInput, raise: readonly AnnotationRef[] = []): void {
     const fn = this.#fn
     const remove = input.remove ?? []
     // Before anything is written: an update that cannot be made changes nothing.
     const updates = checkUpdates(this.#heap, doc, input.update ?? [], remove)
     writeFields(this.#heap, doc, input.fields ?? {})
-    const annotations = input.annotations ?? []
+    const { masks, rest } = leadingMasks(input.annotations ?? [])
+    const annotations = [...masks, ...rest]
     const steps = [
       ...remove.map((ref) => ref.page),
+      ...masks.map((item) => item.page),
+      ...raise.flatMap((ref) =>
+        masks.some((item) => item.page === ref.page) ? [ref.page] : []
+      ),
       ...updates.map((checked) => checked.item.ref.page),
-      ...annotations.map((item) => item.page),
+      ...rest.map((item) => item.page),
     ]
     const lastUse = new Map<number, number>()
     steps.forEach((page, step) => lastUse.set(page, step))
@@ -1256,12 +1269,8 @@ export class EngineCore {
           )
         done(ref.page, step)
       })
-      updates.forEach((checked, index) => {
-        const at = checked.item.ref.page
-        applyUpdate(this.#heap, doc, page(at), checked)
-        done(at, remove.length + index)
-      })
-      annotations.forEach((item, index) => {
+      let step = remove.length
+      const append = (item: WriteAnnotation) => {
         const id = item.annotation.id
         const target = item.replyTo
           ? fn.EPDFPage_GetAnnotByObjectNumber(
@@ -1279,8 +1288,32 @@ export class EngineCore {
           parents.set(id, annot)
           pinned.add(item.page)
         } else fn.FPDFPage_CloseAnnot(annot)
-        done(item.page, remove.length + updates.length + index)
+        done(item.page, step++)
+      }
+      masks.forEach(append)
+      const masked = new Set(masks.map((item) => item.page))
+      raise.forEach((ref) => {
+        if (!masked.has(ref.page)) return
+        const loaded = page(ref.page)
+        const annot = fn.EPDFPage_GetAnnotByObjectNumber(loaded, ref.objectNumber)
+        if (annot !== 0)
+          try {
+            if (fn.INK_Annot_MoveToEnd(loaded, annot) !== 1)
+              throw new EngineError(
+                'write-failed',
+                `The annotation in object ${ref.objectNumber} could not be moved to the end of page ${ref.page}'s annotations.`
+              )
+          } finally {
+            if (!this.#stopped) fn.FPDFPage_CloseAnnot(annot)
+          }
+        done(ref.page, step++)
       })
+      updates.forEach((checked) => {
+        const at = checked.item.ref.page
+        applyUpdate(this.#heap, doc, page(at), checked)
+        done(at, step++)
+      })
+      rest.forEach(append)
     } finally {
       if (!this.#stopped) {
         for (const annot of parents.values()) fn.FPDFPage_CloseAnnot(annot)

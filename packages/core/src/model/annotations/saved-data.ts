@@ -6,6 +6,7 @@ import { parsePdfDate } from '../pdf-date'
 
 import { freeTextBox } from './callout'
 import { resolveFont } from './drawing/text/measure'
+import { isBubble } from './edit'
 import { fromGloss, toGloss } from './json'
 
 import type { Annotation, FreeTextAnnotation } from './types'
@@ -391,6 +392,22 @@ function sameRadius(a: Annotation, border: FileReading['border']): boolean {
 }
 
 /**
+ * Whether a free text's data draws its callout as the import's reading does: a speech bubble (a
+ * wedge from a rounded box, `isBubble`) or a leader line. The import reads no radius, so it never
+ * reads a bubble; Inkbar's own bubble writes its radius into `/Border`, so data whose bubble has
+ * a radius above 0 there (which `sameRadius` holds to the data's) agrees.
+ */
+function sameShape(
+  restored: Annotation,
+  imported: Annotation,
+  border: FileReading['border']
+): boolean {
+  if (isBubble(restored) === isBubble(imported)) return true
+  const radius = border?.[0]
+  return typeof radius === 'number' && radius > 0 && border?.[1] === radius
+}
+
+/**
  * Whether the data's `createdAt` is the file's `/CreationDate`, to the second. The update never
  * writes it, so a file without one, or with one that is not a date, cannot hold it, and the data's
  * stands.
@@ -453,8 +470,9 @@ function sameTextBox(a: FreeTextAnnotation, b: FreeTextAnnotation): boolean {
  *   opacity within 0.001; the border width within 0.01 and, where it is above 0, the dashes
  *   within 0.01; the corner radius `/Border` carries (`sameRadius`); `intent`; line endings
  *   (`None` when there are none); a note's icon (`Note` when none); a free text's alignment
- *   (left, centre, right), font size within 0.01, standard face (family class, bold, italic) and
- *   text box (`/Rect` inset by `/RD`) within 0.01; a redaction mark's overlay text.
+ *   (left, centre, right), font size within 0.01, standard face (family class, bold, italic),
+ *   text box (`/Rect` inset by `/RD`) within 0.01, and callout shape, a speech bubble only where
+ *   `/Border` holds a radius above 0 (`sameShape`); a redaction mark's overlay text.
  * - Geometry: quads, a line's ends, vertices, ink strokes and a free text's callout point by point
  *   within 0.01, which covers the import's rounding of vertices and ink to 32-bit floats (an
  *   error under 0.001 point on a page under 10,000 points); and the rect where a save leaves it
@@ -528,6 +546,7 @@ export function agrees(
         theirs.fontFamily !== undefined &&
         faceOf(mine, DEFAULT_FONT_FAMILY) === faceOf(theirs) &&
         sameTextBox(restored, imported) &&
+        sameShape(restored, imported, file.border) &&
         (restored.callout === undefined) === (imported.callout === undefined) &&
         samePoints(restored.callout ?? [], imported.callout ?? [])
       )

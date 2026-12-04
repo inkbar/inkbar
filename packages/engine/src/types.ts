@@ -458,6 +458,15 @@ export interface AnnotationFacts extends AppearanceFacts {
    */
   appearanceBlend?: string[]
   /**
+   * Present, and true, when that same stream's own content paints a form XObject (`Do` of a
+   * stream with `/Subtype /Form`; an image does not count). `appearanceAlpha` and
+   * `appearanceBlend` cover only the stream itself, so with a form they may not be complete: a
+   * highlight that sets `/BM /Multiply` inside a form it paints reports no `Multiply`. The form is
+   * not entered. A stream whose content cannot be read within the report's bounds makes the entry
+   * `truncated`, as this cannot then be told. Absent when the stream paints no form.
+   */
+  appearanceForms?: true
+  /**
    * The names, among `Contents`, `T`, `Subj`, `RC` and `DS` and in that order, of the
    * annotation's own text strings whose bytes hold a language escape (ISO 32000-2, 7.9.2.2): the
    * code unit U+001B in UTF-16, the byte 0x1B in UTF-8 or PDFDocEncoding. The text the report
@@ -473,8 +482,10 @@ export interface AnnotationFacts extends AppearanceFacts {
   keys: string[]
   /**
    * Present, and true, when this entry was cut: a string past its cap, `/QuadPoints`,
-   * `/Vertices` and `/InkList` past 1,000,000 numbers in all, more than 256 keys, an `/RC` stream
-   * past the report's 64 MB for rich text, or the report's 16 MB spent.
+   * `/Vertices` and `/InkList` past 1,000,000 numbers in all, more than 256 keys, more than 64
+   * graphics states or 16 opacities or blend modes, an appearance whose content could not be read
+   * for `appearanceForms`, an `/RC` stream past the report's 64 MB for rich text, or the report's
+   * 16 MB spent.
    */
   truncated?: true
 }
@@ -1230,7 +1241,7 @@ export interface WriteInput {
   remove?: readonly AnnotationRef[]
   /**
    * Annotations already in the document to change in place, after the removals and before the
-   * annotations added. Each is checked before anything is written: one whose `ref` names no
+   * annotations added, but for a page's mask (see `annotations`). Each is checked before anything is written: one whose `ref` names no
    * annotation on its page, names one that `remove` removes or another update already changes,
    * or names one whose `/Subtype` does not correspond to its type, rejects the whole call with
    * `write-failed` naming the annotation, and nothing is written.
@@ -1238,7 +1249,9 @@ export interface WriteInput {
   update?: readonly UpdateAnnotation[]
   /**
    * Annotations to add, each appended to its page in the order given. A reply comes after the
-   * annotation it replies to.
+   * annotation it replies to. The first given for a page, when it is a mask (a `circle` or
+   * `square` whose `custom.inkbar.type` is `mask`), is appended before the updates, so an
+   * annotation an update redraws, moved to the end of its page's `/Annots`, lies above it.
    */
   annotations?: readonly WriteAnnotation[]
   /** Form values to set, by full field name: parent names and the field's own, joined by dots. */

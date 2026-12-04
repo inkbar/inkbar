@@ -223,10 +223,15 @@ describe('embedded import across the fixtures', () => {
             restoredLocks: _restored,
             saveFacts: _facts,
             ...page
-          } = importEmbeddedPage(i, raw, NOW)
+          } = importEmbeddedPage(i, raw, NOW, 'editable', doc.pages[i]!.rotate)
           pages.push(page)
           for (const [id, lock] of byId) {
-            const rule = unsupportedBy(raw.find((d) => importedId(i, d.id) === id)!)
+            const rule = unsupportedBy(
+              raw.find((d) => importedId(i, d.id) === id)!,
+              {
+                pageRotate: doc.pages[i]!.rotate,
+              }
+            )
             locks[id] = lock.reason
               ? [
                   ...(lock.locked ? [] : ['text only']),
@@ -435,23 +440,44 @@ describe('embedded import of PDF names and callouts', () => {
   })
 
   it('refuses an edit before the fill lands, and keeps one made after it, and its undo', async () => {
-    const doc = await open('standard-callout')
+    // A free text another program wrote, editable once its late fields are read. (The fill
+    // itself is the standard callout's, below.)
+    const doc = await open('other-a')
     await doc.ready
-    const [original] = doc.annotations.list.get()
-    const id = original!.id
+    const id = 'pdf:0:34R'
+    const original = doc.annotations.get(id)!
+    expect(original).toMatchObject({ type: 'freetext', source: 'pdf' })
     // Locked until the reads after `ready` settle: the fill would overwrite an edit.
     expect(doc.annotations.update(id, { color: '#00FF00' })).toBeUndefined()
-    const filled = { callout: twin.callout, fringe: twin.fringe, head: twin.head }
     await doc._liftSettled
-    expect(doc.annotations.get(id)).toMatchObject(filled)
-    expect(doc.annotations.get(id)?.locked).toBeUndefined()
+    const read = doc.annotations.get(id)!
+    if (read.type !== 'freetext') throw new Error('not a free text')
+    const filled = { defaultStyle: read.defaultStyle }
+    expect(read.locked).toBeUndefined()
     doc.annotations.update(id, { color: '#00FF00' })
     expect(doc.annotations.get(id)).toMatchObject({ ...filled, color: '#00FF00' })
     doc.history.undo()
     expect(doc.annotations.get(id)).toMatchObject(filled)
-    expect(doc.annotations.get(id)?.color).toBe(original!.color)
+    expect(doc.annotations.get(id)?.color).toBe(original.color)
     doc.history.redo()
     expect(doc.annotations.get(id)).toMatchObject({ ...filled, color: '#00FF00' })
+    doc.destroy()
+  })
+
+  it('keeps the standard callout locked once its fields are read: its border colour is not stated', async () => {
+    const doc = await open('standard-callout')
+    await doc.ready
+    const [original] = doc.annotations.list.get()
+    await doc._liftSettled
+    expect(doc.annotations.get(original!.id)).toMatchObject({
+      callout: twin.callout,
+      fringe: twin.fringe,
+      head: twin.head,
+      locked: true,
+      lockReason: 'unsupported',
+      deletable: true,
+      textLocked: true,
+    })
     doc.destroy()
   })
 

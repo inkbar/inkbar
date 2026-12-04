@@ -79,10 +79,21 @@ export function replyChain<T extends Pick<Annotation, 'id' | 'inReplyTo'>>(
 }
 
 /**
+ * Whether reply `r` keeps the thread it is in: one from the file that a save cannot address
+ * (`UNADDRESSABLE`), or that its author locked against deletion (ReadOnly or Locked, which lock
+ * it and leave it not `deletable`; LockedContents locks only its text, and leaves it unlocked).
+ */
+const keepsThread = (r: LockState): boolean =>
+  r.source === 'pdf' &&
+  r.lockReason !== undefined &&
+  (UNADDRESSABLE.has(r.lockReason) ||
+    (r.lockReason === 'author' && r.locked === true && r.deletable !== true))
+
+/**
  * @internal Whether the viewer refuses to remove `a` from `list`: a locked annotation, but one
- * from the file that may still be deleted (`deletable`); and one whose replies in `list` (which go
- * with it, whatever the author's flags on them) include one from the file that a save cannot
- * address (`UNADDRESSABLE`). The same in both of the store's modes.
+ * from the file that may still be deleted (`deletable`); and one whose replies in `list`, which
+ * would go with it, include one that keeps its thread (`keepsThread`): one from the file that a
+ * save cannot address, or that its author locked. The same in both of the store's modes.
  */
 export function removalRefused(
   a: LockState & Pick<Annotation, 'id'>,
@@ -90,10 +101,7 @@ export function removalRefused(
 ): boolean {
   if (a.source !== 'pdf' ? a.locked === true : a.locked === true && a.deletable !== true)
     return true
-  return replyChain(list, a.id).some(
-    (r) =>
-      r.source === 'pdf' && r.lockReason !== undefined && UNADDRESSABLE.has(r.lockReason)
-  )
+  return replyChain(list, a.id).some(keepsThread)
 }
 
 /** Why a file annotation cannot be changed. */
@@ -132,6 +140,11 @@ export interface FileLockContext {
    * let it through (see `RESTORED_PASSES`).
    */
   restored?: Annotation
+  /**
+   * The page's `/Rotate`: 0, 90, 180 or 270 (0 when not given). Inkbar draws an annotation for the
+   * page as it is displayed, so on a turned page a redraw can turn what the file drew.
+   */
+  pageRotate?: number
 }
 
 /**
@@ -324,7 +337,8 @@ const F = {
 /**
  * Flags that leave the annotation editable: Invisible matters only for a type a reader does not
  * know, and Print, NoZoom and NoRotate stay as written and hold for Inkbar's drawing as for the
- * author's. The author's three are judged on their own.
+ * author's (NoRotate on an upright page only: see the `no-rotate` rule). The author's three are
+ * judged on their own.
  */
 const HARMLESS_FLAGS =
   F.INVISIBLE |
@@ -378,12 +392,14 @@ const EPSILON = 0.01
 
 /**
  * A test of what the model must hold: true when the annotation passes it. `restored` is the
- * annotation read back from Inkbar's matching data, when it was (see `FileLockContext`).
+ * annotation read back from Inkbar's matching data, when it was, and `pageRotate` its page's
+ * `/Rotate` (see `FileLockContext`).
  */
 type Rule = (
   a: FileAnnotation,
   w: FileAnnotationWritten,
-  restored: Annotation | undefined
+  restored: Annotation | undefined,
+  pageRotate: number
 ) => boolean
 
 const has = (w: FileAnnotationWritten, key: string) => w.keys.includes(key)
@@ -455,6 +471,24 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
         (MULTIPLIED_SUBTYPES.has(a.subtype) ? MARKUP_BLENDS : DRAWN_BLENDS).has(b)
       ),
   ],
+  // Text markup whose appearance paints a form, which the engine does not enter: a `Multiply` set
+  // inside it is not reported, so a redraw in the normal blend would be an opaque block over the
+  // text. With `Multiply` outside the form the redraw multiplies as the file did. Inkbar's own
+  // redraw paints such a form only for a translucent underline, strikeout or squiggly in the
+  // normal blend (`paintGroup`), so a restored one of those with `/CA` below 1 passes; the alpha
+  // rule still holds its appearance's opacity to `/CA`.
+  [
+    'blend-form',
+    'drawing',
+    (a, w, restored) =>
+      !MULTIPLIED_SUBTYPES.has(a.subtype) ||
+      w.appearanceForms !== true ||
+      (w.appearanceBlend ?? []).includes('Multiply') ||
+      (restored !== undefined &&
+        TRANSLUCENT_FORM_SUBTYPES.has(a.subtype) &&
+        typeof w.opacity === 'number' &&
+        w.opacity < 1),
+  ],
   ['alpha', 'drawing', alphaRule],
   ['border', 'drawing', borderRule],
   ['line-endings', 'drawing', lineEndingsRule],
@@ -462,9 +496,28 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   // `/Rotate` 0, which a redraw drawn upright does not contradict; any other, or one that is not
   // a number, locks.
   ['rotate', 'drawing', (_, w) => !has(w, 'Rotate') || w.rotate === 0],
+  // NoRotate on a turned page. Inkbar draws the annotation for the page as displayed and never
+  // writes `/F`, and a viewer turns a NoRotate annotation back about its top-left corner, so the
+  // saved file would show the redraw turned and moved.
+  [
+    'no-rotate',
+    'drawing',
+    (_, w, _r, pageRotate) =>
+      pageRotate % 360 === 0 ||
+      !Number.isInteger(w.flags) ||
+      ((w.flags >>> 0) & F.NO_ROTATE) === 0,
+  ],
+  // A free text on a turned page. Inkbar lays its words upright for the page as displayed, and no
+  // fact says which way the file's appearance runs.
+  [
+    'rotated-free-text',
+    'drawing',
+    (a, _w, _r, pageRotate) => a.subtype !== 'FreeText' || pageRotate % 360 === 0,
+  ],
   ['line-fill', 'drawing', lineFillRule],
   ['fringe', 'drawing', fringeRule],
   ['default-appearance', 'drawing', defaultAppearanceRule],
+  ['border-colour', 'drawing', borderColourRule],
   ['font', 'drawing', fontRule],
   // `/Q` as the import reads it: 0, 1 or 2.
   [
@@ -493,6 +546,16 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  *   holds them, and a line's only when `/IC` is the one it recorded (`agrees`, `restorable`), so
  *   another program's change to any of them since leaves the rule asked.
  *
+ * - `border-colour`: Inkbar writes a free text's `/DA` with its text colour alone (`rg`), and its
+ *   border colour only in the appearance and in its data, so its own bordered free text with
+ *   coloured text states no border colour. The data holds the border colour the redraw drew
+ *   with, so the next redraw draws the same.
+ *
+ * `blend-form` is not on the list: the rule itself lets through the one case Inkbar's own redraw
+ * writes, a restored translucent underline, strikeout or squiggly. Agreement with the data does not
+ * show the file's drawing is Inkbar's own (`agrees` does not read the drawing), so the rule passes
+ * no more than that case.
+ *
  * Every other rule was checked against what an update with an appearance writes, and is still
  * asked: the keys it writes are on each type's list; `/C` and `/IC` are RGB; `/CA` is in 0..1 and
  * the appearance's own graphics states set `/ca` and `/CA` to that same value, with no `/BM`; the
@@ -505,7 +568,17 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * it is the restored annotation's own. One whose read after `ready` did not land is never
  * restored: its data has nothing to be compared with.
  */
-const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill'])
+const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill', 'border-colour'])
+
+/**
+ * The text markup Inkbar draws as a group of strokes, which below full opacity it paints as a
+ * form (`describeMarkup`). A highlight carries its opacity on its fills and paints none.
+ */
+const TRANSLUCENT_FORM_SUBTYPES: ReadonlySet<string> = new Set([
+  'Underline',
+  'StrikeOut',
+  'Squiggly',
+])
 
 /**
  * Flags Table 167 defines and the model can live with. Hidden locks an annotation (Inkbar's
@@ -739,16 +812,22 @@ function colourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 /**
  * The opacities the appearance's own graphics states set (`/ca` for fills, `/CA` for strokes),
  * each the annotation's `/CA` (1 when absent) within 0.001: Inkbar draws fill and stroke at that
- * one opacity. A graphics state inside a form the appearance paints is not seen.
+ * one opacity. A graphics state inside a form the appearance paints is not seen. With `/CA` below
+ * 1, an appearance of its own that sets no opacity at all locks too: the file draws it opaque,
+ * and a redraw would draw it at `/CA`. (Inkbar's own redraw always sets `/CA`'s opacity in its
+ * appearance.) One with no appearance of its own is drawn by a reader at `/CA`, as Inkbar draws
+ * it.
  */
 function alphaRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
   const opacity = typeof w.opacity === 'number' ? w.opacity : 1
   const all = [...(w.appearanceAlpha?.fill ?? []), ...(w.appearanceAlpha?.stroke ?? [])]
+  if (all.length === 0) return opacity >= 1 || !has(w, 'AP')
   return all.every((n) => Math.abs(n - opacity) <= 0.001)
 }
 
 /**
- * The border as the model holds it: a solid or dashed `/BS /S`; the width other readers draw
+ * The border as the model holds it: a solid or dashed `/BS /S`, a dash one the model draws (not
+ * empty, none negative, not all 0; none given is ISO 32000's default); the width other readers draw
  * (as written, else ISO 32000's default of 1) read as it is (the import reads a width over half
  * the rect as 1, and one with a dash it refuses as 0); and a `/Border` of three entries with no
  * corner radius. Where neither `/BS` nor `/Border` is written, the import gives a shape, line or
@@ -765,6 +844,15 @@ function borderRule(
 ): boolean {
   const style = a.border?.style
   if (style !== undefined && style !== 'S' && style !== 'D') return false
+  // A dash the model cannot hold (empty, negative, or all 0) is imported solid.
+  const dash = a.border?.dash
+  if (
+    style === 'D' &&
+    (a.border?.width ?? 0) > 0 &&
+    dash !== undefined &&
+    !(dash.length > 0 && dash.every((n) => n >= 0) && dash.some((n) => n > 0))
+  )
+    return false
   if (BORDERED.has(a.subtype) && (has(w, 'BS') || has(w, 'Border'))) {
     const drawn = typeof w.borderWidth === 'number' ? w.borderWidth : 1
     if (Math.abs(drawn - (a.border?.width ?? 1)) > EPSILON) return false
@@ -866,6 +954,21 @@ function defaultAppearanceRule(a: FileAnnotation, w: FileAnnotationWritten): boo
   )
 }
 
+/**
+ * A bordered free text's border colour, where the file does not state it. The model draws the
+ * border in its border colour, else the text colour, and the import reads none: so a `/DA` with
+ * no stroke colour (one with one is the `default-appearance` rule's) leaves the border in the text
+ * colour on the first redraw, whatever the file's appearance drew. Black text is let through: a
+ * reader strokes in black where nothing says otherwise.
+ */
+function borderColourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+  if (a.subtype !== 'FreeText' || (a.border?.width ?? 0) <= 0) return true
+  const ops = w.defaultAppearanceOperators ?? []
+  if (ops.some((op) => op === 'RG' || op === 'G' || op === 'K')) return true
+  const color = a.defaultAppearance?.color
+  return color !== undefined && color.every((n) => Math.round(n) === 0)
+}
+
 /** A free text's `/CL`: four or six numbers, read only with the callout intent. */
 function calloutRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'FreeText' || !has(w, 'CL')) return true
@@ -887,18 +990,18 @@ function iconRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
  */
 function failing(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread' | 'restored'> = {}
+  context: Pick<FileLockContext, 'unread' | 'restored' | 'pageRotate'> = {}
 ): { name: string; kind: RuleKind }[] {
   const w = a.written
   if (!w) return [{ name: 'facts', kind: 'text' }]
-  const { restored } = context
+  const { restored, pageRotate = 0 } = context
   // A reply is never redrawn, but for a free text, whose text is its drawing.
   const reply = a.inReplyTo !== undefined && a.subtype !== 'FreeText'
   const out = RULES.filter(
     ([name, kind, rule]) =>
       !(reply && kind === 'drawing') &&
       !(restored && RESTORED_PASSES.has(name)) &&
-      !rule(a, w, restored)
+      !rule(a, w, restored, pageRotate)
   ).map(([name, kind]) => ({ name, kind }))
   // Fields read only after `ready` that did not arrive: a redraw would lose them.
   if (context.unread && !reply) out.push({ name: 'unread', kind: 'drawing' })
@@ -915,7 +1018,7 @@ function failing(
  */
 export function unsupportedBy(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread' | 'restored'> = {}
+  context: Pick<FileLockContext, 'unread' | 'restored' | 'pageRotate'> = {}
 ): string | undefined {
   return failing(a, context)[0]?.name
 }
@@ -942,7 +1045,7 @@ export function unsupportedBy(
  * A reply (`inReplyTo`) other than a free text is never redrawn, so it is judged only by its
  * text: the cut report, its keys, the author's flags, its contents and author, its rich text and
  * its reply type; not by its colour, border, endings, flags such as Hidden, or drawing. A reply
- * that passes is not locked, which does not mean it may be drawn: every task that edits a file
+ * that passes is not locked, which does not mean it may be drawn: every caller that edits a file
  * annotation must branch on `inReplyTo` and send such a reply, hidden or not, text-only updates.
  * A free text that replies is judged as any free text is, since its text is its drawing.
  */
@@ -1041,7 +1144,22 @@ const ENTITIES: Readonly<Record<string, string>> = {
   apos: "'",
 }
 
-/** Text with its character references read; undefined for a reference XML does not define. */
+/** Whether XML 1.0 allows the code point as a character (its `Char` production). */
+function xmlChar(code: number): boolean {
+  return (
+    code === 0x9 ||
+    code === 0xa ||
+    code === 0xd ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff)
+  )
+}
+
+/**
+ * Text with its character references read; undefined for a reference XML does not define, or
+ * one to a code point XML does not allow.
+ */
 function unescaped(text: string): string | undefined {
   let bad = false
   const out = text.replace(/&([^;&\s]*);?/g, (match, name: string) => {
@@ -1055,8 +1173,8 @@ function unescaped(text: string): string | undefined {
         ? Number.parseInt(name.slice(1), 10)
         : undefined
     if (code !== undefined) {
-      if (code > 0x10ffff) bad = true
-      return code > 0x10ffff ? match : String.fromCodePoint(code)
+      if (!xmlChar(code)) bad = true
+      return xmlChar(code) ? String.fromCodePoint(code) : match
     }
     if (Object.hasOwn(ENTITIES, name)) return ENTITIES[name]!
     bad = true

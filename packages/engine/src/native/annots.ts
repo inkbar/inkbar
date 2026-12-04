@@ -153,6 +153,8 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     entry.appearanceBlend = array(item.appearanceBlend, what, 'appearanceBlend').map(
       (n) => name(n, what, 'appearanceBlend')
     )
+  if (onlyTrue(item.appearanceForms, what, 'appearanceForms'))
+    entry.appearanceForms = true
   if (present(item.textEscapes))
     entry.textEscapes = array(item.textEscapes, what, 'textEscapes').map((n) =>
       name(n, what, 'textEscapes')

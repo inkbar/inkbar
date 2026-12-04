@@ -7,7 +7,13 @@ import { groupByPage, inspectFile, isCount, isRecord, readReport } from './inspe
 import { withFloats, withInts, type Heap } from './strings.ts'
 import { applyUpdate, checkUpdates } from './update.ts'
 
-import type { Rect, RedactInput, RedactResult, WriteAnnotation } from '../types.ts'
+import type {
+  AnnotationRef,
+  Rect,
+  RedactInput,
+  RedactResult,
+  WriteAnnotation,
+} from '../types.ts'
 
 /** What sanitising found, as the fork's flags. */
 const SANITISED = {
@@ -26,8 +32,15 @@ export interface RedactContext {
   pageCount: number
   /** The page box of a loaded page, in PDF user space. */
   pageBox(page: number): Rect
-  /** Writes annotations into the document as `write` does. */
-  writeAnnotations(annotations: readonly WriteAnnotation[]): void
+  /**
+   * Writes annotations into the document as `write` does, and after each page's mask moves the
+   * annotations `raise` names to the end of their page's `/Annots`, as an update that redraws
+   * one does (those no longer there are passed over).
+   */
+  writeAnnotations(
+    annotations: readonly WriteAnnotation[],
+    raise: readonly AnnotationRef[]
+  ): void
 }
 
 /** x1 y1 to x4 y4: top left, top right, bottom left, bottom right, as /QuadPoints. */
@@ -367,7 +380,12 @@ export function applyRedactions(
       }
     })
 
-  context.writeAnnotations(input.annotations ?? [])
+  // The updates that redrew an annotation moved it to the end of its page's /Annots before the
+  // marks; the page's mask, written now, goes beneath it, as in a save.
+  context.writeAnnotations(
+    input.annotations ?? [],
+    updates.flatMap((u) => (u.item.appearance ? [u.item.ref] : []))
+  )
 
   const fieldsSkipped: string[] = []
   if (fields.length > 0) {

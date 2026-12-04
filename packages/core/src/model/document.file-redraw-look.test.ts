@@ -118,6 +118,8 @@ function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array
   const [l, b, r, t] = [70, 692, 262, 722]
   const page = 'BT /F1 24 Tf 72 700 Td (Readable words) Tj ET'
   const look = `/GS0 gs 1 1 0 rg ${l} ${b} ${r - l} ${t - b} re f`
+  // Its appearance sets the opacity `/CA` states, as programs write one.
+  const faint = opacity < 1 ? ` /ca ${opacity} /CA ${opacity}` : ''
   return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -126,8 +128,44 @@ function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     `<< /Type /Annot /Subtype /${subtype} /Rect [${l} ${b} ${r} ${t}] /F 4 /C [1 1 0] /CA ${opacity} /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /AP << /N 7 0 R >> >>`,
     stream(
-      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS0 << /Type /ExtGState /BM /Multiply >> >> >>`,
+      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS0 << /Type /ExtGState /BM /Multiply${faint} >> >> >>`,
       look
+    ),
+  ])
+}
+
+/**
+ * A page of black text with a yellow highlight over its words, or text markup of another
+ * `subtype`, with `/CA` `opacity`. With `nested`, its appearance paints a form that sets Multiply
+ * inside it, where the engine does not look; without, the appearance sets `/ca` and `/CA` to
+ * `opacity` itself and draws in the normal blend.
+ */
+function formHighlight(
+  opacity: number,
+  nested: boolean,
+  subtype = 'Highlight'
+): Uint8Array {
+  const [l, b, r, t] = [70, 692, 262, 722]
+  const page = 'BT /F1 24 Tf 72 700 Td (Readable words) Tj ET'
+  const box = `1 1 0 rg ${l} ${b} ${r - l} ${t - b} re f`
+  const outer = nested ? '/Fm0 Do' : `/GS0 gs ${box}`
+  const outerGs = nested
+    ? ''
+    : `/ExtGState << /GS0 << /Type /ExtGState /ca ${opacity} /CA ${opacity} >> >>`
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>',
+    stream('', page),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    `<< /Type /Annot /Subtype /${subtype} /Rect [${l} ${b} ${r} ${t}] /F 4 /C [1 1 0] /CA ${opacity} /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /AP << /N 7 0 R >> >>`,
+    stream(
+      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /XObject << /Fm0 8 0 R >> ${outerGs} >>`,
+      outer
+    ),
+    stream(
+      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS1 << /Type /ExtGState /BM /Multiply >> >> >>`,
+      `/GS1 gs ${box}`
     ),
   ])
 }
@@ -286,6 +324,53 @@ describe('a file highlight Inkbar redraws', () => {
     }
   )
 
+  it('stays locked when its appearance sets Multiply inside a form it paints', async () => {
+    const doc = await openBytes(formHighlight(1, true))
+    const [raw] = await doc._reader.annotations(0)
+    expect(raw!.written?.appearanceForms).toBe(true)
+    expect(raw!.written?.appearanceBlend).toBeUndefined()
+    expect(doc.annotations.get('pdf:0:6R')).toMatchObject({
+      locked: true,
+      lockReason: 'unsupported',
+      deletable: true,
+    })
+    expect(doc._multiplied.get().has('pdf:0:6R')).toBe(false)
+  })
+
+  it.each([
+    ['Highlight', false],
+    ['Underline', true],
+    ['StrikeOut', true],
+    ['Squiggly', true],
+  ] as const)(
+    '%s redrawn translucent in the normal blend comes back from the saved file editable',
+    async (subtype, paintsForm) => {
+      const doc = await openBytes(formHighlight(0.4, false, subtype))
+      const id = 'pdf:0:6R'
+      const [first] = await doc._reader.annotations(0)
+      expect(first!.written?.appearanceForms).toBeUndefined()
+      expect(doc.annotations.get(id)!.locked).toBeUndefined()
+      doc.annotations.update(id, { color: '#1F5FD6' })
+      const back = await openBytes(await doc.save())
+      // Inkbar draws translucent underline, strikeout and squiggly strokes as a group, painted
+      // as a form, in the normal blend; a highlight's fills carry the opacity themselves.
+      const [raw] = await back._reader.annotations(0)
+      expect(raw!.written?.appearanceForms === true).toBe(paintsForm)
+      expect(raw!.written?.appearanceBlend ?? []).not.toContain('Multiply')
+      expect(back.annotations.get(id)).toMatchObject({
+        source: 'pdf',
+        color: '#1F5FD6',
+        opacity: 0.4,
+      })
+      expect(back.annotations.get(id)!.locked).toBeUndefined()
+      // And again, after a second redraw.
+      back.annotations.update(id, { color: '#D61F1F' })
+      const again = await openBytes(await back.save())
+      expect(again.annotations.get(id)).toMatchObject({ color: '#D61F1F' })
+      expect(again.annotations.get(id)!.locked).toBeUndefined()
+    }
+  )
+
   it("leaves Inkbar's own highlight in the normal blend", async () => {
     const doc = await openBytes(multipliedHighlight(1))
     const [file] = doc.annotations.list.get()
@@ -302,6 +387,54 @@ describe('a file highlight Inkbar redraws', () => {
     const blends = raws.map((r) => r.written?.appearanceBlend)
     expect(blends).toHaveLength(2)
     expect(blends.filter((b) => b?.includes('Multiply'))).toHaveLength(1)
+  })
+})
+
+describe("a file annotation Inkbar redraws on a page with Inkbar's mask", () => {
+  /** A page with one filled square of another program's over 300 300 400 400. */
+  const squarePage = () =>
+    pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>',
+      '<< /Type /Annot /Subtype /Square /Rect [300 300 400 400] /F 4 /C [1 0 0] /IC [1 0 0] /BS << /W 1 >> /AP << /N 5 0 R >> >>',
+      stream(
+        '/Type /XObject /Subtype /Form /BBox [300 300 400 400]',
+        '1 0 0 rg 1 0 0 RG 300.5 300.5 99 99 re B'
+      ),
+    ])
+
+  it('is saved above the mask, its colour undimmed as on screen', async () => {
+    const doc = await openBytes(squarePage())
+    const id = 'pdf:0:4R'
+    expect(doc.annotations.get(id)!.locked).toBeUndefined()
+    // A mask over another part of the page: the square lies in what it dims.
+    doc.annotations.add({
+      type: 'mask',
+      page: 0,
+      rect: { x: 50, y: 50, width: 100, height: 100 },
+      shape: 'rect',
+      dim: 0.5,
+    })
+    doc.annotations.update(id, { color: '#1F5FD6', interiorColor: '#1F5FD6' })
+    const saved = await doc.save()
+    const region = { x: 340, y: 340, width: 20, height: 20 }
+    const page = await render(saved, region, { annotations: true })
+    // The square's fill, as Inkbar drew it, not darkened by the mask over it.
+    const centre = (page.width * (page.height / 2) + page.width / 2) * 4
+    const [r, g, b] = [page.data[centre]!, page.data[centre + 1]!, page.data[centre + 2]!]
+    expect(Math.abs(r - 0x1f)).toBeLessThanOrEqual(3)
+    expect(Math.abs(g - 0x5f)).toBeLessThanOrEqual(3)
+    expect(Math.abs(b - 0xd6)).toBeLessThanOrEqual(3)
+    // While the paper beside it is dimmed.
+    const paper = await render(
+      saved,
+      { x: 500, y: 600, width: 10, height: 10 },
+      {
+        annotations: true,
+      }
+    )
+    expect(luminance(paper.data, 0)).toBeLessThan(0.9)
   })
 })
 
