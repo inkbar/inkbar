@@ -130,9 +130,12 @@ export interface OpenOptions {
   password?: string | undefined
   fetch?: typeof fetch | undefined
   /**
-   * Defaults to uncontrolled. In controlled mode the host owns only session annotations:
-   * embedded (`source: 'pdf'`) ones live in the store, are never passed to `onChange`, and stay
-   * in `list` whatever the host pushes back.
+   * Defaults to uncontrolled. In controlled mode the host owns the list: its session annotations,
+   * and what was done to the file's own (`source: 'pdf'`) ones, an edit as an entry under the
+   * annotation's id and a deletion as that entry marked `removed: true`. An untouched one has no
+   * entry, and the store shows the file's copy (see `AnnotationStore.setControlledValue`). Ids
+   * repeat across files: a host keeping one list for several files keys it by document, and
+   * `initial` should not hold entries under the file's ids.
    */
   annotations?: StoreMode | undefined
   /**
@@ -199,10 +202,11 @@ export interface InkDocument {
   search(query: string | RegExp, opts?: SearchOptions): SearchResults
   /**
    * Annotations embedded in the file arrive here as `source: 'pdf'`, `locked: true` before
-   * `ready` resolves. They stay in `list` in both modes and cannot be removed; in controlled
-   * mode they never reach `onChange`. Once the reads after `ready` have settled they take their
-   * lock state (see `OpenOptions.fileAnnotations`) in one `{ kind: 'replace', reason: 'file' }`
-   * change that lifts and removes nothing and is not an undo step: `locked` stays only on those
+   * `ready` resolves, and nothing changes or removes them until the reads after `ready` have
+   * settled. Then they take their lock state (see `OpenOptions.fileAnnotations`) in one
+   * `{ kind: 'replace', reason: 'file' }` change that lifts and removes nothing and is not an
+   * undo step; a controlled host's entries under their ids, held back until then with the
+   * file's copies shown, apply in that same change. `locked` stays only on those
    * that cannot be changed. Use `source`, not `locked`, to tell the file's own. One that Inkbar
    * changed in place and saved, and that nothing has changed since, comes back in that same
    * change as the data Inkbar stored with it says, a corner radius or a free text's style
@@ -933,19 +937,10 @@ export async function openDocument(
   /** What the session did to the file's own annotations, as the list now has them. */
   let edits: { list: unknown; removed: unknown; edits: FileEdits } | undefined
   /**
-   * Whether edits of the file's own annotations count: only in uncontrolled mode. A controlled
-   * host could already change a file annotation's colour, author or `custom` inside the viewer,
-   * and those never made the document changed or drawn by core. The controlled-mode work, which
-   * gives the host those edits, removes this guard.
+   * What was done to the file's own annotations, from the list as it shows them: in controlled
+   * mode, from the entries of the host's list the store applied.
    */
-  const followsFileEdits = store.mode === 'uncontrolled'
-  const noFileEdits: FileEdits = {
-    edited: new Set(),
-    redrawn: new Set(),
-    removed: new Set(),
-  }
   const fileEditsNow = (): FileEdits => {
-    if (!followsFileEdits) return noFileEdits
     const list = store.list.get()
     const removed = store._fileRemoved.get()
     if (edits?.list !== list || edits.removed !== removed)

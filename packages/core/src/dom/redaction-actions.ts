@@ -403,7 +403,8 @@ export async function applyRedactionsFlow(
     let initial: Annotation[] | undefined
     if (doc.annotations.mode === 'controlled') {
       const gone = new Set([...marks, ...result.removed.session])
-      // What the host holds: the file's own annotations never pass through it.
+      // The host's session annotations. Its entries for the file's own annotations go: the
+      // redacted file holds their edits and deletions.
       const list = doc.annotations.list
         .get()
         .filter((a) => a.source !== 'pdf' && !gone.has(a.id))

@@ -115,9 +115,11 @@ export interface CreateViewerOptions extends Omit<
    * The annotation list; defaults to uncontrolled. Controlled: `{ mode: 'controlled', initial,
    * onChange }`, where the host owns the session annotations and `onChange` hears every
    * proposed list. Nothing shows until the host pushes it back with
-   * `viewer.document.get()?.annotations.setControlledValue(next)`. Embedded annotations stay in
-   * the file and never pass through `onChange`. `initial` applies to every document the viewer
-   * opens, including after `viewer.open()`. A host that keeps its own list pushes it with
+   * `viewer.document.get()?.annotations.setControlledValue(next)`. The file's own annotations
+   * reach the list only once edited, as an entry under the annotation's id, or deleted, as that
+   * entry marked `removed: true` (see `AnnotationStore.setControlledValue`). `initial` applies to
+   * every document the viewer opens, including after `viewer.open()`, so it should not hold
+   * entries under the file's ids. A host that keeps its own list pushes it with
    * `viewer.document.get()?.annotations.setControlledValue(list)` once the new document is
    * ready (in `onReady`). Undo and redo history is inert in controlled
    * mode: the host owns the list, so it owns undo too.

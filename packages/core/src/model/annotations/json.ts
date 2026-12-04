@@ -1,6 +1,8 @@
 import { isProduction } from '../env'
 import { fieldsFromGloss, type GlossRejection } from '../form/gloss'
 
+import { isFileId } from './embedded'
+import { edited } from './file-edits'
 import { fromFile, toFile } from './gloss-mapping'
 import {
   AnnotationDocumentSchema,
@@ -47,8 +49,8 @@ export const KNOWN_TYPES: ReadonlySet<string> = new Set(
 
 /**
  * @internal One annotation as a Gloss file writes it: without its viewer state (`source`,
- * `locked`, `lockReason`, `deletable`, `textLocked`, `hasAppearance`), with Inkbar's own data
- * under `custom.inkbar`.
+ * `locked`, `lockReason`, `deletable`, `textLocked`, `hasAppearance`, `removed`), with Inkbar's
+ * own data under `custom.inkbar`.
  */
 export function toGloss(a: Annotation): GlossAnnotation {
   const {
@@ -58,6 +60,7 @@ export function toGloss(a: Annotation): GlossAnnotation {
     deletable: _deletable,
     textLocked: _textLocked,
     hasAppearance: _appearance,
+    removed: _removed,
     ...rest
   } = a
   return toFile(rest)
@@ -92,8 +95,10 @@ export function fromGloss(
 }
 
 /**
- * Session annotations plus any preserved foreign items. Embedded (`source: 'pdf'`) ones stay in
- * the file. `source` and `locked` are viewer state and are left out.
+ * Session annotations plus any preserved foreign items, and the file's own (`source: 'pdf'`)
+ * annotations that were edited, in their current state under their file ids. One untouched, or
+ * edited and put back, stays out, and so does one deleted. Viewer state (`source`, `locked` and
+ * the rest) is left out.
  *
  * The result is a JSON copy (`JSON.parse(JSON.stringify(...))`), the same data a serialised
  * export would carry: editing it never touches the store, and values JSON cannot hold, such as
@@ -114,9 +119,13 @@ export function exportAnnotations(
   documentKey?: string,
   fields: Readonly<Record<string, FieldValue>> = {}
 ): AnnotationDocument {
+  const changedFromFile = (a: Annotation): boolean => {
+    const original = a.source === 'pdf' ? store._fileOriginal(a.id) : undefined
+    return original !== undefined && edited(original, a)
+  }
   const session: GlossAnnotation[] = store.list
     .get()
-    .filter((a) => a.source === 'session')
+    .filter((a) => a.source === 'session' || changedFromFile(a))
     .map(toGloss)
   return {
     format: GLOSS_FORMAT,
@@ -144,9 +153,14 @@ export interface ImportPlan {
 
 /**
  * Validates the envelope (throws a TypeError when it is not a gloss v1 document),
- * then each item on its own. Embedded annotations are never touched; imported items become
- * session annotations. With no form to apply them to, every `fields` name is reported as
- * unknown; `InkDocument.importAnnotations` applies them to the document's form.
+ * then each item on its own. An item whose id is one of the file's own annotations' (`pdf:...`)
+ * is an edit of that annotation: applied when its type, page and reply link are the file's and
+ * the annotation's lock state lets everything it changes change, as a user's edit or a controlled
+ * host's entry (`setControlledValue`); otherwise it is reported in `errors` and skipped, as is
+ * one that names none of the file's annotations. Other items become session annotations. In
+ * controlled mode the result is proposed to the host. With no form to apply them to, every
+ * `fields` name is reported as unknown; `InkDocument.importAnnotations` applies them to the
+ * document's form.
  */
 export function importAnnotations(
   store: AnnotationStore,
@@ -163,8 +177,10 @@ export function importAnnotations(
  * before the store publishes the change.
  *
  * Ids are unique across the payload: the first item with an id claims it, and later ones (known
- * or foreign) are reported in `errors`, even when the first was itself rejected. An id that
- * matches an embedded annotation is rejected for known and foreign items alike. In `merge` mode an incoming item replaces whatever session
+ * or foreign) are reported in `errors`, even when the first was itself rejected. A foreign item
+ * whose id matches an embedded annotation is rejected. A known item under a file id applies as an
+ * edit of that annotation or is rejected (see `importAnnotations`); `replace` keeps what was done
+ * to the file's other annotations. In `merge` mode an incoming item replaces whatever session
  * annotation has its id, whether the incoming item is known or foreign.
  */
 export function planImport(
@@ -196,6 +212,8 @@ export function planImport(
     fields: { applied: Object.keys(fields.values), rejected: fields.rejected },
   }
   const incoming: Annotation[] = []
+  /** Incoming edits of the file's own annotations, by id. */
+  const fileEdits = new Map<string, Annotation>()
   /** id -> index of the first item that used it, whether that item was accepted or not. */
   const seen = new Map<string, number>()
   /** Ids the import actually brings in. */
@@ -204,7 +222,7 @@ export function planImport(
    * Reserves `id` for the item at `index`. Later items with the same id are duplicates even
    * when this one is rejected for reusing an embedded id.
    */
-  const claim = (id: string, index: number): boolean => {
+  const claim = (id: string, index: number, edit?: Annotation): boolean => {
     const first = seen.get(id)
     if (first !== undefined) {
       result.errors.push({
@@ -214,7 +232,13 @@ export function planImport(
       return false
     }
     seen.set(id, index)
-    if (embeddedIds.has(id)) {
+    if (edit) {
+      const refusal = store._fileEntryRefusal(edit)
+      if (refusal !== undefined) {
+        result.errors.push({ index, issues: [`id: ${refusal}`] })
+        return false
+      }
+    } else if (embeddedIds.has(id)) {
       result.errors.push({
         index,
         issues: [
@@ -247,8 +271,13 @@ export function planImport(
       result.errors.push({ index, issues: parsed.issues })
       return
     }
-    if (!claim(parsed.annotation.id, index)) return
-    incoming.push(parsed.annotation)
+    const id = parsed.annotation.id
+    const edit = isFileId(id)
+      ? { ...parsed.annotation, source: 'pdf' as const }
+      : undefined
+    if (!claim(id, index, edit)) return
+    if (edit) fileEdits.set(id, edit)
+    incoming.push(edit ?? parsed.annotation)
     result.imported++
   })
 
@@ -266,10 +295,30 @@ export function planImport(
     ids,
     fieldValues: fields.values,
     apply() {
+      if (store.mode === 'controlled') {
+        // The host's list: what it holds for the file's annotations stays, but where an
+        // incoming edit takes its place; its session annotations stay only in `merge` mode.
+        const kept = store
+          ._hostList()
+          .filter((a) =>
+            isFileId(a.id)
+              ? !fileEdits.has(a.id)
+              : opts.mode === 'merge' && !ids.has(a.id)
+          )
+        store.replaceAll([...kept, ...incoming], 'import')
+        return
+      }
       const current = store.list.get()
-      const embedded = current.filter((a) => a.source === 'pdf')
+      // The file's annotations as they are, an incoming edit in place of each it edits, and one
+      // removed this session back, edited.
+      const embedded = current
+        .filter((a) => a.source === 'pdf')
+        .map((a) => fileEdits.get(a.id) ?? a)
+      const held = new Set(embedded.map((a) => a.id))
+      const back = [...fileEdits.values()].filter((a) => !held.has(a.id))
+      const session = incoming.filter((a) => !fileEdits.has(a.id))
       if (opts.mode === 'replace') {
-        store.replaceAll([...embedded, ...incoming], 'import')
+        store.replaceAll([...embedded, ...back, ...session], 'import')
         return
       }
       const byId = new Map(
@@ -277,8 +326,8 @@ export function planImport(
           .filter((a) => a.source === 'session' && !ids.has(a.id))
           .map((a) => [a.id, a])
       )
-      for (const a of incoming) byId.set(a.id, a)
-      store.replaceAll([...embedded, ...byId.values()], 'import')
+      for (const a of session) byId.set(a.id, a)
+      store.replaceAll([...embedded, ...back, ...byId.values()], 'import')
     },
   }
 }

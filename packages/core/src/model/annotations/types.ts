@@ -90,6 +90,13 @@ const Base = {
    * note. Viewer state, never exported.
    */
   hasAppearance: z.boolean().optional(),
+  /**
+   * Controlled mode only, on an entry of the host's list whose `id` is one of the file's own
+   * annotations': the annotation is deleted. The viewer proposes it when one is deleted, and shows
+   * the file's copy again when the host drops the entry. Anywhere else the entry is ignored.
+   * Viewer state, never exported.
+   */
+  removed: z.literal(true).optional(),
 }
 
 const Quads = z.array(QuadSchema).min(1)
@@ -272,6 +279,7 @@ const VIEWER_STATE = {
   deletable: true,
   textLocked: true,
   hasAppearance: true,
+  removed: true,
 } as const
 
 /** One exported annotation: the stored annotation without its viewer state. */

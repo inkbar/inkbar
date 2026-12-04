@@ -280,7 +280,7 @@ test('with a slow controlled host, deleting a note still moves focus past the re
   consoleGuard.clear()
 })
 
-test('a note from the file under a controlled host has no Delete, and the slot remove keeps the popover and the note', async ({
+test('a note from the file under a controlled host is deleted through the host’s list, and comes back when the host drops the entry', async ({
   mount,
   page,
 }) => {
@@ -296,18 +296,22 @@ test('a note from the file under a controlled host has no Delete, and the slot r
     await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
     const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!
     const anchor = cmp.locator(`[data-annotation="${rootNote.id}"]`)
-    await expect(anchor).toHaveAttribute('data-locked', '')
+    // It may be deleted once the reads after `ready` settle, as without a host.
+    await docOf(page).evaluate(
+      (el) =>
+        (el as HTMLElement & { __inkDocument?: { _liftSettled: Promise<void> } })
+          .__inkDocument!._liftSettled
+    )
     await anchor.focus()
     await page.keyboard.press('Enter')
     const popover = page.locator('[data-ink-thread-popover]')
     await expect(popover).toBeVisible()
-    if (!customNote) {
-      await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(0)
-    } else {
-      await popover.getByTestId('custom-remove').click()
-      await expect(popover).toBeVisible()
-      await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
-    }
+    if (!customNote) await popover.getByRole('button', { name: 'Delete' }).click()
+    else await popover.getByTestId('custom-remove').click()
+    await expect(anchor).toHaveCount(0)
+    // The host's list holds the deletion: dropping its entry brings the note back.
+    await page.evaluate((id) => (window as HostWindow).__inkHostRemove!(id), rootNote.id)
+    await expect(anchor).toHaveCount(1)
     await cmp.unmount()
   }
 })

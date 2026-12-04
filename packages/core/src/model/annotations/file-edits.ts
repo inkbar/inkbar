@@ -13,6 +13,7 @@ const VIEWER_STATE: ReadonlySet<string> = new Set([
   'deletable',
   'textLocked',
   'hasAppearance',
+  'removed',
 ])
 
 /** What every edit sets, and so never an edit by itself. */
@@ -25,8 +26,11 @@ const STAMP = 'modifiedAt'
  */
 const UNDRAWN: ReadonlySet<string> = new Set(['contents', 'author', 'subject', 'custom'])
 
-/** The keys whose values differ between `a` and `b`, viewer state and `modifiedAt` left out. */
-function differing(a: Annotation, b: Annotation): string[] {
+/**
+ * @internal The keys whose values differ between `a` and `b`, viewer state and `modifiedAt` left
+ * out.
+ */
+export function differing(a: Annotation, b: Annotation): string[] {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)])
   return [...keys].filter(
     (k) =>

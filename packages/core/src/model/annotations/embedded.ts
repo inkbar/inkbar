@@ -88,6 +88,9 @@ export function importedId(page: number, pdfjsId: string): string {
   return `pdf:${page}:${pdfjsId}`
 }
 
+/** @internal Whether `id` has the form of the file's own annotations' ids (`importedId`). */
+export const isFileId = (id: string): boolean => id.startsWith('pdf:')
+
 /**
  * @internal The page and the file copy's id (`12R`, or `p<page>i<index>` for a direct object)
  * of an imported id, as `importedId` made it; undefined for any other id.

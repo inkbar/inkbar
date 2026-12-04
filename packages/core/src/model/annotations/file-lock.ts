@@ -17,9 +17,6 @@ import { isKnown, LINE_ENDINGS, PDF_NAME } from './pdf-names'
 import type { Annotation } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
 
-/** The store's mode, which decides what of a file annotation may change (see `editsRefused`). */
-type EditMode = 'uncontrolled' | 'controlled'
-
 /** What the edit rules read of an annotation. */
 type LockState = Pick<
   Annotation,
@@ -36,26 +33,20 @@ export const undrawnFileReply = (a: LockState): boolean =>
 
 /**
  * @internal Whether the viewer refuses to move, resize, restyle or redraw `a`: a locked
- * annotation, a reply from the file that is never drawn, and in controlled mode every annotation
- * from the file, whose edits a host does not hold yet.
+ * annotation, and a reply from the file that is never drawn. The same in both of the store's
+ * modes: a controlled host's list is held to it too.
  */
-export const editsRefused = (a: LockState, mode: EditMode): boolean =>
-  a.locked === true ||
-  (a.source === 'pdf' && (mode === 'controlled' || undrawnFileReply(a)))
+export const editsRefused = (a: LockState): boolean =>
+  a.locked === true || undrawnFileReply(a)
 
 /**
  * @internal Whether the viewer refuses to change `a`'s text (`contents`) and author. A locked
  * annotation of the session's; one from the file whose text is locked (`textLocked`), or that is
- * locked with no reason yet (each is, until the reads after `ready` settle); and in controlled
- * mode every annotation from the file.
+ * locked with no reason yet (each is, until the reads after `ready` settle).
  */
-export function textRefused(a: LockState, mode: EditMode): boolean {
+export function textRefused(a: LockState): boolean {
   if (a.source !== 'pdf') return a.locked === true
-  return (
-    mode === 'controlled' ||
-    a.textLocked === true ||
-    (a.locked === true && a.lockReason === undefined)
-  )
+  return a.textLocked === true || (a.locked === true && a.lockReason === undefined)
 }
 
 /**
@@ -89,20 +80,15 @@ export function replyChain<T extends Pick<Annotation, 'id' | 'inReplyTo'>>(
 
 /**
  * @internal Whether the viewer refuses to remove `a` from `list`: a locked annotation, but one
- * from the file that may still be deleted (`deletable`); one whose replies in `list` (which go
+ * from the file that may still be deleted (`deletable`); and one whose replies in `list` (which go
  * with it, whatever the author's flags on them) include one from the file that a save cannot
- * address (`UNADDRESSABLE`); and in controlled mode every annotation from the file.
+ * address (`UNADDRESSABLE`). The same in both of the store's modes.
  */
 export function removalRefused(
   a: LockState & Pick<Annotation, 'id'>,
-  mode: EditMode,
   list: readonly (LockState & Pick<Annotation, 'id'>)[]
 ): boolean {
-  if (
-    a.source !== 'pdf'
-      ? a.locked === true
-      : mode === 'controlled' || (a.locked === true && a.deletable !== true)
-  )
+  if (a.source !== 'pdf' ? a.locked === true : a.locked === true && a.deletable !== true)
     return true
   return replyChain(list, a.id).some(
     (r) =>

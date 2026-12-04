@@ -295,8 +295,8 @@ describe('popovers', () => {
     consoleGuard.clear()
   })
 
-  // React: 'a note from the file under a controlled host has no Delete, and the slot remove keeps the popover and the note'
-  it('a note from the file under a controlled host has no Delete, and the snippet remove keeps the popover and the note', async () => {
+  // React: 'a note from the file under a controlled host is deleted through the host’s list, and comes back when the host drops the entry'
+  it('a note from the file under a controlled host is deleted through the host’s list, and comes back when the host drops the entry', async () => {
     for (const customNote of [false, true]) {
       const screen = await harness({
         src: fixtureUrl('annotated-notes-threaded'),
@@ -306,18 +306,18 @@ describe('popovers', () => {
       })
       await expect.poll(count('[data-annotation]')).toBe(2)
       const rootNote = stored().find((a) => a.contents === 'Root note')!
-      const anchor = await q(`[data-annotation="${rootNote.id}"]`)
-      expect(anchor.getAttribute('data-locked')).toBe('')
-      await activate(anchor)
+      const selector = `[data-annotation="${rootNote.id}"]`
+      // It may be deleted once the reads after `ready` settle, as without a host.
+      await settledDoc()
+      await activate(await q(selector))
       const popover = await q(POPOVER)
       await expect.element(browserPage.elementLocator(popover)).toBeVisible()
-      if (!customNote) {
-        expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
-      } else {
-        await screen.getByTestId('custom-remove').click()
-        await expect.element(browserPage.elementLocator(popover)).toBeVisible()
-        expect(count('[data-annotation]')()).toBe(2)
-      }
+      if (!customNote) await byRole(popover, 'button', 'Delete').click()
+      else await screen.getByTestId('custom-remove').click()
+      await expect.poll(count(selector)).toBe(0)
+      // The host's list holds the deletion: dropping its entry brings the note back.
+      ;(window as HostWindow).__inkHostRemove!(rootNote.id)
+      await expect.poll(count(selector)).toBe(1)
       await screen.unmount()
     }
   })

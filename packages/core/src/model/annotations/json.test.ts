@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { staticDefaults } from './defaults'
 import { exportAnnotations, importAnnotations, KNOWN_TYPES } from './json'
 import { createAnnotationStore } from './store'
-import { ExportedAnnotationSchema, GLOSS_FORMAT, type AnnotationDocument } from './types'
+import {
+  ExportedAnnotationSchema,
+  GLOSS_FORMAT,
+  type Annotation,
+  type AnnotationDocument,
+} from './types'
 
 const rect = { x: 0, y: 0, width: 20, height: 20 }
 const noFields = { applied: [], rejected: [] }
@@ -618,5 +623,206 @@ describe('json import/export', () => {
         { mode: 'replace' }
       )
     ).toThrow(TypeError)
+  })
+})
+
+describe('the file’s own annotations in an export and an import', () => {
+  const at = '2026-12-01T10:00:00.000Z'
+  const square: Annotation = {
+    id: 'pdf:0:2R',
+    type: 'square',
+    page: 0,
+    rect: { x: 100, y: 100, width: 50, height: 50 },
+    width: 1,
+    color: '#FFD400',
+    opacity: 1,
+    contents: 'from the file',
+    createdAt: at,
+    modifiedAt: at,
+    source: 'pdf',
+  }
+  const circle = { ...square, id: 'pdf:0:3R', type: 'circle' } as Annotation
+  const locked: Annotation = { ...square, id: 'pdf:0:4R' }
+  const removed: Annotation = { ...square, id: 'pdf:0:5R' }
+  const FILE = [square, circle, locked, removed]
+  const LOCKS = new Map([
+    [square.id, { locked: false, deletable: true, textLocked: false }],
+    [circle.id, { locked: false, deletable: true, textLocked: false }],
+    [
+      locked.id,
+      {
+        locked: true,
+        reason: 'unsupported' as const,
+        deletable: true,
+        textLocked: false,
+      },
+    ],
+    [removed.id, { locked: false, deletable: true, textLocked: false }],
+  ])
+
+  /** A store holding the file as the document leaves it once the reads settle. */
+  function opened(mode: 'uncontrolled' | 'controlled', settle = true) {
+    let value: Annotation[] = []
+    const onChange = vi.fn((next: Annotation[]) => {
+      value = next
+    })
+    const s = createAnnotationStore({
+      mode:
+        mode === 'controlled'
+          ? { mode: 'controlled', initial: [], onChange }
+          : { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    s._setEmbedded(FILE.map((a) => ({ ...a, locked: true })))
+    if (settle) s._setFileLocks(LOCKS)
+    const apply = () => {
+      if (mode === 'controlled') s.setControlledValue(value)
+    }
+    return { s, onChange, apply, value: () => value }
+  }
+
+  /** Edits the square, removes one, adds a session one, and leaves the rest untouched. */
+  function edited(mode: 'uncontrolled' | 'controlled') {
+    const o = opened(mode)
+    o.s.update(square.id, { color: '#0000FF', contents: 'edited' })
+    o.apply()
+    o.s.remove(removed.id)
+    o.apply()
+    o.s.add({ type: 'text', page: 0, rect, contents: 'mine' })
+    o.apply()
+    return o
+  }
+
+  it.each(['uncontrolled', 'controlled'] as const)(
+    'exports an edited one, without viewer state, and not one removed or untouched (%s)',
+    (mode) => {
+      const { s } = edited(mode)
+      const out = exportAnnotations(s)
+      expect(out.annotations.map((a) => a.id)).toEqual([square.id, expect.any(String)])
+      const [entry] = out.annotations as Record<string, unknown>[]
+      expect(entry).toMatchObject({ id: square.id, color: '#0000FF', contents: 'edited' })
+      for (const key of [
+        'source',
+        'locked',
+        'lockReason',
+        'deletable',
+        'textLocked',
+        'hasAppearance',
+        'removed',
+      ])
+        expect(entry, key).not.toHaveProperty(key)
+    }
+  )
+
+  it.each(['uncontrolled', 'controlled'] as const)(
+    'an export imported into a fresh open of the same file reproduces the edits (%s)',
+    (mode) => {
+      const out = JSON.stringify(exportAnnotations(edited(mode).s))
+      const fresh = opened(mode)
+      const result = importAnnotations(fresh.s, out, { mode: 'replace' })
+      expect(result.errors).toEqual([])
+      expect(result.imported).toBe(2)
+      fresh.apply()
+      expect(fresh.s.get(square.id)).toMatchObject({
+        color: '#0000FF',
+        contents: 'edited',
+        source: 'pdf',
+      })
+      expect(fresh.s.get(square.id)?.locked).toBeUndefined()
+      expect(fresh.s.get(circle.id)).toBe(fresh.s._fileOriginal(circle.id))
+      // A deletion is not in the export: the annotation is still there.
+      expect(fresh.s.get(removed.id)).toBeDefined()
+      expect(fresh.s.list.get().filter((a) => a.source === 'session')).toHaveLength(1)
+    }
+  )
+
+  it('in controlled mode the import proposes the host’s list, its markers kept', () => {
+    const { s, onChange, apply, value } = opened('controlled')
+    s.remove(removed.id)
+    apply()
+    const result = importAnnotations(
+      s,
+      {
+        format: GLOSS_FORMAT,
+        version: 1,
+        annotations: [{ ...square, source: undefined, color: '#00FF00' }] as never,
+      },
+      { mode: 'replace' }
+    )
+    expect(result.imported).toBe(1)
+    expect(onChange).toHaveBeenLastCalledWith(
+      [
+        expect.objectContaining({ id: removed.id, removed: true }),
+        expect.objectContaining({ id: square.id, color: '#00FF00' }),
+      ],
+      { kind: 'replace', reason: 'import' }
+    )
+    expect(s.get(square.id)?.color).toBe(square.color)
+    apply()
+    expect(s.get(square.id)?.color).toBe('#00FF00')
+    expect(value()).toHaveLength(2)
+  })
+
+  it.each(['uncontrolled', 'controlled'] as const)(
+    'skips an entry that does not match the file or that its lock refuses, and reports it (%s)',
+    (mode) => {
+      const { s, apply } = opened(mode)
+      const strip = (a: Annotation) => ({ ...a, source: undefined })
+      const result = importAnnotations(
+        s,
+        {
+          format: GLOSS_FORMAT,
+          version: 1,
+          annotations: [
+            strip({ ...square, type: 'circle', color: '#00FF00' } as Annotation),
+            strip({ ...square, id: 'pdf:0:99R', color: '#00FF00' }),
+            strip({ ...locked, color: '#00FF00' }),
+            strip({ ...square, page: 1 }),
+            strip({ ...circle, contents: 'taken' }),
+          ] as never,
+        },
+        { mode: 'merge' }
+      )
+      apply()
+      expect(result.imported).toBe(1)
+      expect(result.errors.map((e) => e.index)).toEqual([0, 1, 2, 3])
+      for (const e of result.errors)
+        expect(e.issues).toEqual([expect.stringMatching(/^id: /)])
+      for (const a of [square, locked]) expect(s.get(a.id)).toBe(s._fileOriginal(a.id))
+      expect(s.get('pdf:0:99R')).toBeUndefined()
+      expect(s.get(circle.id)?.contents).toBe('taken')
+    }
+  )
+
+  it('skips every file entry before the reads after `ready` settle', () => {
+    const { s } = opened('uncontrolled', false)
+    const result = importAnnotations(
+      s,
+      {
+        format: GLOSS_FORMAT,
+        version: 1,
+        annotations: [{ ...square, source: undefined, color: '#00FF00' }] as never,
+      },
+      { mode: 'merge' }
+    )
+    expect(result.imported).toBe(0)
+    expect(result.errors).toHaveLength(1)
+    expect(s.get(square.id)?.color).toBe(square.color)
+  })
+
+  it('brings back, edited, one removed this session (uncontrolled)', () => {
+    const { s } = opened('uncontrolled')
+    s.remove(removed.id)
+    importAnnotations(
+      s,
+      {
+        format: GLOSS_FORMAT,
+        version: 1,
+        annotations: [{ ...removed, source: undefined, color: '#00FF00' }] as never,
+      },
+      { mode: 'merge' }
+    )
+    expect(s.get(removed.id)).toMatchObject({ color: '#00FF00', source: 'pdf' })
+    expect(s._fileRemoved.get()).toEqual(new Set())
   })
 })
