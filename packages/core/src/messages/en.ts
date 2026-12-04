@@ -225,6 +225,10 @@ export const en: InkMessages = {
     reply: 'Reply',
     delete: 'Delete',
     deleteHighlight: 'Delete highlight',
+    edit: 'Edit',
+    editComment: 'Edit comment',
+    save: 'Save',
+    cancel: 'Cancel',
   },
   fileAnnotationLocked: {
     unsupported: 'Made in another program with features Inkbar cannot change.',

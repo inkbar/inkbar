@@ -11,6 +11,12 @@
  *
  * A root from the file that is locked, or whose text is, says why in one sentence
  * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
+ *
+ * In the default content, each comment whose text the store lets change (`canEditText`) has an
+ * Edit button. It swaps the comment's text for a box holding it, with Save and Cancel; one
+ * comment is edited at a time. The box, its draft and its focus stay while the list changes, and
+ * go when the thread changes, the comment leaves the list or its text becomes locked. Escape in
+ * the box cancels the edit and leaves the popover open.
  */
 import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
 import { fileLockSentence, threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
@@ -21,6 +27,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react'
 
@@ -74,6 +81,39 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     note.source !== 'pdf' &&
     note.locked !== true &&
     !note.contents?.trim()
+
+  /**
+   * The comments of the thread whose text can be changed, as core's store decides. Worked out
+   * on every render, so a change to the thread or to a lock is seen. No store: none.
+   * A lone, empty root of the session's shows no list, so nothing in it is edited.
+   */
+  const listShown = !editingRoot || thread.length > 1
+  const editable = new Set(
+    store && listShown ? thread.filter((a) => store.canEditText(a)).map((a) => a.id) : []
+  )
+  /** The comment whose text is being edited, and the thread it was begun in. */
+  const [editing, setEditing] = useState<{ root: string; id: string } | null>(null)
+  /**
+   * An edit ends when the popover moves to another thread, its comment is gone or its text can
+   * no longer be changed. The box goes in the same render; the state is cleared after it.
+   */
+  const editingId =
+    editing && editing.root === note?.id && editable.has(editing.id) ? editing.id : null
+  useEffect(() => {
+    if (editing && editingId === null) setEditing(null)
+  }, [editing, editingId])
+  const listRef = useRef<HTMLOListElement>(null)
+  /** The comment whose Edit button takes focus once its edit has ended. */
+  const [ended, setEnded] = useState<string | null>(null)
+  useEffect(() => {
+    if (ended === null) return
+    setEnded(null)
+    listRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-ink-thread-edit][data-for="${CSS.escape(ended)}"]`
+      )
+      ?.focus()
+  }, [ended])
 
   /**
    * Roots this popover wrote text or a reply for. In controlled mode the write is a proposal
@@ -136,6 +176,21 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     if (contents.trim()) written.current.add(note.id)
     update(note.id, { contents })
   }
+  function startEdit(id: string): void {
+    if (note && editable.has(id)) setEditing({ root: note.id, id })
+  }
+  /** Leaves the edit; focus goes to the comment's Edit button. */
+  function endEdit(): void {
+    if (editingId === null) return
+    setEditing(null)
+    setEnded(editingId)
+  }
+  function saveEdit(text: string): void {
+    if (!note || editingId === null) return
+    written.current.add(note.id)
+    endEdit()
+    update(editingId, { contents: text })
+  }
   /** Roots that cannot be removed: removing one does nothing and keeps the popover. */
   function removeThread(): void {
     const root = note
@@ -160,6 +215,8 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
             collisionPadding={8}
             aria-label={threadPopoverLabel(note, ctx.messages)}
             onInteractOutside={keepOpenOnAnnotation}
+            onEscapeKeyDown={keepOpenWhileEditing}
+            onOpenAutoFocus={focusForm}
             onCloseAutoFocus={(e) => focusReturn.onCloseAutoFocus(e, anchor)}
           >
             {children ? (
@@ -175,7 +232,7 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
             ) : (
               <>
                 {!editingRoot || thread.length > 1 ? (
-                  <ol className="ink-thread" data-ink-thread="">
+                  <ol ref={listRef} className="ink-thread" data-ink-thread="">
                     {thread.map((item) => (
                       <li
                         key={item.id}
@@ -189,7 +246,28 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
                         <time className="ink-thread-time" dateTime={item.createdAt}>
                           {formatDate(Date.parse(item.createdAt), ctx.locale)}
                         </time>
-                        <p className="ink-thread-text">{item.contents}</p>
+                        {editable.has(item.id) && editingId !== item.id ? (
+                          <button
+                            type="button"
+                            className="ink-thread-edit"
+                            data-ink-thread-edit=""
+                            data-for={item.id}
+                            aria-label={ctx.messages.notes.editComment}
+                            onClick={() => startEdit(item.id)}
+                          >
+                            {ctx.messages.notes.edit}
+                          </button>
+                        ) : null}
+                        {editingId === item.id ? (
+                          <CommentEdit
+                            contents={item.contents ?? ''}
+                            messages={ctx.messages}
+                            onSave={saveEdit}
+                            onCancel={endEdit}
+                          />
+                        ) : (
+                          <p className="ink-thread-text">{item.contents}</p>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -212,6 +290,91 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
         ) : null}
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+/** Escape in the edit box leaves the edit only: the popover stays. */
+function keepOpenWhileEditing(event: globalThis.KeyboardEvent): void {
+  if (
+    event.target instanceof Element &&
+    event.target.closest('[data-ink-thread-edit-form]')
+  )
+    event.preventDefault()
+}
+
+/**
+ * Focus goes to the form's text box on opening, not to the first Edit button above it. A host's
+ * own content has no such form and keeps the library's choice.
+ */
+function focusForm(event: Event): void {
+  const textarea =
+    event.target instanceof Element
+      ? event.target.querySelector<HTMLElement>('[data-ink-thread-reply] textarea')
+      : null
+  if (!textarea) return
+  event.preventDefault()
+  textarea.focus()
+}
+
+/**
+ * The box that edits one comment's text: it starts with the text as it is, and Save is offered
+ * once the trimmed text is not empty and differs from it.
+ */
+function CommentEdit({
+  contents,
+  messages: m,
+  onSave,
+  onCancel,
+}: {
+  /** The comment's text now; the box keeps the text it began with. */
+  contents: string
+  messages: InkMessages
+  onSave: (text: string) => void
+  onCancel: () => void
+}) {
+  const [before] = useState(contents)
+  const [draft, setDraft] = useState(contents)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = textarea.current
+    if (!el) return
+    el.focus()
+    // The caret goes to the end: an edit most often fixes a word, not the whole text.
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
+  const text = draft.trim()
+  const unchanged = !text || text === before.trim()
+  function submit(e: FormEvent): void {
+    e.preventDefault()
+    // The reply form below the thread is not this one's to submit.
+    e.stopPropagation()
+    if (!unchanged) onSave(text)
+  }
+  function onKeyDown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    onCancel()
+  }
+  return (
+    <form className="ink-thread-edit-form" data-ink-thread-edit-form="" onSubmit={submit}>
+      <textarea
+        ref={textarea}
+        aria-label={m.notes.editComment}
+        rows={2}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <div className="ink-thread-actions">
+        <button type="submit" disabled={unchanged}>
+          {m.notes.save}
+        </button>
+        <button type="button" onClick={onCancel}>
+          {m.notes.cancel}
+        </button>
+      </div>
+    </form>
   )
 }
 

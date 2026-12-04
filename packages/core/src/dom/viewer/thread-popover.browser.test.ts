@@ -114,7 +114,10 @@ describe('the thread of a note from the file', () => {
       contents: 'An answer',
       inReplyTo: empty.id,
     })
+    // Edit is offered on the note and on the reply: the text of both can be changed.
     expect([...panel().querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Edit',
+      'Edit',
       'Reply',
       'Delete',
       'Close',
@@ -149,7 +152,8 @@ describe('the thread of a note from the file', () => {
     activated.set(empty.id)
     expect(buttons()).toEqual(['Reply', 'Close'])
     activated.set(root.id)
-    expect(buttons()).toEqual(['Reply', 'Close'])
+    // The root's own text can be changed; its locked reply's cannot.
+    expect(buttons()).toEqual(['Edit', 'Reply', 'Close'])
   })
 })
 
@@ -245,5 +249,143 @@ describe('the thread of a locked annotation from the file', () => {
     )!
     remove.click()
     expect(store.list.get()).toEqual([])
+  })
+})
+
+describe('editing the text of a comment in a thread', () => {
+  const note = { ...empty, id: 'pdf:0:5R', contents: 'Chekc the figure', author: 'Ada' }
+  const editButtons = (panel: () => HTMLElement) =>
+    panel().querySelectorAll<HTMLButtonElement>('[data-ink-thread-edit]')
+  const box = (panel: () => HTMLElement) =>
+    panel().querySelector<HTMLFormElement>('[data-ink-thread-edit-form]')
+  const named = (form: HTMLElement, name: string) =>
+    [...form.querySelectorAll('button')].find((b) => b.textContent === name)!
+
+  it('offers Edit on a comment whose text can be changed, and saves the new text', async () => {
+    const { store, activated, panel } = mount(note)
+    activated.set(note.id)
+    const [edit] = editButtons(panel)
+    expect(edit!.textContent).toBe('Edit')
+    expect(edit!.getAttribute('aria-label')).toBe('Edit comment')
+    edit!.click()
+    const form = box(panel)!
+    const textarea = form.querySelector('textarea')!
+    expect(textarea.value).toBe('Chekc the figure')
+    expect(textarea.getAttribute('aria-label')).toBe('Edit comment')
+    expect(document.activeElement).toBe(textarea)
+    // The text is replaced by the box, and nothing is offered until it differs.
+    expect(panel().querySelector('.ink-thread-text')).toBeNull()
+    expect(editButtons(panel)).toHaveLength(0)
+    expect(named(form, 'Save').disabled).toBe(true)
+    await userEvent.clear(textarea)
+    expect(named(form, 'Save').disabled).toBe(true)
+    await userEvent.type(textarea, 'Check the figure')
+    named(form, 'Save').click()
+    expect(store.get(note.id)?.contents).toBe('Check the figure')
+    expect(store.get(note.id)?.source).toBe('pdf')
+    expect(box(panel)).toBeNull()
+    expect(panel().querySelector('.ink-thread-text')!.textContent).toBe(
+      'Check the figure'
+    )
+    // No reply was added, and focus is back on the comment's Edit button.
+    expect(store.list.get()).toHaveLength(1)
+    expect(document.activeElement).toBe(editButtons(panel)[0])
+  })
+
+  it('leaves the text alone on Cancel and on Escape, and keeps the popover open', async () => {
+    const { store, activated, panel } = mount(note)
+    activated.set(note.id)
+    editButtons(panel)[0]!.click()
+    await userEvent.type(box(panel)!.querySelector('textarea')!, ' again')
+    named(box(panel)!, 'Cancel').click()
+    expect(box(panel)).toBeNull()
+    expect(store.get(note.id)?.contents).toBe('Chekc the figure')
+    editButtons(panel)[0]!.click()
+    expect(box(panel)!.querySelector('textarea')!.value).toBe('Chekc the figure')
+    await userEvent.keyboard('{Escape}')
+    expect(box(panel)).toBeNull()
+    expect(panel().hidden).toBe(false)
+    expect(activated.get()).toBe(note.id)
+    expect(document.activeElement).toBe(editButtons(panel)[0])
+  })
+
+  it('offers no Edit on a comment whose text is locked', () => {
+    const { activated, panel } = mountLocked(
+      new Map([
+        [
+          note.id,
+          { locked: true, reason: 'unsupported', deletable: true, textLocked: true },
+        ],
+      ]),
+      note
+    )
+    activated.set(note.id)
+    expect(editButtons(panel)).toHaveLength(0)
+  })
+
+  it('edits a reply, and one of the session’s own', async () => {
+    const { store, activated, panel } = mount(note)
+    activated.set(note.id)
+    const reply = store.add({
+      type: 'text',
+      page: 0,
+      rect: note.rect,
+      contents: 'Agred',
+      inReplyTo: note.id,
+    })
+    expect(editButtons(panel)).toHaveLength(2)
+    editButtons(panel)[1]!.click()
+    const textarea = box(panel)!.querySelector('textarea')!
+    await userEvent.clear(textarea)
+    await userEvent.type(textarea, 'Agreed')
+    named(box(panel)!, 'Save').click()
+    expect(store.get(reply.id)?.contents).toBe('Agreed')
+    expect(store.get(note.id)?.contents).toBe('Chekc the figure')
+  })
+
+  it('keeps the box, its draft and its focus when the thread re-renders', async () => {
+    const { store, activated, panel } = mount(note)
+    activated.set(note.id)
+    editButtons(panel)[0]!.click()
+    const textarea = box(panel)!.querySelector('textarea')!
+    await userEvent.type(textarea, ' today')
+    store.add({
+      type: 'text',
+      page: 0,
+      rect: note.rect,
+      contents: 'Yes',
+      inReplyTo: note.id,
+    })
+    expect(box(panel)!.querySelector('textarea')).toBe(textarea)
+    expect(textarea.value).toBe('Chekc the figure today')
+    expect(document.activeElement).toBe(textarea)
+  })
+
+  it('drops the edit when its note loses its text and the list is hidden', () => {
+    const { store, activated, panel } = mount()
+    const own = store.add({ type: 'text', page: 0, rect: note.rect, contents: 'Mine' })
+    const anchor = document.createElement('div')
+    anchor.setAttribute('data-annotation', own.id)
+    document.querySelector('[data-ink-root]')!.append(anchor)
+    activated.set(own.id)
+    editButtons(panel)[0]!.click()
+    expect(box(panel)).not.toBeNull()
+    // An empty note of the session's with no reply shows no list: the form writes its text.
+    store.update(own.id, { contents: '' })
+    expect(panel().querySelector('[data-ink-thread]')).toBeNull()
+    store.update(own.id, { contents: 'Mine again' })
+    expect(box(panel)).toBeNull()
+    expect(editButtons(panel)).toHaveLength(1)
+  })
+
+  it('drops the edit when the popover moves to another thread', () => {
+    const other = { ...empty, id: 'pdf:0:6R', contents: 'Another' }
+    const { activated, panel } = mount(note, other)
+    activated.set(note.id)
+    editButtons(panel)[0]!.click()
+    activated.set(other.id)
+    expect(box(panel)).toBeNull()
+    activated.set(note.id)
+    expect(box(panel)).toBeNull()
   })
 })

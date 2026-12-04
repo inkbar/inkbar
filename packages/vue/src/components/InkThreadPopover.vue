@@ -12,11 +12,17 @@
  *
  * A root from the file that is locked, or whose text is, says why in one sentence
  * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
+ *
+ * In the default content, each comment whose text the store lets change (`canEditText`) has an
+ * Edit button. It swaps the comment's text for a box holding it, with Save and Cancel; one
+ * comment is edited at a time. The box, its draft and its focus stay while the list changes, and
+ * go when the thread changes, the comment leaves the list or its text becomes locked. Escape in
+ * the box cancels the edit and leaves the popover open.
  */
 import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
 import { fileLockSentence, threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
 import { PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { useAnnotations } from '../composables/useAnnotations'
 import { injectInkContext } from '../context'
@@ -88,10 +94,43 @@ const editingRoot = computed(() => {
   )
 })
 
+/**
+ * The comments of the thread whose text can be changed, as core's store decides. Read with the
+ * list, so a change to the thread or to a lock is seen. No store: none.
+ * A lone, empty root of the session's shows no list, so nothing in it is edited.
+ */
+const editable = computed<ReadonlySet<string>>(() => {
+  const store = ctx.document.value?.annotations
+  const listShown = !editingRoot.value || thread.value.length > 1
+  return new Set(
+    store && listShown
+      ? thread.value.filter((a) => store.canEditText(a)).map((a) => a.id)
+      : []
+  )
+})
+
 const draft = ref('')
+/** The comment whose text is being edited, and its text when the edit began. */
+const editing = ref<{ id: string; before: string } | null>(null)
+const editDraft = ref('')
 const noteId = () => note.value?.id
-// Synchronous, so a render for another thread never shows the old draft.
-watch(noteId, () => (draft.value = ''), { flush: 'sync' })
+// Synchronous, so a render for another thread never shows the old draft or the old edit.
+watch(
+  noteId,
+  () => {
+    draft.value = ''
+    editing.value = null
+  },
+  { flush: 'sync' }
+)
+// An edit ends when its comment is gone or its text can no longer be changed.
+watch(
+  editable,
+  (ids) => {
+    if (editing.value && !ids.has(editing.value.id)) editing.value = null
+  },
+  { flush: 'sync' }
+)
 watch(noteId, (_next, previous) => {
   // Activation moved on from a note that never got any text: drop it.
   if (previous !== undefined) dropIfEmpty(previous)
@@ -162,6 +201,66 @@ function updateContents(contents: string): void {
 function onOpenChange(next: boolean): void {
   if (!next) close()
 }
+
+/** The thread item an element of the default content is in. */
+const itemOf = (el: EventTarget | null): HTMLElement | null =>
+  el instanceof Element ? el.closest<HTMLElement>('[data-ink-thread-item]') : null
+
+function startEdit(item: Annotation, event: Event): void {
+  if (!editable.value.has(item.id)) return
+  const li = itemOf(event.currentTarget)
+  const before = item.contents ?? ''
+  editing.value = { id: item.id, before }
+  editDraft.value = before
+  void nextTick(() => {
+    const textarea = li?.querySelector('textarea')
+    if (!textarea) return
+    textarea.focus()
+    // The caret goes to the end: an edit most often fixes a word, not the whole text.
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+  })
+}
+/** Leaves the edit; focus goes to the comment's Edit button. */
+function endEdit(event: Event): void {
+  if (!editing.value) return
+  const li = itemOf(event.currentTarget)
+  editing.value = null
+  void nextTick(() => li?.querySelector<HTMLElement>('[data-ink-thread-edit]')?.focus())
+}
+/** Save is offered once the trimmed text is not empty and differs from the comment's. */
+const editUnchanged = computed(() => {
+  const text = editDraft.value.trim()
+  return !text || text === editing.value?.before.trim()
+})
+function saveEdit(event: Event): void {
+  const root = note.value
+  const edit = editing.value
+  if (!root || !edit || editUnchanged.value) return
+  written.add(root.id)
+  endEdit(event)
+  update(edit.id, { contents: editDraft.value.trim() })
+}
+/** Escape in the edit box leaves the edit only: the popover stays. */
+function keepOpenWhileEditing(event: KeyboardEvent): void {
+  if (
+    event.target instanceof Element &&
+    event.target.closest('[data-ink-thread-edit-form]')
+  )
+    event.preventDefault()
+}
+/**
+ * Focus goes to the form's text box on opening, not to the first Edit button above it. A host's
+ * slot content has no such form and keeps the library's choice.
+ */
+function focusForm(event: Event): void {
+  const textarea =
+    event.target instanceof Element
+      ? event.target.querySelector<HTMLElement>('[data-ink-thread-reply] textarea')
+      : null
+  if (!textarea) return
+  event.preventDefault()
+  textarea.focus()
+}
 </script>
 
 <template>
@@ -177,6 +276,8 @@ function onOpenChange(next: boolean): void {
         :collision-padding="8"
         v-bind="{ 'aria-label': threadPopoverLabel(note, messages) }"
         @interact-outside="keepOpenOnAnnotation"
+        @escape-key-down="keepOpenWhileEditing"
+        @open-auto-focus="focusForm"
         @close-auto-focus="focusReturn.onCloseAutoFocus($event, anchor)"
       >
         <slot
@@ -202,7 +303,39 @@ function onOpenChange(next: boolean): void {
               <time class="ink-thread-time" :datetime="item.createdAt">
                 {{ formatDate(Date.parse(item.createdAt), locale) }}
               </time>
-              <p class="ink-thread-text">{{ item.contents }}</p>
+              <button
+                v-if="editable.has(item.id) && editing?.id !== item.id"
+                type="button"
+                class="ink-thread-edit"
+                data-ink-thread-edit
+                :data-for="item.id"
+                :aria-label="messages.notes.editComment"
+                @click="startEdit(item, $event)"
+              >
+                {{ messages.notes.edit }}
+              </button>
+              <form
+                v-if="editing?.id === item.id"
+                class="ink-thread-edit-form"
+                data-ink-thread-edit-form
+                @submit.prevent.stop="saveEdit"
+              >
+                <textarea
+                  v-model="editDraft"
+                  :aria-label="messages.notes.editComment"
+                  rows="2"
+                  @keydown.esc.prevent.stop="endEdit"
+                />
+                <div class="ink-thread-actions">
+                  <button type="submit" :disabled="editUnchanged">
+                    {{ messages.notes.save }}
+                  </button>
+                  <button type="button" @click="endEdit">
+                    {{ messages.notes.cancel }}
+                  </button>
+                </div>
+              </form>
+              <p v-else class="ink-thread-text">{{ item.contents }}</p>
             </li>
           </ol>
           <form class="ink-thread-reply" data-ink-thread-reply @submit.prevent="submit">

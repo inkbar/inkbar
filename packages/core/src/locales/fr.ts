@@ -250,6 +250,10 @@ export const fr: InkMessages = {
     reply: 'Répondre',
     delete: 'Supprimer',
     deleteHighlight: 'Supprimer le surlignage',
+    edit: 'Modifier',
+    editComment: 'Modifier le commentaire',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
   },
   fileAnnotationLocked: {
     unsupported:

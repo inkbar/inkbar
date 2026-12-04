@@ -21,6 +21,12 @@
    *
    * A root from the file that is locked, or whose text is, says why in one sentence
    * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
+   *
+   * In the default content, each comment whose text the store lets change (`canEditText`) has
+   * an Edit button. It swaps the comment's text for a box holding it, with Save and Cancel; one
+   * comment is edited at a time. The box, its draft and its focus stay while the list changes,
+   * and go when the thread changes, the comment leaves the list or its text becomes locked.
+   * Escape in the box cancels the edit and leaves the popover open.
    */
   import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
   import {
@@ -29,7 +35,8 @@
     threadPopoverLabel,
   } from '@inkbar/core/dom'
   import { Popover } from 'bits-ui'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
 
   import { useInkContext } from '../context.js'
   import { useAnnotations } from '../hooks/useAnnotations.svelte.js'
@@ -90,6 +97,37 @@
       note.locked !== true &&
       !note.contents?.trim()
   )
+
+  /**
+   * The comments of the thread whose text can be changed, as core's store decides. Read with
+   * the list, so a change to the thread or to a lock is seen. No store: none.
+   * A lone, empty root of the session's shows no list, so nothing in it is edited.
+   */
+  const editable = $derived.by<ReadonlySet<string>>(() => {
+    const doc = ctx.document?.annotations
+    const listShown = !editingRoot || thread.length > 1
+    return new SvelteSet(
+      doc && listShown ? thread.filter((a) => doc.canEditText(a)).map((a) => a.id) : []
+    )
+  })
+  /** The comment whose text is being edited, and its text when the edit began. */
+  let editing = $state<{ id: string; before: string } | null>(null)
+  let editDraft = $state('')
+  /**
+   * An edit ends when the popover moves to another thread, its comment is gone or its text can
+   * no longer be changed. The box goes in the same render; the state is cleared after it.
+   */
+  const editingId = $derived(editing && editable.has(editing.id) ? editing.id : null)
+  $effect(() => {
+    if (editing && editingId === null) editing = null
+  })
+  /** Save is offered once the trimmed text is not empty and differs from the comment's. */
+  const editUnchanged = $derived.by(() => {
+    const text = editDraft.trim()
+    return !text || text === editing?.before.trim()
+  })
+  /** The popover's content element. */
+  let content = $state<HTMLElement | null>(null)
 
   /**
    * Roots this popover wrote text or a reply for. In controlled mode the write is a proposal
@@ -170,6 +208,65 @@
   function onOpenChange(next: boolean): void {
     if (!next) close()
   }
+
+  function startEdit(item: Annotation): void {
+    if (!editable.has(item.id)) return
+    const before = item.contents ?? ''
+    editing = { id: item.id, before }
+    editDraft = before
+    void tick().then(() => {
+      const textarea = content?.querySelector<HTMLTextAreaElement>(
+        '[data-ink-thread-edit-form] textarea'
+      )
+      if (!textarea) return
+      textarea.focus()
+      // The caret goes to the end: an edit most often fixes a word, not the whole text.
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+    })
+  }
+  /** Leaves the edit; focus goes to the comment's Edit button. */
+  function endEdit(): void {
+    const id = editingId
+    if (id === null) return
+    editing = null
+    void tick().then(() =>
+      content
+        ?.querySelector<HTMLElement>(
+          `[data-ink-thread-edit][data-for="${CSS.escape(id)}"]`
+        )
+        ?.focus()
+    )
+  }
+  function saveEdit(e: SubmitEvent): void {
+    e.preventDefault()
+    // The reply form below the thread is not this one's to submit.
+    e.stopPropagation()
+    const id = editingId
+    if (!note || id === null || editUnchanged) return
+    written.add(note.id)
+    endEdit()
+    store.update(id, { contents: editDraft.trim() })
+  }
+  /** Escape in the edit box leaves the edit only: the popover stays. */
+  function onEditKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    endEdit()
+  }
+  /**
+   * Focus goes to the form's text box on opening, not to the first Edit button above it. A
+   * host's snippet has no such form and keeps the library's choice.
+   */
+  function onOpenAutoFocus(e: Event): void {
+    focusReturn.onOpenAutoFocus(e)
+    const textarea = content?.querySelector<HTMLElement>(
+      '[data-ink-thread-reply] textarea'
+    )
+    if (!textarea) return
+    e.preventDefault()
+    textarea.focus()
+  }
 </script>
 
 <svelte:document
@@ -183,6 +280,7 @@
   <Popover.Portal>
     {#if note && anchor}
       <Popover.Content
+        bind:ref={content}
         class="ink-thread-popover"
         data-ink-thread-popover=""
         role="dialog"
@@ -192,7 +290,7 @@
         aria-label={threadPopoverLabel(note, ctx.messages)}
         customAnchor={anchor}
         onInteractOutside={keepOpenOnAnnotation}
-        onOpenAutoFocus={focusReturn.onOpenAutoFocus}
+        {onOpenAutoFocus}
         onCloseAutoFocus={(e) => focusReturn.onCloseAutoFocus(e, anchor)}
       >
         {#if children}
@@ -220,7 +318,39 @@
                   <time class="ink-thread-time" datetime={item.createdAt}>
                     {formatDate(Date.parse(item.createdAt), ctx.locale)}
                   </time>
-                  <p class="ink-thread-text">{item.contents}</p>
+                  {#if editable.has(item.id) && editingId !== item.id}
+                    <button
+                      type="button"
+                      class="ink-thread-edit"
+                      data-ink-thread-edit=""
+                      data-for={item.id}
+                      aria-label={ctx.messages.notes.editComment}
+                      onclick={() => startEdit(item)}>{ctx.messages.notes.edit}</button
+                    >
+                  {/if}
+                  {#if editingId === item.id}
+                    <form
+                      class="ink-thread-edit-form"
+                      data-ink-thread-edit-form=""
+                      onsubmit={saveEdit}
+                    >
+                      <textarea
+                        bind:value={editDraft}
+                        aria-label={ctx.messages.notes.editComment}
+                        rows="2"
+                        onkeydown={onEditKeydown}></textarea>
+                      <div class="ink-thread-actions">
+                        <button type="submit" disabled={editUnchanged}
+                          >{ctx.messages.notes.save}</button
+                        >
+                        <button type="button" onclick={endEdit}
+                          >{ctx.messages.notes.cancel}</button
+                        >
+                      </div>
+                    </form>
+                  {:else}
+                    <p class="ink-thread-text">{item.contents}</p>
+                  {/if}
                 </li>
               {/each}
             </ol>

@@ -1950,6 +1950,10 @@ describe('createViewer', () => {
         deletable: true,
       })
       expect([...popover.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+        // One for each of the thread's three comments.
+        'Edit',
+        'Edit',
+        'Edit',
         'Reply',
         'Delete',
         'Close',
@@ -2182,7 +2186,8 @@ describe('createViewer', () => {
     expect(close.textContent).toBe('Close')
     close.focus()
     await userEvent.tab()
-    expect(focused()).toBe(textarea)
+    // The thread's first Edit button is the first stop in the popover.
+    expect(focused()).toBe(popover.querySelector('[data-ink-thread-edit]'))
     await userEvent.tab({ shift: true })
     expect(focused()).toBe(close)
     expect(popover.hasAttribute('aria-modal')).toBe(false)

@@ -234,6 +234,12 @@ export interface InkMessages {
     reply: string
     delete: string
     deleteHighlight: string
+    /** The button that starts an edit of one comment's text, and the name it is announced by. */
+    edit: string
+    editComment: string
+    /** The buttons that keep, and drop, an edit of a comment's text. */
+    save: string
+    cancel: string
   }
   /**
    * Why one of the file's own annotations cannot be changed, in one sentence, shown where it is
