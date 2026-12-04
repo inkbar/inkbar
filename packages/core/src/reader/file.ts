@@ -141,6 +141,11 @@ export interface FileAnnotationWritten {
    * Absent when it shows none, or the engine found no name for the font.
    */
   appearanceFont?: string
+  /**
+   * A FreeText's: where its normal appearance starts the first text it shows, the origin of the
+   * first glyph in the page's user space. Absent when it shows none.
+   */
+  appearanceTextOrigin?: readonly [number, number]
   /** A FreeText's: that font holds a font program of its own. */
   appearanceFontEmbedded?: true
   /**

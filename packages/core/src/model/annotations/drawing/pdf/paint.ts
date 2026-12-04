@@ -376,6 +376,17 @@ const SOFT_HYPHEN = String.fromCharCode(0xad)
  */
 const drawn = (text: string): string => text.normalize('NFC').replaceAll(SOFT_HYPHEN, '')
 
+/** The bytes a run is set with in a standard font; `undefined` for one painted as a picture. */
+const setBytes = (run: Run): Uint8Array | undefined =>
+  run.outside ? undefined : winAnsi(drawn(run.text))
+
+/**
+ * Whether a run shows no text in the file: it is painted as a picture, or nothing of it is left
+ * to set. A text that starts with such a run is given its start mark (see `paintText`), and one
+ * saved before there was a mark shows a later run first.
+ */
+export const showsNoText = (run: Run): boolean => !setBytes(run)?.length
+
 /**
  * A text as the screen paints it: clipped to `clip`, each line (each segment, on a line with tabs)
  * set from its origin and turned by `angle` about it, each underline a filled rule. A run in the
@@ -383,17 +394,36 @@ const drawn = (text: string): string => text.normalize('NFC').replaceAll(SOFT_HY
  * `textPicture`. Each run has its own `BT`…`ET`, and `Tw` is written with each run from the
  * first line that has word spacing on: once set it holds for the runs that follow, so a later
  * line without any writes `0 Tw`.
+ *
+ * With `startMark`, a text whose first run is a picture, or has nothing left to set, begins with
+ * one space set in its font at that run's origin. A space paints nothing; it makes the first
+ * text the stream shows start where the first line does, which is what a reader of the file
+ * reports as the text's start.
  */
 async function paintText(scope: Scope, item: TextItem): Promise<void> {
   const turn = TURNS[item.angle]
   const body: string[] = []
   let wordSpacing = 0
+  /** Whether a run with text has come: the first is where the text starts. */
+  let started = false
   for (const line of item.lines) {
     const spacing = line.wordSpacing ?? 0
     const runs: readonly Run[] = line.segments ?? [line]
     for (const run of runs) {
       if (run.text === '') continue
-      const bytes = run.outside ? undefined : winAnsi(drawn(run.text))
+      const bytes = setBytes(run)
+      if (item.startMark && !started && showsNoText(run))
+        body.push(
+          'BT',
+          `/${fontName(scope, item.font)} ${num(item.size)} Tf`,
+          `${rgb(item.color)} rg`,
+          item.angle === 0
+            ? `${pt(run.origin)} Td`
+            : `${matrix([turn[0], turn[1], -turn[1], turn[0]])} ${pt(run.origin)} Tm`,
+          '( ) Tj',
+          'ET'
+        )
+      started = true
       if (bytes?.length === 0) continue
       if (!bytes) {
         // The screen spaces a pictured run, a tabbed line's segments included, like any other.

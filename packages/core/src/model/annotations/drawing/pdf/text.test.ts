@@ -220,6 +220,82 @@ describe('standard-font text', () => {
   })
 })
 
+describe('a text marked to show where it starts', () => {
+  const png = new Uint8Array([1, 2, 3])
+  const textPicture = () =>
+    vi.fn<TextPicture>(() => Promise.resolve({ png, width: 20, ascent: 9, descent: 3 }))
+  const marked = { startMark: true } as const
+  const picture = 'q\n20 0 0 12 10 697 cm\n/Im0 Do\nQ'
+
+  test('a first line set in a font needs no mark: it is the first text shown', async () => {
+    const { content } = await paintOf([textItem([line('Hello', 10, 700)], marked)])
+    expect(content).toBe(`q\n${run('10 700 Td', '(Hello)')}\nQ`)
+  })
+
+  test('a first line that is a picture begins with a space set at its origin, in the text’s font', async () => {
+    const lines = [line('日本', 10, 700, { outside: true }), line('Hello', 12, 685)]
+    const { a, content } = await paintOf([textItem(lines, marked)], {
+      page: 0,
+      textPicture: textPicture(),
+    })
+    expect(content).toBe(
+      `q\n${run('10 700 Td', '( )')}\n${picture}\n${run('12 685 Td', '(Hello)')}\nQ`
+    )
+    expect(a.fonts).toEqual({ F0: 'Helvetica' })
+    // Without the mark, the first text shown would be the second line's.
+    const plain = await paintOf([textItem(lines)], {
+      page: 0,
+      textPicture: textPicture(),
+    })
+    expect(plain.content).toBe(`q\n${picture}\n${run('12 685 Td', '(Hello)')}\nQ`)
+  })
+
+  test('a text that is all pictures still shows where it starts', async () => {
+    const { a, content } = await paintOf(
+      [textItem([line('日本', 10, 700, { outside: true })], marked)],
+      { page: 0, textPicture: textPicture() }
+    )
+    expect(content).toBe(`q\n${run('10 700 Td', '( )')}\n${picture}\nQ`)
+    expect(a.fonts).toEqual({ F0: 'Helvetica' })
+  })
+
+  test('the mark is at the first run with text, turned with the item, and written once', async () => {
+    const shy = String.fromCharCode(0xad)
+    const { content } = await paintOf(
+      [
+        textItem(
+          [
+            line('\t日', 10, 700, {
+              outside: true,
+              segments: [
+                { text: '', origin: { x: 10, y: 700 }, width: 0, outside: false },
+                { text: '日', origin: { x: 40, y: 700 }, width: 12, outside: true },
+              ],
+            }),
+            line('本', 10, 685, { outside: true }),
+          ],
+          { ...marked, angle: 90 }
+        ),
+      ],
+      { page: 0, textPicture: textPicture() }
+    )
+    expect(content.match(/\( \) Tj/g)).toHaveLength(1)
+    expect(content).toContain(`${run('0 1 -1 0 40 700 Tm', '( )')}\n`)
+    // A first run with nothing left to set is marked too, and the text after it is set as ever.
+    const hyphen = await paintOf([
+      textItem([line(shy, 10, 700), line('Hello', 10, 685)], marked),
+    ])
+    expect(hyphen.content).toBe(
+      `q\n${run('10 700 Td', '( )')}\n${run('10 685 Td', '(Hello)')}\nQ`
+    )
+  })
+
+  test('a text with no line writes nothing', async () => {
+    const { content } = await paintOf([textItem([], marked)])
+    expect(content).toBe('')
+  })
+})
+
 describe('text painted as a picture', () => {
   const png = new Uint8Array([1, 2, 3])
   const picture = () =>

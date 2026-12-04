@@ -5,7 +5,7 @@ import { isKnown, LINE_ENDINGS } from '../pdf-names'
 
 import { paintedRect, strokeInset } from './extent'
 import { endingItem } from './lines'
-import { layoutText } from './text/layout'
+import { LINE_HEIGHT, layoutText } from './text/layout'
 import { resolveFont } from './text/measure'
 
 import type { Point, Rect } from '../../geometry'
@@ -67,9 +67,69 @@ const along = (p: Point, v: Point, by: number): Point => ({
   y: p.y + v.y * by,
 })
 
+/** The point of its area a line is anchored to, by alignment: justified text starts on the left. */
+const ANCHOR = {
+  left: 'left',
+  justify: 'left',
+  center: 'center',
+  right: 'right',
+} as const
+
+/**
+ * The `textOffset` of `a` as the layout applies it, in a box whose area without it is `width`
+ * by `height`:
+ * - Only on one of the file's: on any other the key means nothing.
+ * - Across the text, only while `a` anchors its lines where it did when the offset was measured:
+ *   left-aligned and justified text both start at the left edge, so a change between those two
+ *   keeps `x`. Another anchor is a place the file gives no measure for.
+ * - No more than the box has room for. The padding leaves the text a line's height and an em's
+ *   width, so a box made smaller than its offset since still shows its text, from its top or its
+ *   edge. An offset is kept at open only when this takes nothing from it (`fileTextOffset`
+ *   checks the start it gives), so the limit holds only for a box resized afterwards.
+ */
+function appliedOffset(
+  a: FreeTextAnnotation,
+  width: number,
+  height: number
+): { x: number; y: number } {
+  const offset = a.source === 'pdf' ? a.textOffset : undefined
+  if (!offset) return { x: 0, y: 0 }
+  const size = a.defaultStyle.fontSize
+  const align = a.defaultStyle.textAlign
+  const y = Math.min(offset.y, Math.max(0, height - LINE_HEIGHT * size))
+  if (ANCHOR[offset.textAlign] !== ANCHOR[align]) return { x: 0, y }
+  // Centred text gives up `x` on both sides.
+  const most = Math.max(0, width - size) / (align === 'center' ? 2 : 1)
+  return { x: Math.sign(offset.x) * Math.min(Math.abs(offset.x), most), y }
+}
+
+/**
+ * What an offset of `x` across does to a text area: how far its near edge moves along the text,
+ * and how much its width changes. The point the alignment anchors a line to moves by `x` and
+ * the edge on the other side stays: the left edge moves for left-aligned and justified text, the
+ * right edge for right-aligned text, and centred text, whose centre moves, gives up `x` twice.
+ */
+function across(
+  align: FreeTextAnnotation['defaultStyle']['textAlign'],
+  x: number
+): { start: number; width: number } {
+  if (align === 'center') return { start: x + Math.abs(x), width: -2 * Math.abs(x) }
+  return align === 'right' ? { start: 0, width: x } : { start: x, width: -x }
+}
+
 /**
  * The frame of `a`'s text box on a page turned by `rotate`: the box (`rect` inset by `fringe`)
  * and the area inside its border, or inside a bubble's padding, where text is laid out.
+ *
+ * The `textOffset` of one from the file is padding inside that area, so the drawing, the text's
+ * height and the editor, which all read the area, follow one geometry:
+ * - Down the page, the area starts `y` lower and ends where it did, so it is `y` shorter.
+ * - Across, the area's edge on the side the text is aligned to moves by `x` and the other edge
+ *   stays (`across`): left-aligned text pushed right by `x` wraps `x` earlier and still ends
+ *   at the area's right edge.
+ *
+ * The document keeps an offset only when the area it gives lies inside the box's own
+ * (`fileTextOffset`), so text laid out in it is never past the clip.
  */
 export function freeTextFrame(
   a: FreeTextAnnotation,
@@ -87,6 +147,8 @@ export function freeTextFrame(
   const inset = isBubble(a)
     ? { x: BUBBLE_PAD_X * size, y: BUBBLE_PAD_Y * size }
     : { x: border, y: border }
+  const offset = appliedOffset(a, width - inset.x * 2, height - inset.y * 2)
+  const side = across(a.defaultStyle.textAlign, offset.x)
   return {
     angle: rotate,
     dir,
@@ -96,9 +158,9 @@ export function freeTextFrame(
     height,
     inset,
     area: {
-      topLeft: along(along(topLeft, dir, inset.x), down, inset.y),
-      width: Math.max(0, width - inset.x * 2),
-      height: Math.max(0, height - inset.y * 2),
+      topLeft: along(along(topLeft, dir, inset.x + side.start), down, inset.y + offset.y),
+      width: Math.max(0, width - inset.x * 2 + side.width),
+      height: Math.max(0, height - inset.y * 2 - offset.y),
     },
   }
 }
@@ -241,13 +303,28 @@ export function freeTextTextHeight(
   return layoutOf(a, context, area.width, contents).laid.height
 }
 
+/** The text of `a` as `describeFreeText` draws it: its lines, each placed on the page. */
+export function freeTextText(
+  a: FreeTextAnnotation,
+  context: DrawContext
+): Extract<DrawItem, { kind: 'text' }> {
+  const box = freeTextBox(a)
+  return textItem(
+    a,
+    context,
+    freeTextFrame(a, context.page.rotate, box),
+    box,
+    borderOf(a)
+  )
+}
+
 function textItem(
   a: FreeTextAnnotation,
   context: DrawContext,
   frame: TextFrame,
   box: Rect,
   border: number
-): DrawItem {
+): Extract<DrawItem, { kind: 'text' }> {
   const s = a.defaultStyle
   const { font, laid } = layoutOf(a, context, frame.area.width, a.contents)
   const at = (x: number, baseline: number): Point =>
@@ -308,6 +385,8 @@ function textItem(
     },
     angle: frame.angle,
     outsideStandardFonts: laid.outside,
+    // A reader of the saved file takes the first text it shows as where the text starts.
+    startMark: true,
   }
 }
 

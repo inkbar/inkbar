@@ -53,7 +53,7 @@ interface Row {
 }
 
 /** The line height of a text box: `line-height: 1.2`. */
-const LINE_HEIGHT = 1.2
+export const LINE_HEIGHT = 1.2
 /** CSS `tab-size` default, in space widths. */
 const TAB_SIZE = 8
 /**
@@ -62,7 +62,7 @@ const TAB_SIZE = 8
  * 1/64 px layout unit over. Table widths are rounded to a thousandth of the size, so lines this
  * close to the edge can still fall either way.
  */
-const EPSILON = 1 / 64 + 1e-6
+export const EPSILON = 1 / 64 + 1e-6
 
 /** A run of characters up to a break opportunity, then the spaces after it, which hang at a wrap. */
 interface Unit {

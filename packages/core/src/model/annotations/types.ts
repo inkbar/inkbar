@@ -91,6 +91,29 @@ const Base = {
    */
   hasAppearance: z.boolean().optional(),
   /**
+   * On a text box from the file: where the file's own appearance starts the first line, measured
+   * from where Inkbar's layout would start it. `x` is along the text and `y` down the page, in
+   * points. Inkbar lays the text out as if the box had that much padding, on screen, in the
+   * editor and in a saved file, so a redraw leaves the first line where the file had it and
+   * keeps every line inside the box: the text starts `y` lower, and the side of the box the text
+   * is aligned to moves in by `x` (a negative `x` for right-aligned text; centred text gives up
+   * `x` on both sides and sits `x` off centre). `textAlign` is the alignment `x` was measured
+   * with: while the annotation's differs, `x` is not applied and `y` still is.
+   *
+   * The document works it out from the file at each open, and keeps it only when the file's text
+   * drawn with it starts where the file started it and stays inside the box; a box it cannot
+   * place stays locked. It stays as it is whatever is edited; a patch to it is ignored. Absent
+   * when the file shows no text for the box, starts it where Inkbar would, on a turned page, and
+   * when the fields read after `ready` did not arrive. Viewer state, never exported.
+   */
+  textOffset: z
+    .object({
+      x: z.number(),
+      y: z.number(),
+      textAlign: z.enum(['left', 'center', 'right', 'justify']),
+    })
+    .optional(),
+  /**
    * Controlled mode only, on an entry of the host's list whose `id` is one of the file's own
    * annotations': the annotation is deleted. The viewer proposes it when one is deleted, and shows
    * the file's copy again when the host drops the entry. Anywhere else the entry is ignored.
@@ -279,6 +302,7 @@ const VIEWER_STATE = {
   deletable: true,
   textLocked: true,
   hasAppearance: true,
+  textOffset: true,
   removed: true,
 } as const
 
@@ -306,6 +330,8 @@ export type AnnotationOfType<T extends AnnotationType> = Extract<Annotation, { t
 export type TextMarkupAnnotation = z.infer<typeof TextMarkupSchema>
 export type NoteAnnotation = z.infer<typeof NoteSchema>
 export type FreeTextAnnotation = z.infer<typeof FreeTextSchema>
+/** A free text's `textOffset`: where the file starts its words, as the layout applies it. */
+export type TextOffset = NonNullable<FreeTextAnnotation['textOffset']>
 export type FreeTextStyle = z.infer<typeof FreeTextStyleSchema>
 export type ShapeAnnotation = z.infer<typeof ShapeSchema>
 export type LineAnnotation = z.infer<typeof LineSchema>

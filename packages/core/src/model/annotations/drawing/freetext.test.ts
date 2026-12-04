@@ -52,6 +52,241 @@ function text(d: Drawing): Extract<DrawItem, { kind: 'text' }> {
   return item
 }
 
+describe('a text offset from the file', () => {
+  const offset = { x: 2, y: 4.5, textAlign: 'left' } as const
+  // A box 144 by 40 with a 2-point border: its area is 140 by 36, from (102, 638).
+  const fromFile: FreeTextAnnotation = {
+    ...base,
+    source: 'pdf',
+    width: 2,
+    textOffset: offset,
+  }
+  const { textOffset: _offset, ...plain } = fromFile
+  const aligned = (
+    textAlign: 'left' | 'center' | 'right' | 'justify',
+    textOffset: FreeTextAnnotation['textOffset']
+  ): FreeTextAnnotation => ({
+    ...plain,
+    defaultStyle: { ...base.defaultStyle, textAlign },
+    ...(textOffset ? { textOffset } : {}),
+  })
+
+  test('is padding inside the text area: it starts lower and further along, and ends where it did', () => {
+    const still = freeTextFrame(plain, 0)
+    expect(still.area).toEqual({ topLeft: { x: 102, y: 638 }, width: 140, height: 36 })
+    const moved = freeTextFrame(fromFile, 0)
+    expect(moved.area).toEqual({
+      topLeft: { x: 104, y: 633.5 },
+      width: 138,
+      height: 31.5,
+    })
+    // The box, its border and its corner are as they were.
+    expect({ ...moved, area: still.area }).toEqual(still)
+  })
+
+  test('across, the edge on the side the text is aligned to moves by x, and the other stays', () => {
+    const area = (a: FreeTextAnnotation) => {
+      const { topLeft, width } = freeTextFrame(a, 0).area
+      return [topLeft.x, topLeft.x + width]
+    }
+    // Left and justified: the left edge.
+    expect(area(aligned('left', { x: 3, y: 0, textAlign: 'left' }))).toEqual([105, 242])
+    expect(area(aligned('justify', { x: 3, y: 0, textAlign: 'justify' }))).toEqual([
+      105, 242,
+    ])
+    // Right: the right edge, by a negative x.
+    expect(area(aligned('right', { x: -3, y: 0, textAlign: 'right' }))).toEqual([
+      102, 239,
+    ])
+    // Centred: its centre moves by 1.5, so it gives up 3 on the side it moves away from.
+    expect(area(aligned('center', { x: 1.5, y: 0, textAlign: 'center' }))).toEqual([
+      105, 242,
+    ])
+    expect(area(aligned('center', { x: -1.5, y: 0, textAlign: 'center' }))).toEqual([
+      102, 239,
+    ])
+  })
+
+  test('moves every line and its underline, and leaves the box, the clip and the bounds', () => {
+    const style = { ...base.defaultStyle, textDecoration: 'underline' } as const
+    const a = { ...fromFile, contents: 'One\nTwo', defaultStyle: style }
+    const b = { ...plain, contents: 'One\nTwo', defaultStyle: style }
+    const moved = describeFreeText(a, context())
+    const still = describeFreeText(b, context())
+    expect(moved.bounds).toEqual(still.bounds)
+    expect(text(moved).clip).toEqual(text(still).clip)
+    expect(inner(moved).filter((i) => i.kind !== 'text')).toEqual(
+      inner(still).filter((i) => i.kind !== 'text')
+    )
+    const by = (p: { x: number; y: number }) => ({ x: p.x + 2, y: p.y - 4.5 })
+    expect(text(moved).lines).toHaveLength(2)
+    text(moved).lines.forEach((line, i) => {
+      const was = text(still).lines[i]!
+      expect(line.origin).toEqual(by(was.origin))
+      expect(line.underline!.from).toEqual(by(was.underline!.from))
+      expect(line.underline!.to).toEqual(by(was.underline!.to))
+      expect(line.text).toBe(was.text)
+    })
+  })
+
+  test('lines wrap in the narrower area, and the text is as tall as those lines', () => {
+    const contents = 'alpha beta gamma delta epsilon zeta eta theta'
+    const wide = { ...plain, contents }
+    const narrow = {
+      ...wide,
+      textOffset: { x: 30, y: 4.5, textAlign: 'left' } as const,
+    }
+    const lines = (a: FreeTextAnnotation) => text(describeFreeText(a, context())).lines
+    // What the same text breaks to in a box 30 narrower with no offset.
+    const twin = { ...wide, rect: { ...wide.rect, width: wide.rect.width - 30 } }
+    expect(lines(narrow).map((l) => l.text)).toEqual(lines(twin).map((l) => l.text))
+    expect(lines(narrow).length).toBeGreaterThan(lines(wide).length)
+    expect(freeTextTextHeight(narrow, context())).toBe(
+      freeTextTextHeight(twin, context())
+    )
+    expect(freeTextTextHeight(narrow, context())).toBeCloseTo(
+      lines(narrow).length * 14.4,
+      9
+    )
+    // Every line ends inside the area the box had.
+    for (const line of lines(narrow))
+      expect(line.origin.x + line.width).toBeLessThanOrEqual(242 + 1 / 64 + 1e-6)
+  })
+
+  describe('aligned otherwise than it was measured with', () => {
+    const measured = { x: 3, y: 4.5, textAlign: 'left' } as const
+    const down = { x: 0, y: 4.5, textAlign: 'left' } as const
+
+    test.each(['center', 'right'] as const)(
+      'left to %s: the part across is not applied, and the part down still is',
+      (textAlign) => {
+        const style = { ...base.defaultStyle, textAlign }
+        const changed = { ...plain, defaultStyle: style, textOffset: measured }
+        const twin = { ...plain, defaultStyle: style, textOffset: { ...down, textAlign } }
+        expect(freeTextFrame(changed, 0)).toEqual(freeTextFrame(twin, 0))
+        expect(freeTextFrame(changed, 0).area).toEqual({
+          topLeft: { x: 102, y: 633.5 },
+          width: 140,
+          height: 31.5,
+        })
+        expect(text(describeFreeText(changed, context())).lines).toEqual(
+          text(describeFreeText(twin, context())).lines
+        )
+      }
+    )
+
+    test.each([
+      ['left', 'justify'],
+      ['justify', 'left'],
+    ] as const)(
+      '%s to %s: both start their lines at the left edge, so the offset is applied whole',
+      (from, to) => {
+        const was = { x: 3, y: 4.5, textAlign: from } as const
+        expect(freeTextFrame(aligned(to, was), 0)).toEqual(
+          freeTextFrame(aligned(from, was), 0)
+        )
+        expect(freeTextFrame(aligned(to, was), 0).area).toEqual({
+          topLeft: { x: 105, y: 633.5 },
+          width: 137,
+          height: 31.5,
+        })
+      }
+    )
+
+    test.each([
+      ['right', 'left'],
+      ['right', 'center'],
+      ['center', 'left'],
+      ['center', 'right'],
+    ] as const)('%s to %s', (from, to) => {
+      const was = { x: -3, y: 2, textAlign: from } as const
+      expect(freeTextFrame(aligned(to, was), 0).area).toEqual({
+        topLeft: { x: 102, y: 636 },
+        width: 140,
+        height: 34,
+      })
+      // Put back, it applies again: centred text gives up twice what right-aligned text does.
+      expect(freeTextFrame(aligned(from, was), 0).area.width).toBe(
+        from === 'center' ? 134 : 137
+      )
+    })
+  })
+
+  describe('in a box made smaller than it', () => {
+    // A box 144 by 100 whose text starts 80 along and 38.642 down, with no border.
+    const far = { x: 80, y: 38.642, textAlign: 'left' } as const
+    const roomy: FreeTextAnnotation = {
+      ...plain,
+      width: 0,
+      rect: { x: 100, y: 540, width: 144, height: 100 },
+      textOffset: far,
+    }
+
+    test('at the size it was measured in, it is applied whole', () => {
+      expect(freeTextFrame(roomy, 0).area).toEqual({
+        topLeft: { x: 180, y: 640 - 38.642 },
+        width: 64,
+        height: 100 - 38.642,
+      })
+    })
+
+    test('narrowed, the text keeps an em of width, inside the box', () => {
+      const narrow = { ...roomy, rect: { ...roomy.rect, width: 60 } }
+      const { area } = freeTextFrame(narrow, 0)
+      // 12-point text: the area is its last 12 points, not a width of nothing 20 past the box.
+      expect(area.topLeft.x).toBe(148)
+      expect(area.width).toBe(12)
+      const item = text(describeFreeText(narrow, context()))
+      expect(item.lines.length).toBeGreaterThan(0)
+      for (const line of item.lines) {
+        expect(line.origin.x).toBeGreaterThanOrEqual(item.clip!.rect.x)
+        expect(line.origin.x).toBeLessThan(item.clip!.rect.x + item.clip!.rect.width)
+      }
+    })
+
+    test('made shorter, the text keeps a line of height, inside the box', () => {
+      const short = { ...roomy, rect: { ...roomy.rect, y: 610, height: 30 } }
+      const { area } = freeTextFrame(short, 0)
+      expect(area.topLeft.y).toBeCloseTo(640 - 15.6, 9)
+      expect(area.height).toBeCloseTo(14.4, 9)
+      const item = text(describeFreeText(short, context()))
+      const [first] = item.lines
+      expect(first!.origin.y).toBeGreaterThan(item.clip!.rect.y)
+      // Smaller than a line: the text starts at the top of the box.
+      const tiny = { ...roomy, rect: { ...roomy.rect, y: 630, height: 10 } }
+      expect(freeTextFrame(tiny, 0).area.topLeft.y).toBe(640)
+    })
+
+    test.each(['center', 'right'] as const)(
+      '%s-aligned, it gives way the same',
+      (textAlign) => {
+        const x = textAlign === 'right' ? -80 : 40
+        const a = aligned(textAlign, { x, y: 0, textAlign })
+        const narrow = { ...a, width: 0, rect: { ...a.rect, width: 60 } }
+        const { area } = freeTextFrame(narrow, 0)
+        expect(area.width).toBeCloseTo(12, 9)
+        expect(area.topLeft.x).toBeGreaterThanOrEqual(100)
+        expect(area.topLeft.x + area.width).toBeLessThanOrEqual(160 + 1e-9)
+      }
+    )
+  })
+
+  test('means nothing on an annotation that is not from the file', () => {
+    const session = { ...fromFile, source: 'session' } as const
+    expect(freeTextFrame(session, 0)).toEqual(
+      freeTextFrame({ ...plain, source: 'session' }, 0)
+    )
+  })
+})
+
+describe('a text’s start', () => {
+  test('every free text’s text is marked for a file writer to show where it starts', () => {
+    const fromFile: FreeTextAnnotation = { ...base, source: 'pdf' }
+    expect(text(describeFreeText(fromFile, context())).startMark).toBe(true)
+    expect(text(describeFreeText(base, context())).startMark).toBe(true)
+  })
+})
+
 describe('describeFreeText', () => {
   test('the bounds do not depend on how text is measured: text is clipped to its box', () => {
     // A measure that makes every character 40 times wider and taller than the standard tables.

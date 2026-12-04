@@ -365,6 +365,9 @@ describe('fileAnnotationsFromEngine', () => {
       appearanceStroke: { color: [0.816, 0, 0], rect: true },
       appearanceFont: 'Helvetica',
     })
+    // Where the appearance starts its first text, for the model's text offset.
+    expect(plain!.written!.appearanceTextOrigin).toEqual([104, 644])
+    expect(stroked!.written).not.toHaveProperty('appearanceTextOrigin')
     expect(stroked!.written!.appearanceStroke).not.toHaveProperty('mixed')
     expect(stroked!.written).not.toHaveProperty('appearanceFontEmbedded')
     expect(mixed!.written!.appearanceStroke).toEqual({ color: [0], mixed: true })

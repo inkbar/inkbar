@@ -6,6 +6,7 @@ import {
 } from '../reader/file-extras'
 
 import { staticDefaults, type AnnotationDefaults } from './annotations/defaults'
+import { standardMeasure } from './annotations/drawing/text/measure'
 import {
   fileCopyOfId,
   importEmbeddedPage,
@@ -28,6 +29,7 @@ import {
   type AnnotationStore,
   type StoreMode,
 } from './annotations/store'
+import { fileTextOffset } from './annotations/text-offset'
 import { isThreadRoot } from './annotations/threads'
 import { assertAssets, type PdfAssets } from './assets'
 import { engineStarter } from './engine-start'
@@ -80,6 +82,7 @@ import type {
   Annotation,
   AnnotationDocument,
   ForeignAnnotation,
+  TextOffset,
 } from './annotations/types'
 import type { Destination, RawDestination } from './destination'
 import type { FieldsMode, FormField } from './form/types'
@@ -487,6 +490,8 @@ export async function openDocument(
    * and is read back in place, given what it holds. Let go once the reads after `ready` settle.
    */
   const restoredLocks = new Map<string, (restored: Annotation) => FileLock>()
+  /** The lock each free text gets when its appearance starts its text outside its box. */
+  const originLocks = new Map<string, FileLock>()
   /** What a save needs of each embedded annotation beyond the model, by id. */
   const saveFacts = new Map<string, FileSaveFacts>()
   /** The ids among them whose redraw multiplies (`_multiplied`). */
@@ -690,6 +695,7 @@ export async function openDocument(
       for (const [id, lock] of r.locks) fileLocks.set(id, lock)
       for (const [id, lock] of r.unreadLocks) unreadLocks.set(id, lock)
       for (const [id, lock] of r.restoredLocks) restoredLocks.set(id, lock)
+      for (const [id, lock] of r.originLocks) originLocks.set(id, lock)
       for (const [id, facts] of r.saveFacts) saveFacts.set(id, facts)
     }
     multiplied.set(
@@ -702,6 +708,7 @@ export async function openDocument(
       fileLocks.set(id, SHARED_LOCK)
       if (unreadLocks.has(id)) unreadLocks.set(id, SHARED_LOCK)
       restoredLocks.delete(id)
+      originLocks.delete(id)
     }
     if (fromFile.length > 0) store._setEmbedded(fromFile)
 
@@ -927,7 +934,38 @@ export async function openDocument(
         else restored.delete(id)
       }
       restoredLocks.clear()
-      if (!destroyed) store._setFileLocks(fileLocks, restored)
+      // Where each free text's words sit, against where the file's appearance starts them. Worked
+      // out here, once the annotation has all the layout reads: its font, inset and callout come
+      // with the fields read after `ready`, and one read back from Inkbar's data is laid out as
+      // that data says, which is how the save that drew the appearance laid it out. The measure
+      // is the one a save lays text out with, so what a save draws gives the same offset again.
+      // The same reading says when no offset can keep the text where it is (its start is outside
+      // the box): that one stays locked, unless the appearance is Inkbar's own save.
+      const offsets = new Map<string, TextOffset>()
+      const measure = options.pictures?.measure ?? standardMeasure
+      for (const [id, read] of imported) {
+        const origin = saveFacts.get(id)?.textOrigin
+        if (!origin || read.source !== 'pdf' || unread.has(id)) continue
+        const back = restored.get(id)
+        const own = back?.type === read.type
+        const annotation = own ? back : read
+        const page = pages[annotation.page]
+        if (!page) continue
+        const { offset, unplaced } = fileTextOffset(
+          annotation,
+          origin,
+          { box: page.box, rotate: page.rotate, userUnit: page.userUnit },
+          measure,
+          own
+        )
+        if (offset) offsets.set(id, offset)
+        // One the file's text cannot be placed in stays locked. Inkbar's own save is laid out
+        // from its data instead, with no offset.
+        const lock = unplaced && !own ? originLocks.get(id) : undefined
+        if (lock) fileLocks.set(id, lock)
+      }
+      originLocks.clear()
+      if (!destroyed) store._setFileLocks(fileLocks, restored, offsets)
     },
     () => undefined
   )

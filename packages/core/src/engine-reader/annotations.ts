@@ -345,6 +345,14 @@ function writtenOf(
       ? { appearanceFont: a.appearanceText.font }
       : {}),
     ...(a.appearanceText?.fontEmbedded ? { appearanceFontEmbedded: true as const } : {}),
+    ...(a.appearanceText?.origin
+      ? {
+          appearanceTextOrigin: [
+            a.appearanceText.origin[0],
+            a.appearanceText.origin[1],
+          ] as const,
+        }
+      : {}),
     ...(font ? { font } : {}),
     ...(fontName !== undefined ? { fontName } : {}),
   }

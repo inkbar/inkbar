@@ -6,12 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as browserPage } from 'vitest/browser'
 
 import { en } from '../messages'
+import { freeTextText } from '../model/annotations/drawing/freetext'
 import { openDocument } from '../model/document'
 import { rectFromQuad } from '../model/geometry'
 import { writable } from '../model/readable'
 import { stoppableEngines } from '../test-support/stoppable-engines'
 
 import { hiddenFromIds, pageCanvasSize } from './draw-request'
+import { drawContext } from './drawing-context'
 import { createPageMount } from './page-mount'
 import {
   mountContainer,
@@ -23,7 +25,7 @@ import {
 import { createThumbnailPainter } from './thumbnails/thumbnail'
 import { createPageTransform } from './transform'
 
-import type { Annotation } from '../model/annotations/types'
+import type { Annotation, FreeTextAnnotation } from '../model/annotations/types'
 import type { InkDocument, OpenOptions } from '../model/document'
 import type { DrawRequest } from '../reader/types'
 import type { FixtureName } from '@inkbar/fixtures'
@@ -715,6 +717,103 @@ describe('a free text from the file, edited in place', () => {
     await until(() => page.onCanvas(FREE_TEXT))
     expect(samePixels(page.canvas(), await engineRender(doc, []))).toBe(true)
   })
+
+  it.each<{ fixture: FixtureName; id: string; origin: { x: number; y: number } }>([
+    { fixture: 'other-a', id: FREE_TEXT, origin: { x: 322, y: 446 } },
+    { fixture: 'standard-callout', id: 'pdf:0:8R', origin: { x: 104, y: 644 } },
+  ])(
+    '$id of $fixture starts its first line where the file drew it, in the editor and drawn once edited',
+    async ({ fixture, id, origin }) => {
+      const doc = await open(fixture)
+      const page = mount(doc)
+      await page.renderer.rendered
+      expect(doc.annotations.get(id)!.textOffset).toBeDefined()
+      // The file's start, on screen.
+      const at = createPageTransform(doc.pages[0]!, 1).toCss(origin)
+      const corner = page.host.getBoundingClientRect()
+      const want = { x: corner.left + at.x, y: corner.top + at.y }
+
+      const el = page.element(id)!
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      const field = el.querySelector<HTMLElement>('[data-ink-editor]')!
+      // The editor's first baseline and left edge: a zero-size inline-block at its start.
+      const probe = document.createElement('span')
+      probe.style.cssText = 'display:inline-block;width:0;height:0'
+      field.prepend(probe)
+      const inEditor = probe.getBoundingClientRect()
+      probe.remove()
+      expect(inEditor.left).toBeCloseTo(want.x, 1)
+      // The browser rounds a font's ascent to whole pixels, so within one.
+      expect(Math.abs(inEditor.bottom - want.y)).toBeLessThanOrEqual(1)
+
+      field.textContent = 'Other words'
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await nextFrame()
+      expect(doc._redrawn.get().has(id)).toBe(true)
+      const text = el.querySelector<SVGTextElement>('g[data-ink-part="text"] > text')!
+      const drawn = text.getStartPositionOfChar(0).matrixTransform(text.getScreenCTM()!)
+      expect(drawn.x).toBeCloseTo(want.x, 2)
+      expect(drawn.y).toBeCloseTo(want.y, 2)
+    }
+  )
+
+  it.each<{ fixture: FixtureName; id: string }>([
+    { fixture: 'other-a', id: FREE_TEXT },
+    { fixture: 'other-a', id: 'pdf:0:31R' },
+    { fixture: 'standard-callout', id: 'pdf:0:8R' },
+    { fixture: 'other-c', id: 'pdf:0:15R' },
+  ])(
+    '$id of $fixture, given more text than it holds, grows until its last line is inside the box, and no line passes its side',
+    async ({ fixture, id }) => {
+      const doc = await open(fixture)
+      const page = mount(doc)
+      await page.renderer.rendered
+      // Unlocked for the test where the file's own rules lock it: the layout is what is judged.
+      doc.annotations._setFileLocks(
+        new Map([[id, { locked: false, deletable: true, textLocked: false }]])
+      )
+      await nextFrame()
+      const before = doc.annotations.get(id) as FreeTextAnnotation
+      expect(before.textOffset).toBeDefined()
+      const long = Array.from(
+        { length: 5 },
+        () =>
+          'The quick brown fox jumps over the lazy dog while a second sentence follows it, and a third one trails along behind to fill the box.\nPack my box with five dozen liquor jugs, gypsy.'
+      ).join('\n')
+      const el = page.element(id)!
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      const field = el.querySelector<HTMLElement>('[data-ink-editor]')!
+      field.textContent = long
+      // The editor sizes the box as its text grows.
+      await until(() => parseFloat(el.style.height) > before.rect.height + 20)
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await nextFrame()
+      const now = doc.annotations.get(id) as FreeTextAnnotation
+      expect(now.contents).toBe(long)
+      expect(now.rect.height).toBeGreaterThan(before.rect.height + 20)
+      expect(now.textOffset).toEqual(before.textOffset)
+
+      // As drawn: every line inside the clip across, and the last line's descent above its foot.
+      const transform = createPageTransform(doc.pages[0]!, 1)
+      const text = freeTextText(now, drawContext(transform))
+      const clip = text.clip!.rect
+      const { descent } = drawContext(transform).measure.vertical(text.font)
+      expect(text.lines.length).toBeGreaterThan(3)
+      for (const line of text.lines) {
+        expect(line.origin.x, line.text).toBeGreaterThanOrEqual(clip.x - 1e-6)
+        expect(line.origin.x + line.width, line.text).toBeLessThanOrEqual(
+          clip.x + clip.width + 1 / 64 + 1e-6
+        )
+      }
+      const last = text.lines.at(-1)!
+      expect(last.origin.y - descent * text.size).toBeGreaterThanOrEqual(clip.y - 0.5)
+      // And on screen: the last drawn line's box ends inside the element.
+      const lines = el.querySelectorAll<SVGTextElement>('g[data-ink-part="text"] > text')
+      expect(lines).toHaveLength(text.lines.length)
+      const foot = lines[lines.length - 1]!.getBoundingClientRect().bottom
+      expect(foot).toBeLessThanOrEqual(el.getBoundingClientRect().bottom + 1)
+    }
+  )
 
   it('one its author locked against moving takes new text at the same place and size', async () => {
     const doc = await open('other-a')
