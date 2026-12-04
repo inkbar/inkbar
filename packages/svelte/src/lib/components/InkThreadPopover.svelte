@@ -260,9 +260,11 @@
    */
   function onOpenAutoFocus(e: Event): void {
     focusReturn.onOpenAutoFocus(e)
-    const textarea = content?.querySelector<HTMLElement>(
-      '[data-ink-thread-reply] textarea'
-    )
+    // The content also opens again when core replaces the annotation's element, which can
+    // happen during an edit: focus then stays in the edit box.
+    const textarea =
+      content?.querySelector<HTMLElement>('[data-ink-thread-edit-form] textarea') ??
+      content?.querySelector<HTMLElement>('[data-ink-thread-reply] textarea')
     if (!textarea) return
     e.preventDefault()
     textarea.focus()

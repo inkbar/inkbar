@@ -900,6 +900,32 @@ test.describe('editing the text of a comment in a thread', () => {
     await expect(popover.getByRole('textbox', { name: 'Reply' })).toHaveValue('')
   })
 
+  test('keeps focus in the edit box when core replaces the annotation’s element', async ({
+    mount,
+    page,
+  }) => {
+    const cmp = await mount(harness({ src: fixtureUrl('text-simple'), assets }))
+    await expect(cmp.locator('.ink-page[data-page="0"] canvas')).toBeVisible()
+    const id = await addNote(page, 'Chekc the figure')
+    await cmp.locator(`[data-annotation="${id}"]`).focus()
+    await page.keyboard.press('Enter')
+    const popover = page.locator('[data-ink-thread-popover]')
+    const textarea = popover.locator(`${BOX} textarea`)
+    await popover.locator(EDIT).click()
+    await expect(textarea).toBeFocused()
+    // Core draws the mark again, as after a page is redrawn: the popover's content closes
+    // with the old element and opens again on the new one.
+    await page.evaluate(async (annotation) => {
+      const mark = document.querySelector(`[data-annotation="${annotation}"]`)!
+      const parent = mark.parentElement!
+      mark.remove()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      parent.append(mark)
+    }, id)
+    await expect(popover.locator(BOX)).toHaveCount(1)
+    await expect(textarea).toBeFocused()
+  })
+
   test('leaves the text alone on Cancel and on Escape, and keeps the popover open', async ({
     mount,
     page,
