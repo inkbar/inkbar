@@ -31,6 +31,7 @@
   "fileAnnotationLocked.unsupported": "Made in another program with features Inkbar cannot change.",
   "fileAnnotationLocked.unsupportedComment": "Made in another program with features Inkbar cannot change. You can still reply to it or delete it.",
   "fileAnnotationLocked.unsupportedDeletable": "Made in another program with features Inkbar cannot change. You can delete it.",
+  "fileAnnotationLocked.unsupportedReply": "Made in another program with features Inkbar cannot change. You can still reply to it.",
   "find.announce": "Match {current} of {total}, page {page}",
   "find.announceScanning": "Match {current} of {total} so far, page {page}",
   "find.close": "Close find",

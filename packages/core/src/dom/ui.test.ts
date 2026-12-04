@@ -84,7 +84,7 @@ describe('fileLockSentence', () => {
   const t = en.fileAnnotationLocked
   const file = { source: 'pdf', locked: true } as const
 
-  it('promises a reply and Delete only for a note or text markup whose text may change', () => {
+  it('promises a reply wherever the thread takes one, and Delete where the rule allows', () => {
     const unsupported = { ...file, lockReason: 'unsupported', textLocked: false } as const
     expect(fileLockSentence({ ...unsupported, type: 'text' }, en, true)).toBe(
       t.unsupportedComment
@@ -92,20 +92,32 @@ describe('fileLockSentence', () => {
     expect(fileLockSentence({ ...unsupported, type: 'highlight' }, en, true)).toBe(
       t.unsupportedComment
     )
-    // A shape or a line has no thread, and no form edits its text: Delete is all it offers.
+    // Its own text locked, a note still takes a reply in its thread.
+    expect(
+      fileLockSentence({ ...unsupported, type: 'text', textLocked: true }, en, true)
+    ).toBe(t.unsupportedComment)
+    // Not deletable, it still takes a reply.
+    expect(fileLockSentence({ ...unsupported, type: 'text' }, en, false)).toBe(
+      t.unsupportedReply
+    )
+    expect(
+      fileLockSentence({ ...file, lockReason: 'cut', type: 'underline' }, en, false)
+    ).toBe(t.unsupportedReply)
+    // Written inline, it has no object a reply could name in the file.
+    expect(
+      fileLockSentence({ ...file, lockReason: 'inline', type: 'text' }, en, false)
+    ).toBe(t.unsupported)
+    // A shape or a line has no thread: Delete is all it offers.
     expect(fileLockSentence({ ...unsupported, type: 'line' }, en, true)).toBe(
       t.unsupportedDeletable
+    )
+    expect(fileLockSentence({ ...unsupported, type: 'line' }, en, false)).toBe(
+      t.unsupported
     )
     // A reply is answered through its root.
     expect(
       fileLockSentence({ ...unsupported, type: 'text', inReplyTo: 'pdf:0:1R' }, en, true)
     ).toBe(t.unsupportedDeletable)
-    expect(
-      fileLockSentence({ ...unsupported, type: 'text', textLocked: true }, en, true)
-    ).toBe(t.unsupportedDeletable)
-    expect(fileLockSentence({ ...unsupported, type: 'text' }, en, false)).toBe(
-      t.unsupported
-    )
   })
 
   it('says a free text its author locked in place can still take new text', () => {

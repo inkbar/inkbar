@@ -565,11 +565,12 @@ export function threadDeleteLabel(
  * Why one of the file's own annotations cannot be changed, in one sentence; undefined for one
  * that can, and for one of the session's. `deletable`: whether the viewer offers Delete for it
  * now, so the sentence offers Delete only where Delete works. One locked for what Inkbar cannot
- * draw again says what its thread still offers when it is a note or text markup whose text may
- * still change: a reply. One its author locked in place whose text the viewer still edits, a
- * free text, says so. An annotation written inline, on a page whose report was cut short, or
- * another program's redaction mark Inkbar did not adopt, is told as one with features Inkbar
- * cannot change: a user can do nothing more about it than about that.
+ * draw again says what its thread still offers when it is a note or text markup: a reply, which
+ * the thread takes whatever the lock, its own text's included. One written inline is offered no
+ * reply, since a reply could not name it in the file. One its author locked in place whose text
+ * the viewer still edits, a free text, says so. An annotation written inline, on a page whose
+ * report was cut short, or another program's redaction mark Inkbar did not adopt, is told as one
+ * with features Inkbar cannot change: a user can do nothing more about it than about that.
  */
 export function fileLockSentence(
   a: Pick<
@@ -587,13 +588,12 @@ export function fileLockSentence(
       return t.host
     case 'author':
       return a.type === 'freetext' && a.textLocked !== true ? t.authorText : t.author
-    default:
-      if (!deletable) return t.unsupported
-      return a.textLocked !== true &&
-        a.inReplyTo === undefined &&
-        (a.type === 'text' || isTextMarkup(a))
-        ? t.unsupportedComment
-        : t.unsupportedDeletable
+    default: {
+      const threadRoot =
+        a.inReplyTo === undefined && (a.type === 'text' || isTextMarkup(a))
+      if (deletable) return threadRoot ? t.unsupportedComment : t.unsupportedDeletable
+      return threadRoot && a.lockReason !== 'inline' ? t.unsupportedReply : t.unsupported
+    }
   }
 }
 

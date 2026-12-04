@@ -254,6 +254,8 @@ export const de: InkMessages = {
       'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können sie löschen.',
     unsupportedComment:
       'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können noch darauf antworten oder sie löschen.',
+    unsupportedReply:
+      'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann. Sie können noch darauf antworten.',
     author: 'Von der verfassenden Person gesperrt.',
     authorText:
       'Von der verfassenden Person gesperrt. Sie können ihren Text noch ändern.',
