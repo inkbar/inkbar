@@ -7550,7 +7550,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:50R": "editable",
   "pdf:0:54R": "editable",
   "pdf:0:58R": "editable",
-  "pdf:0:77R": "mark, deletable, text locked",
+  "pdf:0:77R": "mark, deletable, text locked, alpha",
   "pdf:1:81R": "editable",
 }
 `;
@@ -8059,7 +8059,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:19R": "editable",
   "pdf:0:20R": "editable",
   "pdf:0:21R": "editable",
-  "pdf:0:25R": "mark, deletable, text locked",
+  "pdf:0:25R": "mark, deletable, text locked, alpha",
   "pdf:0:9R": "editable",
   "pdf:1:27R": "editable",
 }
@@ -8569,7 +8569,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:19R": "editable",
   "pdf:0:20R": "editable",
   "pdf:0:21R": "editable",
-  "pdf:0:25R": "mark, deletable, text locked",
+  "pdf:0:25R": "mark, deletable, text locked, alpha",
   "pdf:0:9R": "editable",
   "pdf:1:27R": "editable",
 }
@@ -9151,7 +9151,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:50R": "editable",
   "pdf:0:54R": "editable",
   "pdf:0:58R": "editable",
-  "pdf:0:77R": "mark, deletable, text locked",
+  "pdf:0:77R": "mark, deletable, text locked, alpha",
   "pdf:1:81R": "editable",
 }
 `;

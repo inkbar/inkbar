@@ -137,8 +137,8 @@ function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array
 /**
  * A page of black text with a yellow highlight over its words, or text markup of another
  * `subtype`, with `/CA` `opacity`. With `nested`, its appearance paints a form that sets Multiply
- * inside it, where the engine does not look; without, the appearance sets `/ca` and `/CA` to
- * `opacity` itself and draws in the normal blend.
+ * inside it; without, the appearance sets `/ca` and `/CA` to `opacity` itself and draws in the
+ * normal blend.
  */
 function formHighlight(
   opacity: number,
@@ -324,17 +324,20 @@ describe('a file highlight Inkbar redraws', () => {
     }
   )
 
-  it('stays locked when its appearance sets Multiply inside a form it paints', async () => {
+  it('is editable, and multiplied, when its appearance sets Multiply inside a form it paints', async () => {
     const doc = await openBytes(formHighlight(1, true))
+    const id = 'pdf:0:6R'
     const [raw] = await doc._reader.annotations(0)
+    // The engine reads the graphics states of the forms an appearance paints.
     expect(raw!.written?.appearanceForms).toBe(true)
-    expect(raw!.written?.appearanceBlend).toBeUndefined()
-    expect(doc.annotations.get('pdf:0:6R')).toMatchObject({
-      locked: true,
-      lockReason: 'unsupported',
-      deletable: true,
-    })
-    expect(doc._multiplied.get().has('pdf:0:6R')).toBe(false)
+    expect(raw!.written?.appearanceBlend).toEqual(['Multiply'])
+    expect(doc.annotations.get(id)!.locked).toBeUndefined()
+    expect(doc._multiplied.get().has(id)).toBe(true)
+    doc.annotations.update(id, { color: '#1F5FD6' })
+    const back = await openBytes(await doc.save())
+    expect(back.annotations.get(id)).toMatchObject({ source: 'pdf', color: '#1F5FD6' })
+    expect(back.annotations.get(id)!.locked).toBeUndefined()
+    expect(back._multiplied.get().has(id)).toBe(true)
   })
 
   it.each([
