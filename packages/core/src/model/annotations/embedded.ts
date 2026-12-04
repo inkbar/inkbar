@@ -8,7 +8,7 @@ import {
 import { parsePdfDate } from '../pdf-date'
 
 import { staticDefaults } from './defaults'
-import { fileLock, type FileLock } from './file-lock'
+import { fileLock, MULTIPLIED_SUBTYPES, type FileLock } from './file-lock'
 import { PDF_NAME } from './pdf-names'
 import { AnnotationSchema, type Annotation } from './types'
 
@@ -126,14 +126,6 @@ export interface FileSaveFacts {
   /** `multiply` for text markup whose appearance the file drew with `Multiply` (`fileBlend`). */
   blend?: 'multiply'
 }
-
-/** The subtypes whose `Multiply` a redraw keeps: text markup. */
-const MULTIPLIED_SUBTYPES: ReadonlySet<string> = new Set([
-  'Highlight',
-  'Underline',
-  'StrikeOut',
-  'Squiggly',
-])
 
 /**
  * How Inkbar puts its redraw of `d` onto the page: `multiply` for text markup whose appearance

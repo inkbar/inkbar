@@ -362,8 +362,11 @@ const DRAWN_BLENDS: ReadonlySet<string> = new Set(['Normal', 'Compatible'])
 /** Text markup may also be drawn with `Multiply`, as most programs draw a highlight. */
 const MARKUP_BLENDS: ReadonlySet<string> = new Set([...DRAWN_BLENDS, 'Multiply'])
 
-/** The subtypes whose `Multiply` Inkbar redraws: text markup. */
-const MARKUP_SUBTYPES: ReadonlySet<string> = new Set([
+/**
+ * @internal The subtypes whose `Multiply` Inkbar redraws: text markup. The lock allows `Multiply`
+ * on these alone, and the redraw multiplies these alone (`fileBlend`).
+ */
+export const MULTIPLIED_SUBTYPES: ReadonlySet<string> = new Set([
   'Highlight',
   'Underline',
   'StrikeOut',
@@ -449,7 +452,7 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
     'drawing',
     (a, w) =>
       (w.appearanceBlend ?? []).every((b) =>
-        (MARKUP_SUBTYPES.has(a.subtype) ? MARKUP_BLENDS : DRAWN_BLENDS).has(b)
+        (MULTIPLIED_SUBTYPES.has(a.subtype) ? MARKUP_BLENDS : DRAWN_BLENDS).has(b)
       ),
   ],
   ['alpha', 'drawing', alphaRule],
