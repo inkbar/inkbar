@@ -1392,6 +1392,128 @@ describe('objects that are not what they seem', () => {
   })
 })
 
+describe("beneath a page's mask", () => {
+  /** Session annotations to write on page 0: a mask over the page, then a square of its own. */
+  const session = (box: Rect) => [
+    {
+      page: 0,
+      annotation: {
+        id: 'mask',
+        type: 'square',
+        page: 0,
+        rect: { x: 100, y: 100, width: 50, height: 50 },
+        opacity: 1,
+        width: 0,
+        color: '#000000',
+        custom: { inkbar: { type: 'mask' } },
+      } as GlossAnnotation,
+      appearance: fill(box, [0, 0, 0]),
+      data: '{}',
+    },
+    {
+      page: 0,
+      annotation: {
+        id: 'own',
+        type: 'square',
+        page: 0,
+        rect: { x: 10, y: 10, width: 20, height: 20 },
+        opacity: 1,
+        width: 1,
+        color: '#FF0000',
+      } as GlossAnnotation,
+      appearance: fill({ x: 10, y: 10, width: 20, height: 20 }, [1, 0, 0]),
+      data: '{}',
+    },
+  ]
+
+  /** What a redraw of `square` sends: its own entries, a new colour and an appearance. */
+  const redraw = (square: AnnotationFacts): UpdateAnnotation => ({
+    ref: { page: 0, objectNumber: square.objectNumber! },
+    annotation: { ...glossOf(square), color: '#1F5FD6' },
+    appearance: fill(box(square.rect!), [0.12, 0.37, 0.84]),
+  })
+
+  /** Page 0's /Annots after `change`, by object number, with the session's last two marked. */
+  async function order(
+    change: (doc: EngineDocument, square: AnnotationFacts) => Promise<unknown>
+  ) {
+    const before = await factsOf('other-a')
+    const square = before.find((a) => a.subtype === 'Square')!
+    return opened(await fixtureBytes('other-a'), async (doc) => {
+      await change(doc, square)
+      const after = (await doc.pageAnnotations(0)).annotations
+      const written = new Set(before.map((a) => a.objectNumber))
+      const label = (a: AnnotationFacts) =>
+        a.objectNumber === square.objectNumber
+          ? 'square'
+          : written.has(a.objectNumber)
+            ? a.objectNumber
+            : a.subtype
+      return {
+        before: before.filter((a) => a.objectNumber !== square.objectNumber).map(label),
+        after: after.map(label),
+      }
+    })
+  }
+
+  test('a save writes the mask before the file annotation it redraws', async () => {
+    const run = await order(async (doc, square) => {
+      const { box: page } = await doc.pageInfo(0)
+      await doc.write({ update: [redraw(square)], annotations: session(page) })
+    })
+    // The file's untouched annotations as they were, then the mask, the redrawn square above
+    // it, and the session's own after them.
+    expect(run.after).toEqual([...run.before, 'Stamp', 'square', 'Square'])
+  })
+
+  test('a redaction writes the mask before the file annotation it redraws', async () => {
+    const run = await order(async (doc, square) => {
+      const { box: page } = await doc.pageInfo(0)
+      await doc.redact({
+        update: [redraw(square)],
+        marks: [],
+        annotations: session(page),
+      })
+    })
+    expect(run.after).toEqual([...run.before, 'Stamp', 'square', 'Square'])
+  })
+
+  test('a redaction that removes the redrawn annotation still writes the mask', async () => {
+    const run = await order(async (doc, square) => {
+      const { box: page } = await doc.pageInfo(0)
+      const area = box(square.rect!)
+      await doc.redact({
+        update: [redraw(square)],
+        marks: [
+          {
+            page: 0,
+            annotation: {
+              id: 'mark',
+              type: 'redact',
+              page: 0,
+              rect: area,
+              opacity: 1,
+            } as GlossAnnotation,
+            appearance: fill(area, [0, 0, 0]),
+            data: '{}',
+          },
+        ],
+        annotations: session(page),
+      })
+    })
+    expect(run.after).not.toContain('square')
+    expect(run.after.slice(-2)).toEqual(['Stamp', 'Square'])
+  })
+
+  test('without a mask the order is as before: the redrawn annotation, then the session', async () => {
+    const run = await order(async (doc, square) => {
+      const { box: page } = await doc.pageInfo(0)
+      await doc.write({ update: [redraw(square)], annotations: session(page).slice(1) })
+    })
+    expect(run.after).toEqual([...run.before, 'square', 'Square'])
+  })
+})
+
 describe('in a redaction', () => {
   test('updates come after the removals and before the marks', async () => {
     const facts = await factsOf('other-a')

@@ -388,6 +388,54 @@ describe('a file highlight Inkbar redraws', () => {
   })
 })
 
+describe("a file annotation Inkbar redraws on a page with Inkbar's mask", () => {
+  /** A page with one filled square of another program's over 300 300 400 400. */
+  const squarePage = () =>
+    pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>',
+      '<< /Type /Annot /Subtype /Square /Rect [300 300 400 400] /F 4 /C [1 0 0] /IC [1 0 0] /BS << /W 1 >> /AP << /N 5 0 R >> >>',
+      stream(
+        '/Type /XObject /Subtype /Form /BBox [300 300 400 400]',
+        '1 0 0 rg 1 0 0 RG 300.5 300.5 99 99 re B'
+      ),
+    ])
+
+  it('is saved above the mask, its colour undimmed as on screen', async () => {
+    const doc = await openBytes(squarePage())
+    const id = 'pdf:0:4R'
+    expect(doc.annotations.get(id)!.locked).toBeUndefined()
+    // A mask over another part of the page: the square lies in what it dims.
+    doc.annotations.add({
+      type: 'mask',
+      page: 0,
+      rect: { x: 50, y: 50, width: 100, height: 100 },
+      shape: 'rect',
+      dim: 0.5,
+    })
+    doc.annotations.update(id, { color: '#1F5FD6', interiorColor: '#1F5FD6' })
+    const saved = await doc.save()
+    const region = { x: 340, y: 340, width: 20, height: 20 }
+    const page = await render(saved, region, { annotations: true })
+    // The square's fill, as Inkbar drew it, not darkened by the mask over it.
+    const centre = (page.width * (page.height / 2) + page.width / 2) * 4
+    const [r, g, b] = [page.data[centre]!, page.data[centre + 1]!, page.data[centre + 2]!]
+    expect(Math.abs(r - 0x1f)).toBeLessThanOrEqual(3)
+    expect(Math.abs(g - 0x5f)).toBeLessThanOrEqual(3)
+    expect(Math.abs(b - 0xd6)).toBeLessThanOrEqual(3)
+    // While the paper beside it is dimmed.
+    const paper = await render(
+      saved,
+      { x: 500, y: 600, width: 10, height: 10 },
+      {
+        annotations: true,
+      }
+    )
+    expect(luminance(paper.data, 0)).toBeLessThan(0.9)
+  })
+})
+
 describe("a file's ink Inkbar redraws", () => {
   /** Whether the pixel at `p` of `page`, drawn of `region`, is the blue the ink was recoloured. */
   const blueAt = (

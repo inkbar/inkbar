@@ -1241,7 +1241,7 @@ export interface WriteInput {
   remove?: readonly AnnotationRef[]
   /**
    * Annotations already in the document to change in place, after the removals and before the
-   * annotations added. Each is checked before anything is written: one whose `ref` names no
+   * annotations added, but for a page's mask (see `annotations`). Each is checked before anything is written: one whose `ref` names no
    * annotation on its page, names one that `remove` removes or another update already changes,
    * or names one whose `/Subtype` does not correspond to its type, rejects the whole call with
    * `write-failed` naming the annotation, and nothing is written.
@@ -1249,7 +1249,9 @@ export interface WriteInput {
   update?: readonly UpdateAnnotation[]
   /**
    * Annotations to add, each appended to its page in the order given. A reply comes after the
-   * annotation it replies to.
+   * annotation it replies to. The first given for a page, when it is a mask (a `circle` or
+   * `square` whose `custom.inkbar.type` is `mask`), is appended before the updates, so an
+   * annotation an update redraws, moved to the end of its page's `/Annots`, lies above it.
    */
   annotations?: readonly WriteAnnotation[]
   /** Form values to set, by full field name: parent names and the field's own, joined by dots. */
