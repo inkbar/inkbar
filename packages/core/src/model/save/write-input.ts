@@ -203,20 +203,32 @@ function anchored(bounds: Rect, corner: { x: number; top: number }, rect: Rect):
 /**
  * A free text's `/RD` for the `/Rect` `written`: the insets from it to the text box Inkbar draws
  * (`freeTextBox`), so the file says where its text box is whatever the `/Rect` grew to hold (a
- * callout reaching past the rect). None when the free text has no fringe and its text box is the
- * `/Rect` itself.
+ * callout reaching past the rect). None when the free text has no fringe, its text box is the
+ * `/Rect` itself and the file has no `/RD` (`held`) to keep.
  */
-function fringeFor(a: FreeTextAnnotation, written: Rect): Fringe | undefined {
+function fringeFor(
+  a: FreeTextAnnotation,
+  written: Rect,
+  held: boolean
+): Fringe | undefined {
   const box = freeTextBox(a)
   const fringe = {
-    left: box.x - written.x,
-    top: written.y + written.height - (box.y + box.height),
-    right: written.x + written.width - (box.x + box.width),
-    bottom: box.y - written.y,
+    left: inset(box.x - written.x),
+    top: inset(written.y + written.height - (box.y + box.height)),
+    right: inset(written.x + written.width - (box.x + box.width)),
+    bottom: inset(box.y - written.y),
   }
-  if (a.fringe === undefined && Object.values(fringe).every((n) => n === 0))
+  if (a.fringe === undefined && !held && Object.values(fringe).every((n) => n === 0))
     return undefined
   return fringe
+}
+
+/**
+ * An inset as the engine takes it: never below 0. Edges rebuilt through separate sums can leave
+ * one that should be 0 a rounding off, either side, so those count as 0.
+ */
+function inset(n: number): number {
+  return Math.abs(n) <= 1e-9 ? 0 : Math.max(0, n)
 }
 
 /**
@@ -279,7 +291,9 @@ export async function writeFileUpdate(
   }
   const appearance = { ...painted, bounds: anchored(painted.bounds, corner, drawn.rect) }
   const fringe =
-    drawn.type === 'freetext' ? fringeFor(drawn, appearance.bounds) : undefined
+    drawn.type === 'freetext'
+      ? fringeFor(drawn, appearance.bounds, facts.fringe)
+      : undefined
   const { fringe: _fringe, ...unfringed } = annotation as GlossAnnotation & {
     fringe?: Fringe
   }

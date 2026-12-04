@@ -406,6 +406,7 @@ describe('what the import keeps for a save', () => {
       savedData: false,
       contents: true,
       author: true,
+      fringe: before.get(37)!['/RD'] !== undefined,
     })
     const plain = await open('other-c')
     const ink = fileOne(plain, 'ink')

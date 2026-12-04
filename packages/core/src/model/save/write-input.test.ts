@@ -283,7 +283,7 @@ describe('writeFileUpdate', () => {
     helpers: {},
   }
   const ref = { page: 0, objectNumber: 12 }
-  const noFacts = { savedData: false, contents: false, author: false }
+  const noFacts = { savedData: false, contents: false, author: false, fringe: false }
   const file = <T extends Annotation>(
     a: Omit<T, 'id' | 'page' | 'source' | 'createdAt' | 'modifiedAt' | 'opacity'> & {
       opacity?: number
@@ -514,5 +514,112 @@ describe('writeFileUpdate', () => {
     expect(input.update).toEqual([expect.objectContaining({ ref })])
     const none = await buildWriteInput({ ...base, annotations: [] })
     expect(none).not.toHaveProperty('update')
+  })
+
+  describe("a free text's /RD, written for the /Rect the update writes", () => {
+    /** A fixed-seed generator of plain doubles in [0, 1): mulberry32. */
+    function random(seed: number): () => number {
+      let a = seed
+      return () => {
+        a = (a + 0x6d2b79f5) | 0
+        let t = Math.imul(a ^ (a >>> 15), 1 | a)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+      }
+    }
+    const text = (over: object) =>
+      file({
+        type: 'freetext',
+        rect: { x: 100, y: 100, width: 120, height: 40 },
+        contents: 'Hi',
+        width: 0,
+        defaultStyle: { color: '#000000', fontSize: 12, textAlign: 'left' },
+        ...over,
+      } as Annotation)
+    const fringeOf = (u: { annotation: unknown }) =>
+      (u.annotation as { fringe?: Record<string, number> }).fringe
+
+    it('never has an inset below 0, and none when nothing needs one', async () => {
+      const next = random(20261204)
+      const negative: string[] = []
+      const added: string[] = []
+      for (let i = 0; i < 3000; i++) {
+        // Plain doubles of mixed size, as a move or resize leaves them.
+        const width = 1 + next() * 300
+        const height = 1 + next() * 300
+        const rect = {
+          x: (next() - 0.5) * 3000,
+          y: (next() - 0.5) * 3000,
+          width,
+          height,
+        }
+        // An inset on one side, as another program's /RD [3 0 0 0] is, that fits the rect.
+        const side = Math.floor(next() * 4)
+        const inset = next() * (Math.min(width, height) / 2)
+        const fringe =
+          i % 3 === 0
+            ? undefined
+            : {
+                left: side === 0 ? inset : 0,
+                top: side === 1 ? inset : 0,
+                right: side === 2 ? inset : 0,
+                bottom: side === 3 ? inset : 0,
+              }
+        const callout =
+          i % 4 === 1
+            ? [
+                { x: rect.x - next() * 50, y: rect.y - next() * 50 },
+                { x: rect.x, y: rect.y + rect.height / 2 },
+              ]
+            : undefined
+        const original = text({
+          rect,
+          ...(fringe ? { fringe } : {}),
+          ...(callout ? { callout, intent: 'FreeTextCallout' } : {}),
+        })
+        const dx = (next() - 0.5) * 100
+        const dy = (next() - 0.5) * 100
+        const moved = {
+          ...original,
+          rect: { ...rect, x: rect.x + dx, y: rect.y + dy },
+          ...(callout
+            ? { callout: callout.map((p) => ({ x: p.x + dx, y: p.y + dy })) }
+            : {}),
+          modifiedAt: later,
+        } as Annotation
+        const update = await writeFileUpdate(
+          source(original, moved, { facts: { ...noFacts, rect } }),
+          options
+        )
+        const written = fringeOf(update)
+        if (written && Object.values(written).some((n) => n < 0))
+          negative.push(`${i}: ${JSON.stringify(written)}`)
+        if (!fringe && !callout && written) added.push(`${i}: ${JSON.stringify(written)}`)
+      }
+      expect(negative).toEqual([])
+      expect(added).toEqual([])
+    })
+
+    it('saves a fringe wider than its rect, as the engine took it before', async () => {
+      // Left of 150 on a rect 120 wide: the text box starts past the rect's right edge.
+      const wide = text({ fringe: { left: 150, top: 0, right: 0, bottom: 0 } })
+      const update = await writeFileUpdate(
+        source(wide, { ...wide, color: '#FFFF00', modifiedAt: later }),
+        options
+      )
+      expect(Object.values(fringeOf(update)!).every((n) => n >= 0)).toBe(true)
+    })
+
+    it("keeps a file's /RD [0 0 0 0] when the free text has no fringe, and adds none", async () => {
+      const plain = text({})
+      const now = { ...plain, color: '#FFFF00', modifiedAt: later } as Annotation
+      const kept = await writeFileUpdate(
+        source(plain, now, { facts: { ...noFacts, fringe: true } }),
+        options
+      )
+      expect(fringeOf(kept)).toEqual({ left: 0, top: 0, right: 0, bottom: 0 })
+      const none = await writeFileUpdate(source(plain, now, { facts: noFacts }), options)
+      expect(none.annotation).not.toHaveProperty('fringe')
+    })
   })
 })

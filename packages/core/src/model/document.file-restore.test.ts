@@ -782,6 +782,69 @@ describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", ()
     expect(back).not.toHaveProperty('cornerRadius')
   })
 
+  describe("a free text's /RD through a save in place", () => {
+    const RECT = { x: 20, y: 100, width: 160, height: 30 }
+    /** The free text 4R with `more` entries, and data giving it no fringe. */
+    const freeText = (more: string) =>
+      page(
+        `<< /Type /Annot /Subtype /FreeText /Rect [20 100 180 130] /Contents (Hello) /DA (/Helv 12 Tf 0 g) ${more} ${M} /INKB_Gloss 5 0 R >>`,
+        dataStream(
+          savedDataFor(
+            {
+              id: 'pdf:0:4R',
+              type: 'freetext',
+              page: 0,
+              rect: RECT,
+              contents: 'Hello',
+              width: 0,
+              opacity: 1,
+              defaultStyle: {
+                color: '#000000',
+                fontFamily: 'Arial',
+                fontSize: 12,
+                textAlign: 'left',
+              },
+              createdAt: AT,
+              modifiedAt: AT,
+              source: 'pdf',
+              custom: PROBE,
+            },
+            RECT
+          )
+        )
+      )
+    /** `bytes` with 4R given a new text colour and saved: what the file holds of 4R then. */
+    async function recoloured(bytes: Uint8Array): Promise<Dict> {
+      const doc = await openBytes(bytes)
+      const text = byId(doc, 'pdf:0:4R')
+      if (text.type !== 'freetext') throw new Error('not a free text')
+      expect(text).toMatchObject({ custom: PROBE })
+      expect(text).not.toHaveProperty('fringe')
+      doc.annotations.update(text.id, {
+        defaultStyle: { ...text.defaultStyle, color: '#AA2244' },
+      })
+      return (await objects(await doc.save())).get(4)!
+    }
+
+    it('keeps an /RD of zeros the file holds, and adds none where it holds none', async () => {
+      expect((await recoloured(freeText('/RD [0 0 0 0]')))['/RD']).toEqual([0, 0, 0, 0])
+      expect(await recoloured(freeText(''))).not.toHaveProperty('/RD')
+    })
+
+    it('saves a fringe the host made wider than the rect', async () => {
+      const doc = await openBytes(freeText(''))
+      doc.annotations.update('pdf:0:4R', {
+        fringe: { left: 100, top: 0, right: 100, bottom: 0 },
+      })
+      const saved = await doc.save()
+      const rd = (await objects(saved)).get(4)!['/RD'] as number[]
+      expect(rd.every((n) => n >= 0)).toBe(true)
+      // Still the file's own, in place: the text box of no width it leaves stays locked.
+      expect(annots(await objects(saved))).toEqual([4])
+      expect(byId(await openBytes(saved), 'pdf:0:4R').source).toBe('pdf')
+    })
+  })
+
   describe('a callout free text whose data puts its text box elsewhere', () => {
     const BOX = { x: 20, y: 100, width: 60, height: 30 }
     const CALLOUT = [

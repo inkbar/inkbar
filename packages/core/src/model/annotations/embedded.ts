@@ -118,6 +118,8 @@ export interface FileSaveFacts {
   contents: boolean
   /** Whether it has `/T`, empty or not. */
   author: boolean
+  /** Whether it has `/RD`, a free text's fringe, even one of zeros. */
+  fringe: boolean
 }
 
 /** What a save needs of `d` (see `FileSaveFacts`). */
@@ -133,6 +135,7 @@ function saveFactsOf(d: FileAnnotation): FileSaveFacts {
     ...(d.created !== undefined ? { created: d.created } : {}),
     contents: keys.has('Contents'),
     author: keys.has('T'),
+    fringe: keys.has('RD'),
   }
 }
 

@@ -1513,7 +1513,12 @@ export async function openDocument(
 const EMBEDDED_CONCURRENCY = 8
 
 /** What a save knows of a file annotation the import gave no facts for. */
-const NO_FACTS: FileSaveFacts = { savedData: false, contents: false, author: false }
+const NO_FACTS: FileSaveFacts = {
+  savedData: false,
+  contents: false,
+  author: false,
+  fringe: false,
+}
 
 /** The lock of an annotation whose object is listed more than once: nothing about it changes. */
 const SHARED_LOCK: FileLock = {
