@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
 import { staticDefaults } from '../annotations/defaults'
-import { describeDrawing } from '../annotations/drawing/describe'
+import { describeDrawing, drawAtOwnOpacity } from '../annotations/drawing/describe'
 import { paintDrawing, UnpaintableError } from '../annotations/drawing/pdf/paint'
 import { measureWith, standardMeasure } from '../annotations/drawing/text/measure'
 import { createAnnotationStore } from '../annotations/store'
 
-import { AnnotationUnwritable, buildWriteInput, writeFields } from './write-input'
+import {
+  AnnotationUnwritable,
+  buildWriteInput,
+  writeFields,
+  writeFileUpdate,
+  type FileUpdateSource,
+} from './write-input'
 
 import type { Drawing, TextMeasure } from '../annotations/drawing/types'
 import type { SavedData } from '../annotations/saved-data'
@@ -266,5 +272,239 @@ describe('buildWriteInput', () => {
       x + width,
       y + height,
     ])
+  })
+})
+
+describe('writeFileUpdate', () => {
+  const at = '2026-12-01T09:00:00.000Z'
+  const later = '2026-12-03T09:00:00.000Z'
+  const options = {
+    page: { box: page(0).box, rotate: 0 as const, userUnit: 1 },
+    helpers: {},
+  }
+  const ref = { page: 0, objectNumber: 12 }
+  const noFacts = { savedData: false, contents: false, author: false }
+  const file = <T extends Annotation>(
+    a: Omit<T, 'id' | 'page' | 'source' | 'createdAt' | 'modifiedAt' | 'opacity'> & {
+      opacity?: number
+    }
+  ): T =>
+    ({
+      id: 'pdf:0:12R',
+      page: 0,
+      source: 'pdf',
+      createdAt: at,
+      modifiedAt: at,
+      opacity: 1,
+      ...a,
+    }) as unknown as T
+  const square = file({
+    type: 'square',
+    rect: { x: 100, y: 100, width: 50, height: 40 },
+    color: '#FF0000',
+    width: 4,
+    contents: 'Box',
+    author: 'Reviewer',
+  } as Annotation)
+  const source = (
+    original: Annotation,
+    annotation: Annotation,
+    over: Partial<FileUpdateSource> = {}
+  ): FileUpdateSource => ({
+    annotation,
+    original,
+    ref,
+    redraw: true,
+    facts: { ...noFacts, contents: true, author: true },
+    ...over,
+  })
+
+  it('redraws with the file id, the data under it and the time of the edit', async () => {
+    const now = { ...square, color: '#00FF00', modifiedAt: later }
+    const update = await writeFileUpdate(source(square, now), options)
+    expect(update.ref).toBe(ref)
+    expect(update.annotation).toMatchObject({
+      id: 'pdf:0:12R',
+      type: 'square',
+      color: '#00FF00',
+      modifiedAt: later,
+      contents: 'Box',
+      author: 'Reviewer',
+    })
+    expect(update.annotation).not.toHaveProperty('source')
+    const data = JSON.parse(update.data!) as SavedData
+    expect(data.annotation).toMatchObject({ id: 'pdf:0:12R', color: '#00FF00' })
+    const b = update.appearance!.bounds
+    expect(data.rect).toEqual([b.x, b.y, b.x + b.width, b.y + b.height])
+  })
+
+  it("keeps an unmoved shape's /Rect top-left, so its pop-up stays, where the drawing allows", async () => {
+    // The file's /Rect reaches 5 points past the shape's box, up and to the left.
+    const facts = { ...noFacts, rect: { x: 95, y: 100, width: 55, height: 45 } }
+    const now = { ...square, color: '#00FF00' }
+    const { appearance } = await writeFileUpdate(source(square, now, { facts }), options)
+    const b = appearance!.bounds
+    expect([b.x, b.y + b.height]).toEqual([95, 145])
+    // Its own drawing, its stroke inside the box, gives the rest.
+    expect(b.x + b.width).toBe(150)
+    expect(b.y).toBe(100)
+    // Moved, the corner moves with it.
+    const moved = { ...now, rect: { ...now.rect, x: 130, y: 90 } }
+    const after = (await writeFileUpdate(source(square, moved, { facts }), options))
+      .appearance!.bounds
+    expect([after.x, after.y + after.height]).toEqual([125, 135])
+  })
+
+  it('keeps its own edge where its drawing reaches past the /Rect', async () => {
+    // Ink is drawn half its width past its points; a /Rect that is their box is tighter.
+    const ink = file({
+      type: 'ink',
+      rect: { x: 100, y: 100, width: 50, height: 40 },
+      color: '#FF0000',
+      width: 4,
+      inklist: [
+        [
+          { x: 100, y: 100 },
+          { x: 150, y: 140 },
+        ],
+      ],
+    } as Annotation)
+    const facts = { ...noFacts, rect: ink.rect }
+    const now = { ...ink, color: '#00FF00' }
+    const b = (await writeFileUpdate(source(ink, now, { facts }), options)).appearance!
+      .bounds
+    // Its stroke's left edge lies past the /Rect's, and stays: the pop-up moves by that.
+    expect(b.x).toBeCloseTo(98, 1)
+    expect(b.y + b.height).toBeGreaterThanOrEqual(140)
+  })
+
+  it("draws a note in its icon box at its /Rect's top-left", async () => {
+    const note = file({
+      type: 'text',
+      rect: { x: 100, y: 100, width: 40, height: 60 },
+      color: '#FFD400',
+      opacity: 0.5,
+      hasAppearance: true,
+    })
+    const now = { ...note, color: '#3366FF' }
+    const update = await writeFileUpdate(
+      source(note, now, { facts: { ...noFacts, rect: note.rect } }),
+      options
+    )
+    expect(update.appearance!.bounds).toEqual({ x: 100, y: 138, width: 22, height: 22 })
+    expect(update.annotation).toMatchObject({ opacity: 0.5 })
+    const data = JSON.parse(update.data!) as SavedData
+    expect(data.rect).toEqual([100, 138, 122, 160])
+    expect(data.annotation.rect).toEqual({ x: 100, y: 138, width: 22, height: 22 })
+  })
+
+  it('writes a note with no appearance at the opacity it is drawn at', async () => {
+    const bare = file({
+      type: 'text',
+      rect: { x: 100, y: 100, width: 20, height: 20 },
+      color: '#FFD400',
+      opacity: 0.3,
+      hasAppearance: false,
+    })
+    // Moved: drawn opaque, as on screen, so written opaque.
+    const moved = { ...bare, rect: { ...bare.rect, x: 200 } }
+    const first = await writeFileUpdate(source(bare, moved), options)
+    expect(first.annotation).toMatchObject({ opacity: 1 })
+    // Its opacity changed: drawn at it, and written at it.
+    const faded = { ...bare, opacity: 0.6 }
+    drawAtOwnOpacity(faded)
+    const second = await writeFileUpdate(source(bare, faded), options)
+    expect(second.annotation).toMatchObject({ opacity: 0.6 })
+    const items = describeDrawing(faded, {
+      page: options.page,
+      measure: standardMeasure,
+    })!.items
+    expect(items).toMatchObject([{ kind: 'group', opacity: 0.6 }])
+  })
+
+  it('gives a reply that is never drawn no appearance, whatever changed', async () => {
+    const reply = file({
+      type: 'text',
+      rect: { x: 100, y: 100, width: 20, height: 20 },
+      color: '#FFD400',
+      inReplyTo: 'pdf:0:11R',
+      contents: 'Yes',
+    })
+    const update = await writeFileUpdate(
+      source(reply, { ...reply, color: '#000000', contents: 'No' }),
+      options
+    )
+    expect(Object.keys(update).sort()).toEqual(['annotation', 'ref'])
+    expect(update.annotation).toMatchObject({ contents: 'No' })
+  })
+
+  it('sends data with a text-only change only when the file carries data, recording its /Rect', async () => {
+    const now = { ...square, contents: 'Boxed', modifiedAt: later }
+    const plain = await writeFileUpdate(source(square, now, { redraw: false }), options)
+    expect(Object.keys(plain).sort()).toEqual(['annotation', 'ref'])
+    expect(plain.annotation).toMatchObject({ contents: 'Boxed' })
+    const rect = { x: 98, y: 98, width: 54, height: 44 }
+    const carried = await writeFileUpdate(
+      source(square, now, {
+        redraw: false,
+        facts: { ...noFacts, contents: true, savedData: true, rect },
+      }),
+      options
+    )
+    expect(carried.appearance).toBeUndefined()
+    const data = JSON.parse(carried.data!) as SavedData
+    expect(data.rect).toEqual([98, 98, 152, 142])
+    expect(data.annotation).toMatchObject({ contents: 'Boxed', modifiedAt: later })
+  })
+
+  it.each([
+    ['none before or after: absent', undefined, false, undefined, undefined],
+    ['none in the file, some now: written', undefined, false, 'New', 'New'],
+    ['some in the file, cleared: empty', 'Old', true, undefined, ''],
+    ['an empty entry in the file, none now: kept empty', undefined, true, undefined, ''],
+  ] as const)(
+    'sends a text entry by what the file had (%s)',
+    async (_, was, fileHas, now, sent) => {
+      const original = { ...square, contents: was, author: was } as Annotation
+      const current = {
+        ...original,
+        contents: now,
+        author: now,
+        color: '#000000',
+      } as Annotation
+      const { annotation } = await writeFileUpdate(
+        source(original, current, {
+          facts: { ...noFacts, contents: fileHas, author: fileHas },
+        }),
+        options
+      )
+      if (sent === undefined) {
+        expect(annotation).not.toHaveProperty('contents')
+        expect(annotation).not.toHaveProperty('author')
+      } else expect(annotation).toMatchObject({ contents: sent, author: sent })
+    }
+  )
+
+  it('goes into the write with the removals, each object once', async () => {
+    const now = { ...square, color: '#00FF00' }
+    const input = await buildWriteInput({
+      ...base,
+      annotations: [],
+      lifted: [{ page: 0, objectNumber: 3 }],
+      fileEdits: {
+        updated: [source(square, now)],
+        removed: [
+          { page: 0, objectNumber: 3 },
+          { page: 0, objectNumber: 4 },
+        ],
+      },
+    })
+    expect(input.remove).toEqual([
+      { page: 0, objectNumber: 3 },
+      { page: 0, objectNumber: 4 },
+    ])
+    expect(input.update).toEqual([expect.objectContaining({ ref })])
+    const none = await buildWriteInput({ ...base, annotations: [] })
+    expect(none).not.toHaveProperty('update')
   })
 })

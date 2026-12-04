@@ -317,13 +317,13 @@ describe('annotations lifted from a file Inkbar saved', () => {
     }
 
     /** Page 0 drawn as the viewer draws it: canvas, overlay and mask layer together. */
-    function mountFull(doc: InkDocument) {
+    function mountFull(doc: InkDocument, page = 0) {
       const host = mountContainer(612, 792)
       const mount = createPageMount({
         document: doc,
-        page: 0,
+        page,
         host,
-        transform: createPageTransform(doc.pages[0]!, 1),
+        transform: createPageTransform(doc.pages[page]!, 1),
         store: doc.annotations,
         devicePixelRatio: 1,
       })
@@ -388,7 +388,14 @@ describe('annotations lifted from a file Inkbar saved', () => {
       lift()
       // The render that leaves the file copies out is held: the canvas still paints them.
       const shown = shownOn0(saved)
-      expect(page.mount.renderer.fileCopies.get().size).toBe(saved._lifted.get().size)
+      // This page's: the square on another page is that page's to wait on.
+      const onPage0 = saved._hiddenCopies.get().get(0)!
+      expect(page.mount.renderer.fileCopies.get()).toEqual(
+        new Set([...saved._lifted.get()].filter((id) => onPage0.has(id)))
+      )
+      expect(page.mount.renderer.fileCopies.get().size).toBeLessThan(
+        saved._lifted.get().size
+      )
       for (const a of shown)
         expect(paints(page.mount.overlay.elementFor(a.id)), a.type).toBe(false)
       expect(meanDiff(page.canvas(), fileCopies)).toBeLessThan(TOLERANCE)
@@ -418,6 +425,28 @@ describe('annotations lifted from a file Inkbar saved', () => {
       expect(
         meanDiff(crop(await withMaskLayer(page.canvas(), page.host)), dimmed)
       ).toBeLessThan(TOLERANCE)
+    })
+
+    it('on a page with none of them, no render waits on them', async () => {
+      const { saved, view, lift, release } = await gap()
+      const other = saved.pages.findIndex(
+        (_, i) => !(saved._hiddenCopies.get().get(i)?.size ?? 0)
+      )
+      expect(other).toBeGreaterThan(0)
+      const page = mountFull(view, other)
+      await page.mount.renderer.rendered
+      const changes: number[] = []
+      cleanup.push(
+        page.mount.renderer.fileCopies.subscribe((ids) => changes.push(ids.size))
+      )
+      lift()
+      // A render that changes nothing on this page is not asked for; one asked for anyway
+      // leaves nothing of another page's to the canvas.
+      page.mount.update(createPageTransform(view.pages[other]!, 1.5))
+      expect(page.mount.renderer.fileCopies.get().size).toBe(0)
+      release()
+      await page.mount.renderer.rendered
+      expect(changes.every((n) => n === 0)).toBe(true)
     })
 
     it('in the thumbnail: the canvas paints them until its render lands, then the annotations layer', async () => {

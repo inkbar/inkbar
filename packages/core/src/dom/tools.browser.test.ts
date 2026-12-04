@@ -456,6 +456,48 @@ describe('tools', () => {
     expect(onActivate).toHaveBeenCalledWith(n!.id)
   })
 
+  it("a marquee picks a file's free text reply once the overlay draws it", async () => {
+    const { doc, container, viewport, tools } = await setup()
+    const note = doc.annotations.completeInput({
+      type: 'text',
+      page: 0,
+      rect: { x: 500, y: 700, width: 20, height: 20 },
+      contents: 'A question',
+    })
+    const answer = doc.annotations.completeInput({
+      type: 'freetext',
+      page: 0,
+      rect: { x: 100, y: 600, width: 200, height: 40 },
+      contents: 'An answer',
+    })
+    const file = [
+      { ...note, id: 'pdf:0:90R', source: 'pdf' as const },
+      { ...answer, id: 'pdf:0:91R', source: 'pdf' as const, inReplyTo: 'pdf:0:90R' },
+    ]
+    doc.annotations._setEmbedded(file)
+    doc.annotations._setFileLocks(
+      new Map(
+        file.map((a) => [a.id, { locked: false, deletable: true, textLocked: false }])
+      )
+    )
+    await settle()
+    tools.set('select')
+    const host = viewport.hostFor(0)!
+    const h = host.getBoundingClientRect()
+    const marquee = () => {
+      pointer(container, 'pointerdown', h.left + 80, h.top + 150)
+      pointer(container, 'pointermove', h.left + 320, h.top + 210)
+      pointer(container, 'pointerup', h.left + 320, h.top + 210)
+    }
+    // While the page paints it, it shows in its thread only: a marquee leaves it.
+    marquee()
+    expect(doc.annotations.selection.get()).toEqual([])
+    doc.annotations.update('pdf:0:91R', { color: '#FFEEAA' })
+    await settle()
+    marquee()
+    expect(doc.annotations.selection.get()).toEqual(['pdf:0:91R'])
+  })
+
   it('rectangle select marquee selects intersecting annotations', async () => {
     const { doc, container, viewport, tools } = await setup()
     const a = doc.annotations.add({

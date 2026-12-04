@@ -49,16 +49,36 @@ function iconBox(rect: Annotation['rect']): Annotation['rect'] {
 }
 
 /**
+ * File notes with no appearance whose opacity an edit changed from the file's, and their drawn
+ * copies: each is drawn at its own opacity (see `asDrawn`). Kept by object, as the store
+ * replaces an annotation on every edit: whether one is here never changes.
+ */
+const ownOpacity = new WeakSet<Annotation>()
+
+/**
+ * @internal Says `a`, a file note with no appearance of its own, holds an opacity an edit changed
+ * from the file's, so it is drawn at that opacity from now on, on screen and in a save. The store
+ * marks each such note as it enters the list; one put back to the file's opacity is not marked.
+ */
+export function drawAtOwnOpacity(a: Annotation): void {
+  ownOpacity.add(a)
+}
+
+/**
  * `a` as the overlay and thumbnails draw it, place it and hit-test it. A note the file gives no
  * appearance of its own is drawn as readers draw one (ISO 32000-1, 12.5.6.4): its icon at a fixed
- * size, in a 22-point box at its rect's top-left, and opaque, whatever its rect and `/CA` say.
+ * size, in a 22-point box at its rect's top-left, and opaque, whatever its rect and `/CA` say,
+ * until an edit changes its opacity from the file's (`drawAtOwnOpacity`): then at that opacity.
  * Its `rect` and `opacity` in the model stay the file's. Any other annotation is `a` itself.
  */
 export function asDrawn(a: Annotation): Annotation {
   if (a.type !== 'text' || a.source !== 'pdf' || a.hasAppearance !== false) return a
   let drawn = bareNotes.get(a)
   if (!drawn) {
-    drawn = { ...a, rect: iconBox(a.rect), opacity: 1 }
+    const own = ownOpacity.has(a)
+    drawn = { ...a, rect: iconBox(a.rect), opacity: own ? a.opacity : 1 }
+    // The copy is drawn the same when it is described again.
+    if (own) ownOpacity.add(drawn)
     bareNotes.set(a, drawn)
   }
   return drawn
@@ -69,7 +89,7 @@ export function asDrawn(a: Annotation): Annotation {
  * `rect` is its `/Rect`, which may be any size, while Inkbar draws a note as its icon filling
  * `rect`: so a file note is drawn, whatever its `/Rect`, as its icon in the 22-point box at the
  * top-left of its rect, where a note with no appearance is drawn (`asDrawn`), at its own opacity
- * when it has an appearance (opaque, as `asDrawn` says, when it has none). Moving it moves that
+ * when it has an appearance (when it has none, as `asDrawn` says). Moving it moves that
  * box with the rect. The model keeps `rect` as it is; a save writes the drawing in this box. Any
  * other annotation is `a` itself.
  */

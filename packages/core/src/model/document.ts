@@ -12,6 +12,7 @@ import {
   summarise,
   type EmbeddedSummary,
   type EmbeddedTarget,
+  type FileSaveFacts,
 } from './annotations/embedded'
 import { readEmbeddedFields, readLifted } from './annotations/embedded-fields'
 import { createHistory, type History } from './annotations/history'
@@ -56,7 +57,7 @@ import {
   type Snapshot,
 } from './save/changes'
 import { createSaver, type BorrowedEngine } from './save/saver'
-import { buildWriteInput, writeFields } from './save/write-input'
+import { buildWriteInput, writeFields, type FileUpdateSource } from './save/write-input'
 import {
   matchPage,
   type SearchHit,
@@ -463,6 +464,8 @@ export async function openDocument(
   const fileLocks = new Map<string, FileLock>()
   /** The lock each target of the read after `ready` takes when its fields were not read. */
   const unreadLocks = new Map<string, FileLock>()
+  /** What a save needs of each embedded annotation beyond the model, by id. */
+  const saveFacts = new Map<string, FileSaveFacts>()
   /** The file's form fields and the form details read for them, filled before `ready`. */
   const formData: {
     fields: FormField[]
@@ -660,6 +663,14 @@ export async function openDocument(
     for (const r of perPage) {
       for (const [id, lock] of r.locks) fileLocks.set(id, lock)
       for (const [id, lock] of r.unreadLocks) unreadLocks.set(id, lock)
+      for (const [id, facts] of r.saveFacts) saveFacts.set(id, facts)
+    }
+    // An object listed on two pages is one annotation shown twice: a change made through one
+    // page's copy would change the other's behind it, and a deletion would leave the other. It
+    // stays as it is.
+    for (const id of onSeveralPages(fromFile)) {
+      fileLocks.set(id, SHARED_LOCK)
+      if (unreadLocks.has(id)) unreadLocks.set(id, SHARED_LOCK)
     }
     if (fromFile.length > 0) store._setEmbedded(fromFile)
 
@@ -1085,6 +1096,61 @@ export async function openDocument(
     )
   }
 
+  /** Where the file's annotation `id` is in the file; a failure of `code` naming it if nowhere. */
+  const fileRefOf = (
+    id: string,
+    code: 'SaveFailed' | 'RedactionFailed'
+  ): AnnotationRef => {
+    const copy = fileCopyOfId(id)
+    const ref = copy && refOfPdfjsId(copy.pdfjsId)
+    if (!copy || !ref)
+      throw new InkError(code, `The file's annotation ${id} cannot be found to change`, {
+        stage: code === 'SaveFailed' ? 'write' : 'apply',
+        annotation: id,
+      })
+    return { page: copy.page, objectNumber: ref.num }
+  }
+  /**
+   * What a save writes of the file's own annotations: each one an edit changed, in list order,
+   * changed in place; and each one removed this session, its reply included, with its pop-up.
+   * Nothing for one untouched, or edited and put back.
+   */
+  const fileWrites = (
+    code: 'SaveFailed' | 'RedactionFailed' = 'SaveFailed'
+  ): { updated: FileUpdateSource[]; removed: AnnotationRef[] } => {
+    const files = fileEditsNow()
+    const updated = store.list.get().flatMap((a): FileUpdateSource[] => {
+      const original = store._fileOriginal(a.id)
+      if (!files.edited.has(a.id) || !original) return []
+      return [
+        {
+          annotation: a,
+          original,
+          ref: fileRefOf(a.id, code),
+          redraw: files.redrawn.has(a.id),
+          facts: saveFacts.get(a.id) ?? NO_FACTS,
+        },
+      ]
+    })
+    const removed = [...files.removed].flatMap((id): AnnotationRef[] => {
+      const ref = fileRefOf(id, code)
+      const popup = saveFacts.get(id)?.popup
+      const popupRef = popup === undefined ? undefined : refOfPdfjsId(popup)
+      return popupRef ? [ref, { page: ref.page, objectNumber: popupRef.num }] : [ref]
+    })
+    return { updated, removed }
+  }
+  /** What `fileWrites` writes, as text two saves compare by. */
+  const fileKey = (): string => {
+    const files = fileEditsNow()
+    const edited = store.list
+      .get()
+      .filter((a) => files.edited.has(a.id))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map(canonicalAnnotation)
+    return `[${edited.join(',')}]${canonical([...files.removed].sort())}`
+  }
+
   /** The session as applying redactions reads it. */
   const redactionState = (): RedactionState => ({
     annotations: sessionList(),
@@ -1112,6 +1178,7 @@ export async function openDocument(
       ...redactionState(),
       pages,
       lifted: liftedRefs('RedactionFailed'),
+      fileEdits: fileWrites('RedactionFailed'),
       fileParents: fileParents(),
       helpers,
       measure,
@@ -1307,17 +1374,25 @@ export async function openDocument(
       if (destroyed) throw destroyedError()
       if (!reader || !baseline) throw statusError(status.get())
       const now = snapshot()
+      const files = fileEditsNow()
       // With no changes the opened bytes need no engine, also while the reader is stopped.
-      if (!hasChanges(now, baseline)) return fileData()
+      if (
+        !hasChanges(now, baseline) &&
+        files.edited.size === 0 &&
+        files.removed.size === 0
+      )
+        return fileData()
       const lifted = liftedRefs()
       const parents = fileParents()
+      const fileEdits = fileWrites()
       const { measure, ...helpers } = options.pictures ?? {}
-      return saver.write(now.key, () => {
+      return saver.write(`${now.key}${fileKey()}`, () => {
         const { fields, signs } = writeFields(now.fields, form.fields.get())
         return buildWriteInput({
           annotations: now.annotations,
           pages,
           lifted,
+          fileEdits,
           fields,
           signs,
           helpers,
@@ -1383,6 +1458,35 @@ export async function openDocument(
 }
 
 const EMBEDDED_CONCURRENCY = 8
+
+/** What a save knows of a file annotation the import gave no facts for. */
+const NO_FACTS: FileSaveFacts = { savedData: false, contents: false, author: false }
+
+/** The lock of an annotation whose object more than one page lists: nothing about it changes. */
+const SHARED_LOCK: FileLock = {
+  locked: true,
+  reason: 'unsupported',
+  deletable: false,
+  textLocked: true,
+}
+
+/** The ids of the file's annotations whose object more than one page lists. */
+function onSeveralPages(fromFile: readonly Annotation[]): string[] {
+  const pagesOf = new Map<string, Set<number>>()
+  for (const a of fromFile) {
+    const copy = fileCopyOfId(a.id)
+    if (!copy || !refOfPdfjsId(copy.pdfjsId)) continue
+    let pages = pagesOf.get(copy.pdfjsId)
+    if (!pages) pagesOf.set(copy.pdfjsId, (pages = new Set()))
+    pages.add(copy.page)
+  }
+  return fromFile
+    .filter((a) => {
+      const copy = fileCopyOfId(a.id)
+      return copy !== undefined && (pagesOf.get(copy.pdfjsId)?.size ?? 0) > 1
+    })
+    .map((a) => a.id)
+}
 
 function teardown(destroyTask: () => Promise<void>): void {
   destroyTask().catch(() => {

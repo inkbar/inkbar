@@ -331,9 +331,23 @@ export function createSelectionEdit(
           start.transform.fromCss(cssIn(start.host, e))
         )
         if (box.width === 0 && box.height === 0) return
-        // Replies have no element on the page, so a marquee never picks them.
-        const ids = withoutReplies(ctx.store.list.get())
-          .filter((a) => a.page === start.page && rectsIntersect(a.rect, box))
+        // What the page shows on its own, as the overlay gives it an element (`onPage`): every
+        // annotation but the replies, which show in their thread, and a reply the overlay draws
+        // in place of the file's copy (a file's free text that replies, once edited).
+        const list = ctx.store.list.get()
+        const roots = new Set(withoutReplies(list))
+        const drawnHere = new Set(
+          [...start.host.querySelectorAll('[data-annotation]')].map((el) =>
+            el.getAttribute('data-annotation')
+          )
+        )
+        const ids = list
+          .filter(
+            (a) =>
+              a.page === start.page &&
+              (roots.has(a) || drawnHere.has(a.id)) &&
+              rectsIntersect(a.rect, box)
+          )
           .map((a) => a.id)
         ctx.store.select(
           current.additive ? [...new Set([...ctx.store.selection.get(), ...ids])] : ids
