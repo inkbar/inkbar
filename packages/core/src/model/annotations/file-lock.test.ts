@@ -651,10 +651,55 @@ describe('fileLock', () => {
         expect(unsupportedBy(stroked)).toBe('border-colour')
         expect(fileLock(stroked, EDITABLE)).toEqual(UNSUPPORTED)
         expect(strokedBorderColour(stroked)).toBe(undefined)
-        // Black text passes as before, and the model still takes no colour from it.
-        const black = text(1, [0, 0, 0], ['Tf', 'rg'], { color: [0, 0.6, 0] })
-        expect(unsupportedBy(black)).toBe(undefined)
-        expect(strokedBorderColour(black)).toBe(undefined)
+      })
+
+      it('black text: locks one whose appearance strokes in a colour not taken as the border’s and not black', () => {
+        const black = [0, 0, 0] as [number, number, number]
+        // A callout whose leader line is stroked first, in the border's red: a redraw would
+        // stroke line and border in black.
+        const leader = text(1, black, ['Tf', 'rg'], { color: [1, 0, 0] })
+        expect(unsupportedBy(leader)).toBe('border-colour')
+        expect(fileLock(leader, EDITABLE)).toEqual(UNSUPPORTED)
+        expect(strokedBorderColour(leader)).toBe(undefined)
+        // Two colours, and one the model cannot hold.
+        for (const stroke of [
+          { color: [1, 0, 0], rect: true, mixed: true },
+          { color: [0, 0, 0], mixed: true },
+          { color: [0, 1, 1, 0], rect: true },
+          { color: [0, 0, 0, 0.5] },
+          { color: [0.01] },
+        ] satisfies FileAnnotationWritten['appearanceStroke'][])
+          expect(
+            unsupportedBy(text(1, black, ['Tf', 'rg'], stroke)),
+            JSON.stringify(stroke)
+          ).toBe('border-colour')
+        // Inkbar's own save, read back from its data, has the border's colour there.
+        expect(
+          unsupportedBy(leader, { restored: { type: 'freetext' } as Annotation })
+        ).toBe(undefined)
+      })
+
+      it('black text: leaves one whose appearance strokes nothing, or only in black', () => {
+        const black = [0, 0, 0] as [number, number, number]
+        expect(unsupportedBy(text(1, black))).toBe(undefined)
+        for (const stroke of [
+          { color: [0] },
+          { color: [0, 0, 0] },
+          { color: [0.001, 0, 0.0015] },
+          { color: [0, 0, 0], rect: true },
+          // CMYK black, as `0 0 0 1 K` strokes: the model cannot hold it, and black draws it.
+          { color: [0, 0, 0, 1], rect: true },
+          { color: [0, 0, 0, 1] },
+          { color: [0.2, 0.2, 0.2, 0.999] },
+        ] satisfies FileAnnotationWritten['appearanceStroke'][]) {
+          const stroked = text(1, black, ['Tf', 'rg'], stroke)
+          expect(unsupportedBy(stroked), JSON.stringify(stroke)).toBe(undefined)
+          expect(fileLock(stroked, EDITABLE), JSON.stringify(stroke)).toEqual(UNLOCKED)
+        }
+        // With no border there is nothing a redraw would stroke otherwise.
+        expect(unsupportedBy(text(0, black, ['Tf', 'rg'], { color: [1, 0, 0] }))).toBe(
+          undefined
+        )
       })
 
       it('locks one whose appearance strokes in two colours, or in one the model cannot hold', () => {
@@ -675,14 +720,6 @@ describe('fileLock', () => {
           expect(fileLock(stroked, EDITABLE), JSON.stringify(stroke)).toEqual(UNSUPPORTED)
           expect(strokedBorderColour(stroked), JSON.stringify(stroke)).toBe(undefined)
         }
-        // Black text still passes with two colours, and the model takes neither.
-        const black = text(1, [0, 0, 0], ['Tf', 'rg'], {
-          color: [1, 0, 0],
-          rect: true,
-          mixed: true,
-        })
-        expect(unsupportedBy(black)).toBe(undefined)
-        expect(strokedBorderColour(black)).toBe(undefined)
       })
 
       it('reads no border colour for a free text with no border, or any other type', () => {

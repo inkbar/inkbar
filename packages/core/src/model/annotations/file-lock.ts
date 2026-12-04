@@ -978,7 +978,10 @@ export function strokedBorderColour(a: FileAnnotation): readonly number[] | unde
  * Without that (nothing stroked, a first stroke that is not a rectangle, or strokes in two
  * colours, where which is the border's cannot be told) a `/DA` with no stroke colour (one with one is the `default-appearance` rule's) leaves
  * the border in the text colour on the first redraw, whatever the file's appearance drew. Black
- * text is let through: a reader strokes in black where nothing says otherwise.
+ * text is let through, a reader stroking in black where nothing says otherwise, unless the
+ * appearance says otherwise itself: it strokes in a colour that is not black, or in two, and
+ * that colour was not taken as the border's. A redraw in black could then change the border (a
+ * callout whose leader line is stroked first, in the border's red).
  */
 function borderColourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'FreeText' || (a.border?.width ?? 0) <= 0) return true
@@ -986,8 +989,20 @@ function borderColourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean 
   if (ops.some((op) => op === 'RG' || op === 'G' || op === 'K')) return true
   if (strokedBorderColour(a) !== undefined) return true
   const color = a.defaultAppearance?.color
-  return color !== undefined && color.every((n) => Math.round(n) === 0)
+  if (color === undefined || !color.every((n) => Math.round(n) === 0)) return false
+  const stroke = w.appearanceStroke
+  return !stroke || (!stroke.mixed && isBlack(stroke.color))
 }
+
+/**
+ * Whether a colour of numbers in 0..1 is black, as eight bits hold it: a grey or RGB colour of
+ * zeros, or a CMYK colour whose black is whole, whatever its other inks.
+ */
+const isBlack = (color: readonly number[]): boolean =>
+  color.length === 4
+    ? Math.round(color[3]! * 255) === 255
+    : (color.length === 1 || color.length === 3) &&
+      color.every((n) => Math.round(n * 255) === 0)
 
 /** A free text's `/CL`: four or six numbers, read only with the callout intent. */
 function calloutRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {

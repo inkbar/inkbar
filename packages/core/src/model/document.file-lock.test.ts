@@ -666,6 +666,53 @@ describe('a file annotation judged by what its appearance draws', () => {
     }
   })
 
+  it('keeps a black-worded text box locked when its appearance strokes in a colour that is not its border’s and not black', async () => {
+    const [l, b] = box
+    /** The same box with black words, whose `/DA` a reader strokes the border in black by. */
+    const blackText = (contents: string, strokes: string) => {
+      const [dict, appearance] = freeText(contents, strokes)
+      return [
+        dict.replace('1 0 0 rg', '0 g'),
+        appearance.replace('1 0 0 rg', '0 g'),
+      ] as const
+    }
+    const leader = (colour: string) =>
+      `${colour} RG ${l - 40} ${b - 30} m ${l - 10} ${b + 20} l ${l} ${b + 20} l S`
+    // A callout drawn leader first, then the border, both in red: as Inkbar saves one. Read
+    // without Inkbar's data, the red is not known to be the border's, and a redraw in the
+    // words' black would change both.
+    const red = await judged(
+      page([blackText('Red leader first', `${leader('1 0 0')} ${border('1 0 0')}`)])
+    )
+    expect(red.states).toEqual({ 'Red leader first': whole })
+    expect(red.rules).toEqual({ 'Red leader first': 'border-colour' })
+    expect(red.file[0]).not.toHaveProperty('borderColor')
+    // Leader and border in two colours.
+    const two = await judged(
+      page([blackText('Two colours', `${leader('0 0 0')} ${border('1 0 0')}`)])
+    )
+    expect(two.rules).toEqual({ 'Two colours': 'border-colour' })
+
+    // All in black, the border a reader draws by default: editable, as is one that strokes
+    // nothing, and one whose first stroke is its red border.
+    for (const [contents, strokes, borderColor] of [
+      ['Black leader first', `${leader('0 G')} ${border('0 G')}`, undefined],
+      ['No stroke', '', undefined],
+      ['Red border', border('1 0 0'), '#FF0000'],
+      // Black in CMYK, which the model cannot hold and black draws.
+      ['CMYK black border', border('0 0 0 1').replace(' RG ', ' K '), undefined],
+    ] as const) {
+      const read = await judged(
+        page([blackText(contents, strokes.replaceAll('0 G RG', '0 G'))])
+      )
+      expect(read.states, contents).toEqual({ [contents]: 'editable' })
+      expect(
+        read.file[0]?.type === 'freetext' && read.file[0].borderColor,
+        contents
+      ).toBe(borderColor ?? undefined)
+    }
+  })
+
   it('keeps a text box locked when its appearance shows its words in another face, a subset or an embedded font', async () => {
     const stroke = border('0 0.2 0.8')
     const named = (base: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${base} >>`
