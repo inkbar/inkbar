@@ -291,6 +291,8 @@ function writtenOf(
     ...(richText !== undefined ? { richText } : {}),
     geometryWhole:
       a.rectOk &&
+      // A line's ends: without four numbers the import reads it at the origin.
+      (a.subtype !== 'Line' || (a.line?.length === 4 && whole(a.line))) &&
       whole(a.line) &&
       whole(a.vertices) &&
       (a.inkLists ?? []).every((path) => path !== null && whole(path)),

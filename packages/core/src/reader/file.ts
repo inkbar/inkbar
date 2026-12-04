@@ -134,8 +134,8 @@ export interface FileAnnotationWritten {
    */
   fontName?: string
   /**
-   * Whether `/Rect` is four numbers, and every entry of `/L`, `/Vertices` and `/InkList` (and of
-   * each `/InkList` path) is a number.
+   * Whether `/Rect` is four numbers, a Line's `/L` four numbers, and every entry of `/L`,
+   * `/Vertices` and `/InkList` (and of each `/InkList` path) is a number.
    */
   geometryWhole: boolean
   /** `/C` as written, when it is a list. */

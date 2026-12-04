@@ -812,7 +812,8 @@ function alphaRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
 }
 
 /**
- * The border as the model holds it: a solid or dashed `/BS /S`; the width other readers draw
+ * The border as the model holds it: a solid or dashed `/BS /S`, a dash one the model draws (not
+ * empty, none negative, not all 0; none given is ISO 32000's default); the width other readers draw
  * (as written, else ISO 32000's default of 1) read as it is (the import reads a width over half
  * the rect as 1, and one with a dash it refuses as 0); and a `/Border` of three entries with no
  * corner radius. Where neither `/BS` nor `/Border` is written, the import gives a shape, line or
@@ -829,6 +830,15 @@ function borderRule(
 ): boolean {
   const style = a.border?.style
   if (style !== undefined && style !== 'S' && style !== 'D') return false
+  // A dash the model cannot hold (empty, negative, or all 0) is imported solid.
+  const dash = a.border?.dash
+  if (
+    style === 'D' &&
+    (a.border?.width ?? 0) > 0 &&
+    dash !== undefined &&
+    !(dash.length > 0 && dash.every((n) => n >= 0) && dash.some((n) => n > 0))
+  )
+    return false
   if (BORDERED.has(a.subtype) && (has(w, 'BS') || has(w, 'Border'))) {
     const drawn = typeof w.borderWidth === 'number' ? w.borderWidth : 1
     if (Math.abs(drawn - (a.border?.width ?? 1)) > EPSILON) return false

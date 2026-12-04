@@ -445,6 +445,29 @@ describe('fileLock', () => {
       ).toBe('border')
     })
 
+    it('locks a dashed border whose dash the model cannot hold: empty, all 0 or negative', () => {
+      const dashed = (dash: number[]) =>
+        ordinary('Square', { border: { width: 1, style: 'D', dash } })
+      for (const dash of [[], [0], [0, 0], [3, -1]])
+        expect(unsupportedBy(dashed(dash)), String(dash)).toBe('border')
+      expect(unsupportedBy(dashed([3]))).toBe(undefined)
+      expect(unsupportedBy(dashed([3, 0]))).toBe(undefined)
+      // No dash given: ISO 32000's default, which the model takes.
+      expect(
+        unsupportedBy(ordinary('Square', { border: { width: 1, style: 'D' } }))
+      ).toBe(undefined)
+      // Of no width, it draws no dashes.
+      expect(
+        unsupportedBy(
+          ordinary(
+            'Square',
+            { border: { width: 0, style: 'D', dash: [] } },
+            { borderWidth: 0 }
+          )
+        )
+      ).toBe(undefined)
+    })
+
     it('leaves a shape with neither /BS nor /Border, which the import gives the default width', () => {
       const bare = (subtype: string) => {
         const a = ordinary(subtype, { border: { width: 0 } })
