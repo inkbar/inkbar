@@ -42,7 +42,7 @@ export function InkAnnotation({ annotation, element, children }: InkAnnotationPr
   const selected = ctx.selection.includes(id)
   const store = ctx.document?.annotations
   // As core's overlay decides, in the store's mode.
-  const locked = store?._editsRefused(annotation) ?? annotation.locked === true
+  const locked = store ? !store.canEdit(annotation) : annotation.locked === true
   const slotProps = useMemo<AnnotationSlotProps>(
     () => ({
       annotation,

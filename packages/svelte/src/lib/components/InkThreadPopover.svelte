@@ -68,14 +68,12 @@
   const fixed = $derived.by(() => {
     const doc = ctx.document?.annotations
     return (
-      note !== null &&
-      store.annotations.length >= 0 &&
-      (!doc || doc._removalRefused(note))
+      note !== null && store.annotations.length >= 0 && (!doc || !doc.canRemove(note))
     )
   })
   const textFixed = $derived.by(() => {
     const doc = ctx.document?.annotations
-    return note !== null && (!doc || doc._textRefused(note))
+    return note !== null && (!doc || !doc.canEditText(note))
   })
   /**
    * True while the default form writes the root's own text rather than a reply: an empty,

@@ -61,15 +61,13 @@ const fixed = computed(() => {
   const root = note.value
   const store = ctx.document.value?.annotations
   return (
-    root !== null &&
-    annotations.value.length >= 0 &&
-    (!store || store._removalRefused(root))
+    root !== null && annotations.value.length >= 0 && (!store || !store.canRemove(root))
   )
 })
 const textFixed = computed(() => {
   const root = note.value
   const store = ctx.document.value?.annotations
-  return root !== null && (!store || store._textRefused(root))
+  return root !== null && (!store || !store.canEditText(root))
 })
 /** Why the root cannot be changed, for one of the file's that is locked. */
 const lockSentence = computed(() =>

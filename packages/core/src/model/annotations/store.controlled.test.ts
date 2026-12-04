@@ -690,14 +690,14 @@ describe('a controlled host holding the file’s annotations', () => {
 
     it('gives every interface the same rules as uncontrolled mode', () => {
       const h = hosted()
-      expect(h.s._editsRefused(h.get(square.id))).toBe(false)
-      expect(h.s._textRefused(h.get(square.id))).toBe(false)
-      expect(h.s._removalRefused(h.get(square.id))).toBe(false)
-      expect(h.s._editsRefused(h.get(answer.id))).toBe(true)
-      expect(h.s._editsRefused(h.get(unsupported.id))).toBe(true)
-      expect(h.s._removalRefused(h.get(unsupported.id))).toBe(false)
-      expect(h.s._removalRefused(h.get(authorLocked.id))).toBe(true)
-      expect(h.s._textRefused(h.get(lockedContents.id))).toBe(true)
+      expect(h.s.canEdit(h.get(square.id))).toBe(true)
+      expect(h.s.canEditText(h.get(square.id))).toBe(true)
+      expect(h.s.canRemove(h.get(square.id))).toBe(true)
+      expect(h.s.canEdit(h.get(answer.id))).toBe(false)
+      expect(h.s.canEdit(h.get(unsupported.id))).toBe(false)
+      expect(h.s.canRemove(h.get(unsupported.id))).toBe(true)
+      expect(h.s.canRemove(h.get(authorLocked.id))).toBe(false)
+      expect(h.s.canEditText(h.get(lockedContents.id))).toBe(false)
     })
   })
 
@@ -726,7 +726,7 @@ describe('a controlled host holding the file’s annotations', () => {
         'hasAppearance',
       ])
         expect(shown, key).not.toHaveProperty(key)
-      expect(h.s._editsRefused(shown)).toBe(false)
+      expect(h.s.canEdit(shown)).toBe(true)
     })
 
     it('shows the file’s own copy for an entry equal to it', () => {

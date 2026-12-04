@@ -60,8 +60,8 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
    * The root cannot be removed, or its text changed, as core's store decides in its mode (the
    * replies that would go with it included).
    */
-  const fixed = note !== null && (!store || store._removalRefused(note))
-  const textFixed = note !== null && (!store || store._textRefused(note))
+  const fixed = note !== null && (!store || !store.canRemove(note))
+  const textFixed = note !== null && (!store || !store.canEditText(note))
   /**
    * True while the default form writes the root's own text rather than a reply: an empty,
    * unlocked root of the session's. A note from the file keeps its author's text: what is typed

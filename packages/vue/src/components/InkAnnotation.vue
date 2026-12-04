@@ -54,7 +54,7 @@ const slotProps = computed<AnnotationSlotProps>(() => {
     annotation: a,
     state: observed.value ?? (ctx.selection.value.includes(id) ? 'selected' : 'idle'),
     // As core's overlay decides, in the store's mode.
-    locked: store()?._editsRefused(a) ?? a.locked === true,
+    locked: !(store()?.canEdit(a) ?? a.locked !== true),
     select: () => store()?.select([id]),
     remove: () => void store()?.remove(id),
   }

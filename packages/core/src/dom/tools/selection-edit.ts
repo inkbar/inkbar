@@ -161,7 +161,7 @@ export function createSelectionEdit(
   const batch = (fn: () => void): void => (ctx.history ? ctx.history.batch(fn) : fn())
   /** Locked, or pinned to what it fills (a signature in its field): it only selects. */
   const fixed = (a: Annotation): boolean =>
-    ctx.store._editsRefused(a) || ctx.store._isPinned(a.id)
+    !ctx.store.canEdit(a) || ctx.store._isPinned(a.id)
 
   const reset = (): void => {
     if (mode.kind === 'marquee') mode.el.remove()
@@ -543,7 +543,7 @@ export function createSelectionEdit(
         return
       for (const id of ctx.store.selection.get()) {
         const a = ctx.store.get(id)
-        if (a && !ctx.store._removalRefused(a)) ctx.store.remove(id)
+        if (a && ctx.store.canRemove(a)) ctx.store.remove(id)
       }
     },
   }

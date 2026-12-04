@@ -311,19 +311,19 @@ export function editFreeText(
 
 /**
  * True when `a` can be edited in place on its overlay element `el`: a free-text box whose text
- * `store` lets change (`_textRefused`): one of the session's that is not locked, or one of the
+ * `store` lets change (`canEditText`): one of the session's that is not locked, or one of the
  * file's whose text is not locked, its author's lock against moving it included. Host-rendered
  * (`data-custom`) elements are not. Every edit path asks this.
  */
 export function canEditFreeText(
   a: Annotation | undefined,
   el: Element | null | undefined,
-  store: Pick<AnnotationStore, '_textRefused'>
+  store: Pick<AnnotationStore, 'canEditText'>
 ): a is FreeTextAnnotation {
   return (
     a !== undefined &&
     a.type === 'freetext' &&
-    !store._textRefused(a) &&
+    store.canEditText(a) &&
     !!el &&
     !el.hasAttribute('data-custom')
   )
@@ -383,7 +383,7 @@ export function editFreeTextIn(
     caret: opts.caret,
     label: opts.label,
     latest: current,
-    fixed: store._editsRefused(a),
+    fixed: !store.canEdit(a),
     commit(contents, _rect, grown, how) {
       write(contents, grown)
       release()

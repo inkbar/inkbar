@@ -224,17 +224,26 @@ export interface AnnotationStore {
   /** @internal The ids `_holdDrawing` holds now. */
   readonly _held: Readable<ReadonlySet<string>>
   /**
-   * @internal Whether `a` refuses a move, resize, restyle or redraw in this store's mode (see
-   * `editsRefused`). The rule every interface asks, the bindings' included.
+   * Whether the viewer lets the user move, resize, restyle or redraw an annotation: false for a
+   * locked one, including each of the file's own until its lock state arrives after `ready`,
+   * and for a reply from the file that is never drawn (only its text changes). Takes the
+   * annotation, or its id; an id the list does not hold is false. The same in both modes.
    */
-  _editsRefused(a: Annotation): boolean
-  /** @internal Whether `a` refuses a change of its text and author in this store's mode. */
-  _textRefused(a: Annotation): boolean
+  canEdit(annotation: Annotation | string): boolean
   /**
-   * @internal Whether `remove(a.id)` would refuse: `a`'s lock state, and the replies that would
-   * go with it (see `removalRefused`).
+   * Whether the viewer lets the user change an annotation's text (`contents`) and author: false
+   * for a locked one of the session's, for one of the file's whose text is locked
+   * (`textLocked`), and for one of the file's whose lock state has not arrived yet. Takes the
+   * annotation, or its id; an id the list does not hold is false. The same in both modes.
    */
-  _removalRefused(a: Annotation): boolean
+  canEditText(annotation: Annotation | string): boolean
+  /**
+   * Whether `remove` would take an annotation now: false for a locked one, unless it is one of
+   * the file's that is `deletable`, and for one whose replies (which go with it) include one of
+   * the file's that a save cannot address (locked for `host`, `cut` or `inline`). Takes the
+   * annotation, or its id; an id the list does not hold is false. The same in both modes.
+   */
+  canRemove(annotation: Annotation | string): boolean
   completeInput(input: AnnotationInput): Annotation
   on(event: 'change', fn: (change: AnnotationChange) => void): () => void
   /**
@@ -554,6 +563,9 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
 
   /** What mutations build on: the pending proposal in controlled mode, else the list. */
   const basis = (): readonly Annotation[] => proposed ?? list.get()
+  /** The annotation the rules judge: the one given, or the listed one with that id. */
+  const ruledOn = (annotation: Annotation | string): Annotation | undefined =>
+    typeof annotation === 'string' ? basis().find((a) => a.id === annotation) : annotation
   const findIn = (items: readonly Annotation[], id: string): Annotation | undefined =>
     items.find((a) => a.id === id)
   /** Controlled: the host's list the next proposal builds on. */
@@ -1017,9 +1029,18 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       pinned.set(new Set(ids))
     },
     _isPinned: (id) => pinned.get().has(id),
-    _editsRefused: (a) => editsRefused(a),
-    _textRefused: (a) => textRefused(a),
-    _removalRefused: (a) => removalRefused(a, basis()),
+    canEdit(annotation) {
+      const a = ruledOn(annotation)
+      return a !== undefined && !editsRefused(a)
+    },
+    canEditText(annotation) {
+      const a = ruledOn(annotation)
+      return a !== undefined && !textRefused(a)
+    },
+    canRemove(annotation) {
+      const a = ruledOn(annotation)
+      return a !== undefined && !removalRefused(a, basis())
+    },
     _pinned: readonly(pinned),
     select(ids) {
       const known = new Set(basis().map((a) => a.id))
