@@ -470,6 +470,20 @@ describe('touch pinch zoom', () => {
     f.up(1, { x: 300, y: 300 })
   })
 
+  it('gives the pages their own layer while a pinch previews, and no longer after', async () => {
+    const { pages, f } = await setup()
+    await settle()
+    expect(pages.style.willChange).toBe('')
+    f.down(1, { x: 350, y: 300 })
+    f.down(2, { x: 450, y: 300 })
+    f.move(1, { x: 300, y: 300 })
+    expect(pages.style.willChange).toBe('transform')
+    f.up(2, { x: 450, y: 300 })
+    f.up(1, { x: 300, y: 300 })
+    await until(() => pages.style.transform === '', 1000)
+    expect(pages.style.willChange).toBe('')
+  })
+
   it('applies a move still waiting for its frame before the pinch commits', async () => {
     const { viewport, f } = await setup()
     await settle()

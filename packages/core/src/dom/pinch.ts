@@ -61,7 +61,8 @@ const SETTLE_MS = 150
 
 /**
  * The pinch preview: a transform on the pages element, which the browser composites without
- * laying anything out. `settle` covers what a preview can show but the committed layout
+ * laying anything out. The element is its own layer (`will-change`) only while previewed
+ * or settling, so that a document at rest does not hold a layer the size of its pages. `settle` covers what a preview can show but the committed layout
  * cannot reach (mainly scroll clamped at the content edges): the pages start where the fingers
  * left them and slide into place.
  */
@@ -85,6 +86,7 @@ export function createZoomPreview(
   function settled(): void {
     stopSettling()
     pagesEl.style.removeProperty('transform')
+    pagesEl.style.removeProperty('will-change')
   }
 
   // Transitions inside the pages (a theme's, a host's) bubble here too.
@@ -96,6 +98,7 @@ export function createZoomPreview(
     stopSettling()
     pagesEl.style.removeProperty('transform')
     pagesEl.style.removeProperty('transform-origin')
+    pagesEl.style.removeProperty('will-change')
   }
 
   return {
@@ -103,6 +106,9 @@ export function createZoomPreview(
       stopSettling()
       const x = anchor.x + container.scrollLeft - pagesEl.offsetLeft
       const y = anchor.y + container.scrollTop - pagesEl.offsetTop
+      // Its own layer for as long as it is scaled: the browser then scales what it has
+      // painted, where without it every new scale paints the pages' text and marks again.
+      pagesEl.style.willChange = 'transform'
       pagesEl.style.transformOrigin = `${x}px ${y}px`
       pagesEl.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${factor})`
     },
@@ -110,6 +116,7 @@ export function createZoomPreview(
     settle(offset) {
       clear()
       pagesEl.style.transform = `translate(${offset.x}px, ${offset.y}px)`
+      pagesEl.style.willChange = 'transform'
       frame = win.requestAnimationFrame(() => {
         frame = 0
         // Resolve the starting transform before the transition is set, so it animates from it.
