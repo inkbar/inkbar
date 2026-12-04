@@ -1207,9 +1207,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-annots > locks 1`] = `
 {
-  "pdf:0:19R": "editable",
-  "pdf:0:20R": "editable",
-  "pdf:0:22R": "editable",
+  "pdf:0:19R": "unsupported, deletable, text may change, blend",
+  "pdf:0:20R": "unsupported, deletable, text may change, blend",
+  "pdf:0:22R": "unsupported, deletable, text may change, blend",
   "pdf:1:26R": "editable",
 }
 `;
@@ -2939,7 +2939,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:46R": "editable",
   "pdf:0:49R": "editable",
   "pdf:0:52R": "editable",
-  "pdf:0:7R": "editable",
+  "pdf:0:7R": "unsupported, deletable, text may change, blend",
 }
 `;
 
@@ -3586,7 +3586,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:31R": "editable",
   "pdf:0:33R": "editable",
   "pdf:0:35R": "editable",
-  "pdf:0:5R": "editable",
+  "pdf:0:5R": "unsupported, deletable, text may change, blend",
   "pdf:0:7R": "editable",
   "pdf:0:9R": "editable",
 }
@@ -4745,8 +4745,8 @@ exports[`embedded import across the fixtures > imports every fixture page from t
   "pdf:0:11R": "editable",
   "pdf:0:13R": "editable",
   "pdf:0:15R": "editable",
-  "pdf:0:7R": "editable",
-  "pdf:0:9R": "editable",
+  "pdf:0:7R": "unsupported, deletable, text may change, blend",
+  "pdf:0:9R": "unsupported, deletable, text may change, blend",
 }
 `;
 
@@ -4998,7 +4998,7 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: other-d > locks 1`] = `
 {
   "pdf:0:11R": "editable",
-  "pdf:0:7R": "editable",
+  "pdf:0:7R": "unsupported, deletable, text may change, blend",
   "pdf:0:9R": "editable",
 }
 `;

@@ -710,7 +710,10 @@ describe('InkRoot', () => {
     await expect.poll(attr(probe, 'data-can-undo')).toBe('false')
   })
 
-  /** `other-a`'s square, its highlight and its circle, each editable once the reads after `ready` settle. */
+  /**
+   * `other-a`'s square and its circle, each editable once the reads after `ready` settle, and its
+   * highlight, which stays locked for its blend and can be deleted.
+   */
   const SQUARE = 'pdf:0:37R'
   const HIGHLIGHT = 'pdf:0:7R'
   const CIRCLE = 'pdf:0:40R'

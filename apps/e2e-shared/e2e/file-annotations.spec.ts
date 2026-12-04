@@ -40,7 +40,8 @@ test("another program's annotations are moved and deleted in place, and the down
   // Each is locked until the reads after `ready` settle.
   await expect(square).toHaveCount(1)
   await expect(square).not.toHaveAttribute('data-locked', '')
-  await expect(page.locator(HIGHLIGHT)).not.toHaveAttribute('data-locked', '')
+  // The highlight stays locked for its blend, and can still be deleted.
+  await expect(page.locator(HIGHLIGHT)).toHaveAttribute('data-locked', '')
   const circleBefore = await boxOf(page, CIRCLE)
   const before = await boxOf(page, SQUARE)
 

@@ -10,6 +10,7 @@
 //
 // Tables are ISO 32000-2:2020's. The keys an update owns are listed per type in the engine's
 // `src/native/annotation-entries.ts`.
+import { staticDefaults } from './defaults'
 import { FILLED_ENDINGS } from './drawing/lines'
 import { GLYPHS } from './drawing/note'
 import { isKnown, LINE_ENDINGS, PDF_NAME } from './pdf-names'
@@ -354,17 +355,34 @@ const BORDERED = new Set([
 
 /**
  * The blend modes Inkbar's drawing matches. Inkbar draws every type, highlights included, in the
- * normal blend mode (`model/annotations/drawing/markup.ts` paints a highlight as plain filled
- * polygons; only the search layer multiplies, in the theme).
+ * normal blend mode, on screen and in the appearance it saves (`model/annotations/drawing/markup.ts`
+ * paints a highlight as plain filled polygons; only the search layer multiplies, in the theme).
  */
 const DRAWN_BLENDS: ReadonlySet<string> = new Set(['Normal', 'Compatible'])
 
 /**
- * A highlight may also be drawn with `Multiply`, as most programs draw one. Inkbar's drawing of a
- * type differs visibly from the original on the first edit, a highlight's blend among them, and
- * that cost is accepted: it is paid only for an annotation the user chose to change.
+ * The most opaque a highlight drawn with `Multiply`, as most programs draw one, may be and still
+ * be redrawn: the opacity Inkbar draws its own highlights at (`staticDefaults`). Multiply keeps
+ * the text under a highlight as dark as it was; Inkbar's redraw, in the normal blend, paints over
+ * it, and at full opacity hides it, on screen and in the saved file (writing `/BM` is beyond what
+ * an appearance Inkbar installs can hold). At this opacity or below the text shows through as it
+ * does under Inkbar's own highlights, and the paler text is accepted as the redraw's difference.
  */
-const HIGHLIGHT_BLENDS: ReadonlySet<string> = new Set([...DRAWN_BLENDS, 'Multiply'])
+const MULTIPLY_HIGHLIGHT_OPACITY = staticDefaults.opacity('highlight')
+
+/** The opacity the appearance is drawn at: `/CA`, 1 when absent or not a number. */
+const drawnOpacity = (w: FileAnnotationWritten): number =>
+  typeof w.opacity === 'number' ? w.opacity : 1
+
+/**
+ * Whether Inkbar can redraw an appearance drawn with `blend`: one it draws with, or a highlight's
+ * `Multiply` faint enough that the normal blend keeps the text readable.
+ */
+const blendRedrawn = (a: FileAnnotation, w: FileAnnotationWritten, blend: string) =>
+  DRAWN_BLENDS.has(blend) ||
+  (a.subtype === 'Highlight' &&
+    blend === 'Multiply' &&
+    drawnOpacity(w) <= MULTIPLY_HIGHLIGHT_OPACITY)
 
 /** How far a written number may be from the one the import keeps and still count as it. */
 const EPSILON = 0.01
@@ -443,10 +461,7 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   [
     'blend',
     'drawing',
-    (a, w) =>
-      (w.appearanceBlend ?? []).every((b) =>
-        (a.subtype === 'Highlight' ? HIGHLIGHT_BLENDS : DRAWN_BLENDS).has(b)
-      ),
+    (a, w) => (w.appearanceBlend ?? []).every((b) => blendRedrawn(a, w, b)),
   ],
   ['alpha', 'drawing', alphaRule],
   ['border', 'drawing', borderRule],

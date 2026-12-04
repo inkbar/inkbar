@@ -146,9 +146,9 @@ describe.skipIf(!qpdfAvailable).each([
       .map((a) => [a.type, a.id] as const)
 
   it('covers every type the file holds that can be edited', async () => {
+    // Its highlight is drawn with Multiply at full opacity, and stays locked.
     expect(new Set((await redrawable()).map(([type]) => type))).toEqual(
       new Set([
-        'highlight',
         'underline',
         'strikeout',
         'squiggly',

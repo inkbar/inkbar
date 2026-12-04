@@ -265,27 +265,29 @@ describe('a file annotation the user edits', () => {
   })
 
   it('re-renders only the page it is on', async () => {
+    // The file's highlights on its first page stay locked for their blend: the annotation on its
+    // second page is edited.
     const doc = await open('corpus-annots')
     const first = mount(doc, 0)
     const second = mount(doc, 1)
     await Promise.all([first.renderer.rendered, second.renderer.rendered])
     const draws = watchDraws(doc)
-    doc.annotations.update('pdf:0:19R', { color: '#00AA00' })
-    await first.renderer.rendered
+    doc.annotations.update('pdf:1:26R', { color: '#00AA00' })
+    await second.renderer.rendered
     await frames()
-    expect(draws.onPage(0)).toBe(1)
-    expect(draws.onPage(1)).toBe(0)
-    expect(draws.hides(draws.requests()[0]!, '19R')).toBe(true)
+    expect(draws.onPage(1)).toBe(1)
+    expect(draws.onPage(0)).toBe(0)
+    expect(draws.hides(draws.requests()[0]!, '26R')).toBe(true)
     // A second edit of the same annotation leaves the page's set as it is: no render.
-    doc.annotations.update('pdf:0:19R', { color: '#0000AA' })
+    doc.annotations.update('pdf:1:26R', { color: '#0000AA' })
     await frames()
-    expect(draws.onPage(0)).toBe(1)
+    expect(draws.onPage(1)).toBe(1)
     doc.history.undo()
     doc.history.undo()
-    await first.renderer.rendered
+    await second.renderer.rendered
     await frames()
-    expect(draws.onPage(0)).toBe(2)
-    expect(draws.onPage(1)).toBe(0)
+    expect(draws.onPage(1)).toBe(2)
+    expect(draws.onPage(0)).toBe(0)
   })
 
   it('a free text that replies to a note is drawn by the overlay once edited', async () => {
