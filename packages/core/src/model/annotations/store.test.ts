@@ -419,24 +419,32 @@ describe('AnnotationStore embedded guard (uncontrolled)', () => {
     source: 'pdf',
     locked: true,
   }
-  const make = () => {
+  /** As the file's reads leave it once they settle: editable. */
+  const { locked: _, ...editable } = embedded
+  const make = (item: Annotation = embedded) => {
     const s = createAnnotationStore({
       mode: { mode: 'uncontrolled' },
       defaults: staticDefaults,
     })
-    s._setEmbedded([embedded])
+    s._setEmbedded([item])
     return s
   }
 
   it('ignores locked and source in an update to an embedded annotation', () => {
-    const s = make()
+    const s = make(editable)
     const after = s.update(embedded.id, {
-      locked: false,
+      locked: true,
       source: 'session',
       color: '#000000',
     })
-    expect(after).toMatchObject({ locked: true, source: 'pdf', color: '#000000' })
-    expect(s.remove(embedded.id)).toBe(false)
+    expect(after).toMatchObject({ source: 'pdf', color: '#000000' })
+    expect(after?.locked).toBeUndefined()
+    // Locked until the reads after `ready` settle: no edit, no removal.
+    const locked = make()
+    expect(locked.update(embedded.id, { locked: false, color: '#000000' })).toBe(
+      undefined
+    )
+    expect(locked.remove(embedded.id)).toBe(false)
     // Its page is the file's too: PDF.js paints it there.
     expect(s.update(embedded.id, { page: 3 })).toBeUndefined()
     expect(s.get(embedded.id)!.page).toBe(0)
@@ -465,11 +473,18 @@ describe('AnnotationStore embedded guard (uncontrolled)', () => {
       ],
       'sync'
     )
-    expect(s.list.get()).toEqual([{ ...embedded, color: '#000000' }, note])
+    // Locked: nothing of the list's version is taken.
+    expect(s.list.get()).toEqual([embedded, note])
+    const open = make(editable)
+    open.replaceAll(
+      [{ ...editable, locked: true, source: 'session', color: '#000000', page: 2 }],
+      'sync'
+    )
+    expect(open.list.get()).toEqual([{ ...editable, color: '#000000' }])
   })
 
   it('_patchEmbedded merges fields onto the current version and emits reason embedded', () => {
-    const s = make()
+    const s = make(editable)
     const note = s.add({ type: 'text', page: 0, rect: embedded.rect })
     // An edit made before the fields arrive is kept.
     s.update(embedded.id, { color: '#000000' })
@@ -485,6 +500,7 @@ describe('AnnotationStore embedded guard (uncontrolled)', () => {
       ])
     )
     expect(s.get(embedded.id)).toMatchObject({ icon: 'Key', color: '#000000' })
+    expect(s.get(embedded.id)?.locked).toBeUndefined()
     expect(s.get(note.id)).toBe(note)
     expect(changes).toEqual([
       {
@@ -602,11 +618,11 @@ describe('AnnotationStore embedded guard (uncontrolled)', () => {
   })
 
   it('still undoes an edit to an embedded annotation', () => {
-    const s = make()
+    const s = make(editable)
     const h = createHistory(s)
     s.update(embedded.id, { color: '#000000' })
     h.undo()
-    expect(s.get(embedded.id)).toEqual(embedded)
+    expect(s.get(embedded.id)).toEqual(editable)
     h.redo()
     expect(s.get(embedded.id)?.color).toBe('#000000')
   })

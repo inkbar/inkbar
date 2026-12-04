@@ -49,11 +49,12 @@ onBeforeUnmount(() => observer?.disconnect())
 const slotProps = computed<AnnotationSlotProps>(() => {
   const { id } = props.annotation
   const store = () => ctx.document.value?.annotations
+  const a = props.annotation
   return {
-    annotation: props.annotation,
+    annotation: a,
     state: observed.value ?? (ctx.selection.value.includes(id) ? 'selected' : 'idle'),
-    // The file's own annotations take no edits here yet, whether or not they are locked.
-    locked: props.annotation.locked === true || props.annotation.source === 'pdf',
+    // As core's overlay decides, in the store's mode.
+    locked: store()?._editsRefused(a) ?? a.locked === true,
     select: () => store()?.select([id]),
     remove: () => void store()?.remove(id),
   }

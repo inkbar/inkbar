@@ -1931,6 +1931,7 @@ describe('createViewer', () => {
     it('opens with its thread, hands over to another annotation, and Escape returns focus', async () => {
       const { viewer } = make('annotated-notes-threaded')
       const { doc } = await ready(viewer)
+      await doc._liftSettled
       const anchor = await rootNote(viewer, doc)
       activate(anchor)
       const popover = threadPopover()!
@@ -1942,9 +1943,15 @@ describe('createViewer', () => {
       )
       expect(popover.querySelectorAll('[data-reply]')).toHaveLength(2)
       expect(popover.querySelector('time')?.getAttribute('datetime')).toBeTruthy()
-      // Embedded notes are locked: no Delete.
+      // The file's root note is locked for its colour, which a redraw would not keep, and may
+      // still be deleted: Delete is offered once its lock state has arrived.
+      expect(doc.annotations.get(anchor.dataset.annotation!)).toMatchObject({
+        locked: true,
+        deletable: true,
+      })
       expect([...popover.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
         'Reply',
+        'Delete',
         'Close',
       ])
       expect(focused()).toBe(popover.querySelector('textarea[aria-label="Reply"]'))

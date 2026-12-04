@@ -594,6 +594,10 @@ describe('fileLock', () => {
           expect(fileLock(named(name), EDITABLE), name).toEqual(UNSUPPORTED)
         }
       })
+      it('matches the name with its case', () => {
+        for (const name of ['HELVETICA', 'helvetica', 'Times-roman', 'COURIER', 'helv'])
+          expect(unsupportedBy(named(name)), name).toBe('font')
+      })
       it('locks a free text with no base font, or a model that holds another face', () => {
         const { font: _, fontName: __, ...written } = ordinary('FreeText').written!
         const custom = { ...ordinary('FreeText'), written }
@@ -992,7 +996,6 @@ describe('fileLock', () => {
           for (const style of [
             'font: Helvetica',
             'font: 12pt',
-            'font: Helvetica 12pt',
             'font: small-caps 12pt Helvetica',
             'font: condensed 12pt Helvetica',
             'font: 12pt/14pt Helvetica',
@@ -1033,6 +1036,13 @@ describe('fileLock', () => {
           ])
             expect(unsupportedBy(square(style)), style).toBe('rich-text')
           expect(unsupportedBy(square('font: 12pt Calibri'))).toBe(undefined)
+          // A size with no unit, in the shorthand or the longhand.
+          for (const style of [
+            'font: 100 Helvetica',
+            'font-size: 12',
+            'font-family: Arial,',
+          ])
+            expect(unsupportedBy(square(style)), style).toBe('rich-text')
           expect(
             plainRichText('<body style="font-weight:bold"><p>a</p></body>', 'a')
           ).toBe(false)
@@ -1154,7 +1164,6 @@ describe('fileLock', () => {
           'font: 12pt Times',
           'font: 14pt Helvetica',
           'font: Helvetica',
-          'font: Helvetica,sans-serif 12.0pt',
           'font: Times 12pt',
           'font: 12pt/14pt Helvetica',
           'font: small-caps 12pt Helvetica',
@@ -1165,6 +1174,62 @@ describe('fileLock', () => {
         ])
           expect(unsupportedBy(styled(ds)), ds).toBe('default-style')
         expect(unsupportedBy(styled())).toBe('default-style')
+      })
+      it('reads a shorthand that gives the family before the size, as a desktop editor writes it', () => {
+        const editor = 'font: Helvetica,sans-serif 12.0pt; text-align:left; color:#1A1A80'
+        expect(unsupportedBy(styled(editor))).toBe(undefined)
+        expect(unsupportedBy(styled('font: Helvetica 12pt'))).toBe(undefined)
+        expect(unsupportedBy(styled('font: bold Helvetica 12pt', BOLD))).toBe(undefined)
+        expect(unsupportedBy(styled('font: Times New Roman 12pt', TIMES))).toBe(undefined)
+        // Against a model in another size or family.
+        expect(
+          unsupportedBy(
+            withKeys(
+              ordinary(
+                'FreeText',
+                {
+                  defaultAppearance: { fontSize: 14, fontName: 'Helv', color: [0, 0, 0] },
+                },
+                { defaultStyle: editor }
+              ),
+              'DS'
+            )
+          )
+        ).toBe('default-style')
+        expect(unsupportedBy(styled(editor, TIMES))).toBe('default-style')
+        for (const ds of [
+          'font: Helvetica,sans-serif 12.0pt junk',
+          'font: Helvetica,sans-serif 12.0pt 12pt',
+          'font: Helvetica 12',
+          'font: Helvetica bold 12pt',
+          'font: Helvetica small-caps 12pt',
+          'font: Helvetica condensed 12pt',
+          'font: Helvetica 12pt/14pt',
+          'font: Helvetica / 12pt',
+          'font: Helvetica 1.2.3pt',
+          'font: Helvetica 12em',
+          'font: Helvetica 12px',
+          'font: Helvetica,sans-serif 16px',
+          'font: 100 Helvetica',
+          'font: 12 Helvetica',
+        ])
+          expect(unsupportedBy(styled(ds)), ds).toBe('default-style')
+      })
+      it('locks a size with no unit, and a family list with an empty entry or a stray quote', () => {
+        for (const ds of [
+          'font-size: 12',
+          'font-family: Helvetica,',
+          'font-family: Helvetica,,sans-serif',
+          'font-family: ,Helvetica',
+          "font-family: 'Helvetica, sans-serif",
+          'font-family: Helvetica, "sans-serif',
+          "font-family: Helvetica, sans'serif",
+        ])
+          expect(unsupportedBy(styled(ds)), ds).toBe('default-style')
+        expect(unsupportedBy(styled('font-size: 12pt'))).toBe(undefined)
+        expect(unsupportedBy(styled('font-family: "Helvetica", sans-serif'))).toBe(
+          undefined
+        )
       })
     })
   })

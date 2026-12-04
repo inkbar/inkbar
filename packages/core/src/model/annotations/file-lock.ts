@@ -17,13 +17,98 @@ import { isKnown, LINE_ENDINGS, PDF_NAME } from './pdf-names'
 import type { Annotation } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
 
+/** The store's mode, which decides what of a file annotation may change (see `editsRefused`). */
+type EditMode = 'uncontrolled' | 'controlled'
+
+/** What the edit rules read of an annotation. */
+type LockState = Pick<
+  Annotation,
+  'locked' | 'lockReason' | 'deletable' | 'textLocked' | 'source' | 'inReplyTo' | 'type'
+>
+
 /**
- * @internal Whether the viewer refuses to move, resize, restyle, retype or delete `a`: a locked
- * annotation, and for now every annotation from the file, whose edits nothing writes to the file
- * yet. An unlocked one (see `fileLock`) is let through once they are.
+ * @internal Whether `a` is a reply from the file that is never drawn: one from another program
+ * (`inReplyTo`), other than a free text, whose text is its drawing. Only its text and author
+ * change (see `fileLock`).
  */
-export const editsRefused = (a: Pick<Annotation, 'locked' | 'source'>): boolean =>
-  a.locked === true || a.source === 'pdf'
+export const undrawnFileReply = (a: LockState): boolean =>
+  a.source === 'pdf' && a.inReplyTo !== undefined && a.type !== 'freetext'
+
+/**
+ * @internal Whether the viewer refuses to move, resize, restyle or redraw `a`: a locked
+ * annotation, a reply from the file that is never drawn, and in controlled mode every annotation
+ * from the file, whose edits a host does not hold yet.
+ */
+export const editsRefused = (a: LockState, mode: EditMode): boolean =>
+  a.locked === true ||
+  (a.source === 'pdf' && (mode === 'controlled' || undrawnFileReply(a)))
+
+/**
+ * @internal Whether the viewer refuses to change `a`'s text (`contents`) and author. A locked
+ * annotation of the session's; one from the file whose text is locked (`textLocked`), or that is
+ * locked with no reason yet (each is, until the reads after `ready` settle); and in controlled
+ * mode every annotation from the file.
+ */
+export function textRefused(a: LockState, mode: EditMode): boolean {
+  if (a.source !== 'pdf') return a.locked === true
+  return (
+    mode === 'controlled' ||
+    a.textLocked === true ||
+    (a.locked === true && a.lockReason === undefined)
+  )
+}
+
+/**
+ * Lock reasons that mean the file's object cannot be addressed by a save at all (the host's
+ * lock, a cut page report, an inline annotation): such a reply cannot be removed from the file,
+ * so it cannot leave the list with its parent either.
+ */
+const UNADDRESSABLE: ReadonlySet<string> = new Set(['host', 'cut', 'inline'])
+
+/**
+ * @internal Every annotation of `list` whose `inReplyTo` chain leads to `id`, in list order: what
+ * goes when `id` is removed. A cycle is followed once.
+ */
+export function replyChain<T extends Pick<Annotation, 'id' | 'inReplyTo'>>(
+  list: readonly T[],
+  id: string
+): T[] {
+  const doomed = new Set<string>([id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const a of list) {
+      if (a.inReplyTo !== undefined && doomed.has(a.inReplyTo) && !doomed.has(a.id)) {
+        doomed.add(a.id)
+        grew = true
+      }
+    }
+  }
+  return list.filter((a) => a.id !== id && doomed.has(a.id))
+}
+
+/**
+ * @internal Whether the viewer refuses to remove `a` from `list`: a locked annotation, but one
+ * from the file that may still be deleted (`deletable`); one whose replies in `list` (which go
+ * with it, whatever the author's flags on them) include one from the file that a save cannot
+ * address (`UNADDRESSABLE`); and in controlled mode every annotation from the file.
+ */
+export function removalRefused(
+  a: LockState & Pick<Annotation, 'id'>,
+  mode: EditMode,
+  list: readonly (LockState & Pick<Annotation, 'id'>)[]
+): boolean {
+  if (
+    a.source !== 'pdf'
+      ? a.locked === true
+      : mode === 'controlled' || (a.locked === true && a.deletable !== true)
+  )
+    return true
+  return replyChain(list, a.id).some(
+    (r) =>
+      r.source === 'pdf' && r.lockReason !== undefined && UNADDRESSABLE.has(r.lockReason)
+  )
+}
 
 /** Why a file annotation cannot be changed. */
 export type LockReason = 'unsupported' | 'author' | 'inline' | 'cut' | 'host' | 'mark'
@@ -437,13 +522,21 @@ interface Face {
   italic: boolean
 }
 
-/** A table of names, each lower case, for the face it stands for. */
-const faces = (
-  rows: readonly (readonly [Face['family'], boolean, boolean, readonly string[]])[]
-): ReadonlyMap<string, Face> =>
+/** Rows of a table of faces: the family, bold, slanted, and the names the face goes by. */
+type FaceRows = readonly (readonly [
+  Face['family'],
+  boolean,
+  boolean,
+  readonly string[],
+])[]
+
+/** A table of names for the face each stands for; with `lower`, each name lower case. */
+const faces = (rows: FaceRows, lower = true): ReadonlyMap<string, Face> =>
   new Map(
     rows.flatMap(([family, bold, italic, names]) =>
-      names.map((name) => [name.toLowerCase(), { family, bold, italic }] as const)
+      names.map(
+        (name) => [lower ? name.toLowerCase() : name, { family, bold, italic }] as const
+      )
     )
   )
 
@@ -451,11 +544,12 @@ const faces = (
  * The names a `/DA` font may have: the PostScript names of the twelve standard faces of
  * Helvetica, Times and Courier (ISO 32000-2, 9.6.2.2), and the three resource names programs
  * give the regular ones in `/AcroForm /DR`. A redraw writes `/DA` with the standard face, so the
- * drawn font is the same one only when it is one of these. A name is matched whole, whatever its
- * case: one that only starts as a standard one does (`HelveticaNeue-Light`, `TimesTen-Roman`), a
- * subset of an embedded font (`ABCDEF+Helvetica`) and any other font are not on it.
+ * drawn font is the same one only when it is one of these. A name is matched whole and in
+ * its case: a PDF name is case-sensitive, so `HELVETICA` is not the standard font. One that only
+ * starts as a standard one does (`HelveticaNeue-Light`, `TimesTen-Roman`), a subset of an
+ * embedded font (`ABCDEF+Helvetica`) and any other font are not on it.
  */
-const STANDARD_FACES = faces([
+const STANDARD_ROWS: FaceRows = [
   ['Helvetica', false, false, ['Helvetica', 'Helv']],
   ['Helvetica', true, false, ['Helvetica-Bold']],
   ['Helvetica', false, true, ['Helvetica-Oblique']],
@@ -468,7 +562,8 @@ const STANDARD_FACES = faces([
   ['Courier', true, false, ['Courier-Bold']],
   ['Courier', false, true, ['Courier-Oblique']],
   ['Courier', true, true, ['Courier-BoldOblique']],
-])
+]
+const STANDARD_FACES = faces(STANDARD_ROWS, false)
 
 /**
  * The names a CSS family (in `/RC` or `/DS`) may have: those of `STANDARD_FACES`, the families'
@@ -476,7 +571,7 @@ const STANDARD_FACES = faces([
  * standard three. Matched whole after `familyName` tidies it; any other family is refused.
  */
 const CSS_FACES: ReadonlyMap<string, Face> = new Map([
-  ...STANDARD_FACES,
+  ...faces(STANDARD_ROWS),
   ...faces([
     ['Helvetica', false, false, ['Arial', 'ArialMT']],
     ['Helvetica', true, false, ['Arial-BoldMT']],
@@ -526,8 +621,7 @@ const sameFace = (face: Face, model: FileAnnotationWritten['font']): boolean =>
  */
 function fontRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'FreeText') return true
-  const face =
-    w.fontName === undefined ? undefined : STANDARD_FACES.get(w.fontName.toLowerCase())
+  const face = w.fontName === undefined ? undefined : STANDARD_FACES.get(w.fontName)
   return face !== undefined && sameFace(face, w.font)
 }
 
@@ -573,7 +667,7 @@ function fitsFreeText(
   }
   const size = set.get('font-size')
   if (size !== undefined) {
-    const points = /^([\d.]+)\s*(pt)?$/.exec(size)
+    const points = /^([\d.]+)\s*pt$/.exec(size)
     const model = a.defaultAppearance?.fontSize
     const given = points ? Number(points[1]) : Number.NaN
     if (!model || !Number.isFinite(given) || Math.abs(given - model) > EPSILON)
@@ -844,7 +938,8 @@ export function fileLock(a: FileAnnotation, context: FileLockContext): FileLock 
 
 /** The CSS properties one plain style may set, each with the values it may take. */
 const PLAIN_STYLE: Readonly<Record<string, RegExp>> = {
-  'font-size': /^[\d.]+\s*(pt|px)?$/,
+  'font-size': /^[\d.]+\s*(pt|px)$/,
+  // Each family in the list a name, or a quoted one, none empty: see `FAMILY`.
   'font-family': /^[^;]+$/,
   color: /^(#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\))$/,
   'text-align': /^(left|start)$/,
@@ -911,8 +1006,15 @@ function unescaped(text: string): string | undefined {
   return bad ? undefined : out
 }
 
-/** A size the `font` shorthand may give: a number, in points or pixels or bare. */
-const SHORTHAND_SIZE = /^[\d.]+(pt|px)?$/
+/** A size the `font` shorthand may give: a number, in points or pixels. */
+const SHORTHAND_SIZE = /^(\d+(\.\d*)?|\.\d+)(pt|px)$/
+/**
+ * One family of a `font-family` list: a name with no quote in it, or one in matching quotes.
+ * A list with an empty entry (a trailing or doubled comma) or a stray quote is refused.
+ */
+const FAMILY = /^([^'",]+|'[^']*'|"[^"]*")$/
+const familyList = (value: string): boolean =>
+  value.split(',').every((entry) => FAMILY.test(entry.trim()))
 /** A word that is not part of a family: one the shorthand's other values are written with. */
 const SHORTHAND_WORD =
   /^(normal|italic|oblique|bold|bolder|lighter|[1-9]00|[\d.]+(pt|px|em|%)?|small-caps|.*condensed|.*expanded|.*\/.*)$/
@@ -921,12 +1023,14 @@ const SHORTHAND_WORD =
  * A CSS style's declarations, by property, lower case, with the `font` shorthand read as the
  * `font-style`, `font-weight`, `font-size` and `font-family` it sets. The shorthand is read as
  * CSS writes it: `normal`, a slant (`italic`, `oblique`) and a weight (`bold`, `400`, `700`) in
- * any order, then a size, then a family. Undefined when a declaration cannot be read, or the
- * shorthand has no size or no family, puts the family first, or holds anything else: small
- * capitals, a width, another weight, a line height after a slash, a system font such as
- * `caption`, or one of those words after the size, where CSS reads none. Undefined too when the shorthand follows a `font-weight` or `font-style` that is not
- * normal and does not give its own: CSS would reset it, and this does not guess which a writer
- * meant.
+ * any order, then a size, then a family; or, when what follows those words is not a size, a
+ * family and then a size as the last word, as a desktop editor writes it. A size carries its
+ * unit. Undefined when a declaration cannot be read, or the shorthand has no size or no family,
+ * puts anything after the size that follows a family, or holds anything else: small capitals, a
+ * width, another weight, a line height after a slash, a system font such as `caption`, or one of
+ * those words among the family's, where CSS reads none. Undefined too when the shorthand follows
+ * a `font-weight` or `font-style` that is not normal and does not give its own: CSS would reset
+ * it, and this does not guess which a writer meant.
  */
 function declarations(style: string): Map<string, string> | undefined {
   const out = new Map<string, string>()
@@ -952,8 +1056,13 @@ function declarations(style: string): Map<string, string> | undefined {
       else if (t === 'bold' || t === '400' || t === '700') weight = t
       else break
     }
-    const size = tokens[at]
-    const words = tokens.slice(at + 1)
+    // A size then a family, as CSS writes it; or, only when what follows the keywords is not a
+    // size, a family then a size as the last word, as a desktop editor writes every free text's
+    // `/DS` (`font: Helvetica,sans-serif 12.0pt`).
+    const first = tokens[at]
+    const sizeFirst = first !== undefined && SHORTHAND_SIZE.test(first)
+    const size = sizeFirst ? first : tokens.at(-1)
+    const words = sizeFirst ? tokens.slice(at + 1) : tokens.slice(at, -1)
     const family = words.join(' ')
     if (size === undefined || !SHORTHAND_SIZE.test(size) || family === '')
       return undefined
@@ -980,7 +1089,11 @@ function plainDeclarations(set: ReadonlyMap<string, string>, face = false): bool
   return [...set].every(([name, value]) => {
     const allowed =
       face && Object.hasOwn(FACE_STYLE, name) ? FACE_STYLE[name] : PLAIN_STYLE[name]
-    return Object.hasOwn(PLAIN_STYLE, name) && allowed!.test(value)
+    return (
+      Object.hasOwn(PLAIN_STYLE, name) &&
+      allowed!.test(value) &&
+      (name !== 'font-family' || familyList(value))
+    )
   })
 }
 

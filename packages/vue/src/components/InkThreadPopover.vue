@@ -50,14 +50,37 @@ const thread = computed<Annotation[]>(() =>
   note.value ? threadOf(annotations.value, note.value) : []
 )
 
-/** Locked, or from the file: the file's own annotations take no edits here yet. */
-const fixed = computed(
-  () => note.value !== null && (note.value.locked === true || note.value.source === 'pdf')
-)
-/** True while the default form writes the root's own text rather than a reply. */
+/**
+ * The root cannot be removed, or its text changed, as core's store decides in its mode (the
+ * replies that would go with it included). Read with the list, so a change to the thread is seen.
+ */
+const fixed = computed(() => {
+  const root = note.value
+  const store = ctx.document.value?.annotations
+  return (
+    root !== null &&
+    annotations.value.length >= 0 &&
+    (!store || store._removalRefused(root))
+  )
+})
+const textFixed = computed(() => {
+  const root = note.value
+  const store = ctx.document.value?.annotations
+  return root !== null && (!store || store._textRefused(root))
+})
+/**
+ * True while the default form writes the root's own text rather than a reply: an empty,
+ * unlocked root of the session's. A note from the file keeps its author's text: what is typed
+ * in its thread is a reply.
+ */
 const editingRoot = computed(() => {
   const root = note.value
-  return root !== null && !fixed.value && !root.contents?.trim()
+  return (
+    root !== null &&
+    root.source !== 'pdf' &&
+    root.locked !== true &&
+    !root.contents?.trim()
+  )
 })
 
 const draft = ref('')
@@ -116,7 +139,7 @@ function submit(): void {
     draft.value = ''
   } else reply(text)
 }
-/** Locked roots cannot be removed: removing one does nothing and keeps the popover. */
+/** Roots that cannot be removed: removing one does nothing and keeps the popover. */
 function removeThread(): void {
   const root = note.value
   if (!root || fixed.value) return
@@ -127,7 +150,7 @@ function removeThread(): void {
   ctx.setActivated(null)
 }
 function updateContents(contents: string): void {
-  if (!note.value || fixed.value) return
+  if (!note.value || textFixed.value) return
   if (contents.trim()) written.add(note.value.id)
   update(note.value.id, { contents })
 }

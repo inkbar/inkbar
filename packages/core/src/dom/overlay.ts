@@ -28,7 +28,6 @@ import {
   resizedRect,
   translated,
 } from '../model/annotations/edit'
-import { editsRefused } from '../model/annotations/file-lock'
 import { withoutReplies } from '../model/annotations/threads'
 import { isProduction } from '../model/env'
 
@@ -277,7 +276,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     syncHandles(
       node,
       a &&
-        !editsRefused(a) &&
+        !store._editsRefused(a) &&
         !store._isPinned(id) &&
         state === 'selected' &&
         editsSelection()
@@ -359,7 +358,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   function applyAttributes(node: HTMLElement, a: Annotation): void {
     node.dataset.type = a.type
     node.dataset.source = a.source
-    setFlag(node, 'locked', editsRefused(a))
+    setFlag(node, 'locked', store._editsRefused(a))
     setFlag(node, 'inkPinned', store._isPinned(a.id))
     node.setAttribute('aria-label', ariaLabel(a, messages.get().messages))
     applyDecoration(node, a)
@@ -579,7 +578,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     if (!step || !e.shiftKey) return false
     e.preventDefault()
     const a = store.get(id)
-    if (!a || editsRefused(a) || store._isPinned(id)) return true
+    if (!a || store._editsRefused(a) || store._isPinned(id)) return true
     if (e.ctrlKey || e.metaKey) {
       if (a.type === 'freetext')
         store.update(id, resizedBox(a, resizedRect(freeTextBox(a), step.x, -step.y)))
@@ -608,7 +607,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         // the rest of the selection. `preventDefault` tells the select tool to stand down.
         e.preventDefault()
         const a = store.get(id)
-        if (a && !editsRefused(a)) store.remove(id)
+        if (a && !store._removalRefused(a)) store.remove(id)
         break
       }
       case 'Escape':

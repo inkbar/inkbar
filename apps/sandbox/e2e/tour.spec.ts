@@ -137,8 +137,9 @@ for (const framework of FRAMEWORK_ORDER) {
         '.ink-page[data-page="0"] .ink-annotation[data-type="freetext"][data-source="pdf"]'
       )
       await expect(callout).toHaveCount(1)
-      await expect(callout).toHaveAttribute('data-locked', '')
-      // The engine paints the callout; Inkbar adds only the invisible hit area over it.
+      // Another program's callout can be edited once the reads after opening settle.
+      await expect(callout).not.toHaveAttribute('data-locked', '')
+      // Untouched, the engine paints the callout; Inkbar adds only the invisible hit area over it.
       await expect(callout.locator('svg[data-ink-hit]')).toHaveCount(1)
     })
 

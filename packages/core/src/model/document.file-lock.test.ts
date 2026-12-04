@@ -134,11 +134,11 @@ describe('which file annotations can be changed', () => {
         'Please confirm the date': 'editable',
         'Confirmed for the third': 'editable',
         // Each free text's /DS writes the `font` shorthand with the family before the size
-        // (`font: Helvetica,sans-serif 12.0pt`), which CSS does not read. The first two also
-        // give the border colour with RG in /DA, which the model does not hold.
+        // (`font: Helvetica,sans-serif 12.0pt`), which is read. The first two give the border
+        // colour with RG in /DA, which the model does not hold.
         'Approved for the second draft': whole,
         'Move this line up': whole,
-        'Typed straight onto the page': whole,
+        'Typed straight onto the page': 'editable',
         'Box around the figure': 'editable',
         'Ring this': 'editable',
         'Points at the total': 'editable',
@@ -148,9 +148,9 @@ describe('which file annotations can be changed', () => {
       })
       const rules = await rulesOf(doc)
       expect(rules['Worth keeping']).toBe(undefined)
-      expect(rules['Approved for the second draft']).toBe('default-style')
-      expect(rules['Move this line up']).toBe('default-style')
-      expect(rules['Typed straight onto the page']).toBe('default-style')
+      expect(rules['Approved for the second draft']).toBe('default-appearance')
+      expect(rules['Move this line up']).toBe('default-appearance')
+      expect(rules['Typed straight onto the page']).toBe(undefined)
     }
   )
 
@@ -365,16 +365,39 @@ describe('which file annotations can be changed', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('still refuses edits and deletion of an editable file annotation', async () => {
+  it('lets an editable file annotation be edited and deleted in the list', async () => {
     const { doc, file } = await settledFileAnnotations('other-c')
     const ink = file.find((a) => a.type === 'ink')!
     expect(ink.locked).toBeUndefined()
-    expect(
-      doc.annotations.update(ink.id, { rect: { x: 0, y: 0, width: 5, height: 5 } })
-    ).toBe(undefined)
-    expect(doc.annotations.update(ink.id, { contents: 'New text' })).toBe(undefined)
-    expect(doc.annotations.remove(ink.id)).toBe(false)
-    expect(doc.annotations.get(ink.id)).toEqual(ink)
-    expect(doc.changed.get()).toBe(false)
+    const rect = { x: 0, y: 0, width: 5, height: 5 }
+    expect(doc.annotations.update(ink.id, { rect })).toMatchObject({ rect })
+    expect(doc.annotations.update(ink.id, { contents: 'New text' })).toMatchObject({
+      contents: 'New text',
+    })
+    expect(doc.changed.get()).toBe(true)
+    expect(doc.annotations.remove(ink.id)).toBe(true)
+    expect(doc.annotations.get(ink.id)).toBeUndefined()
+  })
+
+  it('refuses edits and deletion of each author-locked annotation as its flags say', async () => {
+    const { doc, file } = await settledFileAnnotations('other-locked')
+    const named = (author: string) => file.find((a) => a.author === author)!
+    const rect = { x: 0, y: 0, width: 5, height: 5 }
+    const readOnly = named('read-only')
+    expect(doc.annotations.update(readOnly.id, { rect })).toBeUndefined()
+    expect(doc.annotations.update(readOnly.id, { contents: 'x' })).toBeUndefined()
+    expect(doc.annotations.remove(readOnly.id)).toBe(false)
+    const locked = named('locked')
+    expect(doc.annotations.update(locked.id, { rect })).toBeUndefined()
+    expect(doc.annotations.remove(locked.id)).toBe(false)
+    expect(doc.annotations.update(locked.id, { contents: 'x' })?.contents).toBe('x')
+    const lockedContents = named('locked-contents')
+    expect(doc.annotations.update(lockedContents.id, { contents: 'x' })).toBeUndefined()
+    expect(doc.annotations.update(lockedContents.id, { rect })).toMatchObject({ rect })
+    expect(doc.annotations.remove(lockedContents.id)).toBe(true)
+    // Locked for what a redraw would lose: deletable, never moved.
+    const measure = named('measure')
+    expect(doc.annotations.update(measure.id, { rect })).toBeUndefined()
+    expect(doc.annotations.remove(measure.id)).toBe(true)
   })
 })

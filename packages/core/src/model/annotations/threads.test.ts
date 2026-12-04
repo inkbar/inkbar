@@ -165,6 +165,9 @@ describe('isAbandonedNote', () => {
     expect(isAbandonedNote(said, [said])).toBe(false)
     const locked = { ...empty, locked: true }
     expect(isAbandonedNote(locked, [locked])).toBe(false)
+    // A note from the file, editable and empty: its author left it so.
+    const fromFile = { ...empty, source: 'pdf' as const }
+    expect(isAbandonedNote(fromFile, [fromFile])).toBe(false)
     const reply = { ...empty, inReplyTo: 'r' }
     expect(isAbandonedNote(reply, [reply])).toBe(false)
     const answer = note('q', '2026-10-13T00:00:01.000Z', {

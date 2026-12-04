@@ -10,7 +10,6 @@ import { sessionPaused } from '../redaction/busy'
 
 import { freeTextBox } from './callout'
 import { hasCallout, withBox } from './edit'
-import { editsRefused } from './file-lock'
 import {
   fromAnnotation,
   styleGroupOf,
@@ -332,7 +331,7 @@ export function createToolStyle(deps: ToolStyleDeps): ToolStyle {
     // takes no edits: the tool's own style above still changes.
     if (sessionPaused(store)) return
     const edits = items
-      .filter((a) => !editsRefused(a) && !store._isPinned(a.id))
+      .filter((a) => !store._editsRefused(a) && !store._isPinned(a.id))
       .map((a) => ({ id: a.id, fields: refit(a, toFields(a.type, patch)) }))
       .filter((e) => Object.keys(e.fields).length > 0)
     if (edits.length === 0) return

@@ -52,10 +52,23 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     () => (note ? threadOf(annotations, note) : []),
     [annotations, note]
   )
-  /** True while the default form writes the root's own text rather than a reply. */
-  /** Locked, or from the file: the file's own annotations take no edits here yet. */
-  const fixed = note !== null && (note.locked === true || note.source === 'pdf')
-  const editingRoot = note !== null && !fixed && !note.contents?.trim()
+  const store = ctx.document?.annotations
+  /**
+   * The root cannot be removed, or its text changed, as core's store decides in its mode (the
+   * replies that would go with it included).
+   */
+  const fixed = note !== null && (!store || store._removalRefused(note))
+  const textFixed = note !== null && (!store || store._textRefused(note))
+  /**
+   * True while the default form writes the root's own text rather than a reply: an empty,
+   * unlocked root of the session's. A note from the file keeps its author's text: what is typed
+   * in its thread is a reply.
+   */
+  const editingRoot =
+    note !== null &&
+    note.source !== 'pdf' &&
+    note.locked !== true &&
+    !note.contents?.trim()
 
   /**
    * Roots this popover wrote text or a reply for. In controlled mode the write is a proposal
@@ -114,11 +127,11 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
     ctx.setActivated(null)
   }
   function updateContents(contents: string): void {
-    if (!note || fixed) return
+    if (!note || textFixed) return
     if (contents.trim()) written.current.add(note.id)
     update(note.id, { contents })
   }
-  /** Locked roots cannot be removed: removing one does nothing and keeps the popover. */
+  /** Roots that cannot be removed: removing one does nothing and keeps the popover. */
   function removeThread(): void {
     const root = note
     if (!root || fixed) return

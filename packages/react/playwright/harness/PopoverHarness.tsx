@@ -60,8 +60,12 @@ export function PopoverHarness(props: PopoverHarnessProps) {
         <InkViewport
           renderAnnotation={
             props.customAnnotations
-              ? ({ annotation }) => (
-                  <button type="button" data-testid="pin">
+              ? ({ annotation, locked }) => (
+                  <button
+                    type="button"
+                    data-testid="pin"
+                    data-slot-locked={locked ? '' : undefined}
+                  >
                     Pin {annotation.type}
                   </button>
                 )
@@ -71,10 +75,19 @@ export function PopoverHarness(props: PopoverHarnessProps) {
       </div>
       {props.customNote ? (
         <InkThreadPopover>
-          {({ remove }) => (
-            <button type="button" data-testid="custom-remove" onClick={remove}>
-              Remove
-            </button>
+          {({ remove, update }) => (
+            <>
+              <button type="button" data-testid="custom-remove" onClick={remove}>
+                Remove
+              </button>
+              <button
+                type="button"
+                data-testid="custom-update"
+                onClick={() => update('Changed by the slot')}
+              >
+                Change
+              </button>
+            </>
           )}
         </InkThreadPopover>
       ) : (

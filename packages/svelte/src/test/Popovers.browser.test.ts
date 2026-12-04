@@ -59,8 +59,9 @@ describe('popovers', () => {
       .toHaveAccessibleName('Note thread')
     await expect.poll(count(`${POPOVER} [data-ink-thread-item]`)).toBe(3)
     expect(qa(`${POPOVER} [data-ink-thread-item]`)[0]!.textContent).toContain('Root note')
-    // Embedded notes are locked: no Delete.
-    expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
+    // The file's root note is locked for its colour and may still be deleted, once its lock
+    // state has arrived.
+    await expect.poll(() => byRole(popover, 'button', 'Delete').elements().length).toBe(1)
 
     const textarea = browserPage.elementLocator(
       await q(`${POPOVER} textarea[aria-label="Reply"]`)
@@ -91,11 +92,15 @@ describe('popovers', () => {
     const textarea = await q<HTMLTextAreaElement>(
       `${POPOVER} textarea[aria-label="Reply"]`
     )
+    // The file's root note may be deleted once its lock state has arrived.
+    await expect.poll(() => byRole(popover, 'button', 'Delete').elements().length).toBe(1)
     textarea.focus()
     await browserPage.elementLocator(textarea).fill('x')
-    // Tab cycles inside the popover: textarea, Reply, Close, then back round.
+    // Tab cycles inside the popover: textarea, Reply, Delete, Close, then back round.
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Reply').element())
+    await userEvent.tab()
+    await expect.poll(focused).toBe(byRole(popover, 'button', 'Delete').element())
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Close').element())
     await userEvent.tab()
@@ -290,13 +295,14 @@ describe('popovers', () => {
     consoleGuard.clear()
   })
 
-  // React: 'a locked note has no Delete, and the slot remove keeps the popover and the note'
-  it('a locked note has no Delete, and the snippet remove keeps the popover and the note', async () => {
+  // React: 'a note from the file under a controlled host has no Delete, and the slot remove keeps the popover and the note'
+  it('a note from the file under a controlled host has no Delete, and the snippet remove keeps the popover and the note', async () => {
     for (const customNote of [false, true]) {
       const screen = await harness({
         src: fixtureUrl('annotated-notes-threaded'),
         assets,
         customNote,
+        controlled: true,
       })
       await expect.poll(count('[data-annotation]')).toBe(2)
       const rootNote = stored().find((a) => a.contents === 'Root note')!
@@ -314,6 +320,86 @@ describe('popovers', () => {
       }
       await screen.unmount()
     }
+  })
+
+  /** Waits for the file's lock state, then locks `id` as the host option would. */
+  const hostLock = async (id: string) => {
+    const d = doc() as unknown as {
+      _liftSettled: Promise<void>
+      annotations: { _setFileLocks(locks: Map<string, unknown>): void }
+    }
+    await d._liftSettled
+    d.annotations._setFileLocks(
+      new Map([
+        [id, { locked: true, reason: 'host', deletable: false, textLocked: true }],
+      ])
+    )
+  }
+  const settledDoc = async () => {
+    await expect
+      .poll(() => document.querySelector<RootEl>('[data-ink-root]')?.__inkDocument)
+      .toBeDefined()
+    await (doc() as unknown as { _liftSettled: Promise<void> })._liftSettled
+  }
+
+  // React: 'a note from the file locked without deletion or text has no Delete, and the slot changes nothing'
+  it('a note from the file locked without deletion or text has no Delete, and the snippet changes nothing', async () => {
+    for (const customNote of [false, true]) {
+      const screen = await harness({
+        src: fixtureUrl('annotated-notes-threaded'),
+        assets,
+        customNote,
+      })
+      await expect.poll(count('[data-annotation]')).toBe(2)
+      const rootNote = stored().find((a) => a.contents === 'Root note')!
+      await hostLock(rootNote.id)
+      const anchor = await q(`[data-annotation="${rootNote.id}"]`)
+      await expect.poll(() => anchor.getAttribute('data-locked')).toBe('')
+      await activate(anchor)
+      const popover = await q(POPOVER)
+      await expect.element(browserPage.elementLocator(popover)).toBeVisible()
+      if (!customNote) {
+        expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
+      } else {
+        await screen.getByTestId('custom-remove').click()
+        await screen.getByTestId('custom-update').click()
+        await expect.element(browserPage.elementLocator(popover)).toBeVisible()
+        expect(count('[data-annotation]')()).toBe(2)
+        expect(stored().find((a) => a.id === rootNote.id)?.contents).toBe('Root note')
+      }
+      await screen.unmount()
+    }
+  })
+
+  // React: 'the slot changes the text of a note from the file whose text is not locked'
+  it('the snippet changes the text of a note from the file whose text is not locked', async () => {
+    const screen = await harness({
+      src: fixtureUrl('annotated-notes-threaded'),
+      assets,
+      customNote: true,
+    })
+    await expect.poll(count('[data-annotation]')).toBe(2)
+    await settledDoc()
+    const rootNote = stored().find((a) => a.contents === 'Root note')!
+    await activate(await q(`[data-annotation="${rootNote.id}"]`))
+    await q(POPOVER)
+    await screen.getByTestId('custom-update').click()
+    await expect
+      .poll(() => stored().find((a) => a.id === rootNote.id)?.contents)
+      .toBe('Changed by the slot')
+  })
+
+  // React: 'the annotation slot is locked for a locked free text from the file, and not for an editable one'
+  it('the annotation snippet is locked for a locked free text from the file, and not for an editable one', async () => {
+    await harness({ src: fixtureUrl('other-a'), assets, customAnnotations: true })
+    await expect.poll(count('[data-annotation="pdf:0:34R"]')).toBe(1)
+    await settledDoc()
+    const pin = (id: string) =>
+      document.querySelector(`[data-annotation="${id}"] [data-testid="pin"]`)
+    await expect
+      .poll(() => pin('pdf:0:34R')?.hasAttribute('data-slot-locked'))
+      .toBe(false)
+    await expect.poll(() => pin('pdf:0:28R')?.hasAttribute('data-slot-locked')).toBe(true)
   })
 
   // React: 'with a slow controlled host, Delete closes the note popover before the host applies'
