@@ -132,6 +132,42 @@ function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array
   ])
 }
 
+/**
+ * A page of black text with a yellow highlight over its words, or text markup of another
+ * `subtype`, with `/CA` `opacity`. With `nested`, its appearance paints a form that sets Multiply
+ * inside it, where the engine does not look; without, the appearance sets `/ca` and `/CA` to
+ * `opacity` itself and draws in the normal blend.
+ */
+function formHighlight(
+  opacity: number,
+  nested: boolean,
+  subtype = 'Highlight'
+): Uint8Array {
+  const [l, b, r, t] = [70, 692, 262, 722]
+  const page = 'BT /F1 24 Tf 72 700 Td (Readable words) Tj ET'
+  const box = `1 1 0 rg ${l} ${b} ${r - l} ${t - b} re f`
+  const outer = nested ? '/Fm0 Do' : `/GS0 gs ${box}`
+  const outerGs = nested
+    ? ''
+    : `/ExtGState << /GS0 << /Type /ExtGState /ca ${opacity} /CA ${opacity} >> >>`
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>',
+    stream('', page),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    `<< /Type /Annot /Subtype /${subtype} /Rect [${l} ${b} ${r} ${t}] /F 4 /C [1 1 0] /CA ${opacity} /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /AP << /N 7 0 R >> >>`,
+    stream(
+      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /XObject << /Fm0 8 0 R >> ${outerGs} >>`,
+      outer
+    ),
+    stream(
+      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS1 << /Type /ExtGState /BM /Multiply >> >> >>`,
+      `/GS1 gs ${box}`
+    ),
+  ])
+}
+
 /** The boxes of a text markup's quads. */
 const quadBoxes = (a: Annotation): Rect[] =>
   'quads' in a && a.quads ? a.quads.map(rectFromQuad) : [a.rect]
@@ -283,6 +319,53 @@ describe('a file highlight Inkbar redraws', () => {
       expect(raw!.subtype).toBe(subtype)
       expect(raw!.written?.appearanceBlend).toEqual(['Multiply'])
       expect(raw!.written?.savedData).toBe(true)
+    }
+  )
+
+  it('stays locked when its appearance sets Multiply inside a form it paints', async () => {
+    const doc = await openBytes(formHighlight(1, true))
+    const [raw] = await doc._reader.annotations(0)
+    expect(raw!.written?.appearanceForms).toBe(true)
+    expect(raw!.written?.appearanceBlend).toBeUndefined()
+    expect(doc.annotations.get('pdf:0:6R')).toMatchObject({
+      locked: true,
+      lockReason: 'unsupported',
+      deletable: true,
+    })
+    expect(doc._multiplied.get().has('pdf:0:6R')).toBe(false)
+  })
+
+  it.each([
+    ['Highlight', false],
+    ['Underline', true],
+    ['StrikeOut', true],
+    ['Squiggly', true],
+  ] as const)(
+    '%s redrawn translucent in the normal blend comes back from the saved file editable',
+    async (subtype, paintsForm) => {
+      const doc = await openBytes(formHighlight(0.4, false, subtype))
+      const id = 'pdf:0:6R'
+      const [first] = await doc._reader.annotations(0)
+      expect(first!.written?.appearanceForms).toBeUndefined()
+      expect(doc.annotations.get(id)!.locked).toBeUndefined()
+      doc.annotations.update(id, { color: '#1F5FD6' })
+      const back = await openBytes(await doc.save())
+      // Inkbar draws translucent underline, strikeout and squiggly strokes as a group, painted
+      // as a form, in the normal blend; a highlight's fills carry the opacity themselves.
+      const [raw] = await back._reader.annotations(0)
+      expect(raw!.written?.appearanceForms === true).toBe(paintsForm)
+      expect(raw!.written?.appearanceBlend ?? []).not.toContain('Multiply')
+      expect(back.annotations.get(id)).toMatchObject({
+        source: 'pdf',
+        color: '#1F5FD6',
+        opacity: 0.4,
+      })
+      expect(back.annotations.get(id)!.locked).toBeUndefined()
+      // And again, after a second redraw.
+      back.annotations.update(id, { color: '#D61F1F' })
+      const again = await openBytes(await back.save())
+      expect(again.annotations.get(id)).toMatchObject({ color: '#D61F1F' })
+      expect(again.annotations.get(id)!.locked).toBeUndefined()
     }
   )
 

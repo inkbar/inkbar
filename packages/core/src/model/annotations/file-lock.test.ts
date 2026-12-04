@@ -1279,6 +1279,54 @@ describe('fileLock', () => {
         expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe('blend')
     })
 
+    it('locks text markup whose drawing paints a form, unless it multiplies outside it', () => {
+      const markup = ['Highlight', 'Underline', 'StrikeOut', 'Squiggly']
+      const formed = (subtype: string, ...appearanceBlend: string[]) =>
+        ordinary(
+          subtype,
+          {},
+          {
+            appearanceForms: true,
+            ...(appearanceBlend.length > 0 ? { appearanceBlend } : {}),
+          }
+        )
+      for (const subtype of markup) {
+        // The form may set Multiply where the engine does not look: a redraw in the normal blend
+        // would be an opaque block over the text.
+        expect(unsupportedBy(formed(subtype)), subtype).toBe('blend-form')
+        expect(unsupportedBy(formed(subtype, 'Normal')), subtype).toBe('blend-form')
+        expect(fileLock(formed(subtype), EDITABLE), subtype).toEqual(DRAWING)
+        // Multiply outside the form: the redraw multiplies too.
+        expect(unsupportedBy(formed(subtype, 'Multiply')), subtype).toBe(undefined)
+        expect(unsupportedBy(formed(subtype, 'Normal', 'Multiply')), subtype).toBe(
+          undefined
+        )
+        // No form: what the engine reports is the whole drawing.
+        expect(unsupportedBy(ordinary(subtype)), subtype).toBe(undefined)
+      }
+      // Other types are never multiplied, so a form does not change how they are redrawn.
+      for (const subtype of TYPES.filter((t) => !markup.includes(t)))
+        expect(unsupportedBy(formed(subtype)), subtype).toBe(undefined)
+      // Inkbar's own translucent redraw paints a form, with the normal blend.
+      const restored = { type: 'highlight' } as Annotation
+      expect(unsupportedBy(formed('Highlight'), { restored })).toBe(undefined)
+      expect(fileLock(formed('Highlight'), { ...EDITABLE, restored })).toEqual(UNLOCKED)
+    })
+
+    it('locks one whose appearance could not be read to tell whether it paints a form', () => {
+      // The engine marks the entry cut when it cannot read the stream's content.
+      for (const subtype of ['Highlight', 'Square'])
+        expect(unsupportedBy(ordinary(subtype, {}, { truncated: true })), subtype).toBe(
+          'cut'
+        )
+      expect(
+        fileLock(ordinary('Highlight', {}, { truncated: true }), {
+          ...EDITABLE,
+          restored: { type: 'highlight' } as Annotation,
+        })
+      ).toEqual(UNSUPPORTED)
+    })
+
     it('locks a fill or stroke opacity other than the annotation’s /CA', () => {
       const alpha = (
         opacity: number | undefined,

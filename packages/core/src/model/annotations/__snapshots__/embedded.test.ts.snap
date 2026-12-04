@@ -7538,9 +7538,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-annotations > locks 1`] = `
 {
   "pdf:0:11R": "editable",
-  "pdf:0:14R": "editable",
-  "pdf:0:18R": "editable",
-  "pdf:0:22R": "editable",
+  "pdf:0:14R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:18R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:22R": "unsupported, deletable, text may change, blend-form",
   "pdf:0:26R": "editable",
   "pdf:0:30R": "editable",
   "pdf:0:32R": "editable",
@@ -8047,9 +8047,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-annotations-encrypted > locks 1`] = `
 {
-  "pdf:0:10R": "editable",
-  "pdf:0:11R": "editable",
-  "pdf:0:12R": "editable",
+  "pdf:0:10R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:11R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:12R": "unsupported, deletable, text may change, blend-form",
   "pdf:0:13R": "editable",
   "pdf:0:14R": "editable",
   "pdf:0:15R": "editable",
@@ -8557,9 +8557,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-annotations-rc4 > locks 1`] = `
 {
-  "pdf:0:10R": "editable",
-  "pdf:0:11R": "editable",
-  "pdf:0:12R": "editable",
+  "pdf:0:10R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:11R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:12R": "unsupported, deletable, text may change, blend-form",
   "pdf:0:13R": "editable",
   "pdf:0:14R": "editable",
   "pdf:0:15R": "editable",
@@ -9139,9 +9139,9 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: saved-incremental > locks 1`] = `
 {
   "pdf:0:11R": "editable",
-  "pdf:0:14R": "editable",
-  "pdf:0:18R": "editable",
-  "pdf:0:22R": "editable",
+  "pdf:0:14R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:18R": "unsupported, deletable, text may change, blend-form",
+  "pdf:0:22R": "unsupported, deletable, text may change, blend-form",
   "pdf:0:26R": "editable",
   "pdf:0:30R": "editable",
   "pdf:0:32R": "editable",

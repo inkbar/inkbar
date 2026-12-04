@@ -455,6 +455,17 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
         (MULTIPLIED_SUBTYPES.has(a.subtype) ? MARKUP_BLENDS : DRAWN_BLENDS).has(b)
       ),
   ],
+  // Text markup whose appearance paints a form, which the engine does not enter: a `Multiply` set
+  // inside it is not reported, so a redraw in the normal blend would be an opaque block over the
+  // text. With `Multiply` outside the form the redraw multiplies as the file did.
+  [
+    'blend-form',
+    'drawing',
+    (a, w) =>
+      !MULTIPLIED_SUBTYPES.has(a.subtype) ||
+      w.appearanceForms !== true ||
+      (w.appearanceBlend ?? []).includes('Multiply'),
+  ],
   ['alpha', 'drawing', alphaRule],
   ['border', 'drawing', borderRule],
   ['line-endings', 'drawing', lineEndingsRule],
@@ -493,6 +504,11 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  *   holds them, and a line's only when `/IC` is the one it recorded (`agrees`, `restorable`), so
  *   another program's change to any of them since leaves the rule asked.
  *
+ * - `blend-form`: Inkbar draws a translucent underline, strikeout or squiggly in the normal blend
+ *   as a group painted with `Do`, so its own redraw reports a form and no `Multiply`. The data
+ *   holds the model the redraw drew from, which draws the same again; it is read back only when
+ *   its opacity agrees with `/CA`, so the file's drawing is Inkbar's own.
+ *
  * Every other rule was checked against what an update with an appearance writes, and is still
  * asked: the keys it writes are on each type's list; `/C` and `/IC` are RGB; `/CA` is in 0..1 and
  * the appearance's own graphics states set `/ca` and `/CA` to that same value, with no `/BM`; the
@@ -505,7 +521,7 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * it is the restored annotation's own. One whose read after `ready` did not land is never
  * restored: its data has nothing to be compared with.
  */
-const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill'])
+const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill', 'blend-form'])
 
 /**
  * Flags Table 167 defines and the model can live with. Hidden locks an annotation (Inkbar's
