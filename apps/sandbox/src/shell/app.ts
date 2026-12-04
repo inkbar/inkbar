@@ -20,6 +20,7 @@ import { createEventLog } from './events.ts'
 import { FRAMEWORKS } from './frameworks.ts'
 import { loadLanguage, type Language } from './language.ts'
 import { LOGO_SVG } from './logo.ts'
+import { watchPinches } from './pinch-stats.ts'
 import {
   formatRoute,
   formatSearch,
@@ -164,6 +165,9 @@ const sideTabsControl = createTabs(
 // For e2e tests that need the log itself: `?debug` puts it on the window.
 if (new URLSearchParams(location.search).has('debug'))
   (window as unknown as { __sandboxLog: Log }).__sandboxLog = events.log
+
+// For maintainers checking a phone: `?pinchstats` shows how smoothly each pinch ran.
+if (new URLSearchParams(location.search).has('pinchstats')) watchPinches()
 
 let route: Route = parseRoute(location.hash, location.search)
 /** Bumped by each selection; work begun for an older one is dropped. */

@@ -29,7 +29,7 @@ export default defineConfig({
     {
       name: 'touch',
       use: { ...devices['Pixel 7'] },
-      testMatch: ['events.spec.ts', 'finger-drawing.spec.ts'],
+      testMatch: ['events.spec.ts', 'finger-drawing.spec.ts', 'shell.spec.ts'],
       grep: /@touch/,
     },
   ],
