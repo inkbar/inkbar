@@ -24,12 +24,16 @@ const STANDARD_FONTS: ReadonlySet<string> = new Set<StandardFont>([
 
 const IMAGE_FORMATS = { png: 0, jpeg: 1 } as const
 
+/** Each blend mode as the binary numbers it. */
+const BLEND_MODES = { normal: 0, multiply: 1 } as const
+
 const entries = <T>(record: Record<string, T> | undefined): [string, T][] =>
   record ? Object.entries(record) : []
 
 /**
  * Throws an `ArgumentError` for an appearance the engine cannot install whatever the document:
- * bounds with no area, a resource name outside `[A-Za-z0-9]+`, a font that is not a standard one, an unknown image
+ * bounds with no area, a resource name outside `[A-Za-z0-9]+`, a font that is not a standard one, a
+ * blend mode other than normal and multiply, an unknown image
  * format, a page index that is not a whole number, or content that is not bytes. `where` names
  * the appearance in the message.
  */
@@ -62,6 +66,11 @@ export function checkAppearance(appearance: Appearance, where: string): void {
       throw new ArgumentError(`${where}: the font ${name} is not a standard font`)
   }
   for (const [name] of entries(appearance.opacities)) named('opacity', name)
+  for (const [name, mode] of entries(appearance.blends)) {
+    named('blend', name)
+    if (!Object.hasOwn(BLEND_MODES, mode))
+      throw new ArgumentError(`${where}: the blend ${name} must be normal or multiply`)
+  }
   for (const [name, image] of entries(appearance.images)) {
     named('image', name)
     if (
@@ -127,6 +136,13 @@ export function buildAppearance(
           fn.INK_Appearance_AddOpacity(built, n, fill ?? -1, stroke ?? -1)
         ),
         `the opacity ${name}`
+      )
+    for (const [name, mode] of entries(appearance.blends))
+      add(
+        withUtf8(heap, name, (n) =>
+          fn.INK_Appearance_AddBlend(built, n, BLEND_MODES[mode])
+        ),
+        `the blend ${name}`
       )
     for (const [name, image] of entries(appearance.images))
       add(

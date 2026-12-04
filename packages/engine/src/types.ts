@@ -1084,6 +1084,9 @@ export type StandardFont =
   | 'Courier-Oblique'
   | 'Courier-BoldOblique'
 
+/** A blend mode an appearance draws with (see `Appearance.blends`). */
+export type AppearanceBlend = 'normal' | 'multiply'
+
 /**
  * How an annotation looks: a rectangle of drawing operators and the resources they name.
  * Everything is in PDF user space, in points, origin at the bottom left, before /Rotate.
@@ -1100,6 +1103,13 @@ export interface Appearance {
   fonts?: Record<string, StandardFont>
   /** Opacity settings the operators use, keyed by name. Each value is from 0 to 1. */
   opacities?: Record<string, { fill?: number; stroke?: number }>
+  /**
+   * Blend modes the operators use, keyed by name: `normal`, or `multiply`, which darkens what is
+   * under the paint by its colour, so text under a highlight stays as dark as it was. The
+   * operators apply one as they apply an opacity setting, with `/Name gs`, from there until the
+   * `Q` that ends the `q` before it; it sets the blend mode alone and leaves the opacity as it was.
+   */
+  blends?: Record<string, AppearanceBlend>
   /** Images the operators paint, keyed by name. */
   images?: Record<string, { format: 'png' | 'jpeg'; data: Uint8Array }>
   /** Pages of the same document whose content the operators paint, as name to page index. */

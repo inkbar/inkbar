@@ -19,8 +19,15 @@ export interface MaskLayer {
   destroy(): void
 }
 
-/** The page's mask layer: its SVG goes into `host` just before `before`, the annotation overlay. */
-export function createMaskLayer(host: HTMLElement, before: Node): MaskLayer {
+/**
+ * The page's mask layer: its SVG goes into `host` just before `before`, the annotation overlay,
+ * or what `before` gives when it is a function (the blend layer while it is in the page).
+ */
+export function createMaskLayer(
+  host: HTMLElement,
+  before: Node | (() => Node)
+): MaskLayer {
+  const next = (): Node => (typeof before === 'function' ? before() : before)
   let svg: SVGSVGElement | undefined
 
   return {
@@ -38,8 +45,8 @@ export function createMaskLayer(host: HTMLElement, before: Node): MaskLayer {
         svg.setAttribute('aria-hidden', 'true')
         svg.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;'
       }
-      if (svg.parentNode !== host || svg.nextSibling !== before)
-        host.insertBefore(svg, before)
+      const at = next()
+      if (svg.parentNode !== host || svg.nextSibling !== at) host.insertBefore(svg, at)
       svg.setAttribute('width', String(t.cssWidth))
       svg.setAttribute('height', String(t.cssHeight))
       svg.setAttribute('viewBox', `0 0 ${t.cssWidth} ${t.cssHeight}`)

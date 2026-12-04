@@ -614,6 +614,75 @@ test('installs the appearance it was given', async () => {
   expect(text.match(/\/Subtype\s*\/Form/g)?.length).toBeGreaterThanOrEqual(3)
 })
 
+describe('an appearance with a blend', () => {
+  /** A yellow fill over the whole page, drawn with `blends` named `Bm0` when given. */
+  const yellowPage = (blends?: Appearance['blends']): WriteInput => {
+    const bounds = rect(0, 0, 612, 792)
+    return {
+      annotations: [
+        {
+          page: 0,
+          annotation: { ...common('blended', bounds), type: 'highlight', quads: [] },
+          appearance: {
+            bounds,
+            content: ascii(
+              `q${blends ? ' /Bm0 gs' : ''} /Gs0 gs 1 1 0 rg 0 0 612 792 re f Q`
+            ),
+            opacities: { Gs0: { fill: 0.9 } },
+            ...(blends ? { blends } : {}),
+          },
+          data: '{}',
+        },
+      ],
+    }
+  }
+  const luminance = (d: Uint8ClampedArray, i: number) =>
+    (0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!) / 255
+  /** The mean luminance, after, of the pixels the page alone draws darker than 0.3. */
+  const textAfter = async (saved: Uint8Array) => {
+    const doc = await engine.open(saved)
+    try {
+      const page = await doc.renderPage(0, { annotations: false })
+      const after = await doc.renderPage(0)
+      const report = await doc.pageAnnotations(0)
+      let sum = 0
+      let n = 0
+      for (let i = 0; i < page.data.length; i += 4)
+        if (luminance(page.data, i) < 0.3) {
+          sum += luminance(after.data, i)
+          n++
+        }
+      expect(n).toBeGreaterThan(100)
+      return {
+        text: sum / n,
+        blend: report.annotations.find((a) => a.subtype === 'Highlight')!.appearanceBlend,
+      }
+    } finally {
+      await doc.close()
+    }
+  }
+
+  test('multiplies with the page under it, and the report reads it back', async () => {
+    const saved = await written('multiply', yellowPage({ Bm0: 'multiply' }))
+    const text = latin1(saved)
+    expect(text).toMatch(/\/BM\s*\/Multiply/)
+    const multiplied = await textAfter(saved)
+    // The page's text stays dark under the yellow.
+    expect(multiplied.text).toBeLessThan(0.3)
+    expect(multiplied.blend).toEqual(['Multiply'])
+    // In the normal blend the same paint covers it.
+    const normal = await textAfter(await written('normal', yellowPage({ Bm0: 'normal' })))
+    expect(normal.text).toBeGreaterThan(0.6)
+    expect(normal.blend).toEqual(['Normal'])
+  })
+
+  test('none named writes what it always wrote', async () => {
+    const saved = await written('no blend', yellowPage())
+    expect(latin1(saved)).not.toMatch(/\/BM\b/)
+    expect((await textAfter(saved)).blend).toBeUndefined()
+  })
+})
+
 /** The decoded stream that `/INKB_Gloss` refers to in an uncompressed-xref file. */
 function glossStream(saved: Uint8Array): string {
   const text = latin1(saved)
@@ -937,6 +1006,11 @@ describe('rejects with a RangeError', () => {
   test.each([
     ['a font name with a space', named({ fonts: { 'F 0': 'Helvetica' } })],
     ['an opacity name with a slash', named({ opacities: { '/GS0': { fill: 0.5 } } })],
+    ['a blend name with a slash', named({ blends: { '/Bm0': 'multiply' } })],
+    [
+      'a blend mode that is not normal or multiply',
+      named({ blends: { Bm0: 'screen' as 'multiply' } }),
+    ],
     [
       'an empty image name',
       named({ images: { '': { format: 'png', data: tinyPng() } } }),

@@ -16,8 +16,9 @@ const SCALE = 64
 
 /**
  * The polygon around a stroke in points: `width` is in points; without `pressure` the line
- * keeps an even width. Used for described ink and the live preview, and nothing else: the
- * signature pad uses `strokeOutline` in `dom/ink-stroke`.
+ * keeps an even width. Used for Inkbar's own described ink and the live preview, and nothing
+ * else: a file's ink is drawn through its points (`describeInk`), and the signature pad uses
+ * `strokeOutline` in `dom/ink-stroke`.
  */
 export function inkOutline(
   points: readonly Point[],
@@ -38,10 +39,20 @@ export function inkOutline(
 }
 
 /**
- * An ink annotation: every stroke a smoothed, filled outline, thinned by pressure when there
- * is some, in a group that carries the opacity. Dashes do not apply to a filled outline.
+ * An ink annotation, in a group that carries the opacity. Inkbar's own ink (`source: 'session'`)
+ * is drawn as its pen drew it: every stroke a smoothed, filled outline (`inkOutline`), thinned by
+ * pressure when there is some. Dashes do not apply to a filled outline.
+ *
+ * One of the file's (`source: 'pdf'`) is drawn as other programs draw an `/InkList`: every stroke
+ * a line of the ink's width through exactly its points, round at its ends and corners, so a
+ * redraw keeps its shape. The pen's smoothing is made for the many points a pointer gives: on a
+ * file's few points it cuts the corners, stops short of the last point and varies the width.
  */
 export function describeInk(a: InkAnnotation): Drawing {
+  return a.source === 'pdf' ? describeFileInk(a) : describePenInk(a)
+}
+
+function describePenInk(a: InkAnnotation): Drawing {
   const items: DrawItem[] = []
   const all: Point[] = []
   a.inklist.forEach((stroke, i) => {
@@ -70,6 +81,59 @@ export function describeInk(a: InkAnnotation): Drawing {
       all.length > 0
         ? pointBounds(all)
         : { x: a.rect.x, y: a.rect.y, width: 0, height: 0 },
+    items: [{ kind: 'group', opacity: a.opacity, items }],
+  }
+}
+
+/**
+ * A file's ink: each stroke a path through its points, stroked at the ink's width with round
+ * joins. A solid one has round caps; a dashed one (`dashes`, the file's `/BS /D`) is dashed with
+ * butt caps, as Inkbar dashes a line, so its gaps are as long as the file says. A stroke of one
+ * point is a filled circle the ink's width across, dashed or not: a dash pattern draws nothing
+ * along a stroke of no length. Its bounds are the points grown by half the width, all a stroke
+ * with round joins adds.
+ */
+function describeFileInk(a: InkAnnotation): Drawing {
+  const dashed = (a.dashes?.length ?? 0) > 0
+  const half = a.width / 2
+  const items = a.inklist.map((stroke): DrawItem => {
+    if (stroke.length === 1) {
+      const p = stroke[0]!
+      return {
+        kind: 'ellipse',
+        role: 'stroke',
+        rect: { x: p.x - half, y: p.y - half, width: a.width, height: a.width },
+        paint: { fill: { color: a.color } },
+      }
+    }
+    return {
+      kind: 'path',
+      role: 'stroke',
+      commands: stroke.map((to, j): PathCommand => ({ op: j === 0 ? 'M' : 'L', to })),
+      paint: {
+        stroke: {
+          color: a.color,
+          width: a.width,
+          join: 'round',
+          ...(dashed
+            ? { dashes: a.dashes!, cap: 'butt' as const }
+            : { cap: 'round' as const }),
+        },
+      },
+    }
+  })
+  const all = a.inklist.flat()
+  const box = all.length > 0 ? pointBounds(all) : undefined
+  return {
+    layer: 'annotation',
+    bounds: box
+      ? {
+          x: box.x - half,
+          y: box.y - half,
+          width: box.width + a.width,
+          height: box.height + a.width,
+        }
+      : { x: a.rect.x, y: a.rect.y, width: 0, height: 0 },
     items: [{ kind: 'group', opacity: a.opacity, items }],
   }
 }

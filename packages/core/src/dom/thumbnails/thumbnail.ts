@@ -14,7 +14,12 @@
  * Thumbnails ignore the viewer's rotation; only the page's own /Rotate applies.
  */
 import { resolveLabel, type Label } from '../../messages'
-import { asRedrawn, asShown, dimmingMask } from '../../model/annotations/drawing/describe'
+import {
+  asRedrawn,
+  asShown,
+  dimmingMask,
+  multiplied,
+} from '../../model/annotations/drawing/describe'
 import { drawingFor } from '../drawing-context'
 import { paintDrawing } from '../drawing-svg'
 import { ENGLISH, type MessageState } from '../messages-state'
@@ -326,7 +331,13 @@ export function createThumbnailPainter(
 
   function draw({ a, t, node }: { a: Annotation; t: PageTransform; node: HTMLElement }) {
     node.dataset.type = a.type
-    const drawing = guard.value(a, 'was left undrawn', () => drawingFor(a, t))
+    const described = guard.value(a, 'was left undrawn', () => drawingFor(a, t))
+    // The file's text markup drawn with `Multiply` is multiplied here too: a thumbnail's
+    // annotations mix with its canvas, nothing between isolating them.
+    const drawing =
+      described && a.source === 'pdf' && current?._multiplied.get().has(a.id)
+        ? multiplied(described)
+        : described
     // A page-wide drawing is painted over the whole page; the others over their own box (a file
     // note's icon box).
     const box =

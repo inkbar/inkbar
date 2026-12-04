@@ -9,6 +9,7 @@ export type {
   AnnotationRef,
   AnnotationRenderOptions,
   Appearance,
+  AppearanceBlend,
   AppearanceFacts,
   CheckRedactionOptions,
   DestinationArgKind,

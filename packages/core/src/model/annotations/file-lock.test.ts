@@ -1247,18 +1247,36 @@ describe('fileLock', () => {
   })
 
   describe('what the appearance draws with', () => {
-    it('locks a blend mode Inkbar does not draw with, but a highlight’s Multiply', () => {
+    it('locks a blend mode Inkbar does not draw with, but text markup’s Multiply', () => {
       const blended = (subtype: string, ...appearanceBlend: string[]) =>
         ordinary(subtype, {}, { appearanceBlend })
       expect(unsupportedBy(blended('Square', 'Normal'))).toBe(undefined)
       expect(unsupportedBy(blended('Square', 'Compatible', 'Normal'))).toBe(undefined)
       expect(unsupportedBy(blended('Square', 'Screen'))).toBe('blend')
-      // A highlight drawn with Multiply, as most programs draw one: its redraw's look is accepted.
-      expect(unsupportedBy(blended('Highlight', 'Multiply'))).toBe(undefined)
-      expect(fileLock(blended('Highlight', 'Multiply'), EDITABLE)).toEqual(UNLOCKED)
-      expect(unsupportedBy(blended('Highlight', 'Screen'))).toBe('blend')
-      expect(unsupportedBy(blended('Underline', 'Multiply'))).toBe('blend')
-      expect(unsupportedBy(blended('Square', 'Multiply'))).toBe('blend')
+      // Text markup drawn with Multiply, as most programs draw a highlight: Inkbar redraws it with
+      // Multiply, at any opacity.
+      const markup = ['Highlight', 'Underline', 'StrikeOut', 'Squiggly']
+      for (const subtype of markup) {
+        expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe(undefined)
+        expect(unsupportedBy(blended(subtype, 'Normal', 'Multiply')), subtype).toBe(
+          undefined
+        )
+        expect(fileLock(blended(subtype, 'Multiply'), EDITABLE), subtype).toEqual(
+          UNLOCKED
+        )
+        expect(unsupportedBy(blended(subtype, 'Screen')), subtype).toBe('blend')
+      }
+      expect(
+        unsupportedBy(
+          withKeys(
+            ordinary('Highlight', {}, { appearanceBlend: ['Multiply'], opacity: 1 }),
+            'CA'
+          )
+        )
+      ).toBe(undefined)
+      // Any other type keeps it locked.
+      for (const subtype of TYPES.filter((t) => !markup.includes(t)))
+        expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe('blend')
     })
 
     it('locks a fill or stroke opacity other than the annotation’s /CA', () => {

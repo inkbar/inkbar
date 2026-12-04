@@ -353,18 +353,25 @@ const BORDERED = new Set([
 ])
 
 /**
- * The blend modes Inkbar's drawing matches. Inkbar draws every type, highlights included, in the
- * normal blend mode (`model/annotations/drawing/markup.ts` paints a highlight as plain filled
- * polygons; only the search layer multiplies, in the theme).
+ * The blend modes Inkbar's drawing matches. Inkbar draws every type in the normal blend mode, and
+ * text markup in `Multiply` too: one the file drew with `Multiply` is redrawn with it, on screen
+ * and in the appearance a save writes (`fileBlend`).
  */
 const DRAWN_BLENDS: ReadonlySet<string> = new Set(['Normal', 'Compatible'])
 
+/** Text markup may also be drawn with `Multiply`, as most programs draw a highlight. */
+const MARKUP_BLENDS: ReadonlySet<string> = new Set([...DRAWN_BLENDS, 'Multiply'])
+
 /**
- * A highlight may also be drawn with `Multiply`, as most programs draw one. Inkbar's drawing of a
- * type differs visibly from the original on the first edit, a highlight's blend among them, and
- * that cost is accepted: it is paid only for an annotation the user chose to change.
+ * @internal The subtypes whose `Multiply` Inkbar redraws: text markup. The lock allows `Multiply`
+ * on these alone, and the redraw multiplies these alone (`fileBlend`).
  */
-const HIGHLIGHT_BLENDS: ReadonlySet<string> = new Set([...DRAWN_BLENDS, 'Multiply'])
+export const MULTIPLIED_SUBTYPES: ReadonlySet<string> = new Set([
+  'Highlight',
+  'Underline',
+  'StrikeOut',
+  'Squiggly',
+])
 
 /** How far a written number may be from the one the import keeps and still count as it. */
 const EPSILON = 0.01
@@ -445,7 +452,7 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
     'drawing',
     (a, w) =>
       (w.appearanceBlend ?? []).every((b) =>
-        (a.subtype === 'Highlight' ? HIGHLIGHT_BLENDS : DRAWN_BLENDS).has(b)
+        (MULTIPLIED_SUBTYPES.has(a.subtype) ? MARKUP_BLENDS : DRAWN_BLENDS).has(b)
       ),
   ],
   ['alpha', 'drawing', alphaRule],

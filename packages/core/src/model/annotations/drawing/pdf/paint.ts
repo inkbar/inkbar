@@ -54,6 +54,7 @@ interface Scope {
   shared: Shared
   lines: string[]
   opacities: Record<string, Opacity>
+  blends: Record<string, 'multiply'>
   forms: Record<string, Form>
   fonts: Record<string, StandardFont>
   images: Record<string, Image>
@@ -82,6 +83,7 @@ async function appearance(
     shared,
     lines: [],
     opacities: {},
+    blends: {},
     forms: {},
     fonts: {},
     images: {},
@@ -91,6 +93,7 @@ async function appearance(
   const out: Appearance = { bounds, content: ascii(scope.lines.join('\n')) }
   if (Object.keys(scope.fonts).length > 0) out.fonts = scope.fonts
   if (Object.keys(scope.opacities).length > 0) out.opacities = scope.opacities
+  if (Object.keys(scope.blends).length > 0) out.blends = scope.blends
   if (Object.keys(scope.images).length > 0) out.images = scope.images
   if (Object.keys(scope.pages).length > 0) out.pages = scope.pages
   if (Object.keys(scope.forms).length > 0) out.forms = scope.forms
@@ -159,14 +162,18 @@ async function paintItem(scope: Scope, item: DrawItem): Promise<void> {
  * A group below full opacity as a transparency group painted through its opacity, so where its
  * items overlap they are not darkened twice. At full opacity that is the same as painting the
  * items one by one, which is what it does: a reader may draw a group on a canvas of its own and
- * blur its edges putting it back (PDF.js does).
+ * blur its edges putting it back (PDF.js does). A group with a blend sets it first, for the
+ * transparency group or for its items, inside its own `q` and `Q`.
  */
 async function paintGroup(
   scope: Scope,
   item: Extract<DrawItem, { kind: 'group' }>
 ): Promise<void> {
+  const blend = item.blend ? [`/${nameOf(scope.blends, 'BM', item.blend)} gs`] : []
   if (item.opacity >= 1) {
+    if (blend.length > 0) scope.lines.push('q', ...blend)
     for (const child of item.items) await paintItem(scope, child)
+    if (blend.length > 0) scope.lines.push('Q')
     return
   }
   const bounds = paintedRect(item)
@@ -177,6 +184,7 @@ async function paintGroup(
   scope.forms[name] = { ...inner, group: true }
   scope.lines.push(
     'q',
+    ...blend,
     `/${opacityName(scope, { fill: item.opacity, stroke: item.opacity })} gs`,
     `/${name} Do`,
     'Q'

@@ -8,7 +8,7 @@ import {
 import { parsePdfDate } from '../pdf-date'
 
 import { staticDefaults } from './defaults'
-import { fileLock, type FileLock } from './file-lock'
+import { fileLock, MULTIPLIED_SUBTYPES, type FileLock } from './file-lock'
 import { PDF_NAME } from './pdf-names'
 import { AnnotationSchema, type Annotation } from './types'
 
@@ -123,12 +123,28 @@ export interface FileSaveFacts {
   author: boolean
   /** Whether it has `/RD`, a free text's fringe, even one of zeros. */
   fringe: boolean
+  /** `multiply` for text markup whose appearance the file drew with `Multiply` (`fileBlend`). */
+  blend?: 'multiply'
+}
+
+/**
+ * How Inkbar puts its redraw of `d` onto the page: `multiply` for text markup whose appearance
+ * the file drew with `Multiply`, as most programs draw a highlight, so the text under it stays as
+ * dark as the file's copy kept it; else the normal way. Inkbar's own markup is drawn the normal
+ * way, and an appearance Inkbar saved with `Multiply` reports it again, so later redraws keep it.
+ */
+export function fileBlend(d: FileAnnotation): 'multiply' | undefined {
+  return MULTIPLIED_SUBTYPES.has(d.subtype) &&
+    d.written?.appearanceBlend?.includes('Multiply') === true
+    ? 'multiply'
+    : undefined
 }
 
 /** What a save needs of `d` (see `FileSaveFacts`). */
 function saveFactsOf(d: FileAnnotation): FileSaveFacts {
   const w = d.written
   const keys = new Set(w?.keys ?? [])
+  const blend = fileBlend(d)
   return {
     ...(w?.popup !== undefined ? { popup: w.popup } : {}),
     ...(w?.rect ? { rect: rectFromPdf(w.rect) } : {}),
@@ -139,6 +155,7 @@ function saveFactsOf(d: FileAnnotation): FileSaveFacts {
     contents: keys.has('Contents'),
     author: keys.has('T'),
     fringe: keys.has('RD'),
+    ...(blend ? { blend } : {}),
   }
 }
 

@@ -100,6 +100,32 @@ export function asShown(a: Annotation, redrawn: ReadonlySet<string>): Annotation
   return bareFileNote(a) && !redrawn.has(a.id) ? asDrawn(a) : asRedrawn(a)
 }
 
+/** The multiplied copy of each drawing, so drawings cached by object are reused. */
+const multipliedDrawings = new WeakMap<Drawing, Drawing>()
+
+/**
+ * `drawing` put onto the page with the `multiply` blend: its lone group (as text markup is drawn)
+ * carries the blend, or a group at full opacity holding all its items does. For one of the file's
+ * annotations that the file drew with `Multiply` (`fileBlend`), so Inkbar's redraw keeps the
+ * text under it as dark as the file's copy did.
+ */
+export function multiplied(drawing: Drawing): Drawing {
+  let out = multipliedDrawings.get(drawing)
+  if (!out) {
+    const only = drawing.items.length === 1 ? drawing.items[0] : undefined
+    out = {
+      ...drawing,
+      items: [
+        only?.kind === 'group'
+          ? { ...only, blend: 'multiply' }
+          : { kind: 'group', opacity: 1, blend: 'multiply', items: drawing.items },
+      ],
+    }
+    multipliedDrawings.set(drawing, out)
+  }
+  return out
+}
+
 /** Reading order in user space: top edge first (y grows upwards), then left edge. */
 export function readingOrder(a: Annotation, b: Annotation): number {
   return b.rect.y + b.rect.height - (a.rect.y + a.rect.height) || a.rect.x - b.rect.x
