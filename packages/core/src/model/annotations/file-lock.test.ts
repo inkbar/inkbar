@@ -474,8 +474,19 @@ describe('fileLock', () => {
     })
 
     it('locks opacity outside 0..1, or not a number', () => {
+      // Its appearance set to that opacity, as a program writes it (see the alpha rule).
       const withOpacity = (opacity: number | null) =>
-        withKeys(ordinary('Square', {}, { opacity }), 'CA')
+        withKeys(
+          ordinary(
+            'Square',
+            {},
+            {
+              opacity,
+              ...(opacity !== null ? { appearanceAlpha: { fill: [opacity] } } : {}),
+            }
+          ),
+          'CA'
+        )
       expect(unsupportedBy(withOpacity(0.5))).toBe(undefined)
       expect(unsupportedBy(withOpacity(1.5))).toBe('opacity')
       expect(unsupportedBy(withOpacity(-0.1))).toBe('opacity')
@@ -1389,6 +1400,39 @@ describe('fileLock', () => {
       expect(unsupportedBy(alpha(undefined, [1], [1]))).toBe(undefined)
       expect(unsupportedBy(alpha(0.7, [0.5], [0.7]))).toBe('alpha')
       expect(unsupportedBy(alpha(undefined, [], [0.4]))).toBe('alpha')
+    })
+
+    it('locks one whose /CA is below 1 when its appearance sets no opacity at all', () => {
+      const faded = (opacity: number, written: Partial<FileAnnotationWritten> = {}) =>
+        withKeys(ordinary('Square', { opacity }, { opacity, ...written }), 'CA')
+      // The file draws it opaque; a redraw would draw it at /CA.
+      expect(unsupportedBy(faded(0.5))).toBe('alpha')
+      expect(unsupportedBy(faded(0.5, { appearanceAlpha: {} }))).toBe('alpha')
+      expect(
+        unsupportedBy(faded(0.5, { appearanceAlpha: { fill: [], stroke: [] } }))
+      ).toBe('alpha')
+      expect(fileLock(faded(0.5), EDITABLE)).toEqual(DRAWING)
+      // At /CA 1 an appearance that sets none draws as a redraw would.
+      expect(unsupportedBy(faded(1))).toBe(undefined)
+      // Set to /CA, as Inkbar's own redraw always sets it.
+      expect(unsupportedBy(faded(0.5, { appearanceAlpha: { fill: [0.5] } }))).toBe(
+        undefined
+      )
+      expect(
+        unsupportedBy(faded(0.5), { restored: { type: 'square' } as Annotation })
+      ).toBe('alpha')
+      // A note with no appearance of its own is drawn by the viewer, at /CA.
+      const { appearance: _, ...bare } = ordinary('Text', {
+        hasAppearance: false,
+      }).written!
+      const note = withKeys(
+        {
+          ...ordinary('Text', { hasAppearance: false, opacity: 0.5 }),
+          written: { ...bare, opacity: 0.5, keys: bare.keys.filter((k) => k !== 'AP') },
+        },
+        'CA'
+      )
+      expect(unsupportedBy(note)).toBe(undefined)
     })
   })
 

@@ -798,11 +798,16 @@ function colourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 /**
  * The opacities the appearance's own graphics states set (`/ca` for fills, `/CA` for strokes),
  * each the annotation's `/CA` (1 when absent) within 0.001: Inkbar draws fill and stroke at that
- * one opacity. A graphics state inside a form the appearance paints is not seen.
+ * one opacity. A graphics state inside a form the appearance paints is not seen. With `/CA` below
+ * 1, an appearance of its own that sets no opacity at all locks too: the file draws it opaque,
+ * and a redraw would draw it at `/CA`. (Inkbar's own redraw always sets `/CA`'s opacity in its
+ * appearance.) One with no appearance of its own is drawn by a reader at `/CA`, as Inkbar draws
+ * it.
  */
 function alphaRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
   const opacity = typeof w.opacity === 'number' ? w.opacity : 1
   const all = [...(w.appearanceAlpha?.fill ?? []), ...(w.appearanceAlpha?.stroke ?? [])]
+  if (all.length === 0) return opacity >= 1 || !has(w, 'AP')
   return all.every((n) => Math.abs(n - opacity) <= 0.001)
 }
 

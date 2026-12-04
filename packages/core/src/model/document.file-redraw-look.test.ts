@@ -118,6 +118,8 @@ function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array
   const [l, b, r, t] = [70, 692, 262, 722]
   const page = 'BT /F1 24 Tf 72 700 Td (Readable words) Tj ET'
   const look = `/GS0 gs 1 1 0 rg ${l} ${b} ${r - l} ${t - b} re f`
+  // Its appearance sets the opacity `/CA` states, as programs write one.
+  const faint = opacity < 1 ? ` /ca ${opacity} /CA ${opacity}` : ''
   return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -126,7 +128,7 @@ function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     `<< /Type /Annot /Subtype /${subtype} /Rect [${l} ${b} ${r} ${t}] /F 4 /C [1 1 0] /CA ${opacity} /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /AP << /N 7 0 R >> >>`,
     stream(
-      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS0 << /Type /ExtGState /BM /Multiply >> >> >>`,
+      `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS0 << /Type /ExtGState /BM /Multiply${faint} >> >> >>`,
       look
     ),
   ])
