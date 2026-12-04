@@ -67,8 +67,10 @@ export function paintDrawing(
 
 /**
  * Appends `drawing`'s items to `svg`, positioned relative to `box` (page CSS px). A `page` item
- * is skipped: whoever owns the lens draws it. A lone group puts its opacity and its role on
- * `svg`; with no lone group the svg is fully opaque. Takes no part in hit testing; `paintDrawing` makes what it draws take presses.
+ * is skipped: whoever owns the lens draws it. A lone group puts its opacity, its blend and its
+ * role on `svg`; with no lone group the svg is fully opaque. A blend mixes with what is under it
+ * only where nothing between isolates it: the overlay does, so a blended drawing goes in the
+ * page's blend layer (`createBlendLayer`). Takes no part in hit testing; `paintDrawing` makes what it draws take presses.
  */
 export function paintItems(
   svg: SVGSVGElement,
@@ -88,6 +90,7 @@ export function paintItems(
   if (only?.kind === 'group') {
     svg.setAttribute('opacity', String(only.opacity))
     svg.style.setProperty('opacity', String(only.opacity), 'important')
+    if (only.blend) svg.style.setProperty('mix-blend-mode', only.blend, 'important')
     // The group is not an element of its own here: its role is the svg's.
     role(svg, only.role)
     for (const item of only.items) svg.append(paintItem(doc, item, t, box, at, len))
@@ -196,7 +199,10 @@ function paintItem(
     case 'group': {
       out = node('g')
       out.setAttribute('opacity', String(item.opacity))
-      setImportant(out, [`opacity:${item.opacity}`])
+      setImportant(out, [
+        `opacity:${item.opacity}`,
+        ...(item.blend ? [`mix-blend-mode:${item.blend}`] : []),
+      ])
       for (const child of item.items)
         out.append(paintItem(doc, child, t, origin, at, len))
       break

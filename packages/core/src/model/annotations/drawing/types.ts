@@ -61,7 +61,16 @@ export type DrawItem = { role?: DrawRole } & (
       target: Rect
       clip: { center: Point; radius: number }
     }
-  | { kind: 'group'; opacity: number; items: readonly DrawItem[] }
+  | {
+      kind: 'group'
+      opacity: number
+      /**
+       * How the group is put onto what is under it: absent for the normal way, `multiply` to
+       * darken what is under it by its colour, so text under it stays as dark as it was.
+       */
+      blend?: 'multiply'
+      items: readonly DrawItem[]
+    }
 )
 
 /** What an item is, so a painter can label it: the overlay's class names and data attributes come from this. */

@@ -153,6 +153,10 @@ const HIGHLIGHT_FILES: readonly (readonly [
     ] as const
   ).map((name) => [name, () => fixtureBytes(name), passwordOf(name)] as const),
   [
+    'an opaque highlight drawn with Multiply',
+    () => Promise.resolve(multipliedHighlight(1)),
+  ],
+  [
     'a faint highlight drawn with Multiply',
     () => Promise.resolve(multipliedHighlight(0.4)),
   ],
@@ -185,44 +189,86 @@ describe('a file highlight Inkbar redraws', () => {
       }
     }
     expect(hidden).toEqual([])
-    expect(redrawn).toContain('a faint highlight drawn with Multiply pdf:0:6R')
+    for (const name of ['other-a', 'other-c', 'other-d'])
+      expect(
+        redrawn.some((r) => r.startsWith(`${name} `)),
+        name
+      ).toBe(true)
+    expect(redrawn).toContain('an opaque highlight drawn with Multiply pdf:0:6R')
   })
 
-  it('drawn with Multiply and faint, comes back from the saved file editable, drawn in the normal blend', async () => {
-    const doc = await openBytes(multipliedHighlight(0.4))
+  it('keeps the text as dark as it was under an opaque one drawn with Multiply', async () => {
+    const original = multipliedHighlight(1)
+    const doc = await openBytes(original)
     const id = 'pdf:0:6R'
-    expect(doc.annotations.get(id)!.locked).toBeUndefined()
+    const a = doc.annotations.get(id)!
+    const boxes = quadBoxes(a)
+    const region = unionRects(boxes)
     doc.annotations.update(id, { color: '#1F5FD6' })
-    const back = await openBytes(await doc.save())
-    expect(back.annotations.get(id)).toMatchObject({
-      source: 'pdf',
-      color: '#1F5FD6',
-      opacity: 0.4,
-    })
-    expect(back.annotations.get(id)!.locked).toBeUndefined()
-    // What the lock rules read of Inkbar's own appearance: no blend, and the one opacity.
-    const [raw] = await back._reader.annotations(0)
-    expect(raw!.written?.appearanceBlend).toBeUndefined()
-    expect(raw!.written?.appearanceAlpha?.fill).toEqual([0.4])
+    const saved = await doc.save()
+    const page = await render(original, region, { annotations: false })
+    const before = await render(original, region, { annotations: true })
+    const after = await render(saved, region, { annotations: true })
+    // The blue darkens the paper as the yellow did not, and the text stays black.
+    const contrast = textContrast(region, boxes, page, after)
+    expect(contrast).toBeGreaterThan(0.3)
+    let darkest = 1
+    for (let i = 0; i < page.data.length / 4; i++)
+      if (luminance(page.data, i) < 0.3)
+        darkest = Math.min(darkest, luminance(after.data, i))
+    expect(darkest).toBeLessThan(0.1)
+    expect(textContrast(region, boxes, page, before)).toBeGreaterThan(0.5)
   })
 
-  it('keeps one another program drew with Multiply at full opacity locked, deletable, its text open', async () => {
-    // other-b's is locked by its program's private keys as well, and its text with them.
-    for (const name of ['other-a', 'other-a-encrypted', 'other-c', 'other-d'] as const) {
-      const doc = await openBytes(await fixtureBytes(name), passwordOf(name))
-      const highlights = doc.annotations.list
-        .get()
-        .filter((a) => a.source === 'pdf' && a.type === 'highlight')
-      expect(highlights.length, name).toBeGreaterThan(0)
-      for (const a of highlights) {
-        expect(a, `${name} ${a.id}`).toMatchObject({
-          locked: true,
-          lockReason: 'unsupported',
-          deletable: true,
-        })
-        expect(a.textLocked, `${name} ${a.id}`).toBeUndefined()
-      }
+  it.each([1, 0.4])(
+    'drawn with Multiply at opacity %s, comes back from the saved file editable and drawn with Multiply again',
+    async (opacity) => {
+      const doc = await openBytes(multipliedHighlight(opacity))
+      const id = 'pdf:0:6R'
+      expect(doc.annotations.get(id)!.locked).toBeUndefined()
+      expect(doc._multiplied.get().has(id)).toBe(true)
+      doc.annotations.update(id, { color: '#1F5FD6' })
+      const back = await openBytes(await doc.save())
+      // Read back from Inkbar's data, which agrees with the file.
+      expect(back.annotations.get(id)).toMatchObject({
+        source: 'pdf',
+        color: '#1F5FD6',
+        opacity,
+      })
+      expect(back.annotations.get(id)!.locked).toBeUndefined()
+      expect(back._multiplied.get().has(id)).toBe(true)
+      // What the lock rules read of Inkbar's own appearance: Multiply, and the one opacity.
+      const [raw] = await back._reader.annotations(0)
+      expect(raw!.written?.appearanceBlend).toEqual(['Multiply'])
+      const alpha = raw!.written?.appearanceAlpha
+      if (opacity < 1) expect(alpha?.fill).toEqual([opacity])
+      else expect(alpha?.fill ?? []).toEqual([])
+      // A second redraw keeps it too.
+      back.annotations.update(id, { color: '#D61F1F' })
+      const again = await openBytes(await back.save())
+      const [twice] = await again._reader.annotations(0)
+      expect(twice!.written?.appearanceBlend).toEqual(['Multiply'])
+      expect(again.annotations.get(id)).toMatchObject({ color: '#D61F1F' })
+      expect(again.annotations.get(id)!.locked).toBeUndefined()
     }
+  )
+
+  it("leaves Inkbar's own highlight in the normal blend", async () => {
+    const doc = await openBytes(multipliedHighlight(1))
+    const [file] = doc.annotations.list.get()
+    if (file?.type !== 'highlight') throw new Error('not a highlight')
+    const own = doc.annotations.add({
+      type: 'highlight',
+      page: 0,
+      quads: file.quads,
+      rect: file.rect,
+    })
+    expect(doc._multiplied.get().has(own.id)).toBe(false)
+    const back = await openBytes(await doc.save())
+    const raws = await back._reader.annotations(0)
+    const blends = raws.map((r) => r.written?.appearanceBlend)
+    expect(blends).toHaveLength(2)
+    expect(blends.filter((b) => b?.includes('Multiply'))).toHaveLength(1)
   })
 })
 

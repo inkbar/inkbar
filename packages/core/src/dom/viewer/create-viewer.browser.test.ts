@@ -219,13 +219,7 @@ describe('createViewer', () => {
     const fromFile = (d: typeof open) =>
       d.annotations.list.get().filter((a) => a.source === 'pdf')
     expect(fromFile(open)).toHaveLength(5)
-    // Its highlights stay locked for their blend, whatever the host says; the rest are editable.
-    expect(fromFile(open).map((a) => a.lockReason)).not.toContain('host')
-    expect(
-      fromFile(open)
-        .filter((a) => a.type !== 'highlight')
-        .every((a) => a.locked === undefined)
-    ).toBe(true)
+    expect(fromFile(open).every((a) => a.locked === undefined)).toBe(true)
     const locked = make('other-c', { fileAnnotations: 'locked' })
     const { doc } = await ready(locked.viewer)
     await doc._liftSettled

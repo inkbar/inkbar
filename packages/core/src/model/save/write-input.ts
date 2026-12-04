@@ -2,7 +2,12 @@
 // and the data that brings it back on open, the file's own annotations an edit changed, the file
 // copies to remove, and the form values.
 import { freeTextBox, type Fringe } from '../annotations/callout'
-import { asRedrawn, describeDrawing, dimmingMask } from '../annotations/drawing/describe'
+import {
+  asRedrawn,
+  describeDrawing,
+  dimmingMask,
+  multiplied,
+} from '../annotations/drawing/describe'
 import { paintDrawing, type PaintHelpers } from '../annotations/drawing/pdf/paint'
 import { standardMeasure } from '../annotations/drawing/text/measure'
 import { customChanged } from '../annotations/file-edits'
@@ -235,7 +240,8 @@ function inset(n: number): number {
  * How one of the file's annotations is changed in place. The Gloss form is the annotation as it
  * is drawn (a note in its icon box, at its own opacity; see `asRedrawn`), with `contents` and
  * `author` sent only as `textEntry` says. With `redraw`, the
- * appearance is painted from the same drawing the overlay shows; its bounds, which become the
+ * appearance is painted from the same drawing the overlay shows, with the file's `Multiply` when
+ * the facts carry it; its bounds, which become the
  * `/Rect`, are grown to hold the annotation's own rect and to keep the file `/Rect`'s top-left
  * corner, moved as far as the annotation moved, so its pop-up moves only as it did (`anchored`).
  * A note's bounds are its 22-point icon box, whose top-left is its `/Rect`'s. A free text's `/RD`
@@ -276,10 +282,12 @@ export async function writeFileUpdate(
     return facts.savedData || customChanged(original, a)
       ? { ref, annotation, data: savedDataFor(a, fileRect, undefined, interior) }
       : { ref, annotation }
-  const drawing = describeDrawing(drawn, {
+  const described = describeDrawing(drawn, {
     page: options.page,
     measure: options.measure ?? standardMeasure,
   })
+  // Text markup the file drew with `Multiply` is drawn with it again.
+  const drawing = described && facts.blend ? multiplied(described) : described
   if (!drawing) throw new Error(`An annotation of type ${a.type} has no drawing`)
   const painted = boxed(await paintDrawing(drawing, { ...options.helpers, page: a.page }))
   const corner = {

@@ -26,6 +26,7 @@ import {
 } from '../model/annotations/edit'
 import { isProduction } from '../model/env'
 
+import { createBlendLayer } from './blend-layer'
 import { canEditFreeText, editFreeTextIn, editorFor } from './freetext-editor'
 import { createLoupeLayer } from './loupe-layer'
 import { createMaskLayer } from './mask-layer'
@@ -240,7 +241,9 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   opts.host.append(root)
 
   const elements = new Map<string, HTMLElement>()
-  const masks = createMaskLayer(opts.host, root)
+  const blends = createBlendLayer(opts.host, root)
+  // The mask's dimming goes under the blend layer, which goes under the overlay.
+  const masks = createMaskLayer(opts.host, () => blends.attached() ?? root)
   const loupes = opts.document
     ? createLoupeLayer({
         document: opts.document,
@@ -258,6 +261,15 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     paintedOnCanvas(a, takenOver(), opts.canvasCopies)
   /** The file's annotations whose drawing an edit changed (`_redrawn`). */
   const redrawn = (): ReadonlySet<string> => opts.document?._redrawn.get() ?? NONE
+  /** The file's text markup whose redraw multiplies (`_multiplied`). */
+  const multipliedIds = (): ReadonlySet<string> =>
+    opts.document?._multiplied.get() ?? NONE
+  /**
+   * Whether the blend layer draws `a`, so the overlay gives it only a hit area: the file's text
+   * markup drawn with `Multiply`, once Inkbar draws it in place of the file's copy.
+   */
+  const blended = (a: Annotation): boolean =>
+    a.source === 'pdf' && !onCanvas(a) && multipliedIds().has(a.id)
   /** `a` as the overlay places and draws it: a file note it draws, in its icon box. */
   const drawnAs = (a: Annotation): Annotation => (onCanvas(a) ? a : asShown(a, redrawn()))
   const hovered = new Set<string>()
@@ -443,7 +455,8 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       if (drawn.delete(a.id)) node.replaceChildren()
       return
     }
-    const canvas = onCanvas(a)
+    // One the canvas or the blend layer paints gets only a hit area here.
+    const canvas = onCanvas(a) || blended(a)
     const last = drawn.get(a.id)
     if (last?.a === a && last.t === transform && last.canvas === canvas) return
     const ok = guard.attempt(
@@ -452,7 +465,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       () => {
         // Annotations the page canvas already shows (the file's own, which the engine draws)
         // get only an invisible hit area.
-        if (canvas) renderHitArea(node, a, transform)
+        if (canvas) renderHitArea(node, blended(a) ? asShown(a, redrawn()) : a, transform)
         else renderAnnotationContent(node, asShown(a, redrawn()), transform)
         // A loupe the canvas still paints renders its lens out of sight meanwhile, so that
         // rim and lens show together when the overlay takes it over.
@@ -744,6 +757,12 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     )
       masks.update(undefined, transform)
 
+    blends.update(
+      current.filter(blended).map((a) => asShown(a, redrawn())),
+      transform,
+      (a, draw) => guard.attempt(a, 'was left undrawn', draw)
+    )
+
     order = current.map((a) => a.id)
     for (const a of current) {
       let node = elements.get(a.id)
@@ -843,6 +862,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       toolObserver?.disconnect()
       loupes?.destroy()
       masks.destroy()
+      blends.destroy()
       root.remove()
       elements.clear()
       drawn.clear()

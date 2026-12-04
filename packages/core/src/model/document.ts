@@ -365,6 +365,11 @@ export interface InkDocument {
    */
   readonly _redrawn: Readable<ReadonlySet<string>>
   /**
+   * @internal Ids of the file's text markup that the file drew with `Multiply` (`fileBlend`):
+   * Inkbar's redraw of one is put onto the page with `multiply` too, on screen and in a save.
+   */
+  readonly _multiplied: Readable<ReadonlySet<string>>
+  /**
    * @internal Ids of the file's annotations Inkbar draws in place of the file's copy now: those in
    * `_redrawn`, and those a gesture or an editor holds (`_holdDrawing` on the store). What
    * `paintedByCanvas` is asked with.
@@ -484,6 +489,8 @@ export async function openDocument(
   const restoredLocks = new Map<string, (restored: Annotation) => FileLock>()
   /** What a save needs of each embedded annotation beyond the model, by id. */
   const saveFacts = new Map<string, FileSaveFacts>()
+  /** The ids among them whose redraw multiplies (`_multiplied`). */
+  const multiplied = writable<ReadonlySet<string>>(new Set())
   /** The file's form fields and the form details read for them, filled before `ready`. */
   const formData: {
     fields: FormField[]
@@ -684,6 +691,9 @@ export async function openDocument(
       for (const [id, lock] of r.restoredLocks) restoredLocks.set(id, lock)
       for (const [id, facts] of r.saveFacts) saveFacts.set(id, facts)
     }
+    multiplied.set(
+      new Set([...saveFacts].flatMap(([id, facts]) => (facts.blend ? [id] : [])))
+    )
     // An object listed on two pages, or twice on one, is one annotation shown twice: a change
     // made through one copy would change the other's behind it, a deletion would leave the
     // other, and the update refuses to move one its page lists twice. It stays as it is.
@@ -1492,6 +1502,7 @@ export async function openDocument(
     _lifted: readonly(lifted),
     _embedded: readonly(embedded),
     _redrawn: readonly(redrawn),
+    _multiplied: readonly(multiplied),
     _takenOver: readonly(takenOver),
     _hiddenCopies: readonly(hiddenCopies),
     _fileCopyOf(a) {

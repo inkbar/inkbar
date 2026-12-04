@@ -1247,39 +1247,36 @@ describe('fileLock', () => {
   })
 
   describe('what the appearance draws with', () => {
-    it('locks a blend mode Inkbar does not draw with, but a faint highlight’s Multiply', () => {
+    it('locks a blend mode Inkbar does not draw with, but text markup’s Multiply', () => {
       const blended = (subtype: string, ...appearanceBlend: string[]) =>
         ordinary(subtype, {}, { appearanceBlend })
       expect(unsupportedBy(blended('Square', 'Normal'))).toBe(undefined)
       expect(unsupportedBy(blended('Square', 'Compatible', 'Normal'))).toBe(undefined)
       expect(unsupportedBy(blended('Square', 'Screen'))).toBe('blend')
-      expect(unsupportedBy(blended('Highlight', 'Screen'))).toBe('blend')
-      for (const subtype of TYPES.filter((t) => t !== 'Highlight'))
-        expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe('blend')
-    })
-
-    it('locks a highlight drawn with Multiply at an opacity whose redraw would cover the text', () => {
-      /** A highlight drawn with Multiply, its `/CA` as given (absent is 1). */
-      const multiplied = (opacity?: number) =>
-        withKeys(
-          ordinary(
-            'Highlight',
-            {},
-            {
-              appearanceBlend: ['Multiply'],
-              ...(opacity === undefined ? {} : { opacity }),
-            }
-          ),
-          ...(opacity === undefined ? [] : ['CA'])
+      // Text markup drawn with Multiply, as most programs draw a highlight: Inkbar redraws it with
+      // Multiply, at any opacity.
+      const markup = ['Highlight', 'Underline', 'StrikeOut', 'Squiggly']
+      for (const subtype of markup) {
+        expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe(undefined)
+        expect(unsupportedBy(blended(subtype, 'Normal', 'Multiply')), subtype).toBe(
+          undefined
         )
-      // Inkbar redraws a highlight in the normal blend: opaque, it covers the text.
-      expect(unsupportedBy(multiplied())).toBe('blend')
-      expect(fileLock(multiplied(), EDITABLE)).toEqual(DRAWING)
-      expect(unsupportedBy(multiplied(1))).toBe('blend')
-      expect(unsupportedBy(multiplied(0.41))).toBe('blend')
-      // No more opaque than Inkbar draws its own highlights: the text shows through.
-      expect(unsupportedBy(multiplied(0.4))).toBe(undefined)
-      expect(fileLock(multiplied(0.25), EDITABLE)).toEqual(UNLOCKED)
+        expect(fileLock(blended(subtype, 'Multiply'), EDITABLE), subtype).toEqual(
+          UNLOCKED
+        )
+        expect(unsupportedBy(blended(subtype, 'Screen')), subtype).toBe('blend')
+      }
+      expect(
+        unsupportedBy(
+          withKeys(
+            ordinary('Highlight', {}, { appearanceBlend: ['Multiply'], opacity: 1 }),
+            'CA'
+          )
+        )
+      ).toBe(undefined)
+      // Any other type keeps it locked.
+      for (const subtype of TYPES.filter((t) => !markup.includes(t)))
+        expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe('blend')
     })
 
     it('locks a fill or stroke opacity other than the annotation’s /CA', () => {
