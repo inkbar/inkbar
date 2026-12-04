@@ -1,0 +1,90 @@
+[
+  {
+    "annotations": [
+      {
+        "author": "",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "",
+        "hasAppearance": true,
+        "id": "7R",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 294.978, "y": 702.6 },
+            "p2": { "x": 347.114, "y": 702.6 },
+            "p3": { "x": 294.978, "y": 686.5 },
+            "p4": { "x": 347.114, "y": 686.5 }
+          }
+        ],
+        "rect": [293.978, 685.5, 348.114, 703.6],
+        "subtype": "Highlight"
+      },
+      {
+        "author": "",
+        "border": { "width": 0 },
+        "color": [195, 207, 230],
+        "contents": "",
+        "hasAppearance": true,
+        "id": "9R",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 250.486, "y": 676.6 },
+            "p2": { "x": 284.716, "y": 676.6 },
+            "p3": { "x": 250.486, "y": 660.5 },
+            "p4": { "x": 284.716, "y": 660.5 }
+          },
+          {
+            "p1": { "x": 72, "y": 650.6 },
+            "p2": { "x": 153.48, "y": 650.6 },
+            "p3": { "x": 72, "y": 634.5 },
+            "p4": { "x": 153.48, "y": 634.5 }
+          }
+        ],
+        "rect": [71, 633.5, 285.716, 677.6],
+        "subtype": "Highlight"
+      },
+      {
+        "author": "",
+        "border": { "width": 2 },
+        "color": [217, 26, 26],
+        "contents": "",
+        "hasAppearance": true,
+        "id": "11R",
+        "inkLists": [
+          [90, 100, 120, 130, 150, 95, 180, 135, 210, 100],
+          [230, 80, 260, 120, 290, 80]
+        ],
+        "opacity": 1,
+        "rect": [88, 78, 292, 137],
+        "subtype": "Ink"
+      },
+      {
+        "author": "",
+        "border": { "width": 4 },
+        "color": [0, 76, 204],
+        "contents": "",
+        "hasAppearance": true,
+        "id": "13R",
+        "inkLists": [[340, 330, 380, 380, 420, 340, 460, 390, 500, 345]],
+        "opacity": 1,
+        "rect": [336, 326, 504, 394],
+        "subtype": "Ink"
+      },
+      {
+        "author": "",
+        "border": { "width": 0 },
+        "contents": "Added in a browser",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 14 },
+        "hasAppearance": true,
+        "id": "15R",
+        "opacity": 1,
+        "rect": [72, 470, 300, 500],
+        "subtype": "FreeText"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "annotations": [
+      {
+        "author": "",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "",
+        "created": "D:20261202150000+00'00'",
+        "hasAppearance": true,
+        "id": "7R",
+        "modified": "D:20261202150512+00'00'",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 128.518, "y": 676.6 },
+            "p2": { "x": 179.45, "y": 676.6 },
+            "p3": { "x": 128.518, "y": 660.5 },
+            "p4": { "x": 179.45, "y": 660.5 }
+          }
+        ],
+        "rect": [127.518, 659.5, 180.45, 677.6],
+        "subtype": "Highlight"
+      },
+      {
+        "author": "",
+        "border": { "width": 3 },
+        "color": [26, 153, 51],
+        "contents": "",
+        "created": "D:20261202150000+00'00'",
+        "hasAppearance": true,
+        "id": "9R",
+        "inkLists": [[330, 300, 370, 350, 410, 310, 450, 360, 490, 315]],
+        "modified": "D:20261202150512+00'00'",
+        "opacity": 0.8,
+        "rect": [327, 297, 493, 363],
+        "subtype": "Ink"
+      },
+      {
+        "author": "",
+        "border": { "width": 0 },
+        "contents": "Noted in a web editor",
+        "created": "D:20261202150000+00'00'",
+        "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helv", "fontSize": 12 },
+        "hasAppearance": true,
+        "id": "11R",
+        "modified": "D:20261202150512+00'00'",
+        "opacity": 1,
+        "rect": [72, 470, 280, 490],
+        "subtype": "FreeText"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]

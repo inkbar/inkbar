@@ -2327,5 +2327,174 @@
         "quad": [45, 225, 215, 225, 45, 190, 215, 190]
       }
     ]
+  },
+  "other-a": {
+    "file": "other-a.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Highlight": 1,
+      "Underline": 1,
+      "StrikeOut": 1,
+      "Squiggly": 1,
+      "Redact": 1,
+      "Text": 2,
+      "FreeText": 3,
+      "Square": 1,
+      "Circle": 1,
+      "Line": 1,
+      "Polygon": 1,
+      "PolyLine": 1,
+      "Ink": 1,
+      "Popup": 16
+    },
+    "describes": "Annotations of all thirteen types shaped as a desktop editor that writes pop-ups, rich text and /NM would write them: each has /NM, /T, /Subj, /CreationDate, /M, a /Popup listed after it, and /RC holding its /Contents in one style (the square's in a single span, with xfa:APIVersion on the body; the rest with the style on the body); the note has a reply (/IRT) with its own pop-up; the free texts have /DS and /IT (/FreeText, /FreeTextCallout with /CL, /FreeTextTypeWriter with no border and no background), /C only where there is a background (the text box), and /DA giving the text colour with rg and the border colour with RG; the line has /IT /LineArrow; the square, polygon and polyline have dashed /BS, the shapes /IC, /CA and /RD where ISO gives them. Text markups lie over whole words of the page text. Hand-written to imitate, not saved by, the program it describes; a real file from such a program would be the proof"
+  },
+  "other-a-encrypted": {
+    "file": "other-a-encrypted.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Highlight": 1,
+      "Underline": 1,
+      "StrikeOut": 1,
+      "Squiggly": 1,
+      "Redact": 1,
+      "Text": 2,
+      "FreeText": 3,
+      "Square": 1,
+      "Circle": 1,
+      "Line": 1,
+      "Polygon": 1,
+      "PolyLine": 1,
+      "Ink": 1,
+      "Popup": 16
+    },
+    "password": "inkbar",
+    "describes": "other-a AES-256 encrypted by qpdf, user password \"inkbar\" and owner password \"owner-secret\""
+  },
+  "other-b": {
+    "file": "other-b.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Highlight": 1,
+      "Underline": 1,
+      "StrikeOut": 1,
+      "Squiggly": 1,
+      "Redact": 1,
+      "Text": 1,
+      "FreeText": 1,
+      "Square": 1,
+      "Circle": 1,
+      "Line": 1,
+      "Polygon": 1,
+      "PolyLine": 1,
+      "Ink": 1
+    },
+    "describes": "Annotations of all thirteen types shaped as a viewer that writes private vendor-prefixed keys and /Border arrays would write them: no pop-ups and no /NM, /XVWR_Version and /XVWR_Order on every annotation and /XVWR:Name on the ink, /Border [0 0 w] (with a dash on the square and polyline) in place of /BS, appearances whose /BBox starts at 0 0, a free text with no background (no /C) whose /DA gives its border colour with RG, and a note with no /AP. Text markups lie over whole words of the page text. Hand-written to imitate, not saved by, the program it describes; a real file from such a program would be the proof"
+  },
+  "other-c": {
+    "file": "other-c.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Highlight": 2,
+      "Ink": 2,
+      "FreeText": 1
+    },
+    "describes": "Annotations shaped as a browser's built-in viewer that writes only required keys and an appearance would write them: /Type, /Subtype, /Rect, /C (not on the free text, which has no background), the geometry, /DA on the free text, /BS /W on ink, and /AP. Ink is the only drawing; the highlights write /QuadPoints counterclockwise from the bottom left, and the second spans two lines. Hand-written to imitate, not saved by, the program it describes; a real file from such a program would be the proof"
+  },
+  "other-locked": {
+    "file": "other-locked.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Square": 10,
+      "Circle": 1,
+      "Line": 5,
+      "FreeText": 2,
+      "Polygon": 1,
+      "PolyLine": 1
+    },
+    "lockReasons": [
+      "private-key",
+      "rich-text",
+      "measure",
+      "cloud",
+      "leader",
+      "intent",
+      "optional-content",
+      "two-states",
+      "read-only",
+      "locked",
+      "locked-contents",
+      "direct",
+      "unknown-ending",
+      "beveled-border",
+      "interior-differs",
+      "opacity-out-of-range",
+      "wide-border",
+      "polygon-cloud",
+      "polyline-dimension"
+    ],
+    "describes": "One annotation for each reason another program's annotation stays locked, its /NM and /T the reason's name, each labelled on the page; lockReasons lists them in /Annots order. private-key: a Square with /InventedKey, a key no reader knows; rich-text: a FreeText whose /RC has two spans, one bold and one not; measure: a Line with /Measure; cloud: a Square with a cloud border, /BE << /S /C /I 1 >>; leader: a Line with leader lines and a caption, /LL, /LLE and /Cap true; intent: a Line with /IT /LineDimension; optional-content: a Square in an optional content group, /OC; two-states: a Square whose /AP /N holds two states, /On and /Off, with /AS /On; read-only: a Circle flagged ReadOnly (/F 68); locked: a Square flagged Locked (/F 132); locked-contents: a FreeText flagged LockedContents (/F 516); direct: a Square written inline in /Annots, a direct object; unknown-ending: a Line with /LE [/Wavy /None], an ending Inkbar cannot draw; beveled-border: a Square with /BS /S /B; interior-differs: a Line whose /IC (red) differs from its /C (blue), with a closed arrow; opacity-out-of-range: a Square with /CA 1.5; wide-border: a Square 60 by 40 with /BS /W 24, wider than half its height; polygon-cloud: a Polygon with a cloud border, /BE << /S /C /I 1 >>, and /IT /PolygonCloud; polyline-dimension: a PolyLine with /Measure and /IT /PolyLineDimension. A page whose annotation report was cut short is not here: it needs a page past the report's limits. Hand-written to imitate, not saved by, the program it describes; a real file from such a program would be the proof"
+  },
+  "other-locked-encrypted": {
+    "file": "other-locked-encrypted.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Square": 10,
+      "Circle": 1,
+      "Line": 5,
+      "FreeText": 2,
+      "Polygon": 1,
+      "PolyLine": 1
+    },
+    "lockReasons": [
+      "private-key",
+      "rich-text",
+      "measure",
+      "cloud",
+      "leader",
+      "intent",
+      "optional-content",
+      "two-states",
+      "read-only",
+      "locked",
+      "locked-contents",
+      "direct",
+      "unknown-ending",
+      "beveled-border",
+      "interior-differs",
+      "opacity-out-of-range",
+      "wide-border",
+      "polygon-cloud",
+      "polyline-dimension"
+    ],
+    "password": "inkbar",
+    "describes": "other-locked AES-256 encrypted by qpdf, user password \"inkbar\" and owner password \"owner-secret\""
+  },
+  "other-replies": {
+    "file": "other-replies.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Text": 3,
+      "Stamp": 1
+    },
+    "describes": "A note with three replies another program wrote, each with /IRT naming it: a note, a Stamp (a type Inkbar does not import), and a review state reply with /State (Accepted) and /StateModel (Review), flagged Hidden (/F 30) as such replies are written. Hand-written to imitate, not saved by, the program it describes; a real file from such a program would be the proof"
+  },
+  "other-d": {
+    "file": "other-d.pdf",
+    "pages": 1,
+    "opens": true,
+    "annotations": {
+      "Highlight": 1,
+      "Ink": 1,
+      "FreeText": 1
+    },
+    "describes": "A highlight, an ink drawing and a free text shaped as a browser-based editor would write them: each with /F 4, /CreationDate, /M, /Border [0 0 0], /Rotate 0 (not an ISO 32000 key, but written in practice) and /AP; /CA on the highlight and the ink, /BS /W on the ink, and no /C on the free text, which has no background. Hand-written to imitate, not saved by, the program it describes; a real file from such a program would be the proof"
   }
 }

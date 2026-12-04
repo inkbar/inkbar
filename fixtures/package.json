@@ -22,6 +22,7 @@
     "generate:scripts": "tsx generate-scripts.ts",
     "generate:redaction": "tsx generate-redaction.ts",
     "generate:unembedded": "tsx generate-unembedded.ts",
+    "generate:other-programs": "tsx generate-other-programs.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint ."

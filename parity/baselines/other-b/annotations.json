@@ -1,0 +1,226 @@
+[
+  {
+    "annotations": [
+      {
+        "author": "Reviewer",
+        "border": { "width": 1 },
+        "color": [255, 230, 0],
+        "contents": "Key phrase",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "7R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 100.014, "y": 702.6 },
+            "p2": { "x": 174.214, "y": 702.6 },
+            "p3": { "x": 100.014, "y": 686.5 },
+            "p4": { "x": 174.214, "y": 686.5 }
+          }
+        ],
+        "rect": [99.014, 685.5, 175.214, 703.6],
+        "subtype": "Highlight"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 1 },
+        "color": [0, 76, 204],
+        "contents": "Number to check",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "9R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 183.342, "y": 676.6 },
+            "p2": { "x": 246.594, "y": 676.6 },
+            "p3": { "x": 183.342, "y": 660.5 },
+            "p4": { "x": 246.594, "y": 660.5 }
+          }
+        ],
+        "rect": [182.342, 659.5, 247.594, 677.6],
+        "subtype": "Underline"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 1 },
+        "color": [217, 26, 26],
+        "contents": "Cut",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "11R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 193.66, "y": 650.6 },
+            "p2": { "x": 262.568, "y": 650.6 },
+            "p3": { "x": 193.66, "y": 634.5 },
+            "p4": { "x": 262.568, "y": 634.5 }
+          }
+        ],
+        "rect": [192.66, 633.5, 263.568, 651.6],
+        "subtype": "StrikeOut"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 1 },
+        "color": [26, 153, 51],
+        "contents": "Typo",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "13R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 134.258, "y": 624.6 },
+            "p2": { "x": 209.732, "y": 624.6 },
+            "p3": { "x": 134.258, "y": 608.5 },
+            "p4": { "x": 209.732, "y": 608.5 }
+          }
+        ],
+        "rect": [133.258, 607.5, 210.732, 625.6],
+        "subtype": "Squiggly"
+      },
+      {
+        "border": { "width": 1 },
+        "color": [217, 26, 26],
+        "contents": "Name to remove",
+        "hasAppearance": true,
+        "id": "15R",
+        "interiorColor": [0, 0, 0],
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 225.832, "y": 598.6 },
+            "p2": { "x": 283.554, "y": 598.6 },
+            "p3": { "x": 225.832, "y": 582.5 },
+            "p4": { "x": 283.554, "y": 582.5 }
+          }
+        ],
+        "rect": [224.832, 581.5, 284.554, 599.6],
+        "subtype": "Redact"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 0 },
+        "color": [255, 230, 0],
+        "contents": "See the appendix",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": false,
+        "icon": "Note",
+        "id": "16R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [480, 676, 500, 696],
+        "subtype": "Text"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 1 },
+        "contents": "Typed in a viewer",
+        "created": "D:20261202101500+01'00'",
+        "defaultAppearance": { "color": [26, 26, 128], "fontName": "Helv", "fontSize": 11 },
+        "hasAppearance": true,
+        "id": "18R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [72, 490, 272, 540],
+        "subtype": "FreeText"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "dash": [3, 3], "style": "D", "width": 2 },
+        "color": [217, 26, 26],
+        "contents": "Boxed",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "20R",
+        "interiorColor": [255, 255, 204],
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [72, 340, 192, 430],
+        "subtype": "Square"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 2 },
+        "color": [0, 76, 204],
+        "contents": "Circled",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "22R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [220, 340, 340, 430],
+        "subtype": "Circle"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 1 },
+        "color": [26, 153, 51],
+        "contents": "This one",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "24R",
+        "line": [370, 360, 540, 420],
+        "lineEndings": ["None", "OpenArrow"],
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [360, 350, 550, 430],
+        "subtype": "Line"
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 2 },
+        "color": [128, 51, 178],
+        "contents": "Region",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "26R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [88, 168, 252, 302],
+        "subtype": "Polygon",
+        "vertices": [90, 200, 170, 300, 250, 220, 180, 170]
+      },
+      {
+        "author": "Reviewer",
+        "border": { "dash": [4, 2], "style": "D", "width": 2 },
+        "color": [242, 128, 26],
+        "contents": "Route",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "28R",
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [298, 188, 502, 292],
+        "subtype": "PolyLine",
+        "vertices": [300, 200, 360, 290, 420, 190, 500, 280]
+      },
+      {
+        "author": "Reviewer",
+        "border": { "width": 3 },
+        "color": [26, 26, 128],
+        "contents": "Initials",
+        "created": "D:20261202101500+01'00'",
+        "hasAppearance": true,
+        "id": "30R",
+        "inkLists": [
+          [90, 100, 120, 130, 150, 95, 180, 135, 210, 100],
+          [230, 80, 260, 120, 290, 80]
+        ],
+        "modified": "D:20261202101742+01'00'",
+        "opacity": 1,
+        "rect": [87, 77, 293, 138],
+        "subtype": "Ink"
+      }
+    ],
+    "page": 1,
+    "tabOrder": []
+  }
+]

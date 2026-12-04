@@ -11,6 +11,7 @@ const scratchRoot = join(here, '.tmp')
 const SECONDARY = [
   'generate-form-edges.ts',
   'generate-links.ts',
+  'generate-other-programs.ts',
   'generate-redaction.ts',
   'generate-scripts.ts',
   'generate-unembedded.ts',
@@ -72,7 +73,7 @@ function differences(dir: string): string[] {
   return found
 }
 
-// Each generator is its own process, and one test runs nine of them. On a busy CI runner
+// Each generator is its own process, and one test runs thirteen of them. On a busy CI runner
 // that takes about thirty seconds, so these tests get more than the package's default.
 describe('regenerating the fixtures', { timeout: 180_000 }, () => {
   beforeAll(() => rmSync(scratchRoot, { recursive: true, force: true }))
