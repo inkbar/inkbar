@@ -424,6 +424,42 @@ describe('readLifted', () => {
       expect(lifted).toEqual([])
     })
 
+    it("reads back in place the data of the file's own annotations, never lifting it", async () => {
+      const own = (num: number) =>
+        note(`pdf:0:${num}R`, { source: 'pdf', color: '#00AA00', custom: { n: num } })
+      const data = vi.fn((_page: number, ref: PdfRef) =>
+        Promise.resolve(
+          ref.num === 6 ? saved(note('mine')) : saved({ ...own(ref.num), page: 0 })
+        )
+      )
+      const restored = new Map<string, Annotation>()
+      const lifted = await readLifted(
+        holding([{ ...place(4), popup: true }, place(6), place(8)]),
+        data,
+        new Set(),
+        new Map(),
+        restored
+      )
+      expect(lifted.map((l) => l.annotation.id)).toEqual(['mine'])
+      expect([...restored.keys()]).toEqual(['pdf:0:4R', 'pdf:0:8R'])
+      expect(restored.get('pdf:0:4R')).toMatchObject({
+        source: 'pdf',
+        color: '#00AA00',
+        custom: { n: 4 },
+      })
+      // Data under another object's file id is neither lifted nor read back.
+      const elsewhere = new Map<string, Annotation>()
+      const none = await readLifted(
+        holding([place(4)]),
+        () => Promise.resolve(saved(own(5))),
+        new Set(),
+        new Map(),
+        elsewhere
+      )
+      expect(none).toEqual([])
+      expect(elsewhere.size).toBe(0)
+    })
+
     it('asks for no data of a place with a pop-up or no rect', async () => {
       const data = vi.fn(() => Promise.resolve(saved(note('a'))))
       const lifted = await readLifted(

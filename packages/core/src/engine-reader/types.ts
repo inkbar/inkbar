@@ -208,6 +208,11 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   appearanceAlpha?: { fill?: number[]; stroke?: number[] }
   /** The distinct `/BM` names of those graphics states. */
   appearanceBlend?: string[]
+  /**
+   * The names, among `Contents`, `T`, `Subj`, `RC` and `DS`, of its text strings whose bytes hold
+   * a language escape, which the text given has taken out.
+   */
+  textEscapes?: string[]
   /** The names of the dictionary's own keys, at most 256 (`truncated` when it has more). */
   keys?: readonly string[]
   truncated?: true

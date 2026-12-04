@@ -13,11 +13,7 @@
 // only it knows their shape. Every visual (colour, opacity, stroke, fill) is an SVG
 // attribute with the same inline style, or a theme hook.
 import { freeTextBox } from '../model/annotations/callout'
-import {
-  asRedrawn,
-  dimmingMask,
-  readingOrder,
-} from '../model/annotations/drawing/describe'
+import { asShown, dimmingMask, readingOrder } from '../model/annotations/drawing/describe'
 import {
   hasCallout,
   hasCornerHandles,
@@ -260,8 +256,10 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   /** Whether the page canvas paints `a`, so the overlay gives it only a hit area. */
   const onCanvas = (a: Annotation): boolean =>
     paintedOnCanvas(a, takenOver(), opts.canvasCopies)
+  /** The file's annotations whose drawing an edit changed (`_redrawn`). */
+  const redrawn = (): ReadonlySet<string> => opts.document?._redrawn.get() ?? NONE
   /** `a` as the overlay places and draws it: a file note it draws, in its icon box. */
-  const drawnAs = (a: Annotation): Annotation => (onCanvas(a) ? a : asRedrawn(a))
+  const drawnAs = (a: Annotation): Annotation => (onCanvas(a) ? a : asShown(a, redrawn()))
   const hovered = new Set<string>()
   /** The decoration each element last got, so a later one can drop what it no longer has. */
   const decorated = new WeakMap<HTMLElement, Applied>()
@@ -453,7 +451,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         // Annotations the page canvas already shows (the file's own, which the engine draws)
         // get only an invisible hit area.
         if (canvas) renderHitArea(node, a, transform)
-        else renderAnnotationContent(node, asRedrawn(a), transform)
+        else renderAnnotationContent(node, asShown(a, redrawn()), transform)
         // A loupe the canvas still paints renders its lens out of sight meanwhile, so that
         // rim and lens show together when the overlay takes it over.
         if (a.type === 'loupe') loupes?.attach(node, a, transform, canvas)

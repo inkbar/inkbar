@@ -22,6 +22,7 @@ import {
   type ImportOptions,
   type ImportResult,
 } from './annotations/json'
+import { agrees } from './annotations/saved-data'
 import {
   createAnnotationStore,
   type AnnotationStore,
@@ -57,7 +58,12 @@ import {
   type Snapshot,
 } from './save/changes'
 import { createSaver, type BorrowedEngine } from './save/saver'
-import { buildWriteInput, writeFields, type FileUpdateSource } from './save/write-input'
+import {
+  buildWriteInput,
+  drawnBounds,
+  writeFields,
+  type FileUpdateSource,
+} from './save/write-input'
 import {
   matchPage,
   type SearchHit,
@@ -197,9 +203,12 @@ export interface InkDocument {
    * mode they never reach `onChange`. Once the reads after `ready` have settled they take their
    * lock state (see `OpenOptions.fileAnnotations`) in one `{ kind: 'replace', reason: 'file' }`
    * change that lifts and removes nothing and is not an undo step: `locked` stays only on those
-   * that cannot be changed. Use `source`, not `locked`, to tell the file's own. Fields that first read leaves out (a FreeText's callout,
-   * fringe, head and font, a note's icon) are read from the file after `ready` and fill in later, as a
-   * `{ kind: 'replace', reason: 'embedded', fields }` change.
+   * that cannot be changed. Use `source`, not `locked`, to tell the file's own. One that Inkbar
+   * changed in place and saved, and that nothing has changed since, comes back in that same
+   * change as the data Inkbar stored with it says, a corner radius or a free text's style
+   * included: still `source: 'pdf'`, with its id. Fields that first read leaves out (a
+   * FreeText's callout, fringe, head and font, a note's icon) are read from the file after
+   * `ready` and fill in later, as a `{ kind: 'replace', reason: 'embedded', fields }` change.
    *
    * Annotations Inkbar saved into the file, and that nothing has changed since, are read back
    * after `ready` too: their file copies leave the list and they join it as they were saved,
@@ -464,6 +473,11 @@ export async function openDocument(
   const fileLocks = new Map<string, FileLock>()
   /** The lock each target of the read after `ready` takes when its fields were not read. */
   const unreadLocks = new Map<string, FileLock>()
+  /**
+   * The lock each annotation that carries Inkbar's data takes when that data still matches it
+   * and is read back in place, given what it holds. Let go once the reads after `ready` settle.
+   */
+  const restoredLocks = new Map<string, (restored: Annotation) => FileLock>()
   /** What a save needs of each embedded annotation beyond the model, by id. */
   const saveFacts = new Map<string, FileSaveFacts>()
   /** The file's form fields and the form details read for them, filled before `ready`. */
@@ -663,14 +677,16 @@ export async function openDocument(
     for (const r of perPage) {
       for (const [id, lock] of r.locks) fileLocks.set(id, lock)
       for (const [id, lock] of r.unreadLocks) unreadLocks.set(id, lock)
+      for (const [id, lock] of r.restoredLocks) restoredLocks.set(id, lock)
       for (const [id, facts] of r.saveFacts) saveFacts.set(id, facts)
     }
-    // An object listed on two pages is one annotation shown twice: a change made through one
-    // page's copy would change the other's behind it, and a deletion would leave the other. It
-    // stays as it is.
-    for (const id of onSeveralPages(fromFile)) {
+    // An object listed on two pages, or twice on one, is one annotation shown twice: a change
+    // made through one copy would change the other's behind it, a deletion would leave the
+    // other, and the update refuses to move one its page lists twice. It stays as it is.
+    for (const id of listedTwice(fromFile)) {
       fileLocks.set(id, SHARED_LOCK)
       if (unreadLocks.has(id)) unreadLocks.set(id, SHARED_LOCK)
+      restoredLocks.delete(id)
     }
     if (fromFile.length > 0) store._setEmbedded(fromFile)
 
@@ -802,11 +818,15 @@ export async function openDocument(
       // Not held once lifting has it.
       const listed = savedListed ?? from.savedAnnotations()
       savedListed = undefined
+      // The file's own annotations Inkbar changed in place, read back from the data it stored
+      // with them: they stay in the file, and take what the data holds with their lock state.
+      const restored = new Map<string, Annotation>()
       const lift = readLifted(
         () => listed,
         (page, ref) => from.savedData(page, ref),
         inFile,
-        marks
+        marks,
+        restored
       ).then((found) => {
         if (destroyed || found.length === 0) return
         for (const f of found)
@@ -860,7 +880,39 @@ export async function openDocument(
         const lock = unreadLocks.get(id)
         if (lock) fileLocks.set(id, lock)
       }
-      if (!destroyed) store._setFileLocks(fileLocks)
+      // One read back from its data is judged with what the data holds. The data is used only
+      // where it agrees with the import's reading of the file's entries and with what the file
+      // holds beside them (`agrees`); otherwise the annotation stays as the import read it and
+      // is judged with no exemption. One whose fields read after `ready` did not land has
+      // nothing to compare a free text's font, inset and callout with, or a note's icon: its
+      // data is not used, and it keeps the lock of a read that did not land.
+      const imported = new Map(store.list.get().map((a) => [a.id, a]))
+      for (const [id, annotation] of restored) {
+        const lock = restoredLocks.get(id)
+        const read = imported.get(id)
+        const facts = saveFacts.get(id)
+        const page = pages[annotation.page]
+        const agreed =
+          lock &&
+          read &&
+          facts?.rect &&
+          page &&
+          !unread.has(id) &&
+          agrees(annotation, read, {
+            rect: facts.rect,
+            drawn: drawnBounds(annotation, {
+              box: page.box,
+              rotate: page.rotate,
+              userUnit: page.userUnit,
+            }),
+            border: facts.border,
+            created: facts.created,
+          })
+        if (agreed) fileLocks.set(id, lock(annotation))
+        else restored.delete(id)
+      }
+      restoredLocks.clear()
+      if (!destroyed) store._setFileLocks(fileLocks, restored)
     },
     () => undefined
   )
@@ -1157,6 +1209,7 @@ export async function openDocument(
     formFields: form.fields.get(),
     values: form.values.get(),
     fieldChanges: fieldChanges(),
+    redrawn: fileEditsNow().redrawn,
   })
   /** The apply running, which a second call shares. */
   let applying: Promise<AppliedRedactions> | undefined
@@ -1460,9 +1513,14 @@ export async function openDocument(
 const EMBEDDED_CONCURRENCY = 8
 
 /** What a save knows of a file annotation the import gave no facts for. */
-const NO_FACTS: FileSaveFacts = { savedData: false, contents: false, author: false }
+const NO_FACTS: FileSaveFacts = {
+  savedData: false,
+  contents: false,
+  author: false,
+  fringe: false,
+}
 
-/** The lock of an annotation whose object more than one page lists: nothing about it changes. */
+/** The lock of an annotation whose object is listed more than once: nothing about it changes. */
 const SHARED_LOCK: FileLock = {
   locked: true,
   reason: 'unsupported',
@@ -1470,20 +1528,21 @@ const SHARED_LOCK: FileLock = {
   textLocked: true,
 }
 
-/** The ids of the file's annotations whose object more than one page lists. */
-function onSeveralPages(fromFile: readonly Annotation[]): string[] {
-  const pagesOf = new Map<string, Set<number>>()
+/**
+ * The ids of the file's annotations whose object is listed more than once: on more than one
+ * page, or twice on one.
+ */
+function listedTwice(fromFile: readonly Annotation[]): string[] {
+  const listings = new Map<string, number>()
   for (const a of fromFile) {
     const copy = fileCopyOfId(a.id)
     if (!copy || !refOfPdfjsId(copy.pdfjsId)) continue
-    let pages = pagesOf.get(copy.pdfjsId)
-    if (!pages) pagesOf.set(copy.pdfjsId, (pages = new Set()))
-    pages.add(copy.page)
+    listings.set(copy.pdfjsId, (listings.get(copy.pdfjsId) ?? 0) + 1)
   }
   return fromFile
     .filter((a) => {
       const copy = fileCopyOfId(a.id)
-      return copy !== undefined && (pagesOf.get(copy.pdfjsId)?.size ?? 0) > 1
+      return copy !== undefined && (listings.get(copy.pdfjsId) ?? 0) > 1
     })
     .map((a) => a.id)
 }

@@ -155,6 +155,16 @@ test('a default style, alpha or blend mode of the wrong type is refused', () => 
   expect(() => parsePageAnnotations(report([annot({ appearanceBlend: [3] })]))).toThrow()
 })
 
+test('reads which text entries carry a language escape, and refuses one of the wrong type', () => {
+  const page = parsePageAnnotations(
+    report([annot({ textEscapes: ['Contents', 'T'] }), annot({ index: 1 })])
+  )
+  expect(page.annotations[0]?.textEscapes).toEqual(['Contents', 'T'])
+  expect(page.annotations[1]).not.toHaveProperty('textEscapes')
+  expect(() => parsePageAnnotations(report([annot({ textEscapes: 'T' })]))).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ textEscapes: [3] })]))).toThrow()
+})
+
 test('an entry without its key names is refused', () => {
   expect(() => parsePageAnnotations(report([annot({ keys: undefined })]))).toThrow()
   expect(() => parsePageAnnotations(report([annot({ keys: ['A', 3] })]))).toThrow()

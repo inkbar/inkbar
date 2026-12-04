@@ -53,6 +53,45 @@ function text(d: Drawing): Extract<DrawItem, { kind: 'text' }> {
 }
 
 describe('describeFreeText', () => {
+  test('the bounds do not depend on how text is measured: text is clipped to its box', () => {
+    // A measure that makes every character 40 times wider and taller than the standard tables.
+    const wide: DrawContext['measure'] = {
+      width: (text, font, size) => {
+        const m = standardMeasure.width(text, font, size)
+        return { ...m, width: m.width * 40 }
+      },
+      vertical: (font) => {
+        const v = standardMeasure.vertical(font)
+        return { ascent: v.ascent * 40, descent: v.descent * 40 }
+      },
+    }
+    const long = {
+      ...box,
+      contents: 'A line far longer than its box, which wraps and overflows it '.repeat(
+        20
+      ),
+    }
+    const callout = {
+      ...long,
+      intent: 'FreeTextCallout',
+      callout: [
+        { x: 40, y: 500 },
+        { x: 100, y: 610 },
+      ],
+      head: 'ClosedArrow',
+    } as FreeTextAnnotation
+    const bubble = { ...callout, cornerRadius: 6, width: 2 } as FreeTextAnnotation
+    for (const a of [long, callout, bubble]) {
+      const standard = describeFreeText(a, context()).bounds
+      expect(describeFreeText(a, { ...context(), measure: wide }).bounds).toEqual(
+        standard
+      )
+      expect(describeFreeText(a, { ...context(90), measure: wide }).bounds).toEqual(
+        describeFreeText(a, context(90)).bounds
+      )
+    }
+  })
+
   test('a plain box is a rect and its text, in one group', () => {
     const d = describeFreeText({ ...box, color: '#FFFF00', opacity: 0.5 }, context())
     expect(d.layer).toBe('annotation')

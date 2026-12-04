@@ -138,6 +138,14 @@ export interface FileLockContext {
    * a note's icon) were not read: a redraw would lose them.
    */
   unread?: boolean
+  /**
+   * The annotation as Inkbar's data, stored with it when Inkbar last changed it in place and
+   * still matching it and agreeing with the import's reading of its entries, says it was saved
+   * (`restorable`, `agrees`): the model is read from that data, and
+   * the file holds what Inkbar's own redraw wrote. The rules that would lock Inkbar's own output
+   * let it through (see `RESTORED_PASSES`).
+   */
+  restored?: Annotation
 }
 
 /**
@@ -375,8 +383,15 @@ const HIGHLIGHT_BLENDS: ReadonlySet<string> = new Set([...DRAWN_BLENDS, 'Multipl
 /** How far a written number may be from the one the import keeps and still count as it. */
 const EPSILON = 0.01
 
-/** A test of what the model must hold: true when the annotation passes it. */
-type Rule = (a: FileAnnotation, w: FileAnnotationWritten) => boolean
+/**
+ * A test of what the model must hold: true when the annotation passes it. `restored` is the
+ * annotation read back from Inkbar's matching data, when it was (see `FileLockContext`).
+ */
+type Rule = (
+  a: FileAnnotation,
+  w: FileAnnotationWritten,
+  restored: Annotation | undefined
+) => boolean
 
 const has = (w: FileAnnotationWritten, key: string) => w.keys.includes(key)
 
@@ -414,7 +429,9 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
     (a, w) =>
       w.keys.every((k) => SAFE_KEYS[a.subtype]?.has(k) === true || FEATURE_KEYS.has(k)),
   ],
-  ['text', 'text', (_, w) => !w.contentsBytes && !w.authorBytes],
+  // Text the model holds as it is written: not bytes, and no language code, which the import
+  // drops and an update would then write back without.
+  ['text', 'text', (_, w) => !w.contentsBytes && !w.authorBytes && !w.textEscape],
   ['rich-text', 'text', richTextRule],
   ['default-style', 'text', defaultStyleRule],
   // `/RT` a reply (`R`). `Group` makes the annotation one of a group, not a reply in a thread,
@@ -470,6 +487,32 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   ['callout', 'drawing', calloutRule],
   ['icon', 'drawing', iconRule],
 ]
+
+/**
+ * Rules an annotation read back from Inkbar's matching data passes whatever the file says, each
+ * because Inkbar's own redraw writes a file state the rule would otherwise lock:
+ *
+ * - `line-fill`: Inkbar fills a line's, polyline's or free text callout's closed endings with
+ *   their stroke colour and the update does not own a line's `/IC` (it writes a polyline's from
+ *   the model, and a free text has none): after a recolour `/IC` is left behind, different from
+ *   `/C`, or absent. The data holds the model the redraw drew from, so the next redraw draws the
+ *   same: it is read back only when its colour and endings agree with `/C` and `/LE` as the file
+ *   holds them, and a line's only when `/IC` is the one it recorded (`agrees`, `restorable`), so
+ *   another program's change to any of them since leaves the rule asked.
+ *
+ * Every other rule was checked against what an update with an appearance writes, and is still
+ * asked: the keys it writes are on each type's list; `/C` and `/IC` are RGB; `/CA` is in 0..1 and
+ * the appearance's own graphics states set `/ca` and `/CA` to that same value, with no `/BM`; the
+ * appearance is one stream; `/BS /S` is S or D with the width the model holds; the line endings
+ * are names Inkbar draws; `/IT` is the model's; `/Rotate`, `/F` and `/RT` are never written; a
+ * square's `/RD` is removed and a free text's written to fit; a free text's `/DA` is a standard
+ * face, its size and an `rg` colour, `/Q` is 0, 1 or 2, `/RC` and `/DS` are removed; a note's
+ * `/Name` is the model's icon and its `/Rect` is its 22-point box, which no rule reads. The
+ * corner radius a square's or free text's `/Border` carries is let through by `borderRule` when
+ * it is the restored annotation's own. One whose read after `ready` did not land is never
+ * restored: its data has nothing to be compared with.
+ */
+const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill'])
 
 /**
  * Flags Table 167 defines and the model can live with. Hidden locks an annotation (Inkbar's
@@ -716,9 +759,17 @@ function alphaRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
  * (as written, else ISO 32000's default of 1) read as it is (the import reads a width over half
  * the rect as 1, and one with a dash it refuses as 0); and a `/Border` of three entries with no
  * corner radius. Where neither `/BS` nor `/Border` is written, the import gives a shape, line or
- * ink the default width of 1 and a free text none, as other readers draw them.
+ * ink the default width of 1 and a free text none, as other readers draw them. A square or free
+ * text read back from Inkbar's matching data may have the corner radius that data holds: the
+ * update writes its `cornerRadius` there, which the import does not read. Data whose radius is not
+ * the `/Border`'s is never read back (`agrees`), so for such an annotation the radius test here
+ * repeats that one; the rule still asks for three entries, and exactly 0 for any other.
  */
-function borderRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
+function borderRule(
+  a: FileAnnotation,
+  w: FileAnnotationWritten,
+  restored: Annotation | undefined
+): boolean {
   const style = a.border?.style
   if (style !== undefined && style !== 'S' && style !== 'D') return false
   if (BORDERED.has(a.subtype) && (has(w, 'BS') || has(w, 'Border'))) {
@@ -727,7 +778,16 @@ function borderRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   }
   if (has(w, 'Border')) {
     const b = w.border
-    if (!b || b.length !== 3 || b[0] !== 0 || b[1] !== 0) return false
+    const radius =
+      restored && (restored.type === 'square' || restored.type === 'freetext')
+        ? restored.cornerRadius
+        : undefined
+    // No radius but the restored annotation's own, which the update wrote: else exactly 0.
+    const corner = (n: number | null | undefined) =>
+      radius === undefined
+        ? n === 0
+        : typeof n === 'number' && Math.abs(n - radius) <= EPSILON
+    if (!b || b.length !== 3 || !corner(b[0]) || !corner(b[1])) return false
   }
   return true
 }
@@ -759,9 +819,8 @@ function intentRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
  * the fill unless `/IC` is there and is that colour: absent, empty or different, it locks. (ISO
  * 32000 gives a free text no `/IC`, so on a free text it locks by its key as well.) With no filled
  * ending, `/IC` draws nothing. A line Inkbar has redrawn already fills with `/C`, so one whose
- * stored data still matches it must not lock again after Inkbar's own recolour leaves `/IC`
- * behind or without one: that exemption, for both cases, comes with the test that reads such
- * data back in place.
+ * stored data still matches it does not lock again after Inkbar's own recolour leaves `/IC`
+ * behind or without one (see `RESTORED_PASSES`).
  */
 function lineFillRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   const freeText = a.subtype === 'FreeText'
@@ -829,17 +888,24 @@ function iconRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   return w.name !== undefined && PDF_NAME.test(w.name) && Object.hasOwn(GLYPHS, w.name)
 }
 
-/** The rules `a` fails, each with what it holds back; a reply is judged by text rules alone. */
+/**
+ * The rules `a` fails, each with what it holds back; a reply is judged by text rules alone. One
+ * read back from Inkbar's matching data (`context.restored`) passes `RESTORED_PASSES`.
+ */
 function failing(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread'> = {}
+  context: Pick<FileLockContext, 'unread' | 'restored'> = {}
 ): { name: string; kind: RuleKind }[] {
   const w = a.written
   if (!w) return [{ name: 'facts', kind: 'text' }]
+  const { restored } = context
   // A reply is never redrawn, but for a free text, whose text is its drawing.
   const reply = a.inReplyTo !== undefined && a.subtype !== 'FreeText'
   const out = RULES.filter(
-    ([, kind, rule]) => !(reply && kind === 'drawing') && !rule(a, w)
+    ([name, kind, rule]) =>
+      !(reply && kind === 'drawing') &&
+      !(restored && RESTORED_PASSES.has(name)) &&
+      !rule(a, w, restored)
   ).map(([name, kind]) => ({ name, kind }))
   // Fields read only after `ready` that did not arrive: a redraw would lose them.
   if (context.unread && !reply) out.push({ name: 'unread', kind: 'drawing' })
@@ -856,7 +922,7 @@ function failing(
  */
 export function unsupportedBy(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread'> = {}
+  context: Pick<FileLockContext, 'unread' | 'restored'> = {}
 ): string | undefined {
   return failing(a, context)[0]?.name
 }

@@ -4,6 +4,7 @@ import { fontFromBaseName } from '../../reader/file-extras'
 
 import { fileLock, plainRichText, SAFE_KEYS, unsupportedBy } from './file-lock'
 
+import type { Annotation } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
 
 const EDITABLE = { cut: false, host: 'editable' } as const
@@ -771,6 +772,17 @@ describe('fileLock', () => {
       expect(unsupportedBy(ordinary('Square', {}, { authorBytes: true }))).toBe('text')
     })
 
+    it('locks contents or author holding a language code, text and all', () => {
+      const escaped = ordinary('Square', {}, { textEscape: true })
+      expect(unsupportedBy(escaped)).toBe('text')
+      expect(fileLock(escaped, EDITABLE)).toEqual({
+        locked: true,
+        reason: 'unsupported',
+        deletable: true,
+        textLocked: true,
+      })
+    })
+
     it('locks an appearance with more than one state, one /AS does not select, and one it cannot tell', () => {
       const states = (names: string[], selected?: string) =>
         ordinary(
@@ -1533,5 +1545,109 @@ describe('plainRichText', () => {
       'Box around the figure',
     ])
       expect(plainRichText(rt, contents), rt).toBe(false)
+  })
+})
+
+describe('an annotation read back from the data Inkbar stored with it', () => {
+  /** What the data says Inkbar saved: only `type` and `cornerRadius` are read by the rules. */
+  const restored = (type: Annotation['type'], extra: Partial<Annotation> = {}) =>
+    ({ type, ...extra }) as Annotation
+
+  it("passes the line-fill rule, which Inkbar's own recolour fails", () => {
+    for (const subtype of ['Line', 'PolyLine'] as const) {
+      const ended = withKeys(
+        ordinary(
+          subtype,
+          { interiorColor: [0, 0, 255] },
+          {
+            lineEndings: ['ClosedArrow', 'None'],
+            interiorColor: [0, 0, 1],
+          }
+        ),
+        'LE',
+        'IC'
+      )
+      expect(unsupportedBy(ended)).toBe('line-fill')
+      const type = subtype === 'Line' ? 'line' : 'polyline'
+      expect(unsupportedBy(ended, { restored: restored(type) })).toBeUndefined()
+      expect(fileLock(ended, { ...EDITABLE, restored: restored(type) })).toEqual({
+        locked: false,
+        deletable: true,
+        textLocked: false,
+      })
+      // With no /IC at all.
+      const bare = ordinary(subtype, {}, { lineEndings: ['None', 'Circle'] })
+      const noFill = withKeys(bare, 'LE')
+      expect(unsupportedBy(noFill)).toBe('line-fill')
+      expect(unsupportedBy(noFill, { restored: restored(type) })).toBeUndefined()
+    }
+    const callout = ordinary(
+      'FreeText',
+      { intent: 'FreeTextCallout' },
+      { lineEnding: 'ClosedArrow', callout: [10, 10, 30, 30] }
+    )
+    const ended = withKeys(callout, 'LE', 'CL', 'IT')
+    expect(unsupportedBy(ended)).toBe('line-fill')
+    expect(unsupportedBy(ended, { restored: restored('freetext') })).toBeUndefined()
+  })
+
+  it('passes a corner radius in /Border only when it is the one the data holds', () => {
+    for (const [subtype, type] of [
+      ['Square', 'square'],
+      ['FreeText', 'freetext'],
+    ] as const) {
+      const rounded = withKeys(ordinary(subtype, {}, { border: [6, 6, 1] }), 'Border')
+      expect(unsupportedBy(rounded)).toBe('border')
+      expect(
+        unsupportedBy(rounded, { restored: restored(type, { cornerRadius: 6 }) })
+      ).toBeUndefined()
+      expect(
+        unsupportedBy(rounded, { restored: restored(type, { cornerRadius: 4 }) })
+      ).toBe('border')
+      expect(unsupportedBy(rounded, { restored: restored(type) })).toBe('border')
+      // Square corners, with a radius in the data the file does not have.
+      const square = withKeys(ordinary(subtype, {}, { border: [0, 0, 1] }), 'Border')
+      expect(
+        unsupportedBy(square, { restored: restored(type, { cornerRadius: 6 }) })
+      ).toBe('border')
+    }
+    // Not read back from data: a corner must be exactly 0, however near.
+    const near = withKeys(ordinary('Square', {}, { border: [0.005, 0.005, 1] }), 'Border')
+    expect(unsupportedBy(near)).toBe('border')
+    expect(
+      unsupportedBy(withKeys(ordinary('Square', {}, { border: [0, 0, 1] }), 'Border'))
+    ).toBe(undefined)
+    // A circle holds no radius: one in /Border still locks it.
+    const circle = withKeys(ordinary('Circle', {}, { border: [6, 6, 1] }), 'Border')
+    expect(unsupportedBy(circle, { restored: restored('circle') })).toBe('border')
+  })
+
+  it('is locked for fields the read after ready did not give, data or not', () => {
+    // The document does not read back data that has nothing to be compared with.
+    const freeText = ordinary('FreeText')
+    expect(unsupportedBy(freeText, { unread: true })).toBe('unread')
+    expect(
+      unsupportedBy(freeText, { unread: true, restored: restored('freetext') })
+    ).toBe('unread')
+  })
+
+  it("is judged by every other rule, by its keys, and by its author's flags", () => {
+    const opts = { ...EDITABLE, restored: restored('square') }
+    expect(unsupportedBy(withKeys(ordinary('Square'), 'XVWR_Order'), opts)).toBe('key')
+    expect(unsupportedBy(withKeys(ordinary('Square'), 'BE'), opts)).toBe('feature')
+    expect(
+      unsupportedBy(
+        ordinary('Square', {}, { opacity: 0.5, appearanceAlpha: { fill: [1] } }),
+        opts
+      )
+    ).toBe('alpha')
+    expect(fileLock(ordinary('Square', {}, { flags: 4 | 64 }), opts)).toMatchObject({
+      locked: true,
+      reason: 'author',
+    })
+    expect(fileLock(ordinary('Square', {}, { flags: 4 | 128 }), opts)).toMatchObject({
+      locked: true,
+      reason: 'author',
+    })
   })
 })

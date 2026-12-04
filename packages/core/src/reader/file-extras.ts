@@ -78,8 +78,14 @@ export interface SavedAnnotationPlace {
   rect: [number, number, number, number] | undefined
   /** `/M` as written, a PDF date string; undefined when there is none. */
   modified: string | undefined
-  /** Whether it has a `/Popup` entry. Inkbar writes none, so another program added it. */
+  /**
+   * Whether it has a `/Popup` entry. Inkbar writes none on an annotation it creates, so another
+   * program added it: such an annotation is never lifted. One of another program's annotations
+   * that Inkbar changed in place keeps its pop-up, and its data is still read back in place.
+   */
   popup: boolean
+  /** `/IC` as written, when it is a list. */
+  interior?: readonly (number | null)[]
 }
 
 /** @internal One annotation's `/IRT`: `from` replies to `to`. Both are references into the file. */

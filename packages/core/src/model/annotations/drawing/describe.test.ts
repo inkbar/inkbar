@@ -8,8 +8,8 @@ import {
   asDrawn,
   asRedrawn,
   describeAnnotation,
+  asShown,
   describeDrawing,
-  drawAtOwnOpacity,
   paintedByCanvas,
 } from './describe'
 import { standardMeasure } from './text/measure'
@@ -111,25 +111,29 @@ describe('describeAnnotation', () => {
       expect(asDrawn(a)).toBe(asDrawn(a))
     })
 
-    test('is drawn at its own opacity once an edit changed it from the file', () => {
+    test('is drawn opaque until it is redrawn, and then at its own opacity', () => {
       const a = fileNote({ opacity: 0.4 })
-      drawAtOwnOpacity(a)
-      expect(asDrawn(a)).toMatchObject({
+      expect(asShown(a, new Set())).toBe(asDrawn(a))
+      expect(describeAnnotation(a, context)!.items).toMatchObject([
+        { kind: 'group', opacity: 1 },
+      ])
+      // Redrawn for any reason (a move, a recolour), it follows the model's opacity.
+      const redrawn = new Set([a.id])
+      expect(asShown(a, redrawn)).toBe(asRedrawn(a))
+      expect(asRedrawn(a)).toMatchObject({
         rect: { x: 10, y: 28, width: 22, height: 22 },
         opacity: 0.4,
       })
-      expect(asRedrawn(a)).toBe(asDrawn(a))
-      const d = describeAnnotation(a, context)!
+      const d = describeAnnotation(a, context, redrawn)!
       expect(d.bounds).toEqual({ x: 10, y: 28, width: 22, height: 22 })
       expect(d.items).toMatchObject([{ kind: 'group', opacity: 0.4 }])
-      // The drawn copy is drawn the same when it is described again.
-      expect(describeDrawing(asDrawn(a), context)!.items).toMatchObject([
+      // Each copy is drawn the same when it is described again.
+      expect(describeDrawing(asRedrawn(a), context)!.items).toMatchObject([
         { kind: 'group', opacity: 0.4 },
       ])
-      // An unmarked one stays opaque.
-      expect(
-        describeAnnotation(fileNote({ opacity: 0.4 }), context)!.items
-      ).toMatchObject([{ kind: 'group', opacity: 1 }])
+      expect(describeDrawing(asDrawn(a), context)!.items).toMatchObject([
+        { kind: 'group', opacity: 1 },
+      ])
     })
   })
 
@@ -160,9 +164,18 @@ describe('describeAnnotation', () => {
       expect(a.rect).toEqual({ x: 10, y: 10, width: 60, height: 80 })
     })
 
-    test('one with no appearance is drawn as it always was', () => {
+    test('one with no appearance is drawn in the same box, at its own opacity', () => {
       const a = { ...note(), hasAppearance: false } as Annotation
-      expect(asRedrawn(a)).toBe(asDrawn(a))
+      expect(asRedrawn(a)).toMatchObject({
+        rect: { x: 10, y: 68, width: 22, height: 22 },
+        opacity: 0.5,
+      })
+      expect(asRedrawn(a).rect).toEqual(asDrawn(a).rect)
+      // One it holds while a gesture works on it, before it is redrawn, is drawn opaque.
+      expect(asShown(a, new Set())).toBe(asDrawn(a))
+      // One with an appearance is drawn in its box whether or not it is redrawn.
+      const own = note()
+      expect(asShown(own, new Set())).toBe(asRedrawn(own))
     })
 
     test("leaves Inkbar's own notes and every other type as they are", () => {

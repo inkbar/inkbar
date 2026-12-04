@@ -2,7 +2,7 @@ import { pdfjsIdOfRef, refOfPdfjsId } from '../../reader/file-extras'
 import { hasArea, normaliseQuad, quadsFromFlat, rectFromQuads } from '../geometry'
 
 import { importedId, pdfColorToHex } from './embedded'
-import { liftable } from './saved-data'
+import { liftable, restorable } from './saved-data'
 import { AnnotationSchema, type Annotation } from './types'
 
 import type { EmbeddedFieldPatch, EmbeddedTarget } from './embedded'
@@ -115,6 +115,11 @@ export interface LiftedAnnotation {
  *
  * `marks` is the file's Redact annotations as imported (`source: 'pdf'`), by id. Without an entry
  * for a mark, it stays in the file.
+ *
+ * `restored`, when given, collects the file's own annotations whose data says how Inkbar saved
+ * them (`restorable`), by id: data stored with an annotation Inkbar changed in place, under its
+ * own file id, which lifting never takes. Their places are read too, those with a `/Popup`
+ * included. Without it, a place with a `/Popup` is not read.
  */
 export async function readLifted(
   saved: () => Promise<SavedAnnotations>,
@@ -122,7 +127,8 @@ export async function readLifted(
   data: (page: number, ref: PdfRef) => Promise<string | undefined>,
   inFile: ReadonlySet<string> = new Set(),
   /** The file's Redact annotations as imported (`source: 'pdf'`), by id. */
-  marks: ReadonlyMap<string, Annotation> = new Map()
+  marks: ReadonlyMap<string, Annotation> = new Map(),
+  restored?: Map<string, Annotation>
 ): Promise<LiftedAnnotation[]> {
   const found: LiftedAnnotation[] = []
   /** Every `/IRT` in the file, as PDF.js ids. */
@@ -132,24 +138,29 @@ export async function readLifted(
     const { places, replies, marks: foreign } = await saved()
     links = replies.map((r) => ({ from: pdfjsIdOfRef(r.from), to: pdfjsIdOfRef(r.to) }))
     for (const place of places) {
-      // Another program's pop-up names this object as its parent.
-      if (!place.rect || place.popup) continue
+      // Another program's pop-up names this object as its parent: it is not lifted, though it
+      // may be one of the file's own that Inkbar changed in place.
+      if (!place.rect || (place.popup && !restored)) continue
       const json = await data(place.page, place.ref).catch(() => undefined)
-      const lifted =
-        json === undefined
-          ? undefined
-          : liftable(json, {
-              rect: place.rect,
-              modified: place.modified,
-              page: place.page,
-            })
+      if (json === undefined) continue
+      const file = { rect: place.rect, modified: place.modified, page: place.page }
+      const pdfjsId = pdfjsIdOfRef(place.ref)
+      const embeddedId = importedId(place.page, pdfjsId)
+      const own =
+        restored &&
+        restorable(json, { ...file, id: embeddedId, interior: place.interior })
+      if (own) {
+        restored.set(embeddedId, own)
+        continue
+      }
+      if (place.popup) continue
+      const lifted = liftable(json, file)
       if (!lifted || ids.has(lifted.annotation.id)) continue
       ids.add(lifted.annotation.id)
-      const pdfjsId = pdfjsIdOfRef(place.ref)
       found.push({
         ...lifted,
         pdfjsId,
-        embeddedId: importedId(place.page, pdfjsId),
+        embeddedId,
       })
     }
     for (const place of foreign) {
