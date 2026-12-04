@@ -25,6 +25,7 @@ const SCENARIO_TITLES = [
   'Save and reopen',
   'Custom plugins',
   'Controlled annotations',
+  "Edit another program's annotations",
   'Search a long document',
   'Sidebars',
   'Outline and links',

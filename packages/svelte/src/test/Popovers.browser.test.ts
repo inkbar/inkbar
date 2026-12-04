@@ -371,6 +371,55 @@ describe('popovers', () => {
     }
   })
 
+  // React: 'a note from the file says in its thread why it cannot be changed, as core's popover does'
+  it("a note from the file says in its thread why it cannot be changed, as core's popover does", async () => {
+    await harness({ src: fixtureUrl('annotated-notes-threaded'), assets })
+    await expect.poll(count('[data-annotation]')).toBe(2)
+    await settledDoc()
+    const rootNote = stored().find((a) => a.contents === 'Root note')!
+    await activate(await q(`[data-annotation="${rootNote.id}"]`))
+    const popover = await q(POPOVER)
+    const sentence = () =>
+      popover
+        .querySelector('p.ink-thread-locked[data-ink-thread-locked]')
+        ?.textContent?.trim()
+    // Locked for its colour, its text free and Delete offered.
+    await expect
+      .poll(sentence)
+      .toBe(
+        'Made in another program with features Inkbar cannot change. You can still edit its comment or delete it.'
+      )
+    expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(1)
+    // The host's lock: no Delete, and the sentence says so.
+    await hostLock(rootNote.id)
+    await expect.poll(sentence).toBe('Annotations in this file cannot be changed here.')
+    expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(0)
+  })
+
+  // React: 'an editable note from the file, and one of the session's, show no lock sentence'
+  it("an editable note from the file, and one of the session's, show no lock sentence", async () => {
+    await harness({ src: fixtureUrl('other-a'), assets })
+    await q('[data-annotation="pdf:0:22R"]')
+    await settledDoc()
+    await activate(await q('[data-annotation="pdf:0:22R"]'))
+    const popover = await q(POPOVER)
+    await expect.poll(count(`${POPOVER} [data-ink-thread-item]`)).toBe(2)
+    expect(byRole(popover, 'button', 'Delete').elements()).toHaveLength(1)
+    expect(count(`${POPOVER} [data-ink-thread-locked]`)()).toBe(0)
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(count(POPOVER)).toBe(0)
+    const id = addAnnotation({
+      type: 'text',
+      page: 0,
+      rect: { x: 72, y: 600, width: 24, height: 24 },
+      contents: 'Mine',
+    })
+    await activate(await q(`[data-annotation="${id}"]`))
+    await q(POPOVER)
+    await expect.poll(count(`${POPOVER} [data-ink-thread-item]`)).toBe(1)
+    expect(count(`${POPOVER} [data-ink-thread-locked]`)()).toBe(0)
+  })
+
   // React: 'the slot changes the text of a note from the file whose text is not locked'
   it('the snippet changes the text of a note from the file whose text is not locked', async () => {
     const screen = await harness({

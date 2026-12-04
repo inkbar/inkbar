@@ -11,6 +11,7 @@ export type ScenarioId =
   | 'save'
   | 'redactions'
   | 'controlled'
+  | 'edit-annotations'
   | 'search'
   | 'sidebars'
   | 'outline'
@@ -75,6 +76,12 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'controlled',
     ...en.scenarios.controlled,
     document: 'tour',
+    panels: ['events'],
+  },
+  {
+    id: 'edit-annotations',
+    ...en.scenarios['edit-annotations'],
+    document: 'marked-up',
     panels: ['events'],
   },
   {

@@ -18,9 +18,16 @@
    * stays hidden until there is something in it; after that the form adds replies. Closing a
    * note that is still empty and has no replies removes it, so an abandoned note does not stay
    * on the page. Markup stays: the mark is the point.
+   *
+   * A root from the file that is locked, or whose text is, says why in one sentence
+   * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
    */
   import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
-  import { threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
+  import {
+    fileLockSentence,
+    threadDeleteLabel,
+    threadPopoverLabel,
+  } from '@inkbar/core/dom'
   import { Popover } from 'bits-ui'
   import { untrack } from 'svelte'
 
@@ -220,6 +227,9 @@
             <ThreadForm
               {editingRoot}
               locked={fixed}
+              lockSentence={note
+                ? fileLockSentence(note, ctx.messages, !fixed)
+                : undefined}
               deleteLabel={threadDeleteLabel(note, ctx.messages)}
               onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}
               onRemove={removeThread}

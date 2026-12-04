@@ -180,6 +180,7 @@ export {
   arrowheadChoice,
   clampFontSize,
   colorMenuModel,
+  fileLockSentence,
   highlightMenuModel,
   lineStyleMenuModel,
   shapeMenuModel,

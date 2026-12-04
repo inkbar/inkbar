@@ -28,11 +28,13 @@ export function ControlledHost({
   history,
   addOnReady = false,
   spreadOnRender = false,
+  fileAnnotations,
 }: {
   src: string
   assets: PdfAssets
   history?: boolean
   addOnReady?: boolean
+  fileAnnotations?: 'editable' | 'locked'
   /** Pass a new array with the same content on every render. */
   spreadOnRender?: boolean
 }) {
@@ -45,10 +47,14 @@ export function ControlledHost({
       annotations={spreadOnRender ? [...list] : list}
       onAnnotationsChange={setList}
       history={history}
+      fileAnnotations={fileAnnotations}
     >
       <HookProbe />
       {addOnReady ? <AddOnReady /> : null}
       <output data-testid="host-count">{list.length}</output>
+      <output data-testid="host-list">
+        {JSON.stringify(list.map(({ id, color, removed }) => ({ id, color, removed })))}
+      </output>
       <button type="button" data-testid="bump" onClick={() => setBumps((n) => n + 1)}>
         {bumps}
       </button>

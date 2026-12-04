@@ -60,6 +60,7 @@ describe('@inkbar/core/dom entry', () => {
         'redactionDoneMessage',
         'createRedactionDialog',
         'createApplyRedactionsButton',
+        'fileLockSentence',
       ])
     )
 

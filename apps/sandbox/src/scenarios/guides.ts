@@ -23,6 +23,7 @@ export const GUIDES: Record<ScenarioId, Guide> = {
   save: guide('Saving', 'saving'),
   redactions: guide('Writing a plugin', 'writing-a-plugin'),
   controlled: guide('Controlled mode', 'controlled-mode'),
+  'edit-annotations': guide('Annotations', 'annotations'),
   search: guide('Search', 'search'),
   sidebars: guide('Sidebars', 'sidebars'),
   outline: guide('Outline and links', 'outline-and-links'),

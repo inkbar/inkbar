@@ -44,7 +44,7 @@ const count = (text: string, word: string): number =>
 void test('every document builds and parses', async () => {
   assert.deepEqual(
     [...DOCUMENT_NAMES],
-    ['tour', 'letter', 'form', 'redactions', 'long', 'handbook', 'locked']
+    ['tour', 'letter', 'form', 'redactions', 'long', 'handbook', 'locked', 'marked-up']
   )
   for (const doc of DOCUMENT_NAMES) {
     // An encrypted file can't go through PDFDocument.load; the next test covers it.

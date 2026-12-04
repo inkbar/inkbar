@@ -83,6 +83,11 @@ export const fr: SandboxStrings = {
       blurb:
         'Votre application gère la liste des annotations et est informée de chaque modification.',
     },
+    'edit-annotations': {
+      title: 'Modifier les annotations d’un autre programme',
+      blurb:
+        'Ce PDF a été annoté dans un autre programme. Déplacez ses annotations, changez leur couleur ou supprimez-les. Télécharger écrit les modifications dans le fichier.',
+    },
     search: {
       title: 'Rechercher dans un long document',
       blurb:

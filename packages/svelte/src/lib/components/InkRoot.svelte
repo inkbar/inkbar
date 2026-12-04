@@ -41,6 +41,11 @@
     /** Colour defaults. Without it, the theme's CSS variables on the root element apply. */
     defaults?: AnnotationDefaults | undefined
     /**
+     * Whether the user may edit and delete the annotations a file brought with it. Default
+     * `'editable'`; `'locked'` keeps every one of them locked. Read when a document opens.
+     */
+    fileAnnotations?: 'editable' | 'locked' | undefined
+    /**
      * Pass (with `bind:`) to put annotations under the host's control. The mode is fixed when a
      * document opens: passing or dropping this prop later takes effect on the next open. A host
      * that decides on each proposal uses a function binding.
@@ -234,6 +239,7 @@
     password,
     passwordPrompt = true,
     defaults,
+    fileAnnotations,
     annotations = $bindable(),
     onAnnotationsChange,
     onChange,
@@ -430,7 +436,7 @@
   // Open for a new source identity or password. The effect reads them through deriveds, which
   // notify only when the value changes: a host that spreads its props, or passes a new URL under
   // the same key, invalidates `src` without changing the identity. Everything else is read under
-  // `untrack`, so a changed `assets`, `defaults` or callback never reopens.
+  // `untrack`, so a changed `assets`, `defaults`, `fileAnnotations` or callback never reopens.
   const sourceIdentity = $derived(identity(src))
   const sourcePassword = $derived(password)
   /*
@@ -522,6 +528,7 @@
     const base = untrack(() => ({
       assets,
       defaults: defaults ?? (ref ? cssVariableDefaults(ref) : undefined),
+      fileAnnotations,
       pictures: savePictures(ref?.ownerDocument ?? globalThis.document),
       // Controlled hosts get the snapshot history; core's own stack stays off.
       history: controlledProp ? false : (historyProp ?? true),

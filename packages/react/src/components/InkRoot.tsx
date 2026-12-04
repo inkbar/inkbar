@@ -118,6 +118,11 @@ export interface InkRootProps extends Omit<
   /** Colour defaults. Without it, the theme's CSS variables on the root element apply. */
   defaults?: AnnotationDefaults | undefined
   /**
+   * Whether the user may edit and delete the annotations a file brought with it. Default
+   * `'editable'`; `'locked'` keeps every one of them locked. Read when a document opens.
+   */
+  fileAnnotations?: 'editable' | 'locked' | undefined
+  /**
    * Pass (with `onAnnotationsChange`) to put annotations under the host's control. The mode
    * is fixed when a document opens: passing or dropping this prop later takes effect on the
    * next open.
@@ -290,6 +295,7 @@ export function InkRoot({
   password,
   passwordPrompt = true,
   defaults,
+  fileAnnotations,
   annotations,
   onAnnotationsChange,
   onChange,
@@ -358,6 +364,7 @@ export function InkRoot({
     assets,
     passwordPrompt,
     defaults,
+    fileAnnotations,
     annotations,
     controlled: controlledProp,
     fields,
@@ -676,6 +683,7 @@ export function InkRoot({
           defaults:
             latest.current.defaults ??
             (rootElRef.current ? cssVariableDefaults(rootElRef.current) : undefined),
+          fileAnnotations: latest.current.fileAnnotations,
           pictures: savePictures(rootElRef.current?.ownerDocument ?? globalThis.document),
           // Controlled hosts get the snapshot history below; core's own stack stays off.
           history: latest.current.controlled ? false : (latest.current.history ?? true),

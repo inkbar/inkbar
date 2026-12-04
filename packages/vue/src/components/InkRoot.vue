@@ -103,6 +103,11 @@ const props = withDefaults(
     /** Colour defaults. Without it, the theme's CSS variables on the root element apply. */
     defaults?: AnnotationDefaults | undefined
     /**
+     * Whether the user may edit and delete the annotations a file brought with it. Default
+     * `'editable'`; `'locked'` keeps every one of them locked. Read when a document opens.
+     */
+    fileAnnotations?: 'editable' | 'locked' | undefined
+    /**
      * Pass (with v-model) to put annotations under the host's control. The mode is fixed when a
      * document opens: passing or dropping this prop later takes effect on the next open.
      */
@@ -189,6 +194,7 @@ const props = withDefaults(
     password: undefined,
     passwordPrompt: true,
     defaults: undefined,
+    fileAnnotations: undefined,
     annotations: undefined,
     fields: undefined,
     formHighlight: undefined,
@@ -392,6 +398,7 @@ async function open(retryPassword?: string): Promise<void> {
       password,
       defaults:
         props.defaults ?? (rootEl.value ? cssVariableDefaults(rootEl.value) : undefined),
+      fileAnnotations: props.fileAnnotations,
       pictures: savePictures(rootEl.value?.ownerDocument ?? globalThis.document),
       // Controlled hosts get the ref history below; core's own stack stays off.
       history: controlled.value ? false : (props.history ?? true),

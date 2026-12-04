@@ -366,6 +366,66 @@ test('a note from the file locked without deletion or text has no Delete, and th
   }
 })
 
+test("a note from the file says in its thread why it cannot be changed, as core's popover does", async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(
+    harness({ src: fixtureUrl('annotated-notes-threaded'), assets })
+  )
+  await expect(cmp.locator('[data-annotation]')).toHaveCount(2)
+  const rootNote = (await stored(docOf(page))).find((a) => a.contents === 'Root note')!
+  await docOf(page).evaluate(
+    (el) =>
+      (el as HTMLElement & { __inkDocument?: { _liftSettled: Promise<void> } })
+        .__inkDocument!._liftSettled
+  )
+  const anchor = cmp.locator(`[data-annotation="${rootNote.id}"]`)
+  await anchor.focus()
+  await page.keyboard.press('Enter')
+  const popover = page.locator('[data-ink-thread-popover]')
+  const sentence = popover.locator('p.ink-thread-locked[data-ink-thread-locked]')
+  // Locked for its colour, its text free and Delete offered.
+  await expect(sentence).toHaveText(
+    'Made in another program with features Inkbar cannot change. You can still edit its comment or delete it.'
+  )
+  await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(1)
+  // The host's lock: no Delete, and the sentence says so.
+  await hostLock(page, rootNote.id)
+  await expect(sentence).toHaveText('Annotations in this file cannot be changed here.')
+  await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+})
+
+test("an editable note from the file, and one of the session's, show no lock sentence", async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(harness({ src: fixtureUrl('other-a'), assets }))
+  await expect(cmp.locator('[data-annotation="pdf:0:22R"]')).toHaveCount(1)
+  await docOf(page).evaluate(
+    (el) =>
+      (el as HTMLElement & { __inkDocument?: { _liftSettled: Promise<void> } })
+        .__inkDocument!._liftSettled
+  )
+  const popover = page.locator('[data-ink-thread-popover]')
+  await cmp.locator('[data-annotation="pdf:0:22R"]').focus()
+  await page.keyboard.press('Enter')
+  await expect(popover.locator('[data-ink-thread-item]')).toHaveCount(2)
+  await expect(popover.getByRole('button', { name: 'Delete' })).toHaveCount(1)
+  await expect(popover.locator('[data-ink-thread-locked]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  const id = await addAnnotation(page, {
+    type: 'text',
+    page: 0,
+    rect: { x: 72, y: 600, width: 24, height: 24 },
+    contents: 'Mine',
+  })
+  await cmp.locator(`[data-annotation="${id}"]`).focus()
+  await page.keyboard.press('Enter')
+  await expect(popover.locator('[data-ink-thread-item]')).toHaveCount(1)
+  await expect(popover.locator('[data-ink-thread-locked]')).toHaveCount(0)
+})
+
 test('the slot changes the text of a note from the file whose text is not locked', async ({
   mount,
   page,

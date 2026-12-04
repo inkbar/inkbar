@@ -561,13 +561,12 @@ export function threadDeleteLabel(
 }
 
 /**
- * @internal Why one of the file's own annotations cannot be changed, in one sentence; undefined
- * for one that can, and for one of the session's. `deletable`: the removal rule lets it go now
- * (the store's `_removalRefused`), so the sentence offers Delete only where Delete works. One
- * locked for what Inkbar cannot draw again whose text may still change says so. An annotation
- * written inline, on a page whose report was cut short, or another program's redaction mark Inkbar
- * did not adopt, is told as one with features Inkbar cannot change: a user can do nothing more
- * about it than about that.
+ * Why one of the file's own annotations cannot be changed, in one sentence; undefined for one
+ * that can, and for one of the session's. `deletable`: whether the viewer offers Delete for it
+ * now, so the sentence offers Delete only where Delete works. One locked for what Inkbar cannot
+ * draw again whose text may still change says so. An annotation written inline, on a page whose
+ * report was cut short, or another program's redaction mark Inkbar did not adopt, is told as one
+ * with features Inkbar cannot change: a user can do nothing more about it than about that.
  */
 export function fileLockSentence(
   a: Pick<Annotation, 'source' | 'locked' | 'lockReason' | 'textLocked'>,

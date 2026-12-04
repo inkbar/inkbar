@@ -7,7 +7,7 @@ import { FRAMEWORK_ORDER } from '../shell/frameworks.ts'
 
 import { SCENARIOS } from './registry.ts'
 
-void test('eleven scenarios in order', () => {
+void test('twelve scenarios in order', () => {
   assert.deepEqual(
     SCENARIOS.map((s) => s.id),
     [
@@ -17,6 +17,7 @@ void test('eleven scenarios in order', () => {
       'save',
       'redactions',
       'controlled',
+      'edit-annotations',
       'search',
       'sidebars',
       'outline',
@@ -62,6 +63,20 @@ void test('locked is registered for every framework', () => {
   assert.deepEqual(locked.panels, ['events'])
   for (const file of ['react.tsx', 'vue.vue', 'svelte.svelte', 'vanilla.ts'])
     assert.ok(existsSync(new URL(`./locked/${file}`, import.meta.url)), file)
+})
+
+void test('edit-annotations is registered for every framework, on the marked-up page', () => {
+  const edit = SCENARIOS.find((s) => s.id === 'edit-annotations')
+  assert.ok(edit)
+  assert.equal(edit.title, "Edit another program's annotations")
+  assert.equal(
+    edit.blurb,
+    'This PDF was marked up in another program. Move its annotations, recolour them or delete them. Download writes the changes into the file.'
+  )
+  assert.equal(edit.document, 'marked-up')
+  assert.deepEqual(edit.panels, ['events'])
+  for (const file of ['react.tsx', 'vue.vue', 'svelte.svelte', 'vanilla.ts'])
+    assert.ok(existsSync(new URL(`./edit-annotations/${file}`, import.meta.url)), file)
 })
 
 void test('sidebars is registered for every framework', () => {

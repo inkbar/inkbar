@@ -8,9 +8,12 @@
  * until there is something in it; after that the form adds replies. Closing a note that is
  * still empty and has no replies removes it, so an abandoned note does not stay on the page.
  * Markup stays: the mark is the point.
+ *
+ * A root from the file that is locked, or whose text is, says why in one sentence
+ * (`p.ink-thread-locked`) at the top of the form, as core's popover does.
  */
 import { formatDate, isAbandonedNote, threadOf, threadRoot } from '@inkbar/core'
-import { threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
+import { fileLockSentence, threadDeleteLabel, threadPopoverLabel } from '@inkbar/core/dom'
 import { Popover } from 'radix-ui'
 import {
   useEffect,
@@ -193,6 +196,7 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
                   key={note.id}
                   editingRoot={editingRoot}
                   locked={fixed}
+                  lockSentence={fileLockSentence(note, ctx.messages, !fixed)}
                   deleteLabel={threadDeleteLabel(note, ctx.messages)}
                   messages={ctx.messages}
                   onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}
@@ -212,6 +216,7 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
 function ThreadForm({
   editingRoot,
   locked,
+  lockSentence,
   deleteLabel,
   messages: m,
   onSubmit,
@@ -220,6 +225,8 @@ function ThreadForm({
 }: {
   editingRoot: boolean
   locked: boolean
+  /** Why the root cannot be changed, for one of the file's that is locked. */
+  lockSentence: string | undefined
   deleteLabel: string
   messages: InkMessages
   onSubmit: (text: string) => void
@@ -237,6 +244,11 @@ function ThreadForm({
   }
   return (
     <form className="ink-thread-reply" data-ink-thread-reply="" onSubmit={submit}>
+      {lockSentence !== undefined ? (
+        <p className="ink-thread-locked" data-ink-thread-locked="">
+          {lockSentence}
+        </p>
+      ) : null}
       <textarea
         aria-label={action}
         rows={2}
