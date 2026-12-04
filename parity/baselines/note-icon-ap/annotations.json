@@ -8,6 +8,7 @@
         "hasAppearance": true,
         "icon": "NoIcon",
         "id": "8R",
+        "opacity": 1,
         "rect": [100, 600, 124, 624],
         "subtype": "Text"
       }

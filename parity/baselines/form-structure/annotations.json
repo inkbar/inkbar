@@ -8,6 +8,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helvetica", "fontSize": 17 },
         "hasAppearance": true,
         "id": "9R",
+        "opacity": 1,
         "rect": [71.5, 639.5, 272.5, 662.5],
         "subtype": "Widget"
       },
@@ -18,6 +19,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helvetica", "fontSize": 17 },
         "hasAppearance": true,
         "id": "13R",
+        "opacity": 1,
         "rect": [71.5, 579.5, 272.5, 602.5],
         "subtype": "Widget"
       },
@@ -28,6 +30,7 @@
         "defaultAppearance": { "color": [0, 0, 0], "fontName": "Helvetica", "fontSize": 17 },
         "hasAppearance": true,
         "id": "16R",
+        "opacity": 1,
         "rect": [71.5, 519.5, 272.5, 542.5],
         "subtype": "Widget"
       }

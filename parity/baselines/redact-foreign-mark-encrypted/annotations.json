@@ -7,6 +7,16 @@
         "contents": "",
         "hasAppearance": false,
         "id": "7R",
+        "interiorColor": [0, 0, 0],
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 45, "y": 225 },
+            "p2": { "x": 215, "y": 225 },
+            "p3": { "x": 45, "y": 190 },
+            "p4": { "x": 215, "y": 190 }
+          }
+        ],
         "rect": [45, 190, 215, 225],
         "subtype": "Redact"
       }

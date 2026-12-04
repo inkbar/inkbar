@@ -10,7 +10,8 @@
         "icon": "Comment",
         "id": "7R",
         "modified": "D:20261012110500Z",
-        "rect": [400, 698, 422, 720],
+        "opacity": 1,
+        "rect": [400, 700, 420, 720],
         "subtype": "Text"
       },
       {
@@ -22,7 +23,8 @@
         "id": "8R",
         "inReplyTo": "7R",
         "modified": "D:20261012111000Z",
-        "rect": [400, 698, 422, 720],
+        "opacity": 1,
+        "rect": [400, 700, 420, 720],
         "subtype": "Text"
       },
       {
@@ -34,7 +36,8 @@
         "id": "9R",
         "inReplyTo": "7R",
         "modified": "D:20261012112000Z",
-        "rect": [400, 698, 422, 720],
+        "opacity": 1,
+        "rect": [400, 700, 420, 720],
         "subtype": "Text"
       },
       {
@@ -44,7 +47,8 @@
         "hasAppearance": false,
         "icon": "Note",
         "id": "10R",
-        "rect": [72, 498, 94, 520],
+        "opacity": 1,
+        "rect": [72, 500, 92, 520],
         "subtype": "Text"
       }
     ],

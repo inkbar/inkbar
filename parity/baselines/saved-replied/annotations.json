@@ -11,6 +11,7 @@
         "icon": "NoIcon",
         "id": "11R",
         "modified": "D:20261117101000Z",
+        "opacity": 1,
         "rect": [520, 700, 540, 720],
         "subtype": "Text"
       },
@@ -25,7 +26,8 @@
         "id": "14R",
         "inReplyTo": "11R",
         "modified": "D:20261117101000Z",
-        "rect": [520, 698, 542, 720],
+        "opacity": 1,
+        "rect": [520, 700, 540, 720],
         "subtype": "Text"
       },
       {
@@ -38,18 +40,20 @@
         "icon": "NoIcon",
         "id": "16R",
         "modified": "D:20261117101000Z",
+        "opacity": 1,
         "rect": [520, 640, 540, 660],
         "subtype": "Text"
       },
       {
         "author": "",
-        "border": { "width": 1 },
+        "border": { "style": "S", "width": 1 },
         "color": [192, 57, 43],
         "contents": "",
         "created": "D:20261117101000Z",
         "hasAppearance": true,
         "id": "19R",
         "modified": "D:20261117101000Z",
+        "opacity": 1,
         "rect": [72, 540, 152, 600],
         "subtype": "Square"
       },
@@ -62,7 +66,8 @@
         "id": "22R",
         "inReplyTo": "11R",
         "modified": "D:20261117120000Z",
-        "rect": [540, 658, 562, 680],
+        "opacity": 1,
+        "rect": [540, 660, 560, 680],
         "subtype": "Text"
       },
       {
@@ -74,6 +79,7 @@
         "hasAppearance": false,
         "id": "23R",
         "modified": "D:20261117101000Z",
+        "opacity": 1,
         "rect": [400, 600, 580, 680],
         "subtype": "Popup"
       }

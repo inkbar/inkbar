@@ -3,49 +3,53 @@
     "annotations": [
       {
         "author": "",
-        "border": { "width": 1 },
+        "border": { "style": "S", "width": 1 },
         "color": [192, 57, 43],
         "contents": "",
         "created": "D:20261202090000Z",
         "hasAppearance": true,
         "id": "11R",
         "modified": "D:20261202090000Z",
+        "opacity": 1,
         "rect": [72, 600, 152, 660],
         "subtype": "Square"
       },
       {
         "author": "",
-        "border": { "width": 1 },
+        "border": { "style": "S", "width": 1 },
         "color": [192, 57, 43],
         "contents": "",
         "created": "D:20261202090000Z",
         "hasAppearance": true,
         "id": "14R",
         "modified": "D:20261202090000Z",
+        "opacity": 1,
         "rect": [170, 600, 250, 660],
         "subtype": "Square"
       },
       {
         "author": "",
-        "border": { "width": 1 },
+        "border": { "style": "S", "width": 1 },
         "color": [192, 57, 43],
         "contents": "",
         "created": "D:20261202090000Z",
         "hasAppearance": true,
         "id": "17R",
         "modified": "D:20261202090000Z",
+        "opacity": 1,
         "rect": [270, 600, 350, 660],
         "subtype": "Square"
       },
       {
         "author": "",
-        "border": { "width": 1 },
+        "border": { "style": "S", "width": 1 },
         "color": [192, 57, 43],
         "contents": "Not UTF-8: X",
         "created": "D:20261202090000Z",
         "hasAppearance": true,
         "id": "20R",
         "modified": "D:20261202090000Z",
+        "opacity": 1,
         "rect": [370, 600, 450, 660],
         "subtype": "Square"
       }

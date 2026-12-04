@@ -1,6 +1,7 @@
 import { ICON_ATTRIBUTES, MessageSquareText } from '@inkbar/icons'
 
 import { freeTextBox } from '../model/annotations/callout'
+import { asDrawn } from '../model/annotations/drawing/describe'
 import { isTextMarkup } from '../model/annotations/edit'
 
 import { drawingFor } from './drawing-context'
@@ -196,8 +197,9 @@ function boundsOf(a: Annotation, t: PageTransform): Rect | undefined {
 
 /**
  * The CSS box an annotation's edit handles and resizing work on: `annotationBox` without the
- * padding its hit twin needs. `toCssRect(a.rect)` for a rect-shaped annotation; the padded
- * bounds of its points for a stroked path.
+ * padding its hit twin needs. `toCssRect(a.rect)` for a rect-shaped annotation (a file's note
+ * with no appearance: the box it is drawn in, see `asDrawn`); the padded bounds of its points
+ * for a stroked path.
  */
 export function handleBox(a: Annotation, t: PageTransform): CssRect {
   const points =
@@ -208,7 +210,8 @@ export function handleBox(a: Annotation, t: PageTransform): CssRect {
         : a.type === 'ink'
           ? a.inklist.flat()
           : undefined
-  if (!points || points.length === 0 || !('width' in a)) return t.toCssRect(a.rect)
+  if (!points || points.length === 0 || !('width' in a))
+    return t.toCssRect(asDrawn(a).rect)
   const box = t.toCssRect(pointBounds(points))
   const stroke = Math.max(t.toCssLength(a.width), 1)
   // Half the stroke on every side, at least 1px in all, and whatever else is drawn beyond it: a

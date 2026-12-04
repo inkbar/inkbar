@@ -7,6 +7,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "11R",
+        "opacity": 1,
         "rect": [68, 696, 138, 714],
         "subtype": "Link"
       },
@@ -16,6 +17,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "12R",
+        "opacity": 1,
         "rect": [68, 666, 138, 684],
         "subtype": "Link"
       },
@@ -25,6 +27,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "13R",
+        "opacity": 1,
         "rect": [68, 636, 144, 654],
         "subtype": "Link"
       },
@@ -34,6 +37,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "14R",
+        "opacity": 1,
         "rect": [68, 606, 140, 624],
         "subtype": "Link"
       },
@@ -43,6 +47,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "15R",
+        "opacity": 1,
         "rect": [68, 576, 140, 594],
         "subtype": "Link"
       },
@@ -52,6 +57,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "16R",
+        "opacity": 1,
         "rect": [68, 546, 133, 564],
         "subtype": "Link"
       },
@@ -61,6 +67,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "17R",
+        "opacity": 1,
         "rect": [68, 516, 149, 534],
         "subtype": "Link"
       },
@@ -70,7 +77,21 @@
         "contents": "",
         "hasAppearance": false,
         "id": "18R",
-        "quads": [68, 504, 158, 504, 68, 486, 158, 486, 68, 480, 161, 480, 68, 462, 161, 462],
+        "opacity": 1,
+        "quads": [
+          {
+            "p1": { "x": 68, "y": 504 },
+            "p2": { "x": 158, "y": 504 },
+            "p3": { "x": 68, "y": 486 },
+            "p4": { "x": 158, "y": 486 }
+          },
+          {
+            "p1": { "x": 68, "y": 480 },
+            "p2": { "x": 161, "y": 480 },
+            "p3": { "x": 68, "y": 462 },
+            "p4": { "x": 161, "y": 462 }
+          }
+        ],
         "rect": [68, 462, 161, 504],
         "subtype": "Link"
       }
@@ -86,6 +107,7 @@
         "contents": "",
         "hasAppearance": false,
         "id": "19R",
+        "opacity": 1,
         "rect": [68, 696, 155, 714],
         "subtype": "Link"
       }

@@ -588,8 +588,18 @@ describe('readLifted', () => {
     })
 
     it('adopts nothing when the adopted mark fails the schema', async () => {
-      // The imported annotation it starts from has an opacity past 1.
-      expect(await lift(markFile(QUADS), marks(mark({ opacity: 2 })))).toEqual([])
+      // The imported annotation it starts from has a colour that is not #RRGGBB.
+      expect(await lift(markFile(QUADS), marks(mark({ color: 'red' })))).toEqual([])
+    })
+
+    it("adopts it opaque whatever the file's /CA", async () => {
+      for (const opacity of [0, 0.3]) {
+        const [one] = await lift(
+          markFile(`${QUADS} /CA ${opacity}`),
+          marks(mark({ opacity }))
+        )
+        expect(one!.annotation.opacity).toBe(1)
+      }
     })
 
     it('leaves the mark out when a saved annotation has its id', async () => {

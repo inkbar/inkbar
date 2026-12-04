@@ -8,6 +8,7 @@
         "contents": "An indirect Square",
         "hasAppearance": true,
         "id": "7R",
+        "opacity": 1,
         "rect": [72, 700, 172, 750],
         "subtype": "Square"
       },
@@ -18,6 +19,7 @@
         "contents": "A Square written inline",
         "hasAppearance": true,
         "id": "p0i1",
+        "opacity": 1,
         "rect": [72, 600, 172, 650],
         "subtype": "Square"
       },
@@ -29,7 +31,14 @@
         "hasAppearance": true,
         "id": "p0i2",
         "opacity": 1,
-        "quads": [72, 560, 272, 560, 72, 540, 272, 540],
+        "quads": [
+          {
+            "p1": { "x": 72, "y": 560 },
+            "p2": { "x": 272, "y": 560 },
+            "p3": { "x": 72, "y": 540 },
+            "p4": { "x": 272, "y": 540 }
+          }
+        ],
         "rect": [72, 540, 272, 560],
         "subtype": "Highlight"
       }
