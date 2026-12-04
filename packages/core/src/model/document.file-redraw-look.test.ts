@@ -111,10 +111,10 @@ const stream = (dict: string, content: string) =>
   `<< ${dict} /Length ${content.length} >>\nstream\n${content}\nendstream`
 
 /**
- * A page of black text with a yellow highlight over its words, drawn with Multiply and with
- * `/CA` `opacity`, as another program writes one.
+ * A page of black text with a yellow highlight over its words, or text markup of another
+ * `subtype`, drawn with Multiply and with `/CA` `opacity`, as another program writes one.
  */
-function multipliedHighlight(opacity: number): Uint8Array {
+function multipliedHighlight(opacity: number, subtype = 'Highlight'): Uint8Array {
   const [l, b, r, t] = [70, 692, 262, 722]
   const page = 'BT /F1 24 Tf 72 700 Td (Readable words) Tj ET'
   const look = `/GS0 gs 1 1 0 rg ${l} ${b} ${r - l} ${t - b} re f`
@@ -124,7 +124,7 @@ function multipliedHighlight(opacity: number): Uint8Array {
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>',
     stream('', page),
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    `<< /Type /Annot /Subtype /Highlight /Rect [${l} ${b} ${r} ${t}] /F 4 /C [1 1 0] /CA ${opacity} /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /AP << /N 7 0 R >> >>`,
+    `<< /Type /Annot /Subtype /${subtype} /Rect [${l} ${b} ${r} ${t}] /F 4 /C [1 1 0] /CA ${opacity} /QuadPoints [${l} ${t} ${r} ${t} ${l} ${b} ${r} ${b}] /AP << /N 7 0 R >> >>`,
     stream(
       `/Type /XObject /Subtype /Form /BBox [${l} ${b} ${r} ${t}] /Resources << /ExtGState << /GS0 << /Type /ExtGState /BM /Multiply >> >> >>`,
       look
@@ -227,13 +227,14 @@ describe('a file highlight Inkbar redraws', () => {
       const id = 'pdf:0:6R'
       expect(doc.annotations.get(id)!.locked).toBeUndefined()
       expect(doc._multiplied.get().has(id)).toBe(true)
-      doc.annotations.update(id, { color: '#1F5FD6' })
+      doc.annotations.update(id, { color: '#1F5FD6', custom: { acme: { ticket: 7 } } })
       const back = await openBytes(await doc.save())
-      // Read back from Inkbar's data, which agrees with the file.
+      // Read back from Inkbar's data, which agrees with the file: `custom` is held only there.
       expect(back.annotations.get(id)).toMatchObject({
         source: 'pdf',
         color: '#1F5FD6',
         opacity,
+        custom: { acme: { ticket: 7 } },
       })
       expect(back.annotations.get(id)!.locked).toBeUndefined()
       expect(back._multiplied.get().has(id)).toBe(true)
@@ -250,6 +251,38 @@ describe('a file highlight Inkbar redraws', () => {
       expect(twice!.written?.appearanceBlend).toEqual(['Multiply'])
       expect(again.annotations.get(id)).toMatchObject({ color: '#D61F1F' })
       expect(again.annotations.get(id)!.locked).toBeUndefined()
+    }
+  )
+
+  it.each([
+    ['Underline', 'underline'],
+    ['StrikeOut', 'strikeout'],
+    ['Squiggly', 'squiggly'],
+  ] as const)(
+    'redraws %s drawn with Multiply with it, and it comes back editable from the saved file',
+    async (subtype, type) => {
+      const doc = await openBytes(multipliedHighlight(1, subtype))
+      const id = 'pdf:0:6R'
+      expect(doc.annotations.get(id)).toMatchObject({ type, source: 'pdf' })
+      expect(doc.annotations.get(id)!.locked).toBeUndefined()
+      expect(doc._multiplied.get().has(id)).toBe(true)
+      // `custom` is held only in Inkbar's data: it comes back only when that data agrees.
+      doc.annotations.update(id, { color: '#1F5FD6', custom: { acme: { ticket: 7 } } })
+      const saved = await doc.save()
+      const back = await openBytes(saved)
+      // Read back from Inkbar's data, which agrees with the file, and editable.
+      expect(back.annotations.get(id)).toMatchObject({
+        type,
+        source: 'pdf',
+        color: '#1F5FD6',
+        custom: { acme: { ticket: 7 } },
+      })
+      expect(back.annotations.get(id)!.locked).toBeUndefined()
+      expect(back._multiplied.get().has(id)).toBe(true)
+      const [raw] = await back._reader.annotations(0)
+      expect(raw!.subtype).toBe(subtype)
+      expect(raw!.written?.appearanceBlend).toEqual(['Multiply'])
+      expect(raw!.written?.savedData).toBe(true)
     }
   )
 
