@@ -857,7 +857,7 @@ describe('fileLock', () => {
       })
     })
 
-    it('locks an appearance with more than one state, one /AS does not select, and one it cannot tell', () => {
+    it('locks an appearance written as a set of states, a set of one included, and none', () => {
       const states = (names: string[], selected?: string) =>
         ordinary(
           'Square',

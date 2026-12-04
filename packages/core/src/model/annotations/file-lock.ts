@@ -1031,7 +1031,7 @@ export function unsupportedBy(
  * A reply (`inReplyTo`) other than a free text is never redrawn, so it is judged only by its
  * text: the cut report, its keys, the author's flags, its contents and author, its rich text and
  * its reply type; not by its colour, border, endings, flags such as Hidden, or drawing. A reply
- * that passes is not locked, which does not mean it may be drawn: every task that edits a file
+ * that passes is not locked, which does not mean it may be drawn: every caller that edits a file
  * annotation must branch on `inReplyTo` and send such a reply, hidden or not, text-only updates.
  * A free text that replies is judged as any free text is, since its text is its drawing.
  */
