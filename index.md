@@ -1,6 +1,6 @@
 # Inkbar sandbox
 
-Inkbar is an open-source PDF viewer and editor for the browser, free under the MIT licence, with bindings for React, Vue and Svelte and a TypeScript API. The Inkbar sandbox runs it on sample documents in eleven scenarios, from form filling to a plugin that suggests redactions, and shows the source of each in React, Vue, Svelte and TypeScript.
+Inkbar is an open-source PDF viewer and editor for the browser, free under the MIT licence, with bindings for React, Vue and Svelte and a TypeScript API. The Inkbar sandbox runs it on sample documents in twelve scenarios, from form filling to a plugin that suggests redactions, and shows the source of each in React, Vue, Svelte and TypeScript.
 
 The viewers on this page need JavaScript to run.
 
@@ -59,6 +59,15 @@ Your app owns the annotation list and hears every change.
 - Guide: [Controlled mode](https://inkbar.dev/docs/guides/controlled-mode/)
 - Code on GitHub: [React](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/controlled/react.tsx), [Vue](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/controlled/vue.vue), [Svelte](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/controlled/svelte.svelte), [TypeScript](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/controlled/vanilla.ts)
 - [All the code as Markdown](https://sandbox.inkbar.dev/scenarios/controlled.md)
+
+### Edit another program's annotations
+
+This PDF was marked up in another program. Move its annotations, recolour them or delete them. Download writes the changes into the file.
+
+- [Open it in the sandbox](https://sandbox.inkbar.dev/#/react/edit-annotations)
+- Guide: [Annotations](https://inkbar.dev/docs/guides/annotations/)
+- Code on GitHub: [React](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/edit-annotations/react.tsx), [Vue](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/edit-annotations/vue.vue), [Svelte](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/edit-annotations/svelte.svelte), [TypeScript](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/edit-annotations/vanilla.ts)
+- [All the code as Markdown](https://sandbox.inkbar.dev/scenarios/edit-annotations.md)
 
 ### Search a long document
 
