@@ -393,6 +393,96 @@ describe('touch pinch zoom', () => {
     expect(container.scrollTop).toBe(450)
   })
 
+  it('mounts no page while a pinch previews another zoom, and mounts them when it ends', async () => {
+    const { container, viewport, f } = await setup({ zoom: 2 })
+    expect(viewport.layout.get().boxes.length).toBeGreaterThanOrEqual(3)
+    container.scrollTop = 900
+    await settle()
+    expect(viewport.mounted.get()).toEqual([0, 1])
+    // The fingers close to half their distance and travel 450 px up: the scroll that follows
+    // them reaches the second page, which would bring the third in.
+    pinch(
+      f,
+      [
+        { x: 300, y: 500 },
+        { x: 500, y: 500 },
+      ],
+      [
+        { x: 350, y: 50 },
+        { x: 450, y: 50 },
+      ],
+      5
+    )
+    await nextFrame()
+    await nextFrame()
+    expect(container.scrollTop).toBeGreaterThan(1300)
+    expect(viewport.mounted.get()).toEqual([0, 1])
+    f.up(2, { x: 450, y: 50 })
+    f.up(1, { x: 350, y: 50 })
+    expect(viewport.zoom.get()).toBe(1)
+    await nextFrame()
+    expect(viewport.mounted.get()).toContain(2)
+  })
+
+  it('mounts pages as a two-finger pan scrolls, since its zoom stays', async () => {
+    const { container, viewport, f } = await setup({ zoom: 2 })
+    container.scrollTop = 900
+    await settle()
+    expect(viewport.mounted.get()).toEqual([0, 1])
+    pinch(
+      f,
+      [
+        { x: 350, y: 500 },
+        { x: 450, y: 500 },
+      ],
+      [
+        { x: 350, y: 50 },
+        { x: 450, y: 50 },
+      ],
+      5
+    )
+    await nextFrame()
+    await nextFrame()
+    expect(viewport.mounted.get()).toEqual([0, 1, 2])
+    f.up(2, { x: 450, y: 50 })
+    f.up(1, { x: 350, y: 50 })
+  })
+
+  it('applies the first move of a frame at once and the rest together at the next frame', async () => {
+    const { container, pages, f } = await setup()
+    await settle()
+    const shows: string[] = []
+    const seen = new MutationObserver(() => shows.push(pages.style.transform))
+    seen.observe(pages, { attributes: true, attributeFilter: ['style'] })
+    cleanup.push(() => seen.disconnect())
+    f.down(1, { x: 350, y: 300 })
+    f.down(2, { x: 450, y: 300 })
+    f.move(1, { x: 340, y: 300 })
+    const first = pages.style.transform
+    expect(first).toContain('scale(1.1)')
+    for (let i = 2; i <= 5; i++) f.move(1, { x: 350 - i * 10, y: 300 })
+    // Held: the preview is still the first move's.
+    expect(pages.style.transform).toBe(first)
+    await nextFrame()
+    expect(pages.style.transform).toContain('scale(1.5)')
+    expect(container.scrollTop).toBe(0)
+    f.up(2, { x: 450, y: 300 })
+    f.up(1, { x: 300, y: 300 })
+  })
+
+  it('applies a move still waiting for its frame before the pinch commits', async () => {
+    const { viewport, f } = await setup()
+    await settle()
+    f.down(1, { x: 350, y: 300 })
+    f.down(2, { x: 450, y: 300 })
+    f.move(1, { x: 340, y: 300 })
+    f.move(1, { x: 250, y: 300 })
+    // No frame has passed: the commit still takes the fingers' last places.
+    f.up(2, { x: 450, y: 300 })
+    expect(viewport.zoom.get()).toBe(2)
+    f.up(1, { x: 250, y: 300 })
+  })
+
   it('a two-finger pan scrolls the container while the fingers move', async () => {
     const { container, pages, f } = await setup()
     await settle()
@@ -409,6 +499,8 @@ describe('touch pinch zoom', () => {
       ],
       10
     )
+    // The moves after a frame's first are applied at the next frame.
+    await nextFrame()
     expect(Math.abs(container.scrollTop - 300)).toBeLessThanOrEqual(1)
     const shown = new DOMMatrix(getComputedStyle(pages).transform)
     expect(Math.abs(shown.m41)).toBeLessThanOrEqual(1)
@@ -432,6 +524,8 @@ describe('touch pinch zoom', () => {
         { x: 450, y: 250 },
       ]
     )
+    // The moves after a frame's first are applied at the next frame.
+    await nextFrame()
     expect(container.scrollTop).toBe(0)
     const shown = new DOMMatrix(getComputedStyle(pages).transform)
     expect(shown.m42).toBeCloseTo(50, 3)
@@ -456,6 +550,8 @@ describe('touch pinch zoom', () => {
         { x: 450, y: 250 },
       ]
     )
+    // The moves after a frame's first are applied at the next frame.
+    await nextFrame()
     expect(container.scrollTop).toBe(0)
     const shown = new DOMMatrix(getComputedStyle(pages).transform)
     expect(shown.m42).toBeCloseTo(30, 3)
@@ -480,6 +576,8 @@ describe('touch pinch zoom', () => {
       ],
       10
     )
+    // The moves after a frame's first are applied at the next frame.
+    await nextFrame()
     expect(Math.abs(container.scrollTop - 200)).toBeLessThanOrEqual(1)
     f.up(2, { x: 450, y: 250 })
     f.up(1, { x: 350, y: 250 })
@@ -743,6 +841,8 @@ describe('gesture events', () => {
     f.move(1, { x: 300, y: 200 })
     f.move(2, { x: 500, y: 200 })
     gesture(container, 'gesturechange', 3, { x: 400, y: 200 })
+    // The moves after a frame's first are applied at the next frame.
+    await nextFrame()
     expect(pages.style.transform).toContain('scale(2)')
     f.up(2, { x: 500, y: 200 })
     gesture(container, 'gestureend', 3, { x: 400, y: 200 })

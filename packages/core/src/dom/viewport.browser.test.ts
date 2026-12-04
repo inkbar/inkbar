@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fitZoomCss, visibleRangeCss } from './layout'
-import { mountContainer, openFixtureInBrowser, settle, until } from './test-utils'
+import {
+  mountContainer,
+  nextFrame,
+  openFixtureInBrowser,
+  settle,
+  until,
+} from './test-utils'
 import { createPageTransform } from './transform'
 import { createViewport, type Viewport, type ZoomValue } from './viewport'
 
@@ -614,6 +620,8 @@ describe('createViewport', () => {
       f.move(1, { x: 350, y: 400 - i * 40 })
       f.move(2, { x: 450, y: 400 - i * 40 })
     }
+    // The moves after a frame's first are applied at the next frame.
+    await nextFrame()
     expect(container.scrollTop).toBeGreaterThan(150)
     f.up(2, { x: 450, y: 200 })
     f.up(1, { x: 350, y: 200 })
