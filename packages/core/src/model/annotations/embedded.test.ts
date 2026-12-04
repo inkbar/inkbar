@@ -464,20 +464,64 @@ describe('embedded import of PDF names and callouts', () => {
     doc.destroy()
   })
 
-  it('keeps the standard callout locked once its fields are read: its border colour is not stated', async () => {
+  it.each([
+    'standard-callout',
+    'callout-xref-stream',
+    'callout-incremental',
+    'callout-encrypted',
+    'callout-bad-xref',
+  ] as const)(
+    'opens %s editable once its fields are read, its border in the colour the file stroked it',
+    async (name) => {
+      const doc = await open(name)
+      await doc.ready
+      const [original] = doc.annotations.list.get()
+      await doc._liftSettled
+      const callout = doc.annotations.get(original!.id)!
+      expect(callout).toMatchObject({
+        type: 'freetext',
+        source: 'pdf',
+        // The incremental copy's update rewrites `/CL` to start further along.
+        ...(name === 'callout-incremental' ? {} : { callout: twin.callout }),
+        fringe: twin.fringe,
+        head: twin.head,
+        // The appearance strokes its border and leader line in the text's red.
+        borderColor: '#D00000',
+        defaultStyle: { color: '#D00000' },
+      })
+      expect(callout.locked).toBeUndefined()
+      expect(callout.lockReason).toBeUndefined()
+      expect(callout.textLocked).toBeUndefined()
+      doc.destroy()
+    }
+  )
+
+  it('keeps the border colour of a callout through a change of its text colour and a save', async () => {
     const doc = await open('standard-callout')
     await doc.ready
-    const [original] = doc.annotations.list.get()
     await doc._liftSettled
-    expect(doc.annotations.get(original!.id)).toMatchObject({
-      callout: twin.callout,
-      fringe: twin.fringe,
-      head: twin.head,
-      locked: true,
-      lockReason: 'unsupported',
-      deletable: true,
-      textLocked: true,
+    const [callout] = doc.annotations.list.get()
+    if (callout?.type !== 'freetext') throw new Error('not a free text')
+    doc.annotations.update(callout.id, {
+      defaultStyle: { ...callout.defaultStyle, color: '#1F5FD6' },
     })
+    const back = await openDocument(await doc.save(), { assets: nodeAssets() })
+    await back.ready
+    await back._liftSettled
+    const again = back.annotations.get(callout.id)!
+    expect(again).toMatchObject({
+      source: 'pdf',
+      borderColor: '#D00000',
+      defaultStyle: { color: '#1F5FD6' },
+    })
+    expect(again.locked).toBeUndefined()
+    // What the saved appearance draws: blue words, and every stroke still in the file's red.
+    const [raw] = await back._reader.annotations(0)
+    expect(raw!.defaultAppearance?.color).toEqual([0x1f, 0x5f, 0xd6])
+    // Inkbar draws the leader line first, so the first stroke is no rectangle: the border
+    // colour of its own save comes back from its data, not from the stroke.
+    expect(raw!.written?.appearanceStroke).toEqual({ color: [0.8157, 0, 0] })
+    back.destroy()
     doc.destroy()
   })
 
@@ -517,6 +561,27 @@ describe('embedded import of what the file holds', () => {
     expect(annotations).toHaveLength(1)
     return annotations[0]!
   }
+
+  it('gives a shape with no border entry the default width, whatever cut its report', () => {
+    const keys = ['Rect', 'Subtype']
+    expect(imported({ keys })).toMatchObject({ width: 1 })
+    // Cut because the appearance could not be followed to its end: the keys are all there.
+    expect(imported({ keys, truncated: true })).toMatchObject({ width: 1 })
+    expect(imported({ keys: ['BS', ...keys], truncated: true })).toMatchObject({
+      width: 0,
+    })
+    // Cut at the limit of the key list, or with no list: whether it has a border is not known,
+    // and it takes the width the reader gives.
+    const full = Array.from({ length: 256 }, (_, i) => `K${String(i).padStart(3, '0')}`)
+    expect(imported({ keys: full, truncated: true })).toMatchObject({ width: 0 })
+    expect(imported({ truncated: true })).toMatchObject({ width: 0 })
+    // On a page whose report ran out, any list may be short.
+    const [cut] = fileAnnotationsFromEngine(0, {
+      annotations: [facts({ keys, truncated: true })],
+      truncated: true,
+    })
+    expect(importEmbeddedPage(0, [cut!], NOW).annotations[0]).toMatchObject({ width: 0 })
+  })
 
   it('imports a fill and an opacity', () => {
     expect(
