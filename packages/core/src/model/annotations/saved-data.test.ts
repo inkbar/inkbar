@@ -751,6 +751,35 @@ describe('agrees', () => {
     ).toBe(false)
   })
 
+  it("holds a free text callout's shape, bubble or callout, to the import's reading", () => {
+    const callout = file(
+      complete({
+        type: 'freetext',
+        page: 0,
+        rect: { x: 10, y: 10, width: 100, height: 20 },
+        contents: 'Hi',
+        intent: 'FreeTextCallout',
+        defaultStyle: { color: '#000000', textAlign: 'left', fontFamily: 'Helvetica' },
+        callout: [
+          { x: 12, y: 50 },
+          { x: 20, y: 30 },
+        ],
+      })
+    )
+    if (callout.type !== 'freetext') throw new Error('not a free text')
+    // The import never reads a radius: what it reads is a callout with a leader line.
+    const square = { border: [0, 0, 1] as const }
+    expect(agrees(callout, callout, reading(callout, square))).toBe(true)
+    // Data claiming a bubble with no radius would draw a wedge where the file has a line.
+    const flat = { ...callout, cornerRadius: 0 }
+    expect(agrees(flat, callout, reading(callout, square))).toBe(false)
+    expect(agrees(flat, callout, reading(callout, { border: undefined }))).toBe(false)
+    // Inkbar's own bubble writes its radius into /Border, where the import does not look.
+    const bubble = { ...callout, cornerRadius: 6 }
+    expect(agrees(bubble, callout, reading(bubble))).toBe(true)
+    expect(agrees(bubble, callout, reading(callout, square))).toBe(false)
+  })
+
   describe("a free text's font, as its /DA names it", () => {
     const text = file(
       complete({

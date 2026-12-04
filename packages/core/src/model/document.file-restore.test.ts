@@ -414,6 +414,18 @@ describe.skipIf(!qpdfAvailable)('a free text Inkbar redrew, end to end', () => {
       },
     ],
     [
+      'a speech bubble: a callout with a corner radius',
+      {
+        callout: [
+          { x: 250, y: 380 },
+          { x: 320, y: 450 },
+        ],
+        intent: 'FreeTextCallout',
+        cornerRadius: 6,
+        width: 1,
+      },
+    ],
+    [
       'a family of its own in the Times face, italic and larger',
       {
         defaultStyle: {
