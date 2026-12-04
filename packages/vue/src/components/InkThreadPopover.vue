@@ -50,10 +50,14 @@ const thread = computed<Annotation[]>(() =>
   note.value ? threadOf(annotations.value, note.value) : []
 )
 
+/** Locked, or from the file: the file's own annotations take no edits here yet. */
+const fixed = computed(
+  () => note.value !== null && (note.value.locked === true || note.value.source === 'pdf')
+)
 /** True while the default form writes the root's own text rather than a reply. */
 const editingRoot = computed(() => {
   const root = note.value
-  return root !== null && !root.locked && !root.contents?.trim()
+  return root !== null && !fixed.value && !root.contents?.trim()
 })
 
 const draft = ref('')
@@ -115,7 +119,7 @@ function submit(): void {
 /** Locked roots cannot be removed: removing one does nothing and keeps the popover. */
 function removeThread(): void {
   const root = note.value
-  if (!root || root.locked) return
+  if (!root || fixed.value) return
   focusReturn.beforeRemove(anchor.value)
   // Under a slow controlled host the root stays listed for a while; it is not asked for again.
   dropped.add(root.id)
@@ -123,7 +127,7 @@ function removeThread(): void {
   ctx.setActivated(null)
 }
 function updateContents(contents: string): void {
-  if (!note.value || note.value.locked) return
+  if (!note.value || fixed.value) return
   if (contents.trim()) written.add(note.value.id)
   update(note.value.id, { contents })
 }
@@ -183,7 +187,7 @@ function onOpenChange(next: boolean): void {
               <button type="submit" :disabled="!draft.trim()">
                 {{ editingRoot ? messages.notes.comment : messages.notes.reply }}
               </button>
-              <button v-if="!note.locked" type="button" @click="removeThread">
+              <button v-if="!fixed" type="button" @click="removeThread">
                 {{ threadDeleteLabel(note, messages) }}
               </button>
               <button type="button" @click="close">{{ messages.notes.close }}</button>

@@ -11,7 +11,7 @@ import type { DrawItem, Drawing, Paint, PathCommand } from './types'
 const ENDING_SCALE = 3
 
 /** Endings that are solid shapes: filled with the stroke colour. */
-const FILLED_ENDINGS: ReadonlySet<LineEnding> = new Set([
+export const FILLED_ENDINGS: ReadonlySet<LineEnding> = new Set([
   'ClosedArrow',
   'RClosedArrow',
   'Square',

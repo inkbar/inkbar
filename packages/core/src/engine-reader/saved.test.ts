@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { freeTextFieldsOf, savedAnnotationsOf, savedText, textIconOf } from './saved'
+import {
+  freeTextFieldsOf,
+  freeTextFontNameOf,
+  savedAnnotationsOf,
+  savedText,
+  textIconOf,
+} from './saved'
 
 import type { AnnotationFactsShape, PageAnnotationsShape } from './types'
 
@@ -368,6 +374,46 @@ describe('freeTextFieldsOf', () => {
         }),
         RECT
       ).font
+    ).toBeUndefined()
+  })
+})
+
+describe('freeTextFontNameOf', () => {
+  const freeText = (over: Partial<AnnotationFactsShape> = {}) =>
+    annot(0, { subtype: 'FreeText', ...over })
+
+  it('gives the base font the /DA names as written, else the name in the /DA', () => {
+    expect(
+      freeTextFontNameOf(
+        freeText({
+          defaultAppearance: '/Helv 9 Tf',
+          defaultAppearanceFont: 'ABCDEF+Calibri',
+        })
+      )
+    ).toBe('ABCDEF+Calibri')
+    expect(
+      freeTextFontNameOf(
+        freeText({
+          defaultAppearance: '/F1 9 Tf',
+          defaultAppearanceFont: 'HelveticaNeue-Light',
+        })
+      )
+    ).toBe('HelveticaNeue-Light')
+    expect(freeTextFontNameOf(freeText({ defaultAppearance: '/Helv 9 Tf' }))).toBe('Helv')
+    expect(freeTextFontNameOf(freeText({ defaultAppearance: '/F1 9 Tf' }))).toBe('F1')
+  })
+
+  it('reads /AcroForm /DA when the free text has none, and gives none when no font is named', () => {
+    expect(freeTextFontNameOf(freeText(), '/TiRo 9 Tf')).toBe('TiRo')
+    expect(
+      freeTextFontNameOf(freeText({ defaultAppearance: '/Cour 9 Tf' }), '/TiRo 9 Tf')
+    ).toBe('Cour')
+    expect(freeTextFontNameOf(freeText())).toBeUndefined()
+    expect(freeTextFontNameOf(freeText({ defaultAppearance: '0 g' }))).toBeUndefined()
+    expect(
+      freeTextFontNameOf(
+        freeText({ defaultAppearance: '0 g', defaultAppearanceFont: 'Helvetica' })
+      )
     ).toBeUndefined()
   })
 })

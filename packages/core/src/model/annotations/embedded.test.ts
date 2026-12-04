@@ -6,10 +6,11 @@ import { nodeAssets } from '../../test-support/node-assets'
 import { openDocument } from '../document'
 
 import sample from './__fixtures__/standard-callout.json'
-import { importEmbeddedPage, pdfColorToHex, summarise } from './embedded'
+import { importedId, importEmbeddedPage, pdfColorToHex, summarise } from './embedded'
+import { unsupportedBy } from './file-lock'
 
 import type { AnnotationFactsShape } from '../../engine-reader/types'
-import type { FileAnnotation } from '../../reader/file'
+import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
 
 const NOW = '2026-10-12T00:00:00.000Z'
 const twin = sample.annotations[0]!
@@ -211,12 +212,32 @@ describe('embedded import across the fixtures', () => {
       try {
         await doc.ready
         const pages = []
+        /** Whether each can be changed, and if not why, with the rule that fails. */
+        const locks: Record<string, string> = {}
         for (let i = 0; i < doc.pages.length; i++) {
           // As the document reads them: a page whose annotations cannot be read has none.
           const raw = await doc._reader.annotations(i).catch(() => [])
-          pages.push(importEmbeddedPage(i, raw, NOW))
+          const {
+            locks: byId,
+            unreadLocks: _unread,
+            ...page
+          } = importEmbeddedPage(i, raw, NOW)
+          pages.push(page)
+          for (const [id, lock] of byId) {
+            const rule = unsupportedBy(raw.find((d) => importedId(i, d.id) === id)!)
+            locks[id] = lock.reason
+              ? [
+                  ...(lock.locked ? [] : ['text only']),
+                  lock.reason,
+                  lock.deletable ? 'deletable' : 'not deletable',
+                  lock.textLocked ? 'text locked' : 'text may change',
+                  ...(rule ? [rule] : []),
+                ].join(', ')
+              : 'editable'
+          }
         }
         expect(pages).toMatchSnapshot()
+        expect(locks).toMatchSnapshot('locks')
       } finally {
         doc.destroy()
       }
@@ -238,6 +259,42 @@ describe('embedded import of PDF names and callouts', () => {
     expect(annotations).toHaveLength(1)
     return annotations[0]!
   }
+  /** What the dictionary holds, as the reader gives it. */
+  const written = (keys: string[], extra: object = {}): FileAnnotationWritten => ({
+    keys,
+    flags: 4,
+    geometryWhole: true,
+    appearanceStates: [],
+    ...extra,
+  })
+
+  it("reads a free text's /Q as its alignment", () => {
+    const aligned = (alignment: number) =>
+      one(at('FreeText', { written: written(['Q'], { alignment }) }))
+    expect(aligned(0)).toHaveProperty('defaultStyle.textAlign', 'left')
+    expect(aligned(1)).toHaveProperty('defaultStyle.textAlign', 'center')
+    expect(aligned(2)).toHaveProperty('defaultStyle.textAlign', 'right')
+  })
+
+  it('gives a shape, line or ink with neither /BS nor /Border the default width of 1', () => {
+    const square = (keys: string[], width: number) =>
+      one(at('Square', { border: { width }, written: written(keys) }))
+    expect(square(['Rect', 'C'], 0)).toHaveProperty('width', 1)
+    expect(square(['Rect', 'C', 'BS'], 0)).toHaveProperty('width', 0)
+    const line = one(
+      at('Line', {
+        line: [60, 510, 200, 600],
+        border: { width: 0 },
+        written: written([]),
+      })
+    )
+    expect(line).toHaveProperty('width', 1)
+    // A free text with neither has no border.
+    expect(
+      one(at('FreeText', { border: { width: 0 }, written: written([]) }))
+    ).toHaveProperty('width', 0)
+  })
+
   const quad = [
     {
       p1: { x: 72, y: 715 },

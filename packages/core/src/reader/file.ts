@@ -56,6 +56,110 @@ export interface FileAnnotation {
     fontName?: string
     color?: [number, number, number]
   }
+  /**
+   * What the dictionary holds as written, beside the values read from it above: what tells
+   * whether Inkbar's model holds everything the annotation's drawing shows (see
+   * `model/annotations/file-lock.ts`). Absent when the reader gives none; the annotation then
+   * stays locked.
+   */
+  written?: FileAnnotationWritten
+}
+
+/**
+ * @internal An annotation dictionary's entries as written, for working out whether it can be
+ * changed. A number the file writes as something else is `null`; a key not described here is
+ * still named in `keys`.
+ */
+export interface FileAnnotationWritten {
+  /** The names of the dictionary's own keys, without the slash: at most 256. */
+  keys: readonly string[]
+  /**
+   * Present when the report on it was cut: more than 256 keys, a string or a list past its cap,
+   * or the report's budget spent.
+   */
+  truncated?: true
+  /** `/F`, 0 when absent. */
+  flags: number
+  /** Written inline in `/Annots`, with no object of its own. */
+  direct?: true
+  /** The page's annotation report was cut short. */
+  pageCut?: true
+  /** The dictionary has `/INKB_Gloss`, whatever it holds. */
+  savedData?: true
+  /** `/Contents` is bytes that are not text. */
+  contentsBytes?: true
+  /** `/T` is bytes that are not text. */
+  authorBytes?: true
+  /** `/RC` as text; absent when there is none, or the reader could not read it as text. */
+  richText?: string
+  /** `/DS` as text; absent when there is none, or it is not a text string. */
+  defaultStyle?: string
+  /**
+   * The distinct `/ca` (`fill`) and `/CA` (`stroke`) the normal appearance stream's own graphics
+   * states set, when `/AP /N` is one stream; a form it paints is not entered.
+   */
+  appearanceAlpha?: {
+    readonly fill?: readonly number[]
+    readonly stroke?: readonly number[]
+  }
+  /** The distinct `/BM` names of those graphics states. */
+  appearanceBlend?: readonly string[]
+  /**
+   * A FreeText's: the font its `/DA` names, as the read after `ready` gives the model it (the
+   * `/BaseFont` in `/DR`, else a standard font's resource name). Absent when it names none Inkbar
+   * maps.
+   */
+  font?: { fontFamily?: string; fontWeight?: 'bold'; fontStyle?: 'italic' }
+  /**
+   * A FreeText's: the name of the font its `/DA` names, as written: the `/BaseFont` found for it
+   * in `/DR`, else the font's resource name in the `/DA`. Absent when the `/DA` names no font.
+   */
+  fontName?: string
+  /**
+   * Whether `/Rect` is four numbers, and every entry of `/L`, `/Vertices` and `/InkList` (and of
+   * each `/InkList` path) is a number.
+   */
+  geometryWhole: boolean
+  /** `/C` as written, when it is a list. */
+  color?: readonly (number | null)[]
+  /** `/IC` as written, when it is a list. */
+  interiorColor?: readonly (number | null)[]
+  /** `/CA` as written. */
+  opacity?: number | null
+  /**
+   * The border width as written: `/BS /W` when there is a `/BS`, else `/Border`'s third entry;
+   * `null` when that is not a number, absent when neither gives one.
+   */
+  borderWidth?: number | null
+  /** `/Border`'s first three entries, when it is a list. */
+  border?: readonly (number | null)[]
+  /** `/LE` when it is a list: each entry, `null` when it is not a name. */
+  lineEndings?: readonly (string | null)[]
+  /** `/LE` when it is one name. */
+  lineEnding?: string
+  /** `/Name`, when it is a name. */
+  name?: string
+  /** `/RT`, when it is a name (`keys` still names `RT` when it is not). */
+  replyType?: string
+  /** The annotation's own `/Rotate`, when it is a number (`keys` still names it when not). */
+  rotate?: number
+  /**
+   * A FreeText's: the operators of the `/DA` it is drawn with (its own, else `/AcroForm`'s), in
+   * order, each once for each time it is used.
+   */
+  defaultAppearanceOperators?: readonly string[]
+  /** `/Q` as written. */
+  alignment?: number | null
+  /** `/CL` as written. */
+  callout?: readonly (number | null)[]
+  /** `/RD` as written. */
+  fringe?: readonly (number | null)[]
+  /** How `/AP /N` is written: one stream, or a dictionary of states. Absent when it is neither. */
+  appearance?: 'stream' | 'states'
+  /** The names of the states `/AP /N` holds when it is a dictionary of states; none otherwise. */
+  appearanceStates: readonly string[]
+  /** `/AS`, when it is a name. */
+  appearanceState?: string
 }
 
 /** @internal What a widget's actions hold, as the file says it. */

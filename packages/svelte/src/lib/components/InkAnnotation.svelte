@@ -46,7 +46,8 @@
     return () => observer.disconnect()
   })
 
-  const locked = $derived(annotation.locked === true)
+  // The file's own annotations take no edits here yet, whether or not they are locked.
+  const locked = $derived(annotation.locked === true || annotation.source === 'pdf')
   const selected = $derived(ctx.selection.includes(annotation.id))
   const store = () => ctx.document?.annotations
   const slotProps = $derived<AnnotationSlotProps>({

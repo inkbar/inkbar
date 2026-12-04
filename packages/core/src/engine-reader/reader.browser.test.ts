@@ -782,7 +782,11 @@ describe("the engine reader's file facts, annotations and form", () => {
       const pages: FileRead['pages'] = []
       for (let page = 0; page < reader.pageCount; page++)
         pages.push({
-          annotations: await reader.annotations(page),
+          // The values read. What the dictionaries hold as written decides only which can be
+          // changed, which embedded.test.ts pins for every fixture.
+          annotations: (await reader.annotations(page)).map(
+            ({ written: _written, ...read }) => read
+          ),
           tabOrder: await reader.tabOrder(page),
         })
       return {

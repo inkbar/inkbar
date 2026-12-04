@@ -380,6 +380,19 @@ export function parseDefaultAppearance(da: string): DefaultAppearance {
   return result
 }
 
+/**
+ * @internal The operators `/DA` uses, in order, each as often as it is used, known to PDF.js or
+ * not: `Tf` and `rg` for `/Helv 12 Tf 0 0 0 rg`.
+ */
+export function defaultAppearanceOperators(da: string): string[] {
+  const out: string[] = []
+  for (const token of tokens(da)) {
+    if (token.kind === 'end') break
+    if (token.kind === 'cmd') out.push(token.cmd)
+  }
+  return out
+}
+
 /** The border style numbers PDF.js gives: solid, dashed, beveled, inset, underline. */
 const BORDER_STYLES: Readonly<Record<string, number>> = {
   S: 1,

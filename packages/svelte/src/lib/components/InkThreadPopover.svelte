@@ -54,7 +54,9 @@
   /** The root, then every reply below it, depth first, each level in creation order. */
   const thread = $derived<Annotation[]>(note ? threadOf(store.annotations, note) : [])
   /** True while the default form writes the root's own text rather than a reply. */
-  const editingRoot = $derived(note !== null && !note.locked && !note.contents?.trim())
+  /** Locked, or from the file: the file's own annotations take no edits here yet. */
+  const fixed = $derived(note !== null && (note.locked === true || note.source === 'pdf'))
+  const editingRoot = $derived(note !== null && !fixed && !note.contents?.trim())
 
   /**
    * Roots this popover wrote text or a reply for. In controlled mode the write is a proposal
@@ -118,14 +120,14 @@
     ctx.setActivated(null)
   }
   function updateContents(contents: string): void {
-    if (!note || note.locked) return
+    if (!note || fixed) return
     if (contents.trim()) written.add(note.id)
     store.update(note.id, { contents })
   }
   /** Locked roots cannot be removed: removing one does nothing and keeps the popover. */
   function removeThread(): void {
     const root = note
-    if (!root || root.locked) return
+    if (!root || fixed) return
     focusReturn.beforeRemove(anchor)
     // Under a slow controlled host the root stays listed for a while; it is not asked for again.
     dropped.add(root.id)
@@ -193,7 +195,7 @@
           {#key note.id}
             <ThreadForm
               {editingRoot}
-              locked={!!note.locked}
+              locked={fixed}
               deleteLabel={threadDeleteLabel(note, ctx.messages)}
               onSubmit={(text) => (editingRoot ? updateContents(text) : reply(text))}
               onRemove={removeThread}

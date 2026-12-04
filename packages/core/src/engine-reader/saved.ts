@@ -166,6 +166,22 @@ export function freeTextFieldsOf(
   return fields
 }
 
+/**
+ * The name of the font a free text's `/DA` names, as written: the `/BaseFont` the engine found
+ * for it, else its resource name in the `/DA` (its own, else `formDefaultAppearance`). Undefined
+ * when the `/DA` names no font. This is the name `freeTextFieldsOf` maps to the model's font.
+ */
+export function freeTextFontNameOf(
+  a: AnnotationFactsShape,
+  formDefaultAppearance?: FileTextShape
+): string | undefined {
+  const daFont = parseDefaultAppearance(
+    defaultAppearanceText(a.defaultAppearance, formDefaultAppearance)
+  ).fontName
+  if (!daFont) return undefined
+  return a.defaultAppearanceFont ?? daFont
+}
+
 /** A note's `/Name`, when it is a PDF name Inkbar keeps. */
 export function textIconOf(a: AnnotationFactsShape): string | undefined {
   return pdfName(a.icon)

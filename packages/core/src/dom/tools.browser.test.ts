@@ -1038,7 +1038,9 @@ describe('cursors', () => {
     expect(cursorOf(el(text.id).querySelector('[data-ink-edge]'))).toBe('move')
   })
 
-  it.each(['select', 'select-text'])(
+  // Nothing writes an edit of a file annotation yet, so the viewer refuses them all, editable or
+  // not (`editsRefused`). Let through again with them.
+  it.skip.each(['select', 'select-text'])(
     'an embedded text box, which a press drags, shows move under %s',
     async (tool) => {
       const { tools, doc, container } = await withTheme()
@@ -1056,6 +1058,27 @@ describe('cursors', () => {
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       expect(box.contains(at)).toBe(true)
       expect(cursorOf(at)).toBe('move')
+    }
+  )
+
+  it.each(['select', 'select-text'])(
+    'an editable text box from the file shows default under %s, its edits not written yet',
+    async (tool) => {
+      const { tools, doc, container } = await withTheme()
+      const a = doc.annotations.completeInput({
+        type: 'freetext',
+        page: 0,
+        rect: { x: 100, y: 500, width: 144, height: 20 },
+        contents: 'From the file',
+      })
+      doc.annotations._setEmbedded([{ ...a, id: 'pdf:0:9R', source: 'pdf' }])
+      await settle()
+      tools.set(tool)
+      const box = container.querySelector('[data-annotation="pdf:0:9R"]')!
+      const r = box.getBoundingClientRect()
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      expect(box.contains(at)).toBe(true)
+      expect(cursorOf(at)).toBe('default')
     }
   )
 
@@ -3480,7 +3503,29 @@ describe('resize handles', () => {
     expect(doc.annotations.selection.get()).toEqual([a.id])
   })
 
-  describe('the preview of an annotation from the file', () => {
+  it('gives an editable annotation from the file no handles while its edits are not written', async () => {
+    const { doc, viewport, tools } = await setup()
+    const a = doc.annotations.completeInput({
+      type: 'line',
+      page: 0,
+      rect: { x: 90, y: 590, width: 140, height: 40 },
+      start: { x: 100, y: 600 },
+      end: { x: 220, y: 620 },
+      width: 2,
+    })
+    doc.annotations._setEmbedded([{ ...a, id: 'pdf:0:9R', source: 'pdf' }])
+    await settle()
+    tools.set('select')
+    doc.annotations.select(['pdf:0:9R'])
+    await settle()
+    const node = viewport.hostFor(0)!.querySelector('[data-annotation="pdf:0:9R"]')!
+    expect(node.querySelectorAll('[data-handle]')).toHaveLength(0)
+    expect(node.hasAttribute('data-locked')).toBe(true)
+  })
+
+  // Nothing writes an edit of a file annotation yet, so the viewer refuses them all, editable or
+  // not (`editsRefused`). Let through again with them.
+  describe.skip('the preview of an annotation from the file', () => {
     /** Presses the handle `name` of the embedded annotation `id` and moves it 40 px right. */
     async function dragHandle(input: AnnotationInput, name: string) {
       const { doc, container, viewport, tools } = await setup()

@@ -89,7 +89,11 @@ export async function readPart(doc: InkDocument, part: Part): Promise<unknown> {
       const pages = await everyPage(
         doc,
         async (page) => ({
-          annotations: await reader.annotations(page),
+          // The values read. What the dictionaries hold as written (`written`) decides only which
+          // annotations can be changed, which core's own tests pin.
+          annotations: (await reader.annotations(page)).map(
+            ({ written: _written, ...read }) => read
+          ),
           tabOrder: await reader.tabOrder(page),
         }),
         (v) => v.annotations.length > 0 || v.tabOrder.length > 0

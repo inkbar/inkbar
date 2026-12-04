@@ -45,6 +45,10 @@ export function withEmbeddedFields(
  * fields read, by id. A target that names no annotation in `annotations`, or names none by an
  * object reference, is not read. A target the file adds nothing to, or whose fields would fail
  * the schema, is left out. Never throws: a read that fails leaves its annotation as it is.
+ *
+ * `unread`, when given, collects the ids of the targets whose fields the model may lack: a read
+ * that failed or gave nothing, a target named by no object reference or missing from
+ * `annotations`, and fields the annotation could not take.
  */
 export async function readEmbeddedFields(
   annotations: readonly Annotation[],
@@ -53,7 +57,8 @@ export async function readEmbeddedFields(
     page: number,
     ref: PdfRef,
     rect: readonly number[]
-  ) => Promise<EmbeddedFieldPatch | undefined>
+  ) => Promise<EmbeddedFieldPatch | undefined>,
+  unread?: Set<string>
 ): Promise<Map<string, EmbeddedFieldPatch>> {
   const patched = new Map<string, EmbeddedFieldPatch>()
   const byId = new Map(annotations.map((a) => [a.id, a]))
@@ -61,12 +66,18 @@ export async function readEmbeddedFields(
     const current = byId.get(target.id)
     const [, page, pdfjsId] = target.id.split(':')
     const ref = refOfPdfjsId(pdfjsId ?? '')
-    if (!current || !ref) continue
+    if (!current || !ref) {
+      unread?.add(target.id)
+      continue
+    }
     try {
       const fields = await read(Number(page), ref, target.rect)
       if (fields && withEmbeddedFields(current, fields)) patched.set(current.id, fields)
+      else if (!fields || Object.values(fields).some((v) => v !== undefined))
+        unread?.add(target.id)
     } catch {
       // One annotation that cannot be read does not stop the others.
+      unread?.add(target.id)
     }
   }
   return patched
@@ -195,7 +206,14 @@ function adoptedMark(
   const embeddedId = importedId(m.page, pdfjsId)
   const imported = marks.get(embeddedId)
   if (!imported || (m.popup && !m.popupListed)) return undefined
-  const { locked: _locked, hasAppearance: _appearance, ...withQuads } = imported
+  const {
+    locked: _locked,
+    lockReason: _reason,
+    deletable: _deletable,
+    textLocked: _textLocked,
+    hasAppearance: _appearance,
+    ...withQuads
+  } = imported
   const { quads: _quads, ...rest } = withQuads as typeof withQuads & { quads?: unknown }
   const quads = m.quadPoints
     ? quadsFromFlat(m.quadPoints.flat()).filter(hasArea).map(normaliseQuad)

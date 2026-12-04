@@ -6,6 +6,7 @@ import { normaliseQuad, quadsFromFlat, type Quad } from '../model/geometry'
 import {
   annotationId,
   borderOf,
+  defaultAppearanceOperators,
   defaultAppearanceText,
   F_INVISIBLE,
   F_NO_VIEW,
@@ -17,9 +18,10 @@ import {
   type Rgb,
 } from './file-values'
 import { listed } from './links'
+import { freeTextFieldsOf, freeTextFontNameOf } from './saved'
 
 import type { AnnotationFactsShape, FileTextShape, PageAnnotationsShape } from './types'
-import type { FileAnnotation } from '../reader/file'
+import type { FileAnnotation, FileAnnotationWritten } from '../reader/file'
 
 /** The kinds PDF.js reads as markup: they carry an author, a creation date and replies. */
 const MARKUP = new Set([
@@ -208,7 +210,102 @@ export function fileAnnotationsFromEngine(
   form?: PageFormContext
 ): FileAnnotation[] {
   const byObject = byObjectNumber(facts)
-  return listedInOrder(facts).map((a) => fileAnnotationOf(page, a, byObject, form))
+  return listedInOrder(facts).map((a) => ({
+    ...fileAnnotationOf(page, a, byObject, form),
+    written: writtenOf(a, facts.truncated, form),
+  }))
+}
+
+/** Whether every entry of a list the file may write is a number. */
+const whole = (list: readonly (number | null)[] | undefined): boolean =>
+  list === undefined || list.every((n) => n !== null)
+
+/** Rich text as text: bytes that are not text in the file's encodings are read as UTF-8. */
+function richTextOf(rc: FileTextShape | undefined): string | undefined {
+  if (rc === undefined || typeof rc === 'string') return rc
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(rc.bytes)
+  } catch {
+    return undefined
+  }
+}
+
+/** The dictionary's entries as written, for `fileLock` (see `FileAnnotationWritten`). */
+function writtenOf(
+  a: AnnotationFactsShape,
+  pageCut: boolean,
+  form: PageFormContext | undefined
+): FileAnnotationWritten {
+  const bs = a.borderStyle
+  const borderWidth = bs
+    ? bs.width
+    : a.border && a.border.length >= 3
+      ? a.border[2]
+      : undefined
+  const richText = richTextOf(a.richText)
+  const font =
+    a.subtype === 'FreeText'
+      ? freeTextFieldsOf(a, rectOf(a), form?.defaultAppearance).font
+      : undefined
+  const fontName =
+    a.subtype === 'FreeText' ? freeTextFontNameOf(a, form?.defaultAppearance) : undefined
+  return {
+    keys: a.keys ?? [],
+    ...(a.truncated || a.keys === undefined ? { truncated: true as const } : {}),
+    flags: a.flags,
+    ...(a.objectNumber === undefined ? { direct: true as const } : {}),
+    ...(pageCut ? { pageCut: true as const } : {}),
+    ...(a.savedData ? { savedData: true as const } : {}),
+    ...(a.contents !== undefined && typeof a.contents !== 'string'
+      ? { contentsBytes: true as const }
+      : {}),
+    ...(a.author !== undefined && typeof a.author !== 'string'
+      ? { authorBytes: true as const }
+      : {}),
+    ...(richText !== undefined ? { richText } : {}),
+    geometryWhole:
+      a.rectOk &&
+      whole(a.line) &&
+      whole(a.vertices) &&
+      (a.inkLists ?? []).every((path) => path !== null && whole(path)),
+    ...(a.color ? { color: [...a.color] } : {}),
+    ...(a.interiorColor ? { interiorColor: [...a.interiorColor] } : {}),
+    ...(a.opacity !== undefined ? { opacity: a.opacity } : {}),
+    ...(borderWidth !== undefined ? { borderWidth } : {}),
+    ...(a.border ? { border: [...a.border] } : {}),
+    ...(a.lineEndings ? { lineEndings: [...a.lineEndings] } : {}),
+    ...(a.lineEnding !== undefined ? { lineEnding: a.lineEnding } : {}),
+    ...(a.icon !== undefined ? { name: a.icon } : {}),
+    ...(a.replyType !== undefined ? { replyType: a.replyType } : {}),
+    ...(a.rotate !== undefined ? { rotate: a.rotate } : {}),
+    ...(a.subtype === 'FreeText'
+      ? {
+          defaultAppearanceOperators: defaultAppearanceOperators(
+            defaultAppearanceText(a.defaultAppearance, form?.defaultAppearance)
+          ),
+        }
+      : {}),
+    ...(a.alignment !== undefined ? { alignment: a.alignment } : {}),
+    ...(a.callout ? { callout: [...a.callout] } : {}),
+    ...(a.fringe ? { fringe: [...a.fringe] } : {}),
+    ...(a.appearance ? { appearance: a.appearance } : {}),
+    appearanceStates: a.appearance === 'states' ? [...a.appearanceStates] : [],
+    ...(a.appearanceState !== undefined ? { appearanceState: a.appearanceState } : {}),
+    ...(typeof a.defaultStyle === 'string' ? { defaultStyle: a.defaultStyle } : {}),
+    ...(a.appearanceAlpha
+      ? {
+          appearanceAlpha: {
+            ...(a.appearanceAlpha.fill ? { fill: [...a.appearanceAlpha.fill] } : {}),
+            ...(a.appearanceAlpha.stroke
+              ? { stroke: [...a.appearanceAlpha.stroke] }
+              : {}),
+          },
+        }
+      : {}),
+    ...(a.appearanceBlend ? { appearanceBlend: [...a.appearanceBlend] } : {}),
+    ...(font ? { font } : {}),
+    ...(fontName !== undefined ? { fontName } : {}),
+  }
 }
 
 function fileAnnotationOf(

@@ -11,6 +11,7 @@
  * draft in it, stays until the popover moves to another thread or the root is gone.
  */
 import { formatDate, type InkMessages } from '../../messages'
+import { editsRefused } from '../../model/annotations/file-lock'
 import {
   isAbandonedNote,
   isThreadRoot,
@@ -76,7 +77,7 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
     return a ? threadRoot(list, a) : null
   }
 
-  const editingRoot = (n: ThreadRoot): boolean => !n.locked && !n.contents?.trim()
+  const editingRoot = (n: ThreadRoot): boolean => !editsRefused(n) && !n.contents?.trim()
 
   /** A note that closing now would remove. */
   function isEmptyRoot(n: ThreadRoot): boolean {
@@ -150,7 +151,7 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
   /** Locked roots cannot be removed: Delete is not offered for them. */
   function removeThread(): void {
     const n = shown()
-    if (!n || n.locked) return
+    if (!n || editsRefused(n)) return
     focusReturn.beforeRemove(popover.anchor)
     dropped.add(n.id)
     store.remove(n.id)
@@ -252,13 +253,14 @@ function createThreadForm(
 
   function sync(root: ThreadRoot): void {
     const m = words()
-    const label = !root.locked && !root.contents?.trim() ? m.notes.comment : m.notes.reply
+    const label =
+      !editsRefused(root) && !root.contents?.trim() ? m.notes.comment : m.notes.reply
     textarea.setAttribute('aria-label', label)
     textarea.placeholder = label
     send.textContent = label
     remove.textContent = threadDeleteLabel(root, m)
     closeButton.textContent = m.notes.close
-    if (root.locked) remove.remove()
+    if (editsRefused(root)) remove.remove()
     else if (!remove.isConnected) send.after(remove)
   }
   sync(n)

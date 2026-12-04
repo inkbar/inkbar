@@ -154,6 +154,10 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   modified?: FileTextShape
   icon?: string
   inReplyTo?: ObjectRefShape
+  /** `/RT`, when it is a name. */
+  replyType?: string
+  /** The annotation's own `/Rotate`, when it is a number. */
+  rotate?: number
   intent?: string
   line?: (number | null)[]
   lineEndings?: (string | null)[]
@@ -191,6 +195,21 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
    * `/AcroForm /DR`.
    */
   defaultAppearanceFont?: string
+  /** `/Q`, the annotation's own; `null` when it is not a number. */
+  alignment?: number | null
+  /** `/RC`, when it is a string or a stream the engine reads (`keys` still names it when not). */
+  richText?: FileTextShape
+  /** `/DS`, when it is a text string. */
+  defaultStyle?: FileTextShape
+  /**
+   * The distinct `/ca` (`fill`) and `/CA` (`stroke`) of the graphics states in the normal
+   * appearance stream's own resources; a nested form's are not seen.
+   */
+  appearanceAlpha?: { fill?: number[]; stroke?: number[] }
+  /** The distinct `/BM` names of those graphics states. */
+  appearanceBlend?: string[]
+  /** The names of the dictionary's own keys, at most 256 (`truncated` when it has more). */
+  keys?: readonly string[]
   truncated?: true
 }
 

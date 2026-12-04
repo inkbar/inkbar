@@ -6,6 +6,7 @@ import { rectFromQuad, unionRects, type Point, type Rect } from '../geometry'
 import { readonly, writable, type Readable } from '../readable'
 
 import { withEmbeddedFields } from './embedded-fields'
+import { editsRefused } from './file-lock'
 import {
   AnnotationSchema,
   type Annotation,
@@ -76,11 +77,13 @@ export interface AnnotationStore {
    */
   add(input: AnnotationInput): Annotation
   /**
-   * `id`, `type`, `createdAt` and `source` cannot be patched, nor can `locked` on an embedded
-   * (`source: 'pdf'`) annotation: those keys are ignored. `modifiedAt` is always bumped. A
-   * locked annotation refuses any patch to its geometry, `page` or `contents`.
+   * `id`, `type`, `createdAt` and `source` cannot be patched, nor can `locked`, `lockReason`,
+   * `deletable` or `textLocked` on an embedded (`source: 'pdf'`) annotation: those keys are
+   * ignored. `modifiedAt` is always bumped. A locked annotation, and any embedded one, refuses
+   * any patch to its geometry, `page` or `contents`.
    */
   update(id: string, patch: AnnotationPatch): Annotation | undefined
+  /** Removes an annotation and its replies. A locked one, and any embedded one, is refused. */
   remove(id: string): boolean
   select(ids: string[]): void
   /**
@@ -107,9 +110,10 @@ export interface AnnotationStore {
    * current version (only ids still present with `source: 'pdf'`; a merge that fails the schema
    * is skipped). A host edit to a read field made before the pass lands is overwritten by the
    * read value. Applied directly in both modes and never passed to `onChange`. Emits
-   * `{ kind: 'replace', reason: 'embedded', fields }` when anything changed.
+   * `{ kind: 'replace', reason: 'embedded', fields }` when anything changed. Returns the ids it
+   * could not merge into the list: gone from it, no longer embedded, or failing the schema.
    */
-  _patchEmbedded(fields: ReadonlyMap<string, EmbeddedFieldPatch>): void
+  _patchEmbedded(fields: ReadonlyMap<string, EmbeddedFieldPatch>): ReadonlySet<string>
   /**
    * @internal Lifts annotations Inkbar saved into the file: removes the embedded annotations
    * `embeddedIds` names (their file copies) and adds `list` as session annotations, in order,
@@ -120,6 +124,14 @@ export interface AnnotationStore {
    * lifted annotations is proposed once through `onChange`, with reason `'file'`.
    */
   _setLifted(list: readonly Annotation[], embeddedIds: readonly string[]): void
+  /**
+   * @internal Gives embedded annotations their lock state, by id: `locked`, `lockReason`,
+   * `deletable` and `textLocked` as `locks` says, each absent when it does not hold. Only ids
+   * still present with `source: 'pdf'`. Applied directly in both modes and never passed to
+   * `onChange`; not an undo step. Emits `{ kind: 'replace', reason: 'file', lifted: [],
+   * removed: [] }` when anything changed.
+   */
+  _setFileLocks(locks: ReadonlyMap<string, FileLockState>): void
   /**
    * @internal Like `get`, but in controlled mode it also sees changes proposed to the host and
    * not applied yet: the list `update` and `remove` build on.
@@ -145,6 +157,14 @@ export interface AnnotationStore {
    */
   on(event: 'edit', fn: (change: AnnotationEdit) => void): () => void
   destroy(): void
+}
+
+/** @internal Whether a file annotation can be changed: `FileLock`, as the store takes it. */
+type FileLockState = {
+  locked: boolean
+  reason?: Annotation['lockReason']
+  deletable: boolean
+  textLocked: boolean
 }
 
 export interface StoreOptions {
@@ -192,6 +212,36 @@ function keepKey(target: Record<string, unknown>, from: Annotation, key: string)
   else delete target[key]
 }
 
+/** The viewer state the file and the document own on an embedded annotation. */
+const FILE_STATE = ['locked', 'lockReason', 'deletable', 'textLocked', 'hasAppearance']
+
+/**
+ * Whether the store refuses `a`'s geometry, `page` and `contents`, and its removal (see
+ * `editsRefused`).
+ */
+const fixed = editsRefused
+
+/**
+ * `a` with the lock state `lock` gives it: each key absent when it does not hold. A lock on its
+ * text alone gives `lockReason` and `textLocked` without `locked`.
+ */
+function withLock(a: Annotation, lock: FileLockState): Annotation {
+  const {
+    locked: _locked,
+    lockReason: _reason,
+    deletable: _deletable,
+    textLocked: _textLocked,
+    ...rest
+  } = a
+  return {
+    ...rest,
+    ...(lock.locked ? { locked: true } : {}),
+    ...(lock.reason ? { lockReason: lock.reason } : {}),
+    ...(lock.locked && lock.deletable ? { deletable: true } : {}),
+    ...(lock.textLocked ? { textLocked: true } : {}),
+  }
+}
+
 /** `proposed` as a replacement for embedded `current`, with what the file owns kept from `current`. */
 function guardEmbedded(current: Annotation, proposed: Annotation): Annotation {
   if (proposed === current) return current
@@ -202,9 +252,8 @@ function guardEmbedded(current: Annotation, proposed: Annotation): Annotation {
     createdAt: current.createdAt,
     source: 'pdf',
   }
-  keepKey(candidate, current, 'locked')
-  keepKey(candidate, current, 'hasAppearance')
-  if (current.locked) for (const key of LOCKED_KEYS) keepKey(candidate, current, key)
+  for (const key of FILE_STATE) keepKey(candidate, current, key)
+  if (fixed(current)) for (const key of LOCKED_KEYS) keepKey(candidate, current, key)
   const parsed = AnnotationSchema.safeParse(candidate)
   return parsed.success ? parsed.data : current
 }
@@ -496,7 +545,7 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     update(id, patch) {
       const before = findIn(basis(), id)
       if (destroyed || !before) return undefined
-      if (before.locked && Object.keys(patch).some((k) => LOCKED_KEYS.has(k)))
+      if (fixed(before) && Object.keys(patch).some((k) => LOCKED_KEYS.has(k)))
         return undefined
       // A pinned annotation is what fills its field, as it is: only keys that leave its look
       // and place alone change.
@@ -512,10 +561,8 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
         modifiedAt: now(),
       }
       // An embedded annotation's lock and appearance belong to the file: the patch's are ignored.
-      if (before.source === 'pdf') {
-        keepKey(candidate, before, 'locked')
-        keepKey(candidate, before, 'hasAppearance')
-      }
+      if (before.source === 'pdf')
+        for (const key of FILE_STATE) keepKey(candidate, before, key)
       const after = AnnotationSchema.parse(candidate)
       const swap = (items: readonly Annotation[]): Annotation[] =>
         items.map((a) => (a.id === id ? after : a))
@@ -535,7 +582,7 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     remove(id) {
       const items = basis()
       const target = findIn(items, id)
-      if (destroyed || !target || target.locked) return false
+      if (destroyed || !target || fixed(target)) return false
       const doomed = new Set<string>([id])
       let grew = true
       while (grew) {
@@ -598,7 +645,9 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       emitter.emit('change', { kind: 'replace', reason: 'import' })
     },
     _patchEmbedded(fields) {
-      if (destroyed) return
+      const missed = (applied: ReadonlyMap<string, unknown>): ReadonlySet<string> =>
+        new Set([...fields.keys()].filter((id) => !applied.has(id)))
+      if (destroyed) return missed(new Map())
       const applied = new Map<string, EmbeddedFieldPatch>()
       const merge = (items: readonly Annotation[]): Annotation[] =>
         items.map((a) => {
@@ -609,11 +658,13 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
           return merged
         })
       const next = merge(list.get())
-      if (applied.size === 0) return
+      if (applied.size === 0) return missed(applied)
+      const merged = new Map(applied)
       list.set(next)
       // A pending controlled proposal holds the embedded items too.
       if (proposed) proposed = merge(proposed)
-      emitter.emit('change', { kind: 'replace', reason: 'embedded', fields: applied })
+      emitter.emit('change', { kind: 'replace', reason: 'embedded', fields: merged })
+      return missed(merged)
     },
     _setLifted(items, embeddedIds) {
       if (destroyed) return
@@ -657,6 +708,25 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       list.set(next)
       pruneSelection(next)
       emitter.emit('change', { kind: 'replace', reason: 'file', lifted, removed })
+    },
+    _setFileLocks(locks) {
+      if (destroyed) return
+      let changed = false
+      const apply = (items: readonly Annotation[]): Annotation[] =>
+        items.map((a) => {
+          const lock = a.source === 'pdf' ? locks.get(a.id) : undefined
+          if (!lock) return a
+          const next = withLock(a, lock)
+          if (deepEqual(next, a)) return a
+          changed = true
+          return next
+        })
+      const next = apply(list.get())
+      if (!changed) return
+      list.set(next)
+      // A pending controlled proposal holds the embedded items too.
+      if (proposed) proposed = apply(proposed)
+      emitter.emit('change', { kind: 'replace', reason: 'file', lifted: [], removed: [] })
     },
     on: (event: 'change' | 'edit', fn: (change: never) => void) =>
       emitter.on(event, fn as never),

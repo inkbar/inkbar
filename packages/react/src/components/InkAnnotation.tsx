@@ -39,7 +39,8 @@ export function InkAnnotation({ annotation, element, children }: InkAnnotationPr
   }, [element])
 
   const { id } = annotation
-  const locked = annotation.locked === true
+  // The file's own annotations take no edits here yet, whether or not they are locked.
+  const locked = annotation.locked === true || annotation.source === 'pdf'
   const selected = ctx.selection.includes(id)
   const store = ctx.document?.annotations
   const slotProps = useMemo<AnnotationSlotProps>(
