@@ -2,7 +2,7 @@ import { ANNOTATION_TYPES } from 'gloss-format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { staticDefaults } from './defaults'
-import { exportAnnotations, importAnnotations, KNOWN_TYPES } from './json'
+import { exportAnnotations, importAnnotations, KNOWN_TYPES, planImport } from './json'
 import { createAnnotationStore } from './store'
 import {
   ExportedAnnotationSchema,
@@ -825,4 +825,89 @@ describe('the file’s own annotations in an export and an import', () => {
     expect(s.get(removed.id)).toMatchObject({ color: '#00FF00', source: 'pdf' })
     expect(s._fileRemoved.get()).toEqual(new Set())
   })
+
+  describe('an export from another document', () => {
+    const payload = (documentKey?: string) =>
+      ({
+        format: GLOSS_FORMAT,
+        version: 1,
+        ...(documentKey === undefined ? {} : { documentKey }),
+        annotations: [
+          { ...square, source: undefined, color: '#00FF00' },
+          { ...square, source: undefined, id: 'mine' },
+        ],
+      }) as never
+
+    it.each(['uncontrolled', 'controlled'] as const)(
+      'has every entry under a file id skipped and reported, its session ones imported (%s)',
+      (mode) => {
+        const { s, apply } = opened(mode)
+        const plan = planImport(
+          s,
+          payload('other-doc'),
+          { mode: 'merge' },
+          [],
+          'this-doc'
+        )
+        plan.apply()
+        apply()
+        expect(plan.result.imported).toBe(1)
+        expect(plan.result.errors).toEqual([
+          { index: 0, issues: [expect.stringMatching(/^id: .*another document/)] },
+        ])
+        expect(s.get(square.id)).toBe(s._fileOriginal(square.id))
+        expect(s.get('mine')).toBeDefined()
+      }
+    )
+
+    it.each([
+      ['uncontrolled', 'this-doc', 'this-doc'],
+      ['uncontrolled', undefined, 'this-doc'],
+      ['uncontrolled', 'other-doc', undefined],
+      ['controlled', 'this-doc', 'this-doc'],
+      ['controlled', undefined, 'this-doc'],
+      ['controlled', 'other-doc', undefined],
+    ] as const)(
+      'is judged as any import when the keys match or one is missing (%s, export %s, document %s)',
+      (mode, exported, open) => {
+        const { s, apply } = opened(mode)
+        const plan = planImport(s, payload(exported), { mode: 'merge' }, [], open)
+        plan.apply()
+        apply()
+        expect(plan.result.errors).toEqual([])
+        expect(plan.result.imported).toBe(2)
+        expect(s.get(square.id)?.color).toBe('#00FF00')
+      }
+    )
+  })
+
+  it.each(['uncontrolled', 'controlled'] as const)(
+    'a merge puts an incoming item after the session annotations it keeps, in either mode (%s)',
+    (mode) => {
+      const o = opened(mode)
+      const first = o.s.add({ id: 'first', type: 'text', page: 0, rect, contents: 'a' })
+      o.apply()
+      o.s.add({ id: 'second', type: 'text', page: 0, rect, contents: 'b' })
+      o.apply()
+      o.s.update(square.id, { color: '#0000FF' })
+      o.apply()
+      importAnnotations(
+        o.s,
+        {
+          format: GLOSS_FORMAT,
+          version: 1,
+          annotations: [
+            { ...first, source: undefined, contents: 'again' },
+            { ...square, source: undefined, id: 'third' },
+          ] as never,
+        },
+        { mode: 'merge' }
+      )
+      o.apply()
+      const session = o.s.list.get().filter((a) => a.source === 'session')
+      expect(session.map((a) => a.id)).toEqual(['second', 'first', 'third'])
+      expect(o.s.get('first')?.contents).toBe('again')
+      expect(o.s.get(square.id)?.color).toBe('#0000FF')
+    }
+  )
 })

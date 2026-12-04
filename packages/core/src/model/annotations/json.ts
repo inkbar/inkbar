@@ -181,13 +181,19 @@ export function importAnnotations(
  * whose id matches an embedded annotation is rejected. A known item under a file id applies as an
  * edit of that annotation or is rejected (see `importAnnotations`); `replace` keeps what was done
  * to the file's other annotations. In `merge` mode an incoming item replaces whatever session
- * annotation has its id, whether the incoming item is known or foreign.
+ * annotation has its id, whether the incoming item is known or foreign, and comes after the
+ * session annotations kept.
+ *
+ * `documentKey` is the open document's key: when the payload names a different one, it was
+ * exported from another document, and every item under a file id is rejected, since the ids
+ * name that document's annotations.
  */
 export function planImport(
   store: AnnotationStore,
   data: AnnotationDocument | string,
   opts: ImportOptions,
-  formFields: readonly FormField[] = []
+  formFields: readonly FormField[] = [],
+  documentKey?: string
 ): ImportPlan {
   const raw: unknown = typeof data === 'string' ? JSON.parse(data) : data
   const envelope = AnnotationDocumentSchema.safeParse(raw)
@@ -204,6 +210,10 @@ export function planImport(
       .filter((a) => a.source === 'pdf')
       .map((a) => a.id)
   )
+  const otherDocument =
+    documentKey !== undefined &&
+    envelope.data.documentKey !== undefined &&
+    envelope.data.documentKey !== documentKey
   const fields = fieldsFromGloss(envelope.data.fields, formFields)
   const result: ImportResult = {
     imported: 0,
@@ -232,6 +242,15 @@ export function planImport(
       return false
     }
     seen.set(id, index)
+    if (edit && otherDocument) {
+      result.errors.push({
+        index,
+        issues: [
+          `id: belongs to another document's annotations (the export's documentKey is not this document's)`,
+        ],
+      })
+      return false
+    }
     if (edit) {
       const refusal = store._fileEntryRefusal(edit)
       if (refusal !== undefined) {
@@ -297,7 +316,8 @@ export function planImport(
     apply() {
       if (store.mode === 'controlled') {
         // The host's list: what it holds for the file's annotations stays, but where an
-        // incoming edit takes its place; its session annotations stay only in `merge` mode.
+        // incoming edit takes its place; its session annotations stay only in `merge` mode,
+        // where, as in uncontrolled mode, an incoming item with one's id comes after the rest.
         const kept = store
           ._hostList()
           .filter((a) =>

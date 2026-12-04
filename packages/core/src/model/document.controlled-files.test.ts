@@ -67,15 +67,20 @@ afterEach(() => {
 const square = 'pdf:0:37R'
 const circle = 'pdf:0:40R'
 
-/** `bytes` opened by a host that applies every proposal at once, the reads after `ready` settled. */
+/**
+ * `bytes` opened by a host that applies every proposal at once, the reads after `ready` settled;
+ * under the document key `key` when one is given.
+ */
 async function hosted(
   bytes?: Uint8Array,
   initial: Annotation[] = [],
   options: Partial<OpenOptions> = {},
-  settle = true
+  settle = true,
+  key?: string
 ) {
   const host: { value: Annotation[]; doc?: InkDocument } = { value: initial }
-  const doc = await openDocument((bytes ?? (await fixtureBytes('other-a'))).slice(), {
+  const data = (bytes ?? (await fixtureBytes('other-a'))).slice()
+  const doc = await openDocument(key === undefined ? data : { data, key }, {
     assets: nodeAssets(),
     annotations: {
       mode: 'controlled',
@@ -285,5 +290,86 @@ describe('an export imported into a fresh controlled open of the same file', () 
     expect(doc.annotations.get(circle)).toBeDefined()
     await doc.save()
     expect(updated(engine.writes.at(-1))).toEqual([37])
+  })
+})
+
+describe('an entry the host changes in place and pushes again', () => {
+  it('is judged again, and the save’s update carries what it holds now', async () => {
+    const { doc, value, push } = await hosted()
+    const entry = { ...get(doc, square), color: '#00AA00' }
+    push([...value(), entry])
+    expect(get(doc, square).color).toBe('#00AA00')
+    entry.color = '#0000AA'
+    push([...others(value()), entry])
+    expect(get(doc, square).color).toBe('#0000AA')
+    const bytes = await doc.save()
+    expect(updated(engine.writes.at(-1))).toEqual([37])
+    const back = await hosted(bytes)
+    expect(get(back.doc, square).color).toBe('#0000AA')
+  })
+})
+
+describe('a marker whose other fields differ from the file’s copy', () => {
+  it('is saved as a removal, nothing of it in the update', async () => {
+    const { doc, value, push } = await hosted()
+    push([...value(), { ...get(doc, circle), color: '#00AA00', removed: true }])
+    expect(doc.annotations.get(circle)).toBeUndefined()
+    await doc.save()
+    expect(removed(engine.writes.at(-1))).toContain(40)
+    expect(updated(engine.writes.at(-1))).not.toContain(40)
+  })
+})
+
+describe('an export from another document', () => {
+  it('has its entries under the file’s ids skipped and reported on import', async () => {
+    const first = await hosted(undefined, [], {}, true, 'one')
+    first.doc.annotations.update(square, { color: '#00AA00' })
+    const out = first.doc.exportAnnotations('json')
+    expect(out.documentKey).toBe('one')
+    const same = await hosted(undefined, [], {}, true, 'one')
+    expect(same.doc.importAnnotations(out).errors).toEqual([])
+    expect(get(same.doc, square).color).toBe('#00AA00')
+    const { doc, value } = await hosted(undefined, [], {}, true, 'two')
+    const result = doc.importAnnotations(out)
+    expect(result.errors).toEqual([
+      { index: 0, issues: [expect.stringMatching(/another document/)] },
+    ])
+    expect(fileEntries(value())).toEqual([])
+    expect(get(doc, square)).toBe(doc.annotations._fileOriginal(square))
+  })
+})
+
+describe('a host keeping its list across a save and a reopen', () => {
+  it('has its entries equal to the saved copies left untouched', async () => {
+    const first = await hosted()
+    first.doc.annotations.update(square, { color: '#00AA00', contents: 'edited' })
+    first.doc.annotations.remove(circle)
+    const kept = first.value()
+    const bytes = await first.doc.save()
+    const writes = engine.writes.length
+    const { doc, value } = await hosted(bytes, kept)
+    expect(value()).toBe(kept)
+    // The square's entry equals the saved copy; the circle's marker names nothing now.
+    expect(doc.changed.get()).toBe(false)
+    expect(get(doc, square)).toBe(doc.annotations._fileOriginal(square))
+    expect(doc.annotations.get(circle)).toBeUndefined()
+    await doc.save()
+    expect(engine.writes.length).toBe(writes)
+  })
+
+  it('applies an entry the save did not keep exactly as an edit: a note moved to a larger box', async () => {
+    const note = 'pdf:0:22R'
+    const first = await hosted()
+    const rect = { ...get(first.doc, note).rect, width: 40, height: 40 }
+    first.doc.annotations.update(note, { rect, contents: 'moved' })
+    const kept = first.value()
+    const { doc } = await hosted(await first.doc.save(), kept)
+    // The file keeps a note's icon box, 22 pt square, and the host's entry differs from it.
+    expect(doc.annotations._fileOriginal(note)!.rect).toMatchObject({
+      width: 22,
+      height: 22,
+    })
+    expect(get(doc, note).rect).toEqual(rect)
+    expect(doc.changed.get()).toBe(true)
   })
 })

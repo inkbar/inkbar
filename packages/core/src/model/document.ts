@@ -1405,7 +1405,14 @@ export async function openDocument(
       )
     },
     importAnnotations(data, opts = { mode: 'replace' }) {
-      const plan = planImport(store, data, opts, form.fields.get())
+      const plan = planImport(
+        store,
+        data,
+        opts,
+        form.fields.get(),
+        // A key made up for this open names nothing another open's export could carry.
+        resolved.generated ? undefined : resolved.key
+      )
       // Staged before the store publishes, so a change listener that exports sees it.
       preserved =
         opts.mode === 'replace'

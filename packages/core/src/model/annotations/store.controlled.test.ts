@@ -605,8 +605,9 @@ describe('a controlled host holding the file’s annotations', () => {
       expect(h.get(square.id).color).toBe(square.color)
       expect(h.proposals.at(-1)).toEqual([
         other,
-        expect.objectContaining({ id: square.id, color: '#0000FF', source: 'pdf' }),
+        expect.objectContaining({ id: square.id, color: '#0000FF' }),
       ])
+      expect(h.proposals.at(-1)![1]).not.toHaveProperty('source')
       h.push(h.value())
       expect(h.get(square.id)).toMatchObject({ color: '#0000FF', source: 'pdf' })
       expect(h.get(square.id).locked).toBeUndefined()
@@ -923,11 +924,14 @@ describe('a controlled host holding the file’s annotations', () => {
 
     it('shows nothing under a file id before the file is read, and keeps it in proposals', () => {
       const entry = { ...square, color: '#0000FF' }
+      const onChange = vi.fn()
       const s = createAnnotationStore({
-        mode: { mode: 'controlled', initial: [entry], onChange: vi.fn() },
+        mode: { mode: 'controlled', initial: [entry], onChange },
         defaults: staticDefaults,
       })
       expect(s.list.get()).toEqual([])
+      const added = s.add({ type: 'square', page: 0, rect: square.rect })
+      expect(onChange).toHaveBeenLastCalledWith([entry, added], expect.anything())
     })
   })
 
@@ -1045,6 +1049,168 @@ describe('a controlled host holding the file’s annotations', () => {
       h.history.redo()
       expect(h.s.get(square.id)).toBeUndefined()
       expect(h.s._fileRemoved.get()).toEqual(new Set([square.id]))
+    })
+  })
+
+  describe('an entry the host changes in place', () => {
+    it('is judged again when the host pushes a new list holding the same object', () => {
+      const entry = { ...square, color: '#0000FF' }
+      const h = hosted()
+      h.push([entry])
+      expect(h.get(square.id).color).toBe('#0000FF')
+      entry.color = '#00FF00'
+      h.push([entry])
+      expect(h.get(square.id).color).toBe('#00FF00')
+    })
+
+    it('is ignored once the change makes it one the lock refuses', () => {
+      const entry = { ...lockedContents, color: '#0000FF' }
+      const h = hosted()
+      h.push([entry])
+      expect(h.get(lockedContents.id).color).toBe('#0000FF')
+      entry.contents = 'new'
+      h.push([entry])
+      expect(h.get(lockedContents.id)).toBe(h.s._fileOriginal(lockedContents.id))
+      h.s.add({ type: 'square', page: 0, rect: square.rect })
+      expect(ids(h.value())).not.toContain(lockedContents.id)
+    })
+
+    it('is judged again when the store proposes it back', () => {
+      const entry = { ...lockedContents, color: '#0000FF' }
+      const h = hosted()
+      h.push([entry])
+      h.hold(() => {
+        entry.contents = 'new'
+        h.s.add({ type: 'square', page: 0, rect: square.rect })
+      })
+      expect(ids(h.proposals.at(-1)!)).not.toContain(lockedContents.id)
+    })
+  })
+
+  describe('what the store proposes under a file id', () => {
+    it('carries no viewer state but `removed`, in an edit entry or a marker', () => {
+      const h = hosted()
+      h.s.update(square.id, { color: '#0000FF' })
+      h.s.update(unsupported.id, { contents: 'new' })
+      h.s.remove(note.id)
+      const entries = h.value()
+      expect(ids(entries)).toEqual([square.id, unsupported.id, note.id, answer.id])
+      for (const entry of entries)
+        for (const key of [
+          'source',
+          'locked',
+          'lockReason',
+          'deletable',
+          'textLocked',
+          'hasAppearance',
+        ])
+          expect(entry, `${entry.id} ${key}`).not.toHaveProperty(key)
+      expect(entries.map((a) => a.removed)).toEqual([undefined, undefined, true, true])
+      // The host applying them shows them as before.
+      expect(h.get(square.id)).toMatchObject({ color: '#0000FF', source: 'pdf' })
+      expect(h.get(unsupported.id)).toMatchObject({
+        contents: 'new',
+        locked: true,
+        lockReason: 'unsupported',
+      })
+      expect(h.s.get(note.id)).toBeUndefined()
+    })
+  })
+
+  describe('a marker the host pushes on one of the file’s roots', () => {
+    it('hides the session replies to it, which stay in the host’s list as it holds them', () => {
+      const reply = mine({
+        id: 'reply',
+        type: 'text',
+        icon: 'Comment',
+        inReplyTo: note.id,
+      })
+      const deeper = mine({
+        id: 'deeper',
+        type: 'text',
+        icon: 'Comment',
+        inReplyTo: reply.id,
+      })
+      const other = mine({ id: 'other' })
+      const marker = { ...note, removed: true as const }
+      const h = hosted()
+      h.push([reply, deeper, marker, other])
+      expect(h.s.get(reply.id)).toBeUndefined()
+      expect(h.s.get(deeper.id)).toBeUndefined()
+      expect(h.s.get(answer.id)).toBeUndefined()
+      expect(ids(h.s.list.get())).toEqual([
+        square.id,
+        authorLocked.id,
+        unsupported.id,
+        lockedContents.id,
+        other.id,
+      ])
+      h.s.update(other.id, { color: '#000000' })
+      expect(h.value()).toEqual([
+        reply,
+        deeper,
+        marker,
+        expect.objectContaining({ id: other.id, color: '#000000' }),
+      ])
+      // Dropping the marker shows them again.
+      h.push([reply, deeper, other])
+      expect(h.get(reply.id)).toMatchObject({ inReplyTo: note.id })
+      expect(h.get(deeper.id)).toBeDefined()
+    })
+  })
+
+  describe('a marker that fails the match rule', () => {
+    it.each([
+      ['it is on another page', { ...note, page: 1, removed: true }],
+      ['it answers another', { ...note, inReplyTo: square.id, removed: true }],
+      ['it drops the reply link', { ...answer, inReplyTo: undefined, removed: true }],
+    ] as [string, Annotation][])('is ignored when %s', (_, marker) => {
+      const h = hosted()
+      h.push([marker])
+      expect(h.get(marker.id)).toBe(h.s._fileOriginal(marker.id))
+      expect(h.s._fileRemoved.get()).toEqual(new Set())
+      h.s.add({ type: 'square', page: 0, rect: square.rect })
+      expect(ids(h.value())).not.toContain(marker.id)
+    })
+  })
+
+  describe('add under a file id', () => {
+    it.each(['uncontrolled', 'controlled'] as const)(
+      'throws, naming the id, as for a taken one (%s)',
+      (mode) => {
+        const onChange = vi.fn()
+        const s = createAnnotationStore({
+          mode:
+            mode === 'controlled'
+              ? { mode: 'controlled', initial: [], onChange }
+              : { mode: 'uncontrolled' },
+          defaults: staticDefaults,
+        })
+        s._setEmbedded(FILE.map((a) => ({ ...a, locked: true })))
+        s._setFileLocks(LOCKS)
+        const before = s.list.get()
+        for (const id of ['pdf:0:77R', square.id])
+          expect(() =>
+            s.add({ id, type: 'square', page: 0, rect: square.rect })
+          ).toThrowError(new RegExp(id))
+        expect(onChange).not.toHaveBeenCalled()
+        expect(s.list.get()).toBe(before)
+      }
+    )
+  })
+
+  describe('a held-back entry under an id lifting takes later', () => {
+    it('is dropped when lifting lands', () => {
+      const entry = { ...square, color: '#0000FF' }
+      const other = mine()
+      const h = hosted([entry, other], { settle: false })
+      const { source: _, ...rest } = square
+      const lifted: Annotation = { ...rest, id: 'lifted', source: 'session' }
+      h.s._setLifted([lifted], [square.id])
+      expect(ids(h.value())).toEqual([other.id, lifted.id])
+      h.s._setFileLocks(LOCKS)
+      expect(h.s.list.get().filter((a) => a.id === square.id)).toEqual([])
+      expect(ids(h.value())).toEqual([other.id, lifted.id])
     })
   })
 })

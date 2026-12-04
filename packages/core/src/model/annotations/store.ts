@@ -518,7 +518,11 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
   let known = false
   /** Whether they have their lock state (`_setFileLocks`): host entries apply from then. */
   let settled = false
-  /** How each host entry under a file id was judged, while the file's copies stay as they are. */
+  /**
+   * How each host entry under a file id was judged, for the host's list now shown or proposed
+   * only: forgotten whenever the host pushes a list, the store proposes one, or the file's copies
+   * change, since a host may change an entry in place and pass the same object again.
+   */
   let judged = new WeakMap<Annotation, Judgement>()
   /** The file's own copy of each embedded annotation, from when its lock state was applied. */
   const originals = new Map<string, Annotation>()
@@ -585,6 +589,11 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       return { ignored: `the file's annotations are still being read` }
     if (entry.type !== copy.type)
       return { ignored: `the file's annotation under this id is a ${copy.type}` }
+    // Where it is and what it answers, which no edit changes, must match for a marker too.
+    if (entry.page !== original.page || entry.inReplyTo !== original.inReplyTo)
+      return {
+        ignored: `the file's annotation under this id is on another page or answers another`,
+      }
     if (copy.lockReason === 'host')
       return { ignored: `the file's annotations are locked` }
     if (entry.removed === true)
@@ -647,26 +656,30 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
         if ('applies' in verdict) applied.set(a.id, verdict.applies)
       }
     }
-    // A deletion takes the file's replies with it, as `remove` would.
+    const session = host.filter(isSessionEntry)
+    // A deletion takes its replies with it, as `remove` would: the file's, and the host's own,
+    // which stay in the host's list as it holds them but are not shown or saved.
     const gone = new Set<string>()
+    const all = [...own, ...session]
     for (const [id, entry] of applied)
       if (entry === REMOVED) {
         gone.add(id)
-        for (const r of replyChain(own, id)) gone.add(r.id)
+        for (const r of replyChain(all, id)) gone.add(r.id)
       }
     const files = own.flatMap((a): Annotation[] => {
       if (gone.has(a.id)) return []
       const entry = applied.get(a.id)
       return [entry === undefined || entry === REMOVED ? a : entry]
     })
-    return [...files, ...host.filter(isSessionEntry)]
+    return [...files, ...session.filter((a) => !gone.has(a.id))]
   }
 
   /**
    * The host's list `host` with the change from the shown list `before` to `next` made: each of
    * the file's annotations that changed gets its entry, in place when the host holds one, else
-   * at the end (marked `removed` when it went, none when it is the file's copy again); the
-   * host's other entries are `next`'s, in its order; the rest stay as the host holds them.
+   * at the end (marked `removed` when it went, none when it is the file's copy again), without
+   * viewer state but `removed`; the host's shown entries are `next`'s, in its order; the rest
+   * (its other entries under the file's ids, and replies a marker hides) stay as it holds them.
    */
   function hostFor(
     host: readonly Annotation[],
@@ -684,16 +697,18 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     )
     const entryOf = (id: string): Annotation | undefined => {
       const a = now.get(id)
-      if (!a) return { ...was.get(id)!, removed: true }
+      if (!a) return { ...asEntry(was.get(id)!), removed: true }
       const original = originals.get(id)
-      return original && !edited(original, a) ? undefined : a
+      return original && !edited(original, a) ? undefined : asEntry(a)
     }
-    // Each entry under a file id goes after the host's entry before it.
+    const shown = new Set(before.map((a) => a.id))
+    // Each entry kept as the host holds it goes after the host's shown entry before it.
     const after = new Map<string | undefined, Annotation[]>()
     let anchor: string | undefined
     for (const a of cleaned(host)) {
       if (!isFileId(a.id)) {
-        anchor = a.id
+        if (shown.has(a.id)) anchor = a.id
+        else after.set(anchor, [...(after.get(anchor) ?? []), a])
         continue
       }
       const entry = touched.has(a.id) ? entryOf(a.id) : a
@@ -727,9 +742,16 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     return next
   }
 
-  /** The file's copies changed: every judgement is made again. */
+  /** The host's list or the file's copies changed: every judgement is made again. */
   function ownChanged(): void {
     judged = new WeakMap()
+  }
+
+  /** `a` as an entry of the host's list: without the viewer's state (`source` and the lock). */
+  function asEntry(a: Annotation): Annotation {
+    const entry: Record<string, unknown> = { ...a }
+    for (const key of ['source', REMOVED, ...FILE_STATE]) delete entry[key]
+    return entry as Annotation
   }
   if (controlled) list.set(view(hostValue))
 
@@ -807,8 +829,10 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
         pending.set(key, entry)
       }
       // A `replace` brings a list in the host's form; any other change, the list as shown.
+      const before = basis()
+      ownChanged()
       const host = cleaned(
-        change.kind === 'replace' ? next : hostFor(basisHost(), basis(), next)
+        change.kind === 'replace' ? next : hostFor(basisHost(), before, next)
       )
       proposedHost = host
       proposed = view(host)
@@ -919,6 +943,11 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       // Covers ids from the input and from the `id` option's generator alike.
       if (findIn(basis(), a.id))
         throw new Error(`An annotation with id ${a.id} already exists`)
+      // The file's own annotations' ids: one added under such an id would pass for one of them.
+      if (isFileId(a.id))
+        throw new Error(
+          `An annotation with id ${a.id} cannot be added: ids starting pdf: are the file's`
+        )
       if (destroyed) return a
       // One mask per page: a new one replaces the page's session mask in the same change, so
       // the history step and the host's `onChange` see the swap once.
@@ -1009,6 +1038,7 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       hostValue = [...value]
       proposed = undefined
       proposedHost = undefined
+      ownChanged()
       const next = showHost()
       for (const [key, entry] of [...pending]) {
         if (isApplied(entry.change, next)) clearPending(key)
