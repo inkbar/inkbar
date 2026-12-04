@@ -368,4 +368,99 @@ describe("a file's ink Inkbar redraws", () => {
       }
     }
   )
+
+  /**
+   * A page with an ink another program drew: a long level stroke from (100, 400) to (400, 400) and
+   * a stroke of one point at (500, 400), 4 points wide, dashed with `dash` when given.
+   */
+  function fileInk(dash?: readonly number[]): Uint8Array {
+    const border = dash
+      ? `/BS << /W 4 /S /D /D [${dash.join(' ')}] >>`
+      : '/BS << /W 4 /S /S >>'
+    const look = `0 0 1 RG 4 w 1 J 1 j${dash ? ` [${dash.join(' ')}] 0 d` : ''} 100 400 m 400 400 l S 500 400 m 500 400 l S`
+    return pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Annots [5 0 R] >>',
+      stream('', ''),
+      `<< /Type /Annot /Subtype /Ink /Rect [96 396 504 404] /F 4 /C [0 0 1] ${border} /InkList [[100 400 400 400] [500 400]] /AP << /N 6 0 R >> >>`,
+      stream('/Type /XObject /Subtype /Form /BBox [96 396 504 404]', look),
+    ])
+  }
+  const INK_ID = 'pdf:0:5R'
+  const REGION = { x: 90, y: 390, width: 420, height: 20 }
+
+  /** Along the stroke's middle, from x 104 to 396: the runs of ink and of paper. */
+  function runsAlong(page: { width: number; data: Uint8ClampedArray }): {
+    ink: number
+    gaps: number
+  } {
+    let ink = 0
+    let gaps = 0
+    let last: boolean | undefined
+    for (let x = 104; x <= 396; x += 1 / SCALE) {
+      const on = blueAt(page, REGION, { x, y: 400 })
+      if (on !== last) {
+        if (on) ink++
+        else gaps++
+        last = on
+      }
+    }
+    return { ink, gaps }
+  }
+
+  /** How wide the one-point stroke at (500, 400) is drawn, level through its middle, in points. */
+  function dotWidth(page: { width: number; data: Uint8ClampedArray }): number {
+    let across = 0
+    for (let x = 494; x <= 506; x += 1 / SCALE)
+      if (blueAt(page, REGION, { x, y: 400 })) across += 1 / SCALE
+    return across
+  }
+
+  it('keeps the dashes the file gave it, in the saved file and back', async () => {
+    const doc = await openBytes(fileInk([6, 4]))
+    const ink = doc.annotations.get(INK_ID)!
+    expect(ink).toMatchObject({ type: 'ink', dashes: [6, 4], width: 4 })
+    expect(ink.locked).toBeUndefined()
+    doc.annotations.update(INK_ID, {
+      color: '#1F5FD6',
+      custom: { acme: { ticket: 7 } },
+    })
+    const saved = await doc.save()
+    const after = await render(saved, REGION, { annotations: true })
+    // 300 points of 6 on, 4 off: 30 dashes and the gaps between them.
+    const { ink: dashes, gaps } = runsAlong(after)
+    expect(dashes).toBeGreaterThanOrEqual(28)
+    expect(gaps).toBeGreaterThanOrEqual(28)
+    const back = await openBytes(saved)
+    // Read back from Inkbar's data, which agrees with the file.
+    expect(back.annotations.get(INK_ID)).toMatchObject({
+      dashes: [6, 4],
+      color: '#1F5FD6',
+      custom: { acme: { ticket: 7 } },
+    })
+    expect(back.annotations.get(INK_ID)!.locked).toBeUndefined()
+    const [raw] = await back._reader.annotations(0)
+    expect(raw!.border).toMatchObject({ width: 4, style: 'D', dash: [6, 4] })
+  })
+
+  it('draws a solid one solid', async () => {
+    const doc = await openBytes(fileInk())
+    doc.annotations.update(INK_ID, { color: '#1F5FD6' })
+    const after = await render(await doc.save(), REGION, { annotations: true })
+    expect(runsAlong(after)).toEqual({ ink: 1, gaps: 0 })
+  })
+
+  it.each([
+    ['solid', undefined],
+    ['dashed', [6, 4]],
+  ] as const)(
+    'draws a stroke of one point as a dot of its width when %s',
+    async (_, dash) => {
+      const doc = await openBytes(fileInk(dash))
+      doc.annotations.update(INK_ID, { color: '#1F5FD6' })
+      const after = await render(await doc.save(), REGION, { annotations: true })
+      expect(Math.abs(dotWidth(after) - 4)).toBeLessThan(1)
+    }
+  )
 })

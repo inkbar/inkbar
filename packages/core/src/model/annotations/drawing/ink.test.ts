@@ -205,13 +205,46 @@ describe("describeInk of a file's ink", () => {
     expect(describeInk(pressed)).toEqual(describeInk(fileInk))
   })
 
-  test('draws a one-point stroke as a dot: the point twice, for its round cap', () => {
+  test('draws a one-point stroke as a filled dot of its width, dashed or not', () => {
     const at = { x: 150, y: 510 }
-    const [dot] = paths({ ...fileInk, inklist: [[at]] })
-    expect(dot!.commands).toEqual([
-      { op: 'M', to: at },
-      { op: 'L', to: at },
-    ])
+    for (const ink of [
+      { ...fileInk, inklist: [[at]] },
+      { ...fileInk, inklist: [[at]], dashes: [6, 4] },
+    ]) {
+      const group = describeInk(ink).items[0]!
+      if (group.kind !== 'group') throw new Error('no group')
+      expect(group.items).toEqual([
+        {
+          kind: 'ellipse',
+          role: 'stroke',
+          rect: { x: 148.5, y: 508.5, width: 3, height: 3 },
+          paint: { fill: { color: fileInk.color } },
+        },
+      ])
+    }
+  })
+
+  test('keeps the dashes the file gave it, with butt caps, and round caps when solid', () => {
+    expect(paths(fileInk).map((p) => p.paint.stroke)).toEqual(
+      [zigzag, peak].map(() => ({
+        color: fileInk.color,
+        width: 3,
+        join: 'round',
+        cap: 'round',
+      }))
+    )
+    expect(paths({ ...fileInk, dashes: [6, 4] }).map((p) => p.paint.stroke)).toEqual(
+      [zigzag, peak].map(() => ({
+        color: fileInk.color,
+        width: 3,
+        join: 'round',
+        dashes: [6, 4],
+        cap: 'butt',
+      }))
+    )
+    // Inkbar's own ink is drawn by its pen, dashes or not.
+    const own = describeInk({ ...fileInk, source: 'session', dashes: [6, 4] })
+    expect(JSON.stringify(own)).not.toContain('dashes')
   })
 
   test('is bounded by its points grown by half its width', () => {

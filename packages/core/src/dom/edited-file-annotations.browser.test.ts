@@ -1,10 +1,12 @@
 // A file's own annotation once the user edits it: the overlay draws it as it draws the session's
 // own, and every render of its page leaves the file's copy out; undo hands it back to the page.
 // An untouched one is never redrawn, and a change re-renders only the page it is on.
+import { browserAssets } from '@inkbar/fixtures/urls'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as browserPage } from 'vitest/browser'
 
 import { en } from '../messages'
+import { openDocument } from '../model/document'
 import { rectFromQuad } from '../model/geometry'
 import { writable } from '../model/readable'
 import { stoppableEngines } from '../test-support/stoppable-engines'
@@ -259,6 +261,44 @@ describe('a file annotation the user edits', () => {
     expect(getComputedStyle(drawn('highlight')!).mixBlendMode).toBe('multiply')
     // Only the file's markup drawn with Multiply: the square keeps the normal blend.
     expect(getComputedStyle(drawn('square')!).mixBlendMode).toBe('normal')
+  })
+
+  it("recoloured, draws a file's dashed ink with its dashes and a one-point stroke as a dot", async () => {
+    // Another program's ink, 4 points wide, dashed 6 on 4 off: a level stroke and a single point.
+    const bodies = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>',
+      '<< /Type /Annot /Subtype /Ink /Rect [96 396 504 404] /F 4 /C [0 0 1] /BS << /W 4 /S /D /D [6 4] >> /InkList [[100 400 400 400] [500 400]] >>',
+    ]
+    let text = '%PDF-1.7\n'
+    const offsets: number[] = []
+    bodies.forEach((body, i) => {
+      offsets.push(text.length)
+      text += `${i + 1} 0 obj\n${body}\nendobj\n`
+    })
+    const xref = text.length
+    text += `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n`
+    for (const o of offsets) text += `${String(o).padStart(10, '0')} 00000 n \n`
+    text += `trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+    const doc = await openDocument(new TextEncoder().encode(text), {
+      assets: browserAssets(),
+    })
+    cleanup.push(() => doc.destroy())
+    await doc.ready
+    await doc._liftSettled
+    const id = 'pdf:0:4R'
+    expect(doc.annotations.get(id)).toMatchObject({ type: 'ink', dashes: [6, 4] })
+    const page = mount(doc)
+    await page.renderer.rendered
+    doc.annotations.update(id, { color: '#00AA00' })
+    const el = page.element(id)!
+    const [stroke] = el.querySelectorAll<SVGPathElement>('path.ink-stroke')
+    expect(stroke!.getAttribute('stroke-dasharray')).toBe('6 4')
+    expect(stroke!.getAttribute('stroke-linecap')).toBe('butt')
+    const dot = el.querySelector<SVGEllipseElement>('ellipse.ink-stroke')!
+    expect(dot.getAttribute('fill')).toBe('#00AA00')
+    expect(Number(dot.getAttribute('rx'))).toBeCloseTo(2, 5)
   })
 
   it("recoloured, draws a file's ink as a stroke of its width through each of its points", async () => {

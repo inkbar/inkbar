@@ -86,21 +86,43 @@ function describePenInk(a: InkAnnotation): Drawing {
 }
 
 /**
- * A file's ink: each stroke a path through its points, stroked at the ink's width with round caps
- * and joins; a stroke of one point is that point twice, which the round cap draws as a dot. Its
- * bounds are the points grown by half the width, all a round stroke adds.
+ * A file's ink: each stroke a path through its points, stroked at the ink's width with round
+ * joins. A solid one has round caps; a dashed one (`dashes`, the file's `/BS /D`) is dashed with
+ * butt caps, as Inkbar dashes a line, so its gaps are as long as the file says. A stroke of one
+ * point is a filled circle the ink's width across, dashed or not: a dash pattern draws nothing
+ * along a stroke of no length. Its bounds are the points grown by half the width, all a stroke
+ * with round joins adds.
  */
 function describeFileInk(a: InkAnnotation): Drawing {
-  const items = a.inklist.map((stroke): DrawItem => ({
-    kind: 'path',
-    role: 'stroke',
-    commands: (stroke.length === 1 ? [stroke[0]!, stroke[0]!] : stroke).map(
-      (to, j): PathCommand => ({ op: j === 0 ? 'M' : 'L', to })
-    ),
-    paint: { stroke: { color: a.color, width: a.width, join: 'round', cap: 'round' } },
-  }))
-  const all = a.inklist.flat()
+  const dashed = (a.dashes?.length ?? 0) > 0
   const half = a.width / 2
+  const items = a.inklist.map((stroke): DrawItem => {
+    if (stroke.length === 1) {
+      const p = stroke[0]!
+      return {
+        kind: 'ellipse',
+        role: 'stroke',
+        rect: { x: p.x - half, y: p.y - half, width: a.width, height: a.width },
+        paint: { fill: { color: a.color } },
+      }
+    }
+    return {
+      kind: 'path',
+      role: 'stroke',
+      commands: stroke.map((to, j): PathCommand => ({ op: j === 0 ? 'M' : 'L', to })),
+      paint: {
+        stroke: {
+          color: a.color,
+          width: a.width,
+          join: 'round',
+          ...(dashed
+            ? { dashes: a.dashes!, cap: 'butt' as const }
+            : { cap: 'round' as const }),
+        },
+      },
+    }
+  })
+  const all = a.inklist.flat()
   const box = all.length > 0 ? pointBounds(all) : undefined
   return {
     layer: 'annotation',
