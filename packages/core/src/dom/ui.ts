@@ -568,7 +568,8 @@ export function threadDeleteLabel(
  * draw again says what its thread still offers when it is a note or text markup: a reply, which
  * the thread takes whatever the lock, its own text's included. One written inline is offered no
  * reply, since a reply could not name it in the file. One its author locked in place whose text
- * the viewer still edits, a free text, says so. An annotation written inline, on a page whose
+ * the viewer still edits, a free text, says so, unless `options.hostRendered`: the host renders
+ * its element (`data-custom`), and no editor opens on one (`canEditFreeText`). An annotation written inline, on a page whose
  * report was cut short, or another program's redaction mark Inkbar did not adopt, is told as one
  * with features Inkbar cannot change: a user can do nothing more about it than about that.
  */
@@ -578,7 +579,8 @@ export function fileLockSentence(
     'source' | 'locked' | 'lockReason' | 'textLocked' | 'type' | 'inReplyTo'
   >,
   m: InkMessages,
-  deletable: boolean
+  deletable: boolean,
+  options: { hostRendered?: boolean } = {}
 ): string | undefined {
   if (a.source !== 'pdf' || a.lockReason === undefined) return undefined
   if (a.locked !== true && a.textLocked !== true) return undefined
@@ -587,7 +589,11 @@ export function fileLockSentence(
     case 'host':
       return t.host
     case 'author':
-      return a.type === 'freetext' && a.textLocked !== true ? t.authorText : t.author
+      return a.type === 'freetext' &&
+        a.textLocked !== true &&
+        options.hostRendered !== true
+        ? t.authorText
+        : t.author
     default: {
       const threadRoot =
         a.inReplyTo === undefined && (a.type === 'text' || isTextMarkup(a))

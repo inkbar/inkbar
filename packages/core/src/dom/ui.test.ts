@@ -134,6 +134,17 @@ describe('fileLockSentence', () => {
     ).toBe(t.author)
   })
 
+  it('promises no new text for a free text the host renders, which no editor opens on', () => {
+    expect(
+      fileLockSentence(
+        { ...file, lockReason: 'author', type: 'freetext', textLocked: false },
+        en,
+        false,
+        { hostRendered: true }
+      )
+    ).toBe(t.author)
+  })
+
   it("says nothing for one that can change, or one of the session's", () => {
     expect(
       fileLockSentence({ source: 'pdf', type: 'square', locked: false }, en, true)
