@@ -329,6 +329,7 @@ function writtenOf(
         }
       : {}),
     ...(a.appearanceBlend ? { appearanceBlend: [...a.appearanceBlend] } : {}),
+    ...(a.appearanceForms ? { appearanceForms: true as const } : {}),
     ...(font ? { font } : {}),
     ...(fontName !== undefined ? { fontName } : {}),
   }

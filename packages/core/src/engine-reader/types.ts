@@ -209,6 +209,11 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   /** The distinct `/BM` names of those graphics states. */
   appearanceBlend?: string[]
   /**
+   * True when that stream's own content paints a form XObject, whose graphics states the two
+   * above do not cover.
+   */
+  appearanceForms?: true
+  /**
    * The names, among `Contents`, `T`, `Subj`, `RC` and `DS`, of its text strings whose bytes hold
    * a language escape, which the text given has taken out.
    */

@@ -295,6 +295,18 @@ describe('fileAnnotationsFromEngine', () => {
     expect(read([square(['Subj', 'DS'])])[0]!.written).not.toHaveProperty('textEscape')
   })
 
+  it('carries whether the appearance paints a form into what the lock rules read', () => {
+    const [plain, forms] = read([
+      annot(0, { appearanceBlend: ['Normal'] }),
+      annot(1, { appearanceBlend: ['Normal'], appearanceForms: true }),
+    ])
+    expect(plain!.written).not.toHaveProperty('appearanceForms')
+    expect(forms!.written).toMatchObject({
+      appearanceBlend: ['Normal'],
+      appearanceForms: true,
+    })
+  })
+
   it("reads a popup's text, dates and colour from its parent", () => {
     const [square, popup] = read([
       annot(0, {

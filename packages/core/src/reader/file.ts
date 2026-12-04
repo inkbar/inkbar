@@ -118,6 +118,11 @@ export interface FileAnnotationWritten {
   /** The distinct `/BM` names of those graphics states. */
   appearanceBlend?: readonly string[]
   /**
+   * That stream paints a form XObject, which the engine does not enter: `appearanceAlpha` and
+   * `appearanceBlend` may then miss what the form sets.
+   */
+  appearanceForms?: true
+  /**
    * A FreeText's: the font its `/DA` names, as the read after `ready` gives the model it (the
    * `/BaseFont` in `/DR`, else a standard font's resource name). Absent when it names none Inkbar
    * maps.

@@ -165,6 +165,18 @@ test('reads which text entries carry a language escape, and refuses one of the w
   expect(() => parsePageAnnotations(report([annot({ textEscapes: [3] })]))).toThrow()
 })
 
+test('reads whether the appearance paints a form, and refuses a value but true', () => {
+  const page = parsePageAnnotations(
+    report([annot({ appearanceForms: true }), annot({ index: 1 })])
+  )
+  expect(page.annotations[0]?.appearanceForms).toBe(true)
+  expect(page.annotations[1]).not.toHaveProperty('appearanceForms')
+  expect(() =>
+    parsePageAnnotations(report([annot({ appearanceForms: false })]))
+  ).toThrow()
+  expect(() => parsePageAnnotations(report([annot({ appearanceForms: 1 })]))).toThrow()
+})
+
 test('an entry without its key names is refused', () => {
   expect(() => parsePageAnnotations(report([annot({ keys: undefined })]))).toThrow()
   expect(() => parsePageAnnotations(report([annot({ keys: ['A', 3] })]))).toThrow()
