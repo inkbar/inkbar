@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { FRAMEWORK_ORDER } from '../src/shell/frameworks.ts'
 
+import { touch, type TouchPoint } from './touch.ts'
+
 const guard = guardConsole(test)
 
 /** Each framework with its sidebar name and the names its callbacks log under. */
@@ -389,6 +391,40 @@ test('the events log is hidden from the page without the debug flag', async ({
   await expect(page.locator('[data-scenario-title]')).toHaveText('Pick your tools')
   expect(await page.evaluate(() => '__sandboxLog' in window)).toBe(false)
 })
+
+test(
+  'the pinch readout shows only with its flag, and describes a pinch',
+  { tag: '@touch' },
+  async ({ page }) => {
+    await page.goto('./#/react/tools')
+    await waitForViewer(page)
+    await expect(page.locator('[data-pinch-stats]')).toHaveCount(0)
+
+    await page.goto('./?pinchstats#/react/tools')
+    await waitForViewer(page)
+    const readout = page.locator('[data-pinch-stats]')
+    await expect(readout).toHaveText('pinch readout: pinch a page')
+    const box = (await viewer(page).locator('.ink-page').first().boundingBox())!
+    const cx = box.x + box.width / 2
+    const cy = box.y + 100
+    const fingers = (half: number): TouchPoint[] => [
+      { x: cx - half, y: cy, id: 0 },
+      { x: cx + half, y: cy, id: 1 },
+    ]
+    const cdp = await page.context().newCDPSession(page)
+    await touch(cdp, 'touchStart', fingers(50))
+    for (let step = 1; step <= 5; step++)
+      await touch(cdp, 'touchMove', fingers(50 + step * 10))
+    await touch(cdp, 'touchEnd', [])
+    // The readout lands a second after the fingers lift, once the redraw has been timed.
+    await expect(readout).toContainText(/^1\. \d+\.\d\d s, \d+ frames: mean \d+ ms/, {
+      timeout: 5000,
+    })
+    // The browser may fold two of the five moves into one event.
+    await expect(readout).toContainText(/[1-5] moves/)
+    await expect(readout).toContainText('after lift (1 s): worst')
+  }
+)
 
 test('Code tab shows the scenario source', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
