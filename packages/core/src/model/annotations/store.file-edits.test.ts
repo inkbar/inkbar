@@ -366,20 +366,46 @@ describe('the file’s own copy', () => {
   })
 })
 
-describe('in controlled mode, the file’s annotations take what they took before', () => {
-  it('an unlocked one still refuses its geometry and text, and is never removed', () => {
+describe('in controlled mode, the file’s annotations', () => {
+  it('take an edit and a removal as proposals to the host, as session ones do', () => {
     const { s, onChange, get } = settled('controlled')
     const before = get(square.id)
-    expect(before.locked).toBeUndefined()
-    expect(s.update(square.id, { rect: { x: 0, y: 0, width: 5, height: 5 } })).toBe(
-      undefined
+    const rect = { x: 0, y: 0, width: 5, height: 5 }
+    expect(s.update(square.id, { rect, contents: 'new' })).toMatchObject({ rect })
+    expect(onChange).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ id: square.id, rect, contents: 'new' })],
+      expect.objectContaining({ kind: 'update', id: square.id })
     )
-    expect(s.update(square.id, { contents: 'new' })).toBeUndefined()
-    expect(s.remove(square.id)).toBe(false)
-    expect(s.remove(note.id)).toBe(false)
-    expect(s.update(square.id, { color: '#000000' })?.color).toBe('#000000')
-    expect(onChange).not.toHaveBeenCalled()
+    // Not applied until the host passes the list back.
+    expect(get(square.id)).toBe(before)
+    expect(s.remove(note.id)).toBe(true)
     expect(s._fileRemoved.get()).toEqual(new Set())
+  })
+})
+
+describe('a marker of a deletion in uncontrolled mode', () => {
+  it('is no annotation: a list leaves the marked one out, and no add or patch sets it', () => {
+    const { s, get } = settled()
+    s.replaceAll(
+      [...s.list.get().filter((a) => a.id !== square.id), { ...square, removed: true }],
+      'sync'
+    )
+    // Left out of a list that is not a history list, it stays, unmarked.
+    expect(get(square.id)).toBe(s._fileOriginal(square.id))
+    const added = s.add({
+      type: 'square',
+      page: 0,
+      rect: square.rect,
+      removed: true,
+    } as never)
+    expect(added).not.toHaveProperty('removed')
+    expect(s.update(added.id, { removed: true } as never)).not.toHaveProperty('removed')
+    expect(s.update(square.id, { removed: true } as never)).not.toHaveProperty('removed')
+    const marked = createAnnotationStore({
+      mode: { mode: 'uncontrolled', initial: [{ ...added, removed: true }] },
+      defaults: staticDefaults,
+    })
+    expect(marked.list.get()).toEqual([])
   })
 })
 
@@ -450,7 +476,7 @@ describe('a thread whose replies a save cannot address', () => {
 })
 
 describe('the rules the store gives every interface', () => {
-  it('follow the lock state and the store’s mode', () => {
+  it('follow the lock state alike in both modes', () => {
     const { s, get } = settled()
     expect(s._editsRefused(get(square.id))).toBe(false)
     expect(s._editsRefused(get(answer.id))).toBe(true)
@@ -460,12 +486,15 @@ describe('the rules the store gives every interface', () => {
     expect(s._textRefused(get(lockedContents.id))).toBe(true)
     expect(s._removalRefused(get(unsupported.id))).toBe(false)
     expect(s._removalRefused(get(hostLocked.id))).toBe(true)
+    // The same in controlled mode.
     const c = settled('controlled')
     for (const id of [square.id, freeTextAnswer.id]) {
-      expect(c.s._editsRefused(c.get(id))).toBe(true)
-      expect(c.s._textRefused(c.get(id))).toBe(true)
-      expect(c.s._removalRefused(c.get(id))).toBe(true)
+      expect(c.s._editsRefused(c.get(id))).toBe(false)
+      expect(c.s._textRefused(c.get(id))).toBe(false)
+      expect(c.s._removalRefused(c.get(id))).toBe(false)
     }
+    expect(c.s._editsRefused(c.get(answer.id))).toBe(true)
+    expect(c.s._removalRefused(c.get(hostLocked.id))).toBe(true)
   })
 })
 

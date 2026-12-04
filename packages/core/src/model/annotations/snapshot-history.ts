@@ -20,6 +20,9 @@ export interface SnapshotHistoryOptions {
  * framework calls `observe` whenever the host's list changes; every change is a step. Undo and
  * redo propose an earlier list through `apply` and move the stacks only once the host applies
  * it. `canUndo` and `canRedo` report stack sizes; the framework ANDs them with its own flag.
+ * Snapshots are the host's lists as they are, so an edit of one of the file's own annotations
+ * (an entry under its id) and a deletion (that entry marked `removed`) undo and redo like any
+ * other change.
  *
  * Tracked record stores belong to their plugins, not the host, so a step also snapshots each of
  * them. Undo and redo put records back at once (`replaceAll(list, 'history')`) and propose the

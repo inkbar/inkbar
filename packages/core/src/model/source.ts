@@ -13,6 +13,11 @@ export type DocumentSource =
 export interface ResolvedSource {
   /** Identity of the document. Hosts reuse it to avoid reloads when a signed URL changes. */
   key: string
+  /**
+   * Set when `key` was made up for this open (bytes or a Blob with no key given): another open
+   * of the same file gets another, so it names nothing beyond this open.
+   */
+  generated?: true
   bytes(): Promise<Uint8Array>
 }
 
@@ -24,7 +29,11 @@ export function resolveSource(
     return { key: src, bytes: () => fetchBytes(src, fetchImpl) }
   if (src instanceof ArrayBuffer || src instanceof Uint8Array) {
     const data = toBytes(src)
-    return { key: `bytes:${uuidv7()}`, bytes: () => Promise.resolve(data.slice()) }
+    return {
+      key: `bytes:${uuidv7()}`,
+      generated: true,
+      bytes: () => Promise.resolve(data.slice()),
+    }
   }
   if ('url' in src) {
     const { url } = src
@@ -37,6 +46,7 @@ export function resolveSource(
   const blob = src
   return {
     key: `bytes:${uuidv7()}`,
+    generated: true,
     bytes: async () => new Uint8Array(await blob.arrayBuffer()),
   }
 }

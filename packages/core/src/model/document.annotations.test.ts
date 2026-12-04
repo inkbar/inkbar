@@ -377,7 +377,8 @@ describe('document annotations', () => {
       expect(result.imported).toBe(0)
       expect(result.unknown).toEqual([])
       expect(result.errors).toEqual([
-        { index: 0, issues: [expect.stringMatching(/embedded in the PDF/)] },
+        // Before the reads after `ready` settle, an edit of a file annotation is refused.
+        { index: 0, issues: ["id: the file's annotations are still being read"] },
         { index: 1, issues: [`id: duplicate id "${id}", already used by item 0`] },
       ])
       expect(doc.exportAnnotations('json').annotations).toEqual([])
