@@ -473,14 +473,21 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   ],
   // Text markup whose appearance paints a form, which the engine does not enter: a `Multiply` set
   // inside it is not reported, so a redraw in the normal blend would be an opaque block over the
-  // text. With `Multiply` outside the form the redraw multiplies as the file did.
+  // text. With `Multiply` outside the form the redraw multiplies as the file did. Inkbar's own
+  // redraw paints such a form only for a translucent underline, strikeout or squiggly in the
+  // normal blend (`paintGroup`), so a restored one of those with `/CA` below 1 passes; the alpha
+  // rule still holds its appearance's opacity to `/CA`.
   [
     'blend-form',
     'drawing',
-    (a, w) =>
+    (a, w, restored) =>
       !MULTIPLIED_SUBTYPES.has(a.subtype) ||
       w.appearanceForms !== true ||
-      (w.appearanceBlend ?? []).includes('Multiply'),
+      (w.appearanceBlend ?? []).includes('Multiply') ||
+      (restored !== undefined &&
+        TRANSLUCENT_FORM_SUBTYPES.has(a.subtype) &&
+        typeof w.opacity === 'number' &&
+        w.opacity < 1),
   ],
   ['alpha', 'drawing', alphaRule],
   ['border', 'drawing', borderRule],
@@ -543,10 +550,11 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  *   border colour only in the appearance and in its data, so its own bordered free text with
  *   coloured text states no border colour. The data holds the border colour the redraw drew
  *   with, so the next redraw draws the same.
- * - `blend-form`: Inkbar draws a translucent underline, strikeout or squiggly in the normal blend
- *   as a group painted with `Do`, so its own redraw reports a form and no `Multiply`. The data
- *   holds the model the redraw drew from, which draws the same again; it is read back only when
- *   its opacity agrees with `/CA`, so the file's drawing is Inkbar's own.
+ *
+ * `blend-form` is not on the list: the rule itself lets through the one case Inkbar's own redraw
+ * writes, a restored translucent underline, strikeout or squiggly. Agreement with the data does not
+ * show the file's drawing is Inkbar's own (`agrees` does not read the drawing), so the rule passes
+ * no more than that case.
  *
  * Every other rule was checked against what an update with an appearance writes, and is still
  * asked: the keys it writes are on each type's list; `/C` and `/IC` are RGB; `/CA` is in 0..1 and
@@ -560,10 +568,16 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * it is the restored annotation's own. One whose read after `ready` did not land is never
  * restored: its data has nothing to be compared with.
  */
-const RESTORED_PASSES: ReadonlySet<string> = new Set([
-  'line-fill',
-  'blend-form',
-  'border-colour',
+const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill', 'border-colour'])
+
+/**
+ * The text markup Inkbar draws as a group of strokes, which below full opacity it paints as a
+ * form (`describeMarkup`). A highlight carries its opacity on its fills and paints none.
+ */
+const TRANSLUCENT_FORM_SUBTYPES: ReadonlySet<string> = new Set([
+  'Underline',
+  'StrikeOut',
+  'Squiggly',
 ])
 
 /**

@@ -230,7 +230,7 @@ Each one arrives locked. Once Inkbar has read what it needs after `ready`, each 
 
 - `locked`: true when the annotation can't be moved, resized, restyled or drawn again. An annotation without it can be. `locked` does not mean "from the file": read `source` for that.
 - `lockReason`: why the annotation, or part of it, can't be changed (see below).
-- `deletable`: true on a locked annotation you may still delete.
+- `deletable`: true on a locked annotation you may still delete on its own. Removing it takes its replies too, so for a thread ask `canRemove`: a reply its author locked keeps the whole thread.
 - `textLocked`: true when its text and author can't change. An annotation whose author locked only its text has `lockReason: 'author'` and `textLocked` without `locked`. When that annotation is also locked for another reason, `lockReason` gives that reason instead.
 
 The reasons, and what each leaves the user:

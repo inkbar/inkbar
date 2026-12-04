@@ -1381,10 +1381,54 @@ describe('fileLock', () => {
       // Other types are never multiplied, so a form does not change how they are redrawn.
       for (const subtype of TYPES.filter((t) => !markup.includes(t)))
         expect(unsupportedBy(formed(subtype)), subtype).toBe(undefined)
-      // Inkbar's own translucent redraw paints a form, with the normal blend.
-      const restored = { type: 'highlight' } as Annotation
-      expect(unsupportedBy(formed('Highlight'), { restored })).toBe(undefined)
-      expect(fileLock(formed('Highlight'), { ...EDITABLE, restored })).toEqual(UNLOCKED)
+    })
+
+    it("lets through only a restored translucent underline, strikeout or squiggly's form", () => {
+      /** Text markup whose appearance paints a form at `opacity`, its alpha set to match. */
+      const formed = (subtype: string, opacity: number) =>
+        withKeys(
+          ordinary(
+            subtype,
+            { opacity },
+            {
+              opacity,
+              appearanceForms: true,
+              appearanceAlpha: { fill: [opacity], stroke: [opacity] },
+            }
+          ),
+          'CA'
+        )
+      const restored = (type: string) => ({ restored: { type } as Annotation })
+      // Inkbar paints a form with no Multiply only for these, translucent in the normal blend.
+      for (const [subtype, type] of [
+        ['Underline', 'underline'],
+        ['StrikeOut', 'strikeout'],
+        ['Squiggly', 'squiggly'],
+      ] as const) {
+        expect(unsupportedBy(formed(subtype, 0.4), restored(type)), subtype).toBe(
+          undefined
+        )
+        expect(
+          fileLock(formed(subtype, 0.4), { ...EDITABLE, ...restored(type) }),
+          subtype
+        ).toEqual(UNLOCKED)
+        // Not restored: the form may hide a Multiply.
+        expect(unsupportedBy(formed(subtype, 0.4)), subtype).toBe('blend-form')
+      }
+      // Inkbar's own highlight carries its opacity on its fills and paints no form, and an opaque
+      // redraw paints none either: a form there is not Inkbar's drawing.
+      expect(unsupportedBy(formed('Highlight', 0.4), restored('highlight'))).toBe(
+        'blend-form'
+      )
+      expect(unsupportedBy(formed('Highlight', 1), restored('highlight'))).toBe(
+        'blend-form'
+      )
+      expect(
+        fileLock(formed('Highlight', 1), { ...EDITABLE, ...restored('highlight') })
+      ).toEqual(DRAWING)
+      expect(unsupportedBy(formed('Underline', 1), restored('underline'))).toBe(
+        'blend-form'
+      )
     })
 
     it('locks one whose appearance could not be read to tell whether it paints a form', () => {
