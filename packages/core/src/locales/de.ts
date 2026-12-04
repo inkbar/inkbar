@@ -246,6 +246,10 @@ export const de: InkMessages = {
     reply: 'Antworten',
     delete: 'Löschen',
     deleteHighlight: 'Hervorhebung löschen',
+    edit: 'Bearbeiten',
+    editComment: 'Kommentar bearbeiten',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
   },
   fileAnnotationLocked: {
     unsupported:

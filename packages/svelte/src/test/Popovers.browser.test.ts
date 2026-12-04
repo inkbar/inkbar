@@ -96,13 +96,20 @@ describe('popovers', () => {
     await expect.poll(() => byRole(popover, 'button', 'Delete').elements().length).toBe(1)
     textarea.focus()
     await browserPage.elementLocator(textarea).fill('x')
-    // Tab cycles inside the popover: textarea, Reply, Delete, Close, then back round.
+    // Tab cycles inside the popover: textarea, Reply, Delete, Close, then back round through
+    // the Edit button of each comment in the thread above.
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Reply').element())
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Delete').element())
     await userEvent.tab()
     await expect.poll(focused).toBe(byRole(popover, 'button', 'Close').element())
+    const edits = qa(`${POPOVER} [data-ink-thread-edit]`)
+    expect(edits).toHaveLength(3)
+    for (const edit of edits) {
+      await userEvent.tab()
+      await expect.poll(focused).toBe(edit)
+    }
     await userEvent.tab()
     await expect.poll(focused).toBe(textarea)
 
@@ -753,5 +760,228 @@ describe('popovers', () => {
     await expect.poll(focused).toBe(mark)
     expect(stored().map((a) => a.id)).toEqual([id])
     expect(count(`[data-annotation="${id}"] .ink-comment-marker`)()).toBe(0)
+  })
+
+  describe('editing the text of a comment in a thread', () => {
+    const EDIT = `${POPOVER} [data-ink-thread-edit]`
+    const BOX = `${POPOVER} [data-ink-thread-edit-form]`
+    const TEXT = `${POPOVER} .ink-thread-text`
+    const addNote = (contents: string, inReplyTo?: string, y = 600) =>
+      addAnnotation({
+        type: 'text',
+        page: 0,
+        rect: { x: 72, y, width: 24, height: 24 },
+        contents,
+        ...(inReplyTo ? { inReplyTo } : {}),
+      })
+    const editOf = (id: string) => q<HTMLButtonElement>(`${EDIT}[data-for="${id}"]`)
+    const box = () => q<HTMLFormElement>(BOX)
+    const boxArea = () => q<HTMLTextAreaElement>(`${BOX} textarea`)
+    const named = (form: HTMLElement, name: string) =>
+      [...form.querySelectorAll('button')].find((b) => b.textContent === name)!
+    const texts = () => qa(TEXT).map((p) => p.textContent)
+
+    it('offers Edit on a comment from the file whose text can be changed, and saves the new text', async () => {
+      await harness({ src: fixtureUrl('annotated-notes-threaded'), assets })
+      await expect.poll(count('[data-annotation]')).toBe(2)
+      await settledDoc()
+      const before = stored()
+      const rootNote = before.find((a) => a.contents === 'Root note')!
+      await activate(await q(`[data-annotation="${rootNote.id}"]`))
+      const popover = await q(POPOVER)
+      // Opening still puts focus in the form's box, not on the first Edit button.
+      await expect
+        .poll(focused)
+        .toBe(await q(`${POPOVER} [data-ink-thread-reply] textarea`))
+      const edit = await editOf(rootNote.id)
+      const first = edit.closest('li')!
+      expect(first).toBe(popover.querySelector('[data-ink-thread-item]'))
+      expect(edit.textContent).toBe('Edit')
+      expect(edit.className).toBe('ink-thread-edit')
+      expect(edit.type).toBe('button')
+      expect(edit.getAttribute('aria-label')).toBe('Edit comment')
+      // After the time, before the text.
+      expect([...first.children].map((c) => c.className)).toEqual([
+        'ink-thread-author',
+        'ink-thread-time',
+        'ink-thread-edit',
+        'ink-thread-text',
+      ])
+      edit.click()
+      const form = await box()
+      const textarea = await boxArea()
+      expect(form.className).toBe('ink-thread-edit-form')
+      expect(first.contains(form)).toBe(true)
+      expect(textarea.value).toBe('Root note')
+      expect(textarea.getAttribute('aria-label')).toBe('Edit comment')
+      expect(textarea.getAttribute('rows')).toBe('2')
+      await expect.poll(focused).toBe(textarea)
+      // The caret is at the end, with nothing selected.
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([9, 9])
+      // The text is replaced by the box, which is not inside the reply form.
+      expect(first.querySelector('.ink-thread-text')).toBeNull()
+      expect(first.querySelector('[data-ink-thread-edit]')).toBeNull()
+      expect(form.closest('[data-ink-thread-reply]')).toBeNull()
+      expect(
+        [...form.querySelectorAll('.ink-thread-actions button')].map((b) => [
+          b.textContent,
+          b.getAttribute('type'),
+        ])
+      ).toEqual([
+        ['Save', 'submit'],
+        ['Cancel', 'button'],
+      ])
+      // Nothing is offered until the text differs and is not empty.
+      const save = named(form, 'Save')
+      expect(save.disabled).toBe(true)
+      await userEvent.fill(textarea, '  ')
+      expect(save.disabled).toBe(true)
+      await userEvent.fill(textarea, ' Root note ')
+      expect(save.disabled).toBe(true)
+      await userEvent.fill(textarea, ' Root note, checked ')
+      await expect.poll(() => save.disabled).toBe(false)
+      save.click()
+      await expect.poll(count(BOX)).toBe(0)
+      await expect.poll(() => texts()[0]).toBe('Root note, checked')
+      expect(stored().find((a) => a.id === rootNote.id)?.contents).toBe(
+        'Root note, checked'
+      )
+      // No reply was added, the popover stays, and focus is on the comment's Edit button.
+      expect(stored()).toHaveLength(before.length)
+      expect(count(POPOVER)()).toBe(1)
+      await expect.poll(focused).toBe(await editOf(rootNote.id))
+    })
+
+    it('leaves the text alone on Cancel and on Escape, and keeps the popover open', async () => {
+      await harness({ src: fixtureUrl('text-simple'), assets })
+      await q(`${FIRST} canvas`)
+      const id = addNote('Chekc the figure')
+      await activate(await q(`[data-annotation="${id}"]`))
+      ;(await editOf(id)).click()
+      await userEvent.type(await boxArea(), ' again')
+      expect((await boxArea()).value).toBe('Chekc the figure again')
+      named(await box(), 'Cancel').click()
+      await expect.poll(count(BOX)).toBe(0)
+      await expect.poll(focused).toBe(await editOf(id))
+      expect(texts()).toEqual(['Chekc the figure'])
+
+      ;(await editOf(id)).click()
+      const textarea = await boxArea()
+      expect(textarea.value).toBe('Chekc the figure')
+      await expect.poll(focused).toBe(textarea)
+      await userEvent.type(textarea, ' once more')
+      await userEvent.keyboard('{Escape}')
+      await expect.poll(count(BOX)).toBe(0)
+      await expect.poll(focused).toBe(await editOf(id))
+      // Escape left the edit only: the popover is still open on the same thread.
+      await sleep(200)
+      expect(count(POPOVER)()).toBe(1)
+      expect(texts()).toEqual(['Chekc the figure'])
+      expect(stored().map((a) => a.contents)).toEqual(['Chekc the figure'])
+      // Escape outside the box closes the popover, as before.
+      await userEvent.keyboard('{Escape}')
+      await expect.poll(count(POPOVER)).toBe(0)
+    })
+
+    it('offers no Edit on a comment whose text is locked', async () => {
+      await harness({ src: fixtureUrl('annotated-notes-threaded'), assets })
+      await expect.poll(count('[data-annotation]')).toBe(2)
+      await settledDoc()
+      const rootNote = stored().find((a) => a.contents === 'Root note')!
+      await activate(await q(`[data-annotation="${rootNote.id}"]`))
+      ;(await editOf(rootNote.id)).click()
+      await box()
+      // The lock arrives while the box is open: the edit ends and Edit is gone.
+      await hostLock(rootNote.id)
+      await expect.poll(count(BOX)).toBe(0)
+      expect(count(`${EDIT}[data-for="${rootNote.id}"]`)()).toBe(0)
+      expect(texts()[0]).toBe('Root note')
+    })
+
+    it('edits a reply, and one of the session’s own', async () => {
+      await harness({ src: fixtureUrl('text-simple'), assets })
+      await q(`${FIRST} canvas`)
+      const id = addNote('Check the figure')
+      const reply = addNote('Agred', id)
+      await activate(await q(`[data-annotation="${id}"]`))
+      await expect.poll(count(EDIT)).toBe(2)
+      ;(await editOf(reply)).click()
+      await box()
+      // One comment is edited at a time: starting another replaces the first.
+      ;(await editOf(id)).click()
+      await expect.poll(async () => (await boxArea()).value).toBe('Check the figure')
+      expect(count(BOX)()).toBe(1)
+      ;(await editOf(reply)).click()
+      await expect.poll(async () => (await boxArea()).value).toBe('Agred')
+      expect(count(BOX)()).toBe(1)
+      const textarea = await boxArea()
+      expect(textarea.closest('li')!.hasAttribute('data-reply')).toBe(true)
+      await userEvent.fill(textarea, 'Agreed')
+      // Enter on Save submits the box, not the reply form below the thread.
+      named(await box(), 'Save').focus()
+      await userEvent.keyboard('{Enter}')
+      await expect.poll(count(BOX)).toBe(0)
+      expect(stored()).toHaveLength(2)
+      expect(stored().find((a) => a.id === reply)?.contents).toBe('Agreed')
+      expect(stored().find((a) => a.id === id)?.contents).toBe('Check the figure')
+      await expect.poll(focused).toBe(await editOf(reply))
+    })
+
+    it('keeps the box, its draft and its focus when the thread changes', async () => {
+      await harness({ src: fixtureUrl('text-simple'), assets })
+      await q(`${FIRST} canvas`)
+      const id = addNote('Check the figure')
+      await activate(await q(`[data-annotation="${id}"]`))
+      ;(await editOf(id)).click()
+      const textarea = await boxArea()
+      await expect.poll(focused).toBe(textarea)
+      await userEvent.type(textarea, ' today')
+      addNote('Yes', id)
+      await expect.poll(count(`${POPOVER} [data-ink-thread-item]`)).toBe(2)
+      // The same element, with its draft and its focus.
+      expect(await boxArea()).toBe(textarea)
+      expect(textarea.value).toBe('Check the figure today')
+      expect(focused()).toBe(textarea)
+    })
+
+    it('drops the edit when the popover moves to another thread, or the comment is removed', async () => {
+      await harness({ src: fixtureUrl('text-simple'), assets })
+      await q(`${FIRST} canvas`)
+      const first = addNote('First')
+      const second = addNote('Second', undefined, 500)
+      const reply = addNote('A reply', first)
+      const activateNote = (id: string) => (window as HostWindow).__inkActivate!(id)
+      activateNote(first)
+      ;(await editOf(first)).click()
+      await box()
+      activateNote(second)
+      await expect.poll(texts).toEqual(['Second'])
+      expect(count(BOX)()).toBe(0)
+      activateNote(first)
+      await expect.poll(texts).toEqual(['First', 'A reply'])
+      expect(count(BOX)()).toBe(0)
+
+      // The edited reply leaves the list: its box goes with it.
+      ;(await editOf(reply)).click()
+      await box()
+      ;(
+        doc() as unknown as { annotations: { remove(id: string): void } }
+      ).annotations.remove(reply)
+      await expect.poll(count(`${POPOVER} [data-ink-thread-item]`)).toBe(1)
+      expect(count(BOX)()).toBe(0)
+    })
+
+    it('a host’s snippet content has no Edit buttons', async () => {
+      const screen = await harness({
+        src: fixtureUrl('text-simple'),
+        assets,
+        customNote: true,
+      })
+      await q(`${FIRST} canvas`)
+      const id = addNote('Check the figure')
+      await activate(await q(`[data-annotation="${id}"]`))
+      await expect.element(screen.getByTestId('custom-remove')).toBeVisible()
+      expect(count(EDIT)()).toBe(0)
+    })
   })
 })

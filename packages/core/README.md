@@ -248,6 +248,8 @@ To ask what the user may do with an annotation, call `doc.annotations.canEdit(a)
 
 The viewer says why one of the file's annotations can't be changed in one sentence: as the annotation element's `title`, and above the text box of its comment thread (`p.ink-thread-locked`). `fileLockSentence(annotation, messages, deletable)` from `@inkbar/core/dom` gives that sentence for a UI of your own; pass `{ hostRendered: true }` as a fourth argument for an annotation you render yourself, on which no text editor opens. The words are the `fileAnnotationLocked` group of `messages`.
 
+Each comment in a thread whose text can be changed (`store.canEditText`) has an Edit button (`button.ink-thread-edit`) after its author and date, the file's comments and replies included. It swaps the text for a box holding it (`form.ink-thread-edit-form`), with Save and Cancel; `Escape` in the box cancels the edit and leaves the thread open. Saving changes that comment's `contents` and adds no reply. The words are `edit`, `editComment`, `save` and `cancel` in the `notes` group of `messages`.
+
 `doc.changed` follows these edits, and change events fire for them as for any other.
 
 #### Saving an edit
