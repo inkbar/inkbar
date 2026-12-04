@@ -1,6 +1,6 @@
 # Inkbar sandbox
 
-> The Inkbar sandbox runs Inkbar, an open-source PDF viewer and editor for the browser (MIT licence), in eleven scenarios on sample documents. Each scenario is written in React, Vue, Svelte and plain TypeScript, and links to its source, the sandbox files it imports and the docs guide it demonstrates.
+> The Inkbar sandbox runs Inkbar, an open-source PDF viewer and editor for the browser (MIT licence), in twelve scenarios on sample documents. Each scenario is written in React, Vue, Svelte and plain TypeScript, and links to its source, the sandbox files it imports and the docs guide it demonstrates.
 
 - The sandbox is a live demo of Inkbar at https://sandbox.inkbar.dev/pr-preview/pr-556/. Its viewers need JavaScript to run. The files linked here do not.
 - Every scenario runs in four frameworks, named in its address as `react`, `vue`, `svelte` and `vanilla`. `vanilla` is plain TypeScript with `@inkbar/core`.
@@ -16,6 +16,7 @@
 - [Save and reopen](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/save.md): Download writes your annotations into the PDF. Open the file you saved and they come back, ready to edit.
 - [Custom plugins](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/redactions.md): A plugin adds its own command, records, marks and cards, and runs in every framework. This one suggests redactions.
 - [Controlled annotations](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/controlled.md): Your app owns the annotation list and hears every change.
+- [Edit another program's annotations](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/edit-annotations.md): This PDF was marked up in another program. Move its annotations, recolour them or delete them. Download writes the changes into the file.
 - [Search a long document](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/search.md): Two hundred pages. Only the pages near the viewport render, and search runs across all of them.
 - [Sidebars](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/sidebars.md): Thumbnails, search and a panel of your own in a rail, tabs or a stack, on either side.
 - [Outline and links](https://sandbox.inkbar.dev/pr-preview/pr-556/scenarios/outline.md): Jump around a long document from its outline, its table of contents, its index and its cross-references.
