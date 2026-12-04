@@ -225,3 +225,68 @@ describe('a file highlight Inkbar redraws', () => {
     }
   })
 })
+
+describe("a file's ink Inkbar redraws", () => {
+  /** Whether the pixel at `p` of `page`, drawn of `region`, is the blue the ink was recoloured. */
+  const blueAt = (
+    page: { width: number; data: Uint8ClampedArray },
+    region: Rect,
+    p: { x: number; y: number }
+  ): boolean => {
+    const px = Math.floor((p.x - region.x) * SCALE)
+    const py = Math.floor((region.y + region.height - p.y) * SCALE)
+    const i = (py * page.width + px) * 4
+    const [r, g, b] = [page.data[i]!, page.data[i + 1]!, page.data[i + 2]!]
+    return b > 150 && r < 100 && g < 140
+  }
+
+  it.each(['other-a', 'other-c', 'other-d'] as const)(
+    'is saved as a stroke of its width through every point of the file, on %s',
+    async (name) => {
+      const inks = (await openBytes(await fixtureBytes(name))).annotations.list
+        .get()
+        .filter((a) => a.source === 'pdf' && a.type === 'ink')
+      expect(inks.length).toBeGreaterThan(0)
+      for (const ink of inks) {
+        if (ink.type !== 'ink') continue
+        const doc = await openBytes(await fixtureBytes(name))
+        doc.annotations.update(ink.id, { color: '#1F5FD6' })
+        const saved = await doc.save()
+        const pad = ink.width + 2
+        const box = ink.rect
+        const region = {
+          x: box.x - pad,
+          y: box.y - pad,
+          width: box.width + pad * 2,
+          height: box.height + pad * 2,
+        }
+        const after = await render(saved, region, { annotations: true })
+        const missed: string[] = []
+        const widths: number[] = []
+        for (const stroke of ink.inklist) {
+          for (const p of stroke)
+            if (!blueAt(after, region, p)) missed.push(`${p.x},${p.y}`)
+          // Across the middle of each segment, the stroke is as wide as the ink.
+          for (const [j, to] of stroke.slice(1).entries()) {
+            const from = stroke[j]!
+            const length = Math.hypot(to.x - from.x, to.y - from.y)
+            const normal = { x: -(to.y - from.y) / length, y: (to.x - from.x) / length }
+            const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+            let across = 0
+            for (let d = -pad; d <= pad; d += 1 / SCALE)
+              if (
+                blueAt(after, region, {
+                  x: mid.x + normal.x * d,
+                  y: mid.y + normal.y * d,
+                })
+              )
+                across += 1 / SCALE
+            widths.push(across)
+          }
+        }
+        expect(missed, ink.id).toEqual([])
+        for (const w of widths) expect(Math.abs(w - ink.width), ink.id).toBeLessThan(1)
+      }
+    }
+  )
+})

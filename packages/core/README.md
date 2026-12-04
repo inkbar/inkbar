@@ -282,7 +282,7 @@ A document opened from bytes or a `Blob` without a key gets a key made up for th
 
 #### Limits of editing
 
-- The first redraw draws the annotation Inkbar's way. A faint highlight that another program drew with a multiply blend is drawn in the normal blend, so the text under it looks a little paler. A note's icon becomes Inkbar's square with its glyph, 22 points wide, and its `/Rect` becomes that box. An ink drawing is drawn through Inkbar's pen smoothing, which rounds the corners of a stroke with few points and can pull it out of shape. A line's arrowhead takes Inkbar's size. A text box's text takes Inkbar's layout, so it can sit a few points from where it was. A grey colour is written as RGB.
+- The first redraw draws the annotation Inkbar's way. A faint highlight that another program drew with a multiply blend is drawn in the normal blend, so the text under it looks a little paler. A note's icon becomes Inkbar's square with its glyph, 22 points wide, and its `/Rect` becomes that box. An ink drawing keeps its shape: each stroke is drawn through its points at an even width, with round ends and corners. A line's arrowhead takes Inkbar's size. A text box's text takes Inkbar's layout, so it can sit a few points from where it was. A grey colour is written as RGB.
 - The pop-up window of a line or ink drawing whose stroke reaches past a tight `/Rect` can move by up to half the stroke's width on the first redraw.
 - Redrawing a text box adds a form dictionary to a file that has none, with a standard font in its resources, as writing a new text box does.
 - A reply of a type Inkbar does not read, such as a stamp, stays in the file when its note is deleted, pointing at nothing.

@@ -41,6 +41,8 @@ const SQUARE = 'pdf:0:37R'
 const CIRCLE = 'pdf:0:40R'
 const NOTE = 'pdf:0:22R'
 const FREE_TEXT = 'pdf:0:34R'
+/** `other-a`'s ink, editable. */
+const INK = 'pdf:0:52R'
 
 /** Page `page` as the viewer mounts it, at zoom 1 and one device pixel per CSS pixel. */
 function mount(
@@ -158,6 +160,35 @@ describe('a file annotation the user edits', () => {
     await page.renderer.rendered
     await until(() => page.onCanvas(SQUARE))
     expect(samePixels(page.canvas(), all)).toBe(true)
+  })
+
+  it("recoloured, draws a file's ink as a stroke of its width through each of its points", async () => {
+    const doc = await open('other-a')
+    const page = mount(doc)
+    await page.renderer.rendered
+    const ink = doc.annotations.get(INK)!
+    if (ink.type !== 'ink') throw new Error('not ink')
+    doc.annotations.update(INK, { color: '#00AA00' })
+    const strokes = [
+      ...page.element(INK)!.querySelectorAll<SVGPathElement>('path.ink-stroke'),
+    ]
+    expect(strokes).toHaveLength(ink.inklist.length)
+    const transform = createPageTransform(doc.pages[0]!, 1)
+    const host = page.host.getBoundingClientRect()
+    strokes.forEach((path, i) => {
+      expect(path.getAttribute('fill')).toBe('none')
+      expect(path.getAttribute('stroke-width')).toBe(String(ink.width))
+      expect(path.getAttribute('stroke-linecap')).toBe('round')
+      expect(path.getAttribute('stroke-linejoin')).toBe('round')
+      const toPath = path.getScreenCTM()!.inverse()
+      for (const p of ink.inklist[i]!) {
+        const css = transform.toCss(p)
+        const at = new DOMPoint(host.left + css.x, host.top + css.y).matrixTransform(
+          toPath
+        )
+        expect(path.isPointInStroke(at), `${p.x},${p.y}`).toBe(true)
+      }
+    })
   })
 
   it('deleted, leaves the canvas, the overlay and the thumbnail; undo brings it back', async () => {

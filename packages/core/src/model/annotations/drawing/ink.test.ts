@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { describeInk, inkOutline } from './ink'
 
+import type { Point } from '../../geometry'
 import type { InkAnnotation } from '../types'
 import type { DrawItem } from './types'
 
@@ -121,6 +122,116 @@ describe('describeInk', () => {
         expect(c.to.y).toBeLessThanOrEqual(bounds.y + bounds.height + 1e-9)
       }
     }
+  })
+})
+
+describe("describeInk of a file's ink", () => {
+  // Sparse points, as another program writes an /InkList: a zigzag and a peak.
+  const zigzag = [
+    { x: 90, y: 100 },
+    { x: 120, y: 130 },
+    { x: 150, y: 95 },
+    { x: 180, y: 135 },
+    { x: 210, y: 100 },
+  ]
+  const peak = [
+    { x: 230, y: 80 },
+    { x: 260, y: 120 },
+    { x: 290, y: 80 },
+  ]
+  const fileInk: InkAnnotation = {
+    ...base,
+    id: 'pdf:0:52R',
+    source: 'pdf',
+    width: 3,
+    inklist: [zigzag, peak],
+  }
+
+  /** The distance from `p` to the segment from `a` to `b`. */
+  const toSegment = (p: Point, a: Point, b: Point): number => {
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const along =
+      dx === 0 && dy === 0
+        ? 0
+        : ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)
+    const t = Math.min(1, Math.max(0, along))
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+  }
+
+  /** The points an item's path runs through, in order. */
+  const through = (item: DrawItem): Point[] =>
+    item.kind === 'path' ? item.commands.flatMap((c) => ('to' in c ? [c.to] : [])) : []
+
+  test('is a stroke of constant width through exactly its points, round at its caps and joins', () => {
+    const items = paths(fileInk)
+    expect(items).toHaveLength(2)
+    items.forEach((item, i) => {
+      expect(item.role).toBe('stroke')
+      expect(through(item)).toEqual(fileInk.inklist[i])
+      expect(item.commands.map((c) => c.op)).toEqual(
+        fileInk.inklist[i]!.map((_, j) => (j === 0 ? 'M' : 'L'))
+      )
+      expect(item.paint).toEqual({
+        stroke: { color: '#C0392B', width: 3, join: 'round', cap: 'round' },
+      })
+    })
+    expect(describeInk({ ...fileInk, opacity: 0.4 }).items[0]).toMatchObject({
+      kind: 'group',
+      opacity: 0.4,
+    })
+  })
+
+  test('passes within half its width of every point of the file', () => {
+    for (const [i, stroke] of fileInk.inklist.entries()) {
+      const path = through(paths(fileInk)[i]!)
+      for (const p of stroke) {
+        const nearest = Math.min(
+          ...path.slice(1).map((to, j) => toSegment(p, path[j]!, to))
+        )
+        expect(nearest).toBeLessThanOrEqual(fileInk.width / 2)
+      }
+    }
+  })
+
+  test('keeps its width even where the file gives pressure', () => {
+    const pressed = {
+      ...fileInk,
+      pressure: [
+        [0.1, 0.9, 0.1, 0.9, 0.1],
+        [0.5, 0.5, 0.5],
+      ],
+    }
+    expect(describeInk(pressed)).toEqual(describeInk(fileInk))
+  })
+
+  test('draws a one-point stroke as a dot: the point twice, for its round cap', () => {
+    const at = { x: 150, y: 510 }
+    const [dot] = paths({ ...fileInk, inklist: [[at]] })
+    expect(dot!.commands).toEqual([
+      { op: 'M', to: at },
+      { op: 'L', to: at },
+    ])
+  })
+
+  test('is bounded by its points grown by half its width', () => {
+    expect(describeInk(fileInk).bounds).toEqual({
+      x: 88.5,
+      y: 78.5,
+      width: 203,
+      height: 58,
+    })
+    const d = describeInk({ ...fileInk, inklist: [[], peak] })
+    expect(d.bounds).toEqual({ x: 228.5, y: 78.5, width: 63, height: 43 })
+    expect(paths({ ...fileInk, inklist: [[], peak] })[0]!.commands).toEqual([])
+  })
+
+  test("leaves Inkbar's own ink as its pen draws it", () => {
+    const own = { ...fileInk, source: 'session' as const }
+    expect(paths(own)[0]!.paint).toEqual({ fill: { color: '#C0392B' } })
+    expect(paths(own)[0]!.commands).toHaveLength(
+      inkOutline(zigzag, undefined, 3).length + 1
+    )
   })
 })
 
