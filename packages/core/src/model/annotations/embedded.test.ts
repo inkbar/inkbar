@@ -223,10 +223,15 @@ describe('embedded import across the fixtures', () => {
             restoredLocks: _restored,
             saveFacts: _facts,
             ...page
-          } = importEmbeddedPage(i, raw, NOW)
+          } = importEmbeddedPage(i, raw, NOW, 'editable', doc.pages[i]!.rotate)
           pages.push(page)
           for (const [id, lock] of byId) {
-            const rule = unsupportedBy(raw.find((d) => importedId(i, d.id) === id)!)
+            const rule = unsupportedBy(
+              raw.find((d) => importedId(i, d.id) === id)!,
+              {
+                pageRotate: doc.pages[i]!.rotate,
+              }
+            )
             locks[id] = lock.reason
               ? [
                   ...(lock.locked ? [] : ['text only']),

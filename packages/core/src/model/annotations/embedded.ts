@@ -196,13 +196,15 @@ export interface EmbeddedFieldPatch {
  * them once those reads have settled; `unreadLocks` is @internal: the same for each target,
  * should its fields not be read. `restoredLocks` is @internal: for each annotation that carries
  * Inkbar's data, the lock it takes should that data still match it, given the annotation the
- * data holds (see `FileLockContext.restored`). `host` is the host's `fileAnnotations` option.
+ * data holds (see `FileLockContext.restored`). `host` is the host's `fileAnnotations` option,
+ * and `pageRotate` the page's `/Rotate` (see `FileLockContext.pageRotate`).
  */
 export function importEmbeddedPage(
   page: number,
   raw: readonly FileAnnotation[],
   importedAt: string,
-  host: 'editable' | 'locked' = 'editable'
+  host: 'editable' | 'locked' = 'editable',
+  pageRotate = 0
 ): {
   annotations: Annotation[]
   counts: Record<string, number>
@@ -226,16 +228,19 @@ export function importEmbeddedPage(
     if (!converted) continue
     annotations.push(converted)
     const cut = data.written?.pageCut === true
-    locks.set(converted.id, fileLock(data, { cut, host }))
+    locks.set(converted.id, fileLock(data, { cut, host, pageRotate }))
     saveFacts.set(converted.id, saveFactsOf(data))
     if (data.written?.savedData)
       restoredLocks.set(converted.id, (restored) =>
-        fileLock(data, { cut, host, restored })
+        fileLock(data, { cut, host, pageRotate, restored })
       )
     const target = targetOf(converted.id, data)
     if (target) {
       targets.push(target)
-      unreadLocks.set(converted.id, fileLock(data, { cut, host, unread: true }))
+      unreadLocks.set(
+        converted.id,
+        fileLock(data, { cut, host, pageRotate, unread: true })
+      )
     }
   }
   return { annotations, counts, targets, locks, unreadLocks, restoredLocks, saveFacts }

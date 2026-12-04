@@ -132,6 +132,11 @@ export interface FileLockContext {
    * let it through (see `RESTORED_PASSES`).
    */
   restored?: Annotation
+  /**
+   * The page's `/Rotate`: 0, 90, 180 or 270 (0 when not given). Inkbar draws an annotation for the
+   * page as it is displayed, so on a turned page a redraw can turn what the file drew.
+   */
+  pageRotate?: number
 }
 
 /**
@@ -324,7 +329,8 @@ const F = {
 /**
  * Flags that leave the annotation editable: Invisible matters only for a type a reader does not
  * know, and Print, NoZoom and NoRotate stay as written and hold for Inkbar's drawing as for the
- * author's. The author's three are judged on their own.
+ * author's (NoRotate on an upright page only: see the `no-rotate` rule). The author's three are
+ * judged on their own.
  */
 const HARMLESS_FLAGS =
   F.INVISIBLE |
@@ -378,12 +384,14 @@ const EPSILON = 0.01
 
 /**
  * A test of what the model must hold: true when the annotation passes it. `restored` is the
- * annotation read back from Inkbar's matching data, when it was (see `FileLockContext`).
+ * annotation read back from Inkbar's matching data, when it was, and `pageRotate` its page's
+ * `/Rotate` (see `FileLockContext`).
  */
 type Rule = (
   a: FileAnnotation,
   w: FileAnnotationWritten,
-  restored: Annotation | undefined
+  restored: Annotation | undefined,
+  pageRotate: number
 ) => boolean
 
 const has = (w: FileAnnotationWritten, key: string) => w.keys.includes(key)
@@ -473,6 +481,24 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
   // `/Rotate` 0, which a redraw drawn upright does not contradict; any other, or one that is not
   // a number, locks.
   ['rotate', 'drawing', (_, w) => !has(w, 'Rotate') || w.rotate === 0],
+  // NoRotate on a turned page. Inkbar draws the annotation for the page as displayed and never
+  // writes `/F`, and a viewer turns a NoRotate annotation back about its top-left corner, so the
+  // saved file would show the redraw turned and moved.
+  [
+    'no-rotate',
+    'drawing',
+    (_, w, _r, pageRotate) =>
+      pageRotate % 360 === 0 ||
+      !Number.isInteger(w.flags) ||
+      ((w.flags >>> 0) & F.NO_ROTATE) === 0,
+  ],
+  // A free text on a turned page. Inkbar lays its words upright for the page as displayed, and no
+  // fact says which way the file's appearance runs.
+  [
+    'rotated-free-text',
+    'drawing',
+    (a, _w, _r, pageRotate) => a.subtype !== 'FreeText' || pageRotate % 360 === 0,
+  ],
   ['line-fill', 'drawing', lineFillRule],
   ['fringe', 'drawing', fringeRule],
   ['default-appearance', 'drawing', defaultAppearanceRule],
@@ -903,18 +929,18 @@ function iconRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
  */
 function failing(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread' | 'restored'> = {}
+  context: Pick<FileLockContext, 'unread' | 'restored' | 'pageRotate'> = {}
 ): { name: string; kind: RuleKind }[] {
   const w = a.written
   if (!w) return [{ name: 'facts', kind: 'text' }]
-  const { restored } = context
+  const { restored, pageRotate = 0 } = context
   // A reply is never redrawn, but for a free text, whose text is its drawing.
   const reply = a.inReplyTo !== undefined && a.subtype !== 'FreeText'
   const out = RULES.filter(
     ([name, kind, rule]) =>
       !(reply && kind === 'drawing') &&
       !(restored && RESTORED_PASSES.has(name)) &&
-      !rule(a, w, restored)
+      !rule(a, w, restored, pageRotate)
   ).map(([name, kind]) => ({ name, kind }))
   // Fields read only after `ready` that did not arrive: a redraw would lose them.
   if (context.unread && !reply) out.push({ name: 'unread', kind: 'drawing' })
@@ -931,7 +957,7 @@ function failing(
  */
 export function unsupportedBy(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread' | 'restored'> = {}
+  context: Pick<FileLockContext, 'unread' | 'restored' | 'pageRotate'> = {}
 ): string | undefined {
   return failing(a, context)[0]?.name
 }

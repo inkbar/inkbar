@@ -1373,6 +1373,53 @@ describe('fileLock', () => {
         )
     })
 
+    it('locks one with NoRotate on a rotated page, its text free to change', () => {
+      const noRotate = (subtype: string) => ordinary(subtype, {}, { flags: 4 | 16 })
+      for (const subtype of TYPES.filter((t) => t !== 'FreeText')) {
+        for (const pageRotate of [90, 180, 270]) {
+          expect(unsupportedBy(noRotate(subtype), { pageRotate }), subtype).toBe(
+            'no-rotate'
+          )
+          expect(
+            fileLock(noRotate(subtype), { ...EDITABLE, pageRotate }),
+            subtype
+          ).toEqual(DRAWING)
+        }
+        // Upright, a viewer turns nothing back.
+        expect(unsupportedBy(noRotate(subtype), { pageRotate: 0 }), subtype).toBe(
+          undefined
+        )
+        expect(unsupportedBy(noRotate(subtype)), subtype).toBe(undefined)
+        // Without the flag, on a rotated page: editable.
+        expect(unsupportedBy(ordinary(subtype), { pageRotate: 90 }), subtype).toBe(
+          undefined
+        )
+      }
+      // A reply is never drawn.
+      expect(
+        fileLock(ordinary('Text', { inReplyTo: '7R' }, { flags: 4 | 16 }), {
+          ...EDITABLE,
+          pageRotate: 90,
+        })
+      ).toEqual(UNLOCKED)
+    })
+
+    it('locks a free text on a rotated page, with its text', () => {
+      for (const pageRotate of [90, 180, 270]) {
+        expect(unsupportedBy(ordinary('FreeText'), { pageRotate })).toBe(
+          'rotated-free-text'
+        )
+        expect(fileLock(ordinary('FreeText'), { ...EDITABLE, pageRotate })).toEqual(
+          UNSUPPORTED
+        )
+      }
+      expect(unsupportedBy(ordinary('FreeText'), { pageRotate: 0 })).toBe(undefined)
+      // With NoRotate too, the flag's rule names it first.
+      expect(
+        unsupportedBy(ordinary('FreeText', {}, { flags: 4 | 16 }), { pageRotate: 90 })
+      ).toBe('no-rotate')
+    })
+
     it('locks a Hidden annotation, but not a hidden reply', () => {
       expect(unsupportedBy(ordinary('Square', {}, { flags: 6 }))).toBe('flags')
       expect(fileLock(ordinary('Square', {}, { flags: 6 }), EDITABLE)).toEqual(DRAWING)
