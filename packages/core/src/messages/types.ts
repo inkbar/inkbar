@@ -249,6 +249,11 @@ export interface InkMessages {
      * thread.
      */
     unsupportedComment: string
+    /**
+     * As `unsupported`, for a note or text markup that may not be deleted and may still be
+     * replied to in its thread.
+     */
+    unsupportedReply: string
     /** Its author's flags lock it. */
     author: string
     /** Its author's flags lock it in place, and its text may still change: a free text. */

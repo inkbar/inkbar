@@ -258,6 +258,8 @@ export const fr: InkMessages = {
       'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier. Vous pouvez la supprimer.',
     unsupportedComment:
       'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier. Vous pouvez encore y répondre ou la supprimer.',
+    unsupportedReply:
+      'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier. Vous pouvez encore y répondre.',
     author: 'Verrouillée par son auteur.',
     authorText: 'Verrouillée par son auteur. Vous pouvez encore modifier son texte.',
     host: 'Les annotations de ce fichier ne peuvent pas être modifiées ici.',

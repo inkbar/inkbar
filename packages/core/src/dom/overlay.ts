@@ -379,7 +379,9 @@ export function createOverlay(opts: OverlayOptions): Overlay {
    */
   function applyLockSentence(node: HTMLElement, a: Annotation, m: InkMessages): void {
     const sentence = !store.canEdit(a)
-      ? fileLockSentence(a, m, store.canRemove(a))
+      ? fileLockSentence(a, m, store.canRemove(a), {
+          hostRendered: opts.isCustom?.(a) === true,
+        })
       : undefined
     if (sentence === undefined) node.removeAttribute('title')
     else if (node.title !== sentence) node.title = sentence

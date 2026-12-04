@@ -13,6 +13,7 @@ import { mountContainer, nextFrame, openFixtureInBrowser, until } from './test-u
 import { createThumbnailPainter } from './thumbnails/thumbnail'
 import { createPageTransform } from './transform'
 
+import type { Annotation } from '../model/annotations/types'
 import type { InkDocument, OpenOptions } from '../model/document'
 import type { DrawRequest } from '../reader/types'
 import type { FixtureName } from '@inkbar/fixtures'
@@ -42,7 +43,12 @@ const NOTE = 'pdf:0:22R'
 const FREE_TEXT = 'pdf:0:34R'
 
 /** Page `page` as the viewer mounts it, at zoom 1 and one device pixel per CSS pixel. */
-function mount(doc: InkDocument, page = 0, tool?: string) {
+function mount(
+  doc: InkDocument,
+  page = 0,
+  tool?: string,
+  isCustom?: (a: Annotation) => boolean
+) {
   const info = doc.pages[page]!
   const host = mountContainer(Math.ceil(info.width), Math.ceil(info.height))
   if (tool) host.setAttribute('data-ink-tool', tool)
@@ -54,6 +60,7 @@ function mount(doc: InkDocument, page = 0, tool?: string) {
     transform,
     store: doc.annotations,
     devicePixelRatio: 1,
+    ...(isCustom ? { isCustom } : {}),
   })
   cleanup.push(() => {
     mounted.destroy()
@@ -466,6 +473,26 @@ describe('a locked file annotation', () => {
     )
     await nextFrame()
     expect(page.element(FREE_TEXT)!.title).toBe(en.fileAnnotationLocked.author)
+  })
+
+  it('locked in place by its author and rendered by the host, a free text promises no new text', async () => {
+    const doc = await open('other-a')
+    const page = mount(doc, 0, 'select', (a) => a.id === FREE_TEXT)
+    doc.annotations._setFileLocks(
+      new Map([
+        [
+          FREE_TEXT,
+          { locked: true, reason: 'author', deletable: false, textLocked: false },
+        ],
+      ])
+    )
+    await nextFrame()
+    const el = page.element(FREE_TEXT)!
+    expect(el.hasAttribute('data-custom')).toBe(true)
+    // No editor opens on a host-rendered element, so the sentence does not offer one.
+    expect(el.title).toBe(en.fileAnnotationLocked.author)
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    expect(el.querySelector('[data-ink-editor]')).toBeNull()
   })
 
   it('locked by the host says so', async () => {
