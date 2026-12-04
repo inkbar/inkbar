@@ -140,6 +140,8 @@ export function createThreadPopover(opts: ThreadPopoverOptions): { destroy(): vo
   function renderThread(n: ThreadRoot): void {
     const items = threadOf(store.list.get(), n)
     if (editingRoot(n) && items.length === 1) {
+      // No list is shown, so nothing in it is edited.
+      editing = null
       thread.remove()
       return
     }

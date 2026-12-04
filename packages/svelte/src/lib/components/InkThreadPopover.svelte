@@ -101,11 +101,13 @@
   /**
    * The comments of the thread whose text can be changed, as core's store decides. Read with
    * the list, so a change to the thread or to a lock is seen. No store: none.
+   * A lone, empty root of the session's shows no list, so nothing in it is edited.
    */
   const editable = $derived.by<ReadonlySet<string>>(() => {
     const doc = ctx.document?.annotations
+    const listShown = !editingRoot || thread.length > 1
     return new SvelteSet(
-      doc ? thread.filter((a) => doc.canEditText(a)).map((a) => a.id) : []
+      doc && listShown ? thread.filter((a) => doc.canEditText(a)).map((a) => a.id) : []
     )
   })
   /** The comment whose text is being edited, and its text when the edit began. */

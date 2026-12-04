@@ -85,9 +85,11 @@ export function InkThreadPopover({ children }: InkThreadPopoverProps) {
   /**
    * The comments of the thread whose text can be changed, as core's store decides. Worked out
    * on every render, so a change to the thread or to a lock is seen. No store: none.
+   * A lone, empty root of the session's shows no list, so nothing in it is edited.
    */
+  const listShown = !editingRoot || thread.length > 1
   const editable = new Set(
-    store ? thread.filter((a) => store.canEditText(a)).map((a) => a.id) : []
+    store && listShown ? thread.filter((a) => store.canEditText(a)).map((a) => a.id) : []
   )
   /** The comment whose text is being edited, and the thread it was begun in. */
   const [editing, setEditing] = useState<{ root: string; id: string } | null>(null)

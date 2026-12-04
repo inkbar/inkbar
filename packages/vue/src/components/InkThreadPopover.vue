@@ -97,11 +97,15 @@ const editingRoot = computed(() => {
 /**
  * The comments of the thread whose text can be changed, as core's store decides. Read with the
  * list, so a change to the thread or to a lock is seen. No store: none.
+ * A lone, empty root of the session's shows no list, so nothing in it is edited.
  */
 const editable = computed<ReadonlySet<string>>(() => {
   const store = ctx.document.value?.annotations
+  const listShown = !editingRoot.value || thread.value.length > 1
   return new Set(
-    store ? thread.value.filter((a) => store.canEditText(a)).map((a) => a.id) : []
+    store && listShown
+      ? thread.value.filter((a) => store.canEditText(a)).map((a) => a.id)
+      : []
   )
 })
 

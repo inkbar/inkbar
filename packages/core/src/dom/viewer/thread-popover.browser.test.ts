@@ -361,6 +361,23 @@ describe('editing the text of a comment in a thread', () => {
     expect(document.activeElement).toBe(textarea)
   })
 
+  it('drops the edit when its note loses its text and the list is hidden', () => {
+    const { store, activated, panel } = mount()
+    const own = store.add({ type: 'text', page: 0, rect: note.rect, contents: 'Mine' })
+    const anchor = document.createElement('div')
+    anchor.setAttribute('data-annotation', own.id)
+    document.querySelector('[data-ink-root]')!.append(anchor)
+    activated.set(own.id)
+    editButtons(panel)[0]!.click()
+    expect(box(panel)).not.toBeNull()
+    // An empty note of the session's with no reply shows no list: the form writes its text.
+    store.update(own.id, { contents: '' })
+    expect(panel().querySelector('[data-ink-thread]')).toBeNull()
+    store.update(own.id, { contents: 'Mine again' })
+    expect(box(panel)).toBeNull()
+    expect(editButtons(panel)).toHaveLength(1)
+  })
+
   it('drops the edit when the popover moves to another thread', () => {
     const other = { ...empty, id: 'pdf:0:6R', contents: 'Another' }
     const { activated, panel } = mount(note, other)
