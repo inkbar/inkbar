@@ -202,6 +202,30 @@ describe('which file annotations can be changed', () => {
       expect(states.get(id)?.locked, id).toBeUndefined()
   })
 
+  it("does not read a free text back from Inkbar's data when its late fields could not be read", async () => {
+    const doc = await open('other-a')
+    await doc._liftSettled
+    const text = doc.annotations.get('pdf:0:34R')!
+    if (text.type !== 'freetext') throw new Error('not a free text')
+    doc.annotations.update(text.id, {
+      defaultStyle: { ...text.defaultStyle, fontFamily: 'Georgia' },
+    })
+    const bytes = await doc.save()
+    const read = async () => {
+      const back = await openDocument(bytes.slice(), { assets: nodeAssets() })
+      opened.push(back)
+      await back.ready
+      await back._liftSettled
+      return back.annotations.get('pdf:0:34R')!
+    }
+    expect(await read()).toMatchObject({ defaultStyle: { fontFamily: 'Georgia' } })
+    lifting.failing.add('pdf:0:34R')
+    const back = await read()
+    // Nothing to compare its font, inset and callout with: as the import read it, and locked.
+    expect(back).toMatchObject({ locked: true, lockReason: 'unsupported' })
+    expect(back.type === 'freetext' && back.defaultStyle.fontFamily).not.toBe('Georgia')
+  })
+
   it('keeps every target of the late read locked when the whole read fails, but a reply', async () => {
     lifting.failAll = true
     const { file } = await settledFileAnnotations('other-a')

@@ -12,6 +12,7 @@ import { translated } from './annotations/edit'
 import { toGloss } from './annotations/json'
 import { savedDataFor } from './annotations/saved-data'
 import { openDocument, type InkDocument, type OpenOptions } from './document'
+import { drawnBounds } from './save/write-input'
 
 import type { AnnotationChange } from './annotations/store'
 import type { Annotation, AnnotationPatch } from './annotations/types'
@@ -379,6 +380,17 @@ describe.skipIf(!qpdfAvailable)('a free text Inkbar redrew, end to end', () => {
         intent: 'FreeTextCallout',
       },
     ],
+    [
+      'a family of its own in the Times face, italic and larger',
+      {
+        defaultStyle: {
+          color: '#1A1A80',
+          fontFamily: 'Georgia',
+          fontStyle: 'italic',
+          fontSize: 15,
+        },
+      },
+    ],
   ]
   it.each(cases)('comes back with %s, editable and as it was saved', async (_, patch) => {
     const doc = await openBytes(await fixtureBytes('other-a'))
@@ -468,7 +480,7 @@ describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", ()
     written = { x: 10, y: 10, width: 50, height: 50 }
   ) =>
     page(
-      `<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [0 0 1] /Border [0 0 1] ${M} /INKB_Gloss 5 0 R >>`,
+      `<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [0 0 1] /Border [3 3 1] ${M} /INKB_Gloss 5 0 R >>`,
       dataStream(
         savedDataFor(
           {
@@ -572,6 +584,255 @@ describe.skipIf(!qpdfAvailable)("Inkbar's data that disagrees with the file", ()
         locked: true,
         lockReason: 'unsupported',
       })
+    })
+  })
+
+  /** A probe only Inkbar's data holds: present when the data was used. */
+  const PROBE = { probe: 1 }
+
+  describe('a free text whose data claims another font or inset than the file', () => {
+    const RECT = { x: 20, y: 100, width: 160, height: 30 }
+    /** The free text 4R with /DA `da` (and `more` entries), and data saying `over` of it. */
+    const freeText = (over: object, da = '/Helv 12 Tf 0 g', more = '') =>
+      page(
+        `<< /Type /Annot /Subtype /FreeText /Rect [20 100 180 130] /Contents (Hello) /DA (${da}) ${more} ${M} /INKB_Gloss 5 0 R >>`,
+        dataStream(
+          savedDataFor(
+            {
+              id: 'pdf:0:4R',
+              type: 'freetext',
+              page: 0,
+              rect: RECT,
+              contents: 'Hello',
+              width: 0,
+              opacity: 1,
+              defaultStyle: {
+                color: '#000000',
+                fontFamily: 'Arial',
+                fontSize: 12,
+                textAlign: 'left',
+              },
+              createdAt: AT,
+              modifiedAt: AT,
+              source: 'pdf',
+              custom: PROBE,
+              ...over,
+            },
+            RECT
+          )
+        )
+      )
+    const TIMES =
+      '/DR << /Font << /TiRo << /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >> >> >>'
+    const style = (over: object) => ({
+      defaultStyle: {
+        color: '#000000',
+        fontFamily: 'Arial',
+        fontSize: 12,
+        textAlign: 'left',
+        ...over,
+      },
+    })
+
+    it('uses data whose face and size the /DA names, in its family class', async () => {
+      expect(byId(await openBytes(freeText({})), 'pdf:0:4R')).toMatchObject({
+        custom: PROBE,
+        defaultStyle: { fontFamily: 'Arial' },
+      })
+      const georgia = byId(
+        await openBytes(
+          freeText(style({ fontFamily: 'Georgia' }), '/TiRo 12 Tf 0 g', TIMES)
+        ),
+        'pdf:0:4R'
+      )
+      expect(georgia).toMatchObject({
+        custom: PROBE,
+        defaultStyle: { fontFamily: 'Georgia' },
+      })
+    })
+
+    it.each([
+      ['another size', style({ fontSize: 30 }), '/Helv 12 Tf 0 g', ''],
+      ['a bold face', style({ fontWeight: 'bold' }), '/Helv 12 Tf 0 g', ''],
+      ['an italic face', style({ fontStyle: 'italic' }), '/Helv 12 Tf 0 g', ''],
+      ['a Times face', style({ fontFamily: 'Georgia' }), '/Helv 12 Tf 0 g', ''],
+      ['a Helvetica face over Times', style({}), '/TiRo 12 Tf 0 g', TIMES],
+      [
+        'an inset the file has not',
+        { fringe: { left: 2, top: 2, right: 2, bottom: 2 } },
+        '/Helv 12 Tf 0 g',
+        '',
+      ],
+      ['no inset where the file has one', {}, '/Helv 12 Tf 0 g', '/RD [2 2 2 2]'],
+      [
+        'another inset',
+        { fringe: { left: 2, top: 2, right: 2, bottom: 3 } },
+        '/Helv 12 Tf 0 g',
+        '/RD [2 2 2 2]',
+      ],
+    ] as const)('ignores data claiming %s', async (_, over, da, more) => {
+      const text = byId(await openBytes(freeText(over, da, more)), 'pdf:0:4R')
+      expect(text).not.toHaveProperty('custom')
+      expect(text.type === 'freetext' && text.defaultStyle.fontFamily).not.toBe('Arial')
+    })
+  })
+
+  it("leaves the file's /Subj as it is when the data holds another subject", async () => {
+    const json = savedDataFor(
+      {
+        id: 'pdf:0:4R',
+        type: 'square',
+        page: 0,
+        rect: { x: 10, y: 10, width: 50, height: 50 },
+        color: '#0000FF',
+        opacity: 1,
+        width: 1,
+        subject: 'Data subject',
+        createdAt: AT,
+        modifiedAt: AT,
+        source: 'pdf',
+        custom: PROBE,
+      },
+      { x: 10, y: 10, width: 50, height: 50 }
+    )
+    const doc = await openBytes(
+      page(
+        `<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [0 0 1] /Border [0 0 1] /Subj (File subject) ${M} /INKB_Gloss 5 0 R >>`,
+        dataStream(json)
+      )
+    )
+    const square = byId(doc, 'pdf:0:4R')
+    expect(square).toMatchObject({ custom: PROBE })
+    expect(square).not.toHaveProperty('subject')
+    expect(square.locked).toBeUndefined()
+    doc.annotations.update(square.id, { color: '#00AA00' })
+    const after = await objects(await doc.save())
+    expect(after.get(4)!['/Subj']).toBe('u:File subject')
+  })
+
+  it("ignores data whose creation date is not the file's", async () => {
+    const square = (created: string) =>
+      page(
+        `<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [0 0 1] /Border [0 0 1] /CreationDate (${created}) ${M} /INKB_Gloss 5 0 R >>`,
+        dataStream(
+          savedDataFor(
+            {
+              id: 'pdf:0:4R',
+              type: 'square',
+              page: 0,
+              rect: { x: 10, y: 10, width: 50, height: 50 },
+              color: '#0000FF',
+              opacity: 1,
+              width: 1,
+              createdAt: '2026-12-01T09:00:00.000Z',
+              modifiedAt: AT,
+              source: 'pdf',
+              custom: PROBE,
+            },
+            { x: 10, y: 10, width: 50, height: 50 }
+          )
+        )
+      )
+    expect(byId(await openBytes(square('D:20261201090000Z')), 'pdf:0:4R')).toMatchObject({
+      custom: PROBE,
+    })
+    expect(
+      byId(await openBytes(square('D:20261202090000Z')), 'pdf:0:4R')
+    ).not.toHaveProperty('custom')
+  })
+
+  it.each([
+    ['of no size', { x: 60, y: 10, width: 0, height: 0 }],
+    ['in a corner of the /Rect', { x: 50, y: 10, width: 10, height: 10 }],
+  ])('ignores data whose square is %s', async (_, rect) => {
+    const back = byId(await openBytes(square({ rect })), 'pdf:0:4R')
+    expect(back.rect).toEqual({ x: 10, y: 10, width: 50, height: 50 })
+    expect(back).not.toHaveProperty('cornerRadius')
+  })
+
+  it.each([
+    ['only /BS', '/BS << /W 1 >>'],
+    ['a /Border with no radius', '/Border [0 0 1]'],
+  ])('ignores a corner radius the file does not carry, with %s', async (_, border) => {
+    const json = savedDataFor(
+      {
+        id: 'pdf:0:4R',
+        type: 'square',
+        page: 0,
+        rect: { x: 10, y: 10, width: 50, height: 50 },
+        color: '#0000FF',
+        opacity: 1,
+        width: 1,
+        cornerRadius: 3,
+        createdAt: AT,
+        modifiedAt: AT,
+        source: 'pdf',
+      },
+      { x: 10, y: 10, width: 50, height: 50 }
+    )
+    const back = byId(
+      await openBytes(
+        page(
+          `<< /Type /Annot /Subtype /Square /Rect [10 10 60 60] /C [0 0 1] ${border} ${M} /INKB_Gloss 5 0 R >>`,
+          dataStream(json)
+        )
+      ),
+      'pdf:0:4R'
+    )
+    expect(back).not.toHaveProperty('cornerRadius')
+  })
+
+  describe('ink whose data puts its rect away from its strokes', () => {
+    const strokes = [
+      [
+        { x: 20, y: 20 },
+        { x: 40, y: 40 },
+        { x: 60, y: 30 },
+      ],
+    ]
+    const ink = (rect: { x: number; y: number; width: number; height: number }) =>
+      ({
+        id: 'pdf:0:4R',
+        type: 'ink',
+        page: 0,
+        rect,
+        inklist: strokes,
+        color: '#FF0000',
+        opacity: 1,
+        width: 2,
+        createdAt: AT,
+        modifiedAt: AT,
+        source: 'pdf',
+        custom: PROBE,
+      }) as Annotation
+    /**
+     * The file as Inkbar's redraw of `rect`'s ink leaves it: its /Rect the drawing's box, grown
+     * left and up to the rect's top-left corner.
+     */
+    const file = (rect: { x: number; y: number; width: number; height: number }) => {
+      const box = { x: 0, y: 0, width: 200, height: 200 }
+      const drawn = drawnBounds(ink(rect), { box, rotate: 0, userUnit: 1 })!
+      const left = Math.min(drawn.x, rect.x)
+      const top = Math.max(drawn.y + drawn.height, rect.y + rect.height)
+      const right = drawn.x + drawn.width
+      const written = { x: left, y: drawn.y, width: right - left, height: top - drawn.y }
+      return page(
+        `<< /Type /Annot /Subtype /Ink /Rect [${left} ${drawn.y} ${right} ${top}] /InkList [[20 20 40 40 60 30]] /C [1 0 0] /BS << /W 2 >> /Border [0 0 2] ${M} /INKB_Gloss 5 0 R >>`,
+        dataStream(savedDataFor(ink(rect), written))
+      )
+    }
+
+    it('uses data whose rect holds its strokes, and ignores one that does not', async () => {
+      const around = { x: 18, y: 18, width: 44, height: 24 }
+      expect(byId(await openBytes(file(around)), 'pdf:0:4R')).toMatchObject({
+        custom: PROBE,
+        rect: around,
+      })
+      // Down and to the right: inside the /Rect's top-left, off the strokes.
+      const away = { x: 45, y: -60, width: 44, height: 24 }
+      const back = byId(await openBytes(file(away)), 'pdf:0:4R')
+      expect(back).not.toHaveProperty('custom')
+      expect(back.rect).not.toEqual(away)
     })
   })
 })

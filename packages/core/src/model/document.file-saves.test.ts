@@ -389,7 +389,7 @@ async function pixels(bytes: Uint8Array, password?: string): Promise<Buffer> {
 }
 
 describe('what the import keeps for a save', () => {
-  it("each annotation's own pop-up, its /Rect and which text entries it has", async () => {
+  it("each annotation's own pop-up, its /Rect, /Border and /CreationDate, and which text entries it has", async () => {
     const doc = await open('other-a')
     const raw = await doc._reader.annotations(0)
     const { saveFacts } = importEmbeddedPage(0, raw, '2026-12-03T00:00:00.000Z')
@@ -399,6 +399,10 @@ describe('what the import keeps for a save', () => {
       popup: `${refNumber(before.get(37)!['/Popup'])}R`,
       rect: { x: 72, y: 340, width: 120, height: 90 },
       interior: before.get(37)!['/IC'],
+      ...(before.get(37)!['/Border'] === undefined
+        ? {}
+        : { border: before.get(37)!['/Border'] }),
+      created: (before.get(37)!['/CreationDate'] as string).replace(/^u:/, ''),
       savedData: false,
       contents: true,
       author: true,

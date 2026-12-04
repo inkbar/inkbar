@@ -58,7 +58,12 @@ import {
   type Snapshot,
 } from './save/changes'
 import { createSaver, type BorrowedEngine } from './save/saver'
-import { buildWriteInput, writeFields, type FileUpdateSource } from './save/write-input'
+import {
+  buildWriteInput,
+  drawnBounds,
+  writeFields,
+  type FileUpdateSource,
+} from './save/write-input'
 import {
   matchPage,
   type SearchHit,
@@ -875,17 +880,35 @@ export async function openDocument(
         const lock = unreadLocks.get(id)
         if (lock) fileLocks.set(id, lock)
       }
-      // One read back from its data is judged with what the data holds: the fields read after
-      // `ready` come from it too. The data is used only where it agrees with the import's
-      // reading of the entries an update owns (`agrees`); otherwise the annotation stays as
-      // the import read it and is judged with no exemption.
+      // One read back from its data is judged with what the data holds. The data is used only
+      // where it agrees with the import's reading of the file's entries and with what the file
+      // holds beside them (`agrees`); otherwise the annotation stays as the import read it and
+      // is judged with no exemption. One whose fields read after `ready` did not land has
+      // nothing to compare a free text's font, inset and callout with, or a note's icon: its
+      // data is not used, and it keeps the lock of a read that did not land.
       const imported = new Map(store.list.get().map((a) => [a.id, a]))
       for (const [id, annotation] of restored) {
         const lock = restoredLocks.get(id)
         const read = imported.get(id)
-        const written = saveFacts.get(id)?.rect
-        if (lock && read && written && agrees(annotation, read, written))
-          fileLocks.set(id, lock(annotation))
+        const facts = saveFacts.get(id)
+        const page = pages[annotation.page]
+        const agreed =
+          lock &&
+          read &&
+          facts?.rect &&
+          page &&
+          !unread.has(id) &&
+          agrees(annotation, read, {
+            rect: facts.rect,
+            drawn: drawnBounds(annotation, {
+              box: page.box,
+              rotate: page.rotate,
+              userUnit: page.userUnit,
+            }),
+            border: facts.border,
+            created: facts.created,
+          })
+        if (agreed) fileLocks.set(id, lock(annotation))
         else restored.delete(id)
       }
       restoredLocks.clear()

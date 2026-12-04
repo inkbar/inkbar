@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { oneOfEveryType } from '../../test-support/annotations'
 
 import { staticDefaults } from './defaults'
-import { agrees, liftable, restorable, savedDataFor, type SavedData } from './saved-data'
+import {
+  agrees,
+  liftable,
+  restorable,
+  savedDataFor,
+  type FileReading,
+  type SavedData,
+} from './saved-data'
 import { createAnnotationStore } from './store'
 
 import type { Annotation, AnnotationInput } from './types'
@@ -375,6 +382,13 @@ describe('restorable', () => {
     expect(restorable(savedDataFor(a, drawing), placeOf(a, drawing))).toEqual(a)
   })
 
+  it("leaves the data's subject out: the file's /Subj is not read to compare it with", () => {
+    const a = { ...own(), subject: 'Checked' }
+    const back = restorable(savedDataFor(a, boundsOf(a)), placeOf(a))
+    expect(back).not.toHaveProperty('subject')
+    expect(back).toMatchObject({ cornerRadius: 6, custom: { host: 'kept' } })
+  })
+
   it('leaves lifting refusing data under a file id', () => {
     const a = own()
     expect(liftable(savedDataFor(a, boundsOf(a)), fileFor(a))).toBeUndefined()
@@ -414,7 +428,6 @@ describe('restorable, of a line', () => {
 })
 
 describe('agrees', () => {
-  const written = { x: 0, y: 0, width: 200, height: 200 }
   const file = <T extends Annotation>(a: T): T => ({
     ...a,
     id: 'pdf:0:9R',
@@ -437,11 +450,26 @@ describe('agrees', () => {
       custom: { host: 1 },
     })
   )
+  /** What the file holds beside a redraw of `a`: `/Rect` its drawing's box, `/Border` its radius. */
+  const reading = (a: Annotation, over: Partial<FileReading> = {}): FileReading => ({
+    rect: a.rect,
+    drawn: a.rect,
+    border: [
+      ...(a.type === 'square' || a.type === 'freetext'
+        ? [
+            (a as { cornerRadius?: number }).cornerRadius ?? 0,
+            (a as { cornerRadius?: number }).cornerRadius ?? 0,
+          ]
+        : [0, 0]),
+      1,
+    ],
+    ...over,
+  })
 
   it("agrees with itself, whatever only Inkbar's data holds", () => {
-    expect(agrees(square, square, written)).toBe(true)
+    expect(agrees(square, square, reading(square))).toBe(true)
     const { cornerRadius: _r, custom: _c, ...plain } = square as Record<string, unknown>
-    expect(agrees(square, plain as Annotation, written)).toBe(true)
+    expect(agrees(square, plain as Annotation, reading(square))).toBe(true)
   })
 
   it.each([
@@ -457,35 +485,147 @@ describe('agrees', () => {
     ['border width', { width: 2.02 }],
     ['dashes', { dashes: [3, 2] }],
     ['intent', { intent: undefined }],
-    ['rect past the /Rect', { rect: { x: 10, y: 10, width: 191, height: 40 } }],
+    ['corner radius', { cornerRadius: 5 }],
+    ['rect past the /Rect', { rect: { x: 10, y: 10, width: 51, height: 40 } }],
+    ['rect of no size in its corner', { rect: { x: 60, y: 10, width: 0, height: 0 } }],
   ] as const)('disagrees on %s', (_, over) => {
-    expect(agrees({ ...square, ...over } as Annotation, square, written)).toBe(false)
+    const restored = { ...square, ...over } as Annotation
+    // The /Rect is the square's; a redraw of what the data holds would draw its own rect.
+    expect(agrees(restored, square, reading(square, { drawn: restored.rect }))).toBe(
+      false
+    )
   })
 
   it('reads an empty text as none, colours in any case, and numbers within tolerance', () => {
-    expect(agrees({ ...square, color: '#ff0000' }, square, written)).toBe(true)
-    expect(agrees({ ...square, opacity: 0.5009 }, square, written)).toBe(true)
-    expect(agrees({ ...square, width: 2.009 } as Annotation, square, written)).toBe(true)
+    const at = reading(square)
+    expect(agrees({ ...square, color: '#ff0000' }, square, at)).toBe(true)
+    expect(agrees({ ...square, opacity: 0.5009 }, square, at)).toBe(true)
+    expect(agrees({ ...square, width: 2.009 } as Annotation, square, at)).toBe(true)
     const { contents: _c, ...silent } = square
-    expect(agrees({ ...silent, contents: '' }, silent as Annotation, written)).toBe(true)
+    expect(agrees({ ...silent, contents: '' }, silent as Annotation, at)).toBe(true)
     // Dashes are not read on a border of width 0.
     const bare = { ...square, width: 0 } as Annotation
-    expect(agrees(bare, { ...bare, dashes: undefined } as Annotation, written)).toBe(true)
-    // The rect within 0.01 of the /Rect.
-    expect(
-      agrees(
-        { ...square, rect: { x: 10, y: 10, width: 190.005, height: 40 } },
-        square,
-        written
-      )
-    ).toBe(true)
+    expect(agrees(bare, { ...bare, dashes: undefined } as Annotation, at)).toBe(true)
+    // The rect and the radius within 0.01 of the file's.
+    const near = { ...square, rect: { x: 10, y: 10, width: 50.005, height: 40 } }
+    expect(agrees(near, square, at)).toBe(true)
+    expect(agrees(square, square, { ...at, border: [4.005, 4.005, 1] })).toBe(true)
   })
 
   it('compares a reply by its thread exactly', () => {
     const reply = { ...square, inReplyTo: 'pdf:0:2R' }
-    expect(agrees(reply, reply, written)).toBe(true)
-    expect(agrees(square, reply, written)).toBe(false)
-    expect(agrees({ ...reply, inReplyTo: 'pdf:0:3R' }, reply, written)).toBe(false)
+    const at = reading(square)
+    expect(agrees(reply, reply, at)).toBe(true)
+    expect(agrees(square, reply, at)).toBe(false)
+    expect(agrees({ ...reply, inReplyTo: 'pdf:0:3R' }, reply, at)).toBe(false)
+  })
+
+  it("compares the creation date with the file's /CreationDate, when it has one", () => {
+    const at = reading(square)
+    expect(agrees(square, square, { ...at, created: pdfDate(square.createdAt) })).toBe(
+      true
+    )
+    expect(agrees(square, square, { ...at, created: 'D:20260101000000Z' })).toBe(false)
+    // None, or one that is not a date: the file cannot hold it, and the data's stands.
+    expect(agrees(square, square, { ...at, created: undefined })).toBe(true)
+    expect(agrees(square, square, { ...at, created: 'yesterday' })).toBe(true)
+  })
+
+  it('takes a corner radius only where /Border carries it', () => {
+    const at = reading(square)
+    expect(agrees(square, square, { ...at, border: undefined })).toBe(false)
+    expect(agrees(square, square, { ...at, border: [0, 0, 1] })).toBe(false)
+    expect(agrees(square, square, { ...at, border: [4, 0, 1] })).toBe(false)
+    expect(agrees(square, square, { ...at, border: [null, null, 1] })).toBe(false)
+    const { cornerRadius: _r, ...round } = square as Record<string, unknown>
+    const none = round as Annotation
+    expect(agrees(none, none, { ...at, border: undefined })).toBe(true)
+    expect(agrees(none, none, { ...at, border: [0, 0, 1] })).toBe(true)
+    expect(agrees(none, none, { ...at, border: [4, 4, 1] })).toBe(false)
+    // A circle holds none: any radius in its /Border disagrees.
+    const circle = file(complete({ type: 'circle', page: 0, rect: square.rect }))
+    expect(agrees(circle, circle, reading(circle, { border: [2, 2, 1] }))).toBe(false)
+  })
+
+  describe('a rect-shaped annotation beside the /Rect a save writes', () => {
+    const rect = square.rect
+    it('agrees when its rect is the /Rect, as an update that does not redraw leaves it', () => {
+      expect(agrees(square, square, reading(square, { drawn: undefined }))).toBe(true)
+    })
+
+    it("agrees when the /Rect is its drawing's box, grown to the rect's own top-left", () => {
+      // A stroke wider than the square reaches past it on every side.
+      const reach = { x: 5, y: 5, width: 60, height: 50 }
+      expect(agrees(square, square, reading(square, { rect: reach, drawn: reach }))).toBe(
+        true
+      )
+    })
+
+    it.each([
+      ['its right edge past', { x: 5, y: 5, width: 61, height: 50 }],
+      ['its bottom edge past', { x: 5, y: 4, width: 60, height: 51 }],
+      ['its left edge past', { x: 4, y: 5, width: 61, height: 50 }],
+      ['its top edge past', { x: 5, y: 5, width: 60, height: 51 }],
+      ['its right edge short of', { x: 5, y: 5, width: 59, height: 50 }],
+    ])("disagrees with a /Rect %s the drawing's", (_, written) => {
+      const reach = { x: 5, y: 5, width: 60, height: 50 }
+      expect(
+        agrees(square, square, reading(square, { rect: written, drawn: reach }))
+      ).toBe(false)
+    })
+
+    it('disagrees with a /Rect grown past its top-left, which only a reach could do', () => {
+      const grown = { x: 0, y: 10, width: 60, height: 50 }
+      expect(agrees(square, square, reading(square, { rect: grown }))).toBe(false)
+      expect(rect).toEqual({ x: 10, y: 10, width: 50, height: 40 })
+    })
+  })
+
+  describe('an annotation drawn from its points beside the /Rect a save writes', () => {
+    const ink = file(
+      complete({
+        type: 'ink',
+        page: 0,
+        inklist: [
+          [
+            { x: 20, y: 20 },
+            { x: 60, y: 40 },
+          ],
+        ],
+      })
+    )
+    const drawn = { x: 19, y: 19, width: 42, height: 22 }
+    const at = (rect: Rect, written: Rect) =>
+      agrees({ ...ink, rect }, ink, { rect: written, drawn, border: [0, 0, 2] })
+
+    it('agrees with a rect larger than its drawing, the /Rect grown to its top-left', () => {
+      // The box another program gave it, larger than Inkbar's drawing below and to the right.
+      expect(
+        at(
+          { x: 10, y: 0, width: 80, height: 50 },
+          { x: 10, y: 19, width: 51, height: 31 }
+        )
+      ).toBe(true)
+      // A /Rect grown further left and up by an earlier save's wider drawing.
+      expect(
+        at({ x: 10, y: 0, width: 80, height: 50 }, { x: 8, y: 19, width: 53, height: 34 })
+      ).toBe(true)
+    })
+
+    it('disagrees with a rect that does not hold its points', () => {
+      expect(at({ x: 45, y: -60, width: 44, height: 24 }, drawn)).toBe(false)
+      expect(
+        at(
+          { x: 30, y: 19, width: 40, height: 22 },
+          { x: 19, y: 19, width: 42, height: 22 }
+        )
+      ).toBe(false)
+    })
+
+    it("disagrees when the /Rect's right or bottom edge is not the drawing's", () => {
+      expect(at(drawn, { ...drawn, width: 43 })).toBe(false)
+      expect(at(drawn, { ...drawn, y: 18, height: 23 })).toBe(false)
+    })
   })
 
   it('compares the points of a line, polyline, ink and text markup within 0.01', () => {
@@ -498,32 +638,35 @@ describe('agrees', () => {
         tail: 'Circle',
       })
     )
-    expect(
-      agrees(line, { ...line, start: { x: 1.009, y: 2 } } as Annotation, written)
-    ).toBe(true)
-    expect(agrees(line, { ...line, end: { x: 3.02, y: 4 } } as Annotation, written)).toBe(
+    const at = reading(line, { border: [0, 0, 1] })
+    expect(agrees(line, { ...line, start: { x: 1.009, y: 2 } } as Annotation, at)).toBe(
+      true
+    )
+    expect(agrees(line, { ...line, end: { x: 3.02, y: 4 } } as Annotation, at)).toBe(
       false
     )
-    expect(agrees(line, { ...line, tail: 'Square' } as Annotation, written)).toBe(false)
-    expect(agrees(line, { ...line, head: 'None' } as Annotation, written)).toBe(true)
+    expect(agrees(line, { ...line, tail: 'Square' } as Annotation, at)).toBe(false)
+    expect(agrees(line, { ...line, head: 'None' } as Annotation, at)).toBe(true)
     const vertices = [
       { x: 10, y: 10 },
       { x: 50.123456, y: 20 },
     ]
     const poly = file(complete({ type: 'polyline', page: 0, vertices }))
+    const atPoly = reading(poly)
     const rounded = vertices.map((p) => ({ x: Math.fround(p.x), y: Math.fround(p.y) }))
-    expect(agrees(poly, { ...poly, vertices: rounded } as Annotation, written)).toBe(true)
+    expect(agrees(poly, { ...poly, vertices: rounded } as Annotation, atPoly)).toBe(true)
     expect(
       agrees(
         poly,
         { ...poly, vertices: [...rounded, { x: 1, y: 1 }] } as Annotation,
-        written
+        atPoly
       )
     ).toBe(false)
     const ink = file(complete({ type: 'ink', page: 0, inklist: [vertices] }))
-    expect(agrees(ink, { ...ink, inklist: [rounded] } as Annotation, written)).toBe(true)
+    const atInk = reading(ink)
+    expect(agrees(ink, { ...ink, inklist: [rounded] } as Annotation, atInk)).toBe(true)
     expect(
-      agrees(ink, { ...ink, inklist: [rounded, rounded] } as Annotation, written)
+      agrees(ink, { ...ink, inklist: [rounded, rounded] } as Annotation, atInk)
     ).toBe(false)
     const mark = file(
       complete({
@@ -539,53 +682,131 @@ describe('agrees', () => {
         ],
       })
     )
-    expect(agrees(mark, mark, written)).toBe(true)
+    const atMark = reading(mark)
+    expect(agrees(mark, mark, atMark)).toBe(true)
     if (mark.type !== 'highlight') throw new Error('not a highlight')
     const moved = { ...mark, quads: [{ ...mark.quads[0]!, p2: { x: 10.5, y: 10 } }] }
-    expect(agrees(moved as Annotation, mark, written)).toBe(false)
+    expect(agrees(moved as Annotation, mark, atMark)).toBe(false)
   })
 
   it("compares a note's icon, and a free text's text colour, alignment and callout", () => {
     const note = file(
       complete({ type: 'text', page: 0, rect: { x: 10, y: 10, width: 22, height: 22 } })
     )
-    expect(agrees(note, { ...note, icon: 'Note' } as Annotation, written)).toBe(true)
-    expect(agrees(note, { ...note, icon: 'Key' } as Annotation, written)).toBe(false)
+    expect(agrees(note, { ...note, icon: 'Note' } as Annotation, reading(note))).toBe(
+      true
+    )
+    expect(agrees(note, { ...note, icon: 'Key' } as Annotation, reading(note))).toBe(
+      false
+    )
     const text = file(
       complete({
         type: 'freetext',
         page: 0,
         rect: { x: 10, y: 10, width: 100, height: 20 },
         contents: 'Hi',
-        defaultStyle: { color: '#000000', textAlign: 'left', fontWeight: 'bold' },
+        defaultStyle: { color: '#000000', textAlign: 'left', fontFamily: 'Helvetica' },
         callout: [
-          { x: 0, y: 0 },
-          { x: 10, y: 15 },
+          { x: 12, y: 12 },
+          { x: 20, y: 15 },
         ],
       })
     )
     if (text.type !== 'freetext') throw new Error('not a free text')
+    const at = reading(text)
     const style = (over: object) =>
       ({ ...text, defaultStyle: { ...text.defaultStyle, ...over } }) as Annotation
-    // The weight is Inkbar's alone; alignment left is no alignment.
-    expect(
-      agrees(text, style({ fontWeight: undefined, textAlign: undefined }), written)
-    ).toBe(true)
-    expect(agrees(text, style({ textAlign: 'right' }), written)).toBe(false)
-    expect(agrees(text, style({ color: '#000001' }), written)).toBe(false)
-    expect(agrees(text, { ...text, callout: undefined }, written)).toBe(false)
+    // Alignment left is no alignment; justified text is written left.
+    expect(agrees(text, style({ textAlign: undefined }), at)).toBe(true)
+    expect(agrees(style({ textAlign: 'justify' }), text, at)).toBe(true)
+    expect(agrees(text, style({ textAlign: 'right' }), at)).toBe(false)
+    expect(agrees(text, style({ color: '#000001' }), at)).toBe(false)
+    expect(agrees(text, { ...text, callout: undefined }, at)).toBe(false)
     expect(
       agrees(
         text,
         {
           ...text,
           callout: [
-            { x: 0, y: 0 },
-            { x: 10, y: 16 },
+            { x: 12, y: 12 },
+            { x: 20, y: 16 },
           ],
         },
-        written
+        at
       )
     ).toBe(false)
+  })
+
+  describe("a free text's font, as its /DA names it", () => {
+    const text = file(
+      complete({
+        type: 'freetext',
+        page: 0,
+        rect: { x: 10, y: 10, width: 100, height: 20 },
+        contents: 'Hi',
+        defaultStyle: { color: '#000000', fontFamily: 'Helvetica', fontSize: 12 },
+      })
+    )
+    if (text.type !== 'freetext') throw new Error('not a free text')
+    const at = reading(text)
+    const styled = (over: object) =>
+      ({ ...text, defaultStyle: { ...text.defaultStyle, ...over } }) as Annotation
+
+    it('agrees on the face the engine writes for its family, weight and slant', () => {
+      // A CSS family is written as the standard face of its class: only Inkbar's data has it.
+      expect(agrees(styled({ fontFamily: 'Arial' }), text, at)).toBe(true)
+      expect(
+        agrees(styled({ fontFamily: 'Georgia' }), styled({ fontFamily: 'Times' }), at)
+      ).toBe(true)
+      expect(
+        agrees(styled({ fontFamily: 'Menlo' }), styled({ fontFamily: 'Courier' }), at)
+      ).toBe(true)
+      // No family is written as Helvetica, and no size as 12.
+      expect(
+        agrees(styled({ fontFamily: undefined, fontSize: undefined }), text, at)
+      ).toBe(true)
+      expect(agrees(styled({ fontSize: 12.005 }), text, at)).toBe(true)
+      const both = { fontWeight: 'bold', fontStyle: 'italic' }
+      expect(agrees(styled(both), styled(both), at)).toBe(true)
+    })
+
+    it.each([
+      ['a size', { fontSize: 30 }],
+      ['a bold face', { fontWeight: 'bold' }],
+      ['an italic face', { fontStyle: 'italic' }],
+      ['a Times face', { fontFamily: 'Georgia' }],
+      ['a Courier face', { fontFamily: 'Courier New' }],
+    ])('disagrees on %s the /DA does not name', (_, over) => {
+      expect(agrees(styled(over), text, at)).toBe(false)
+    })
+
+    it('disagrees when the file names no face it reads', () => {
+      expect(agrees(text, styled({ fontFamily: undefined }), at)).toBe(false)
+    })
+  })
+
+  it("compares a free text's /RD insets within 0.01, absent on both or on neither", () => {
+    const text = file(
+      complete({
+        type: 'freetext',
+        page: 0,
+        rect: { x: 10, y: 10, width: 100, height: 20 },
+        contents: 'Hi',
+        defaultStyle: { color: '#000000', fontFamily: 'Helvetica' },
+        fringe: { left: 1, top: 2, right: 3, bottom: 4 },
+      })
+    )
+    if (text.type !== 'freetext') throw new Error('not a free text')
+    const at = reading(text)
+    const fringe = (f: object | undefined) => ({ ...text, fringe: f }) as Annotation
+    expect(agrees(text, text, at)).toBe(true)
+    expect(agrees(text, fringe({ left: 1.005, top: 2, right: 3, bottom: 4 }), at)).toBe(
+      true
+    )
+    expect(agrees(text, fringe({ left: 1, top: 2, right: 3, bottom: 4.02 }), at)).toBe(
+      false
+    )
+    expect(agrees(text, fringe(undefined), at)).toBe(false)
+    expect(agrees(fringe(undefined), text, at)).toBe(false)
   })
 })

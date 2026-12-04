@@ -509,8 +509,8 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * face, its size and an `rg` colour, `/Q` is 0, 1 or 2, `/RC` and `/DS` are removed; a note's
  * `/Name` is the model's icon and its `/Rect` is its 22-point box, which no rule reads. The
  * corner radius a square's or free text's `/Border` carries is let through by `borderRule` when
- * it is the restored annotation's own. A read after `ready` that did not land does not lock one,
- * since what it reads comes from the data.
+ * it is the restored annotation's own. One whose read after `ready` did not land is never
+ * restored: its data has nothing to be compared with.
  */
 const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill'])
 
@@ -761,7 +761,9 @@ function alphaRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
  * corner radius. Where neither `/BS` nor `/Border` is written, the import gives a shape, line or
  * ink the default width of 1 and a free text none, as other readers draw them. A square or free
  * text read back from Inkbar's matching data may have the corner radius that data holds: the
- * update writes its `cornerRadius` there, which the import does not read.
+ * update writes its `cornerRadius` there, which the import does not read. Data whose radius is not
+ * the `/Border`'s is never read back (`agrees`), so for such an annotation the radius test here
+ * repeats that one; the rule still asks for three entries, and exactly 0 for any other.
  */
 function borderRule(
   a: FileAnnotation,
@@ -906,7 +908,7 @@ function failing(
       !rule(a, w, restored)
   ).map(([name, kind]) => ({ name, kind }))
   // Fields read only after `ready` that did not arrive: a redraw would lose them.
-  if (context.unread && !reply && !restored) out.push({ name: 'unread', kind: 'drawing' })
+  if (context.unread && !reply) out.push({ name: 'unread', kind: 'drawing' })
   return out
 }
 

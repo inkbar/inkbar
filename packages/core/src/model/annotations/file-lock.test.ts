@@ -1622,12 +1622,13 @@ describe('an annotation read back from the data Inkbar stored with it', () => {
     expect(unsupportedBy(circle, { restored: restored('circle') })).toBe('border')
   })
 
-  it('is not locked for fields the read after ready did not give: the data holds them', () => {
+  it('is locked for fields the read after ready did not give, data or not', () => {
+    // The document does not read back data that has nothing to be compared with.
     const freeText = ordinary('FreeText')
     expect(unsupportedBy(freeText, { unread: true })).toBe('unread')
     expect(
       unsupportedBy(freeText, { unread: true, restored: restored('freetext') })
-    ).toBeUndefined()
+    ).toBe('unread')
   })
 
   it("is judged by every other rule, by its keys, and by its author's flags", () => {

@@ -4,8 +4,10 @@
 // the same form `exportAnnotations` writes, and read back the way `importAnnotations` reads one.
 import { parsePdfDate } from '../pdf-date'
 
+import { resolveFont } from './drawing/text/measure'
 import { fromGloss, toGloss } from './json'
 
+import type { Fringe } from './callout'
 import type { Annotation } from './types'
 import type { Rect } from '../geometry'
 import type { Annotation as GlossAnnotation } from 'gloss-format'
@@ -188,7 +190,7 @@ export function liftable(
  * The file annotation `place` names as Inkbar's data says it was saved, or undefined. Inkbar
  * stores its data with one of the file's own annotations it changed in place, under that
  * annotation's own id (`pdf:<page>:<object>`), so what PDF entries cannot hold (a corner radius,
- * a free text's weight, alignment and family, a host's `custom`) comes back with it. The data is
+ * a free text's CSS family, a host's `custom`) comes back with it. The data is
  * used only when its id is exactly `place.id`, the id the open gives the annotation it is stored
  * with, and it still matches the file by the tests lifting uses (`matching`): the stored `rect` is
  * the /Rect within 0.01 and /M is `modifiedAt` to the second. Lifting's `placed` test is not
@@ -196,7 +198,9 @@ export function liftable(
  * /Rect it writes is its drawing's box, so one may lie outside the other.
  *
  * The result stays one of the file's annotations (`source: 'pdf'`), on `place.page`, without
- * the viewer's other state, which the caller gives it. Never throws.
+ * the viewer's other state, which the caller gives it. It has no `subject`: the import does not
+ * read `/Subj`, so the data's could not be checked against the file's, and an update writes the
+ * model's subject whenever it has one, over the file's. Never throws.
  */
 export function restorable(
   json: string,
@@ -210,7 +214,8 @@ export function restorable(
   if (!found || found.annotation.id !== place.id) return undefined
   if (found.annotation.type === 'line' && !sameInterior(found.ic, place.interior))
     return undefined
-  return { ...found.annotation, source: 'pdf', page: place.page }
+  const { subject: _subject, ...annotation } = found.annotation
+  return { ...annotation, source: 'pdf', page: place.page }
 }
 
 /**
@@ -238,6 +243,9 @@ function sameInterior(
 const GEOMETRY_TOLERANCE = 0.01
 /** The same for an opacity. */
 const OPACITY_TOLERANCE = 0.001
+/** The family and size the engine writes in a free text's `/DA` when its style gives none. */
+const DEFAULT_FONT_FAMILY = 'Helvetica'
+const DEFAULT_FONT_SIZE = 12
 
 const near = (a: number, b: number, tolerance = GEOMETRY_TOLERANCE) =>
   Math.abs(a - b) <= tolerance
@@ -261,49 +269,204 @@ const alignment = (a: string | undefined) =>
 /** A note's icon, `Note` when it has none, as both readers draw it. */
 const icon = (a: string | undefined) => a ?? 'Note'
 
-/**
- * How far a rect-shaped annotation's own rect may reach outside the `/Rect` its update wrote, in
- * points: 0.01, for the numbers' rounding. Measured on every rect-only type's own save (a note,
- * whose `/Rect` is its 22-point box; a square and circle with borders up to 9 points, dashed or
- * not; a free text with a border, a dash and a corner radius), the rect never reaches past it:
- * the `/Rect` is the drawing's bounds, which hold the rect, grown up and to the left only
- * (`anchored` in `model/save/write-input.ts`).
- */
-const RECT_MARGIN_WRITTEN = GEOMETRY_TOLERANCE
+/** What the file holds for one of its annotations beside the import's reading of it. */
+export interface FileReading {
+  /** `/Rect`. */
+  rect: Rect
+  /**
+   * The box a redraw of the annotation the data holds paints: its drawing's bounds with an area,
+   * as a save writes them before anchoring them (`drawnBounds` in `model/save/write-input.ts`).
+   * Undefined when it has no drawing.
+   */
+  drawn?: Rect | undefined
+  /** `/Border`'s first three entries, when it has one. */
+  border?: readonly (number | null)[] | undefined
+  /** `/CreationDate` as written, when it has one. */
+  created?: string | undefined
+}
 
-const inside = (r: Rect, outer: Rect, margin: number) =>
-  r.x >= outer.x - margin &&
-  r.y >= outer.y - margin &&
-  r.x + r.width <= outer.x + outer.width + margin &&
-  r.y + r.height <= outer.y + outer.height + margin
+/**
+ * The annotation's points: a mark's quads, a line's ends, vertices and ink strokes. None for a
+ * type whose geometry is its rect.
+ */
+function pointsOf(a: Annotation): readonly Point[] {
+  switch (a.type) {
+    case 'highlight':
+    case 'underline':
+    case 'strikeout':
+    case 'squiggly':
+    case 'redact':
+      return (a.quads ?? []).flatMap((q) => [q.p1, q.p2, q.p3, q.p4])
+    case 'line':
+      return [a.start, a.end]
+    case 'polyline':
+    case 'polygon':
+      return a.vertices
+    case 'ink':
+      return a.inklist.flat()
+    default:
+      return []
+  }
+}
+
+/**
+ * Whether `a`'s drawing may reach past the top or left of its rect: one drawn from its points
+ * (whose rect is the box the file first gave it, moved and scaled with it, or one refitted to a
+ * line's ends), and a free text with a callout, whose line or wedge runs outside its box.
+ */
+const reachesPast = (a: Annotation) =>
+  pointsOf(a).length > 0 || (a.type === 'freetext' && a.callout !== undefined)
+
+/**
+ * Whether the data's rect is one Inkbar's own save leaves beside the file's `/Rect`
+ * (`file.rect`), by the relation each type's save keeps, within 0.01 throughout.
+ *
+ * - An update that does not redraw leaves the `/Rect` as it is, and the data records the model's
+ *   rect, which is that `/Rect` as the import read it: all four edges are the `/Rect`'s.
+ * - An update that redraws writes `anchored(drawn, corner)` (`model/save/write-input.ts`): the
+ *   drawing's box, grown left and up only, to the top-left corner the `/Rect` had before, moved
+ *   as the rect moved. So the right and bottom edges are the drawing's, and the left and top lie
+ *   at or past both the drawing's and the rect's.
+ * - A note, square, circle, free text without a callout or redaction mark without quads draws
+ *   within its rect's top-left (a border wider than a square reaches past it on every side, and
+ *   its drawing's box is then the `/Rect`), so the corner the `/Rect` keeps is always its rect's
+ *   own: the left and top are the farther of the drawing's and the rect's, exactly.
+ * - Any other (`reachesPast`) may have reached further at an earlier save, and the corner keeps
+ *   that reach, by any amount: so its rect must hold all its points, as the model's own edits keep
+ *   it, or it could lie away from its drawing.
+ *
+ * Measured on every type's own save of `other-a`, recoloured, widened, dashed, moved, scaled, an
+ * end moved, given a corner radius, a callout or a bubble, endings, faded or only custom data,
+ * saved once and again after reopening: every relation held with 0 to within 0.001.
+ */
+function placedAsWritten(a: Annotation, file: FileReading): boolean {
+  const own = corners(a.rect)
+  const written = corners(file.rect)
+  if (own.every((n, i) => near(n, written[i]!))) return true
+  if (!file.drawn) return false
+  const [left, bottom, right, top] = written
+  const drawn = corners(file.drawn)
+  const leftmost = Math.min(drawn[0], own[0])
+  const topmost = Math.max(drawn[3], own[3])
+  if (!near(right, drawn[2]) || !near(bottom, drawn[1])) return false
+  if (left > leftmost + GEOMETRY_TOLERANCE || top < topmost - GEOMETRY_TOLERANCE)
+    return false
+  if (!reachesPast(a)) return near(left, leftmost) && near(top, topmost)
+  return pointsOf(a).every(
+    (p) =>
+      p.x >= own[0] - GEOMETRY_TOLERANCE &&
+      p.x <= own[2] + GEOMETRY_TOLERANCE &&
+      p.y >= own[1] - GEOMETRY_TOLERANCE &&
+      p.y <= own[3] + GEOMETRY_TOLERANCE
+  )
+}
+
+/** The types whose update writes `/Border` [r r w], and so a corner radius. */
+const BORDERED_TYPES: ReadonlySet<string> = new Set([
+  'freetext',
+  'square',
+  'circle',
+  'line',
+  'polyline',
+  'polygon',
+  'ink',
+])
+
+/**
+ * Whether the corner radius the data holds is the file's: a redraw writes `/Border` with the
+ * square's or free text's `cornerRadius` (0 for none, and for every other type), so a radius the
+ * file's `/Border` does not carry, or one the file has and the data does not, disagrees.
+ */
+function sameRadius(a: Annotation, border: FileReading['border']): boolean {
+  if (!BORDERED_TYPES.has(a.type)) return true
+  const radius = a.type === 'square' || a.type === 'freetext' ? (a.cornerRadius ?? 0) : 0
+  if (border === undefined) return radius === 0
+  const corner = (n: number | null | undefined) =>
+    typeof n === 'number' && near(n, radius)
+  return corner(border[0]) && corner(border[1])
+}
+
+/**
+ * Whether the data's `createdAt` is the file's `/CreationDate`, to the second. The update never
+ * writes it, so a file without one, or with one that is not a date, cannot hold it, and the data's
+ * stands.
+ */
+function sameCreation(createdAt: string, created: string | undefined): boolean {
+  if (created === undefined || !Number.isFinite(Date.parse(parsePdfDate(created, ''))))
+    return true
+  return sameSecond(createdAt, created)
+}
+
+type FreeTextStyle = Extract<Annotation, { type: 'freetext' }>['defaultStyle']
+
+/**
+ * The standard face the engine writes in `/DA` for a style, as family, bold and italic: the
+ * family's class by its name (`resolveFont`, the mapping the engine's `standardFont` makes), so
+ * `Georgia` is written, and agrees with, a Times face. Undefined when the style names no family.
+ */
+function faceOf(style: FreeTextStyle, fallback?: string): string | undefined {
+  const family = style.fontFamily ?? fallback
+  if (family === undefined) return undefined
+  const face = resolveFont(
+    family,
+    style.fontWeight === 'bold',
+    style.fontStyle === 'italic'
+  )
+  return `${face.family} ${face.bold} ${face.italic}`
+}
+
+/** The size the engine writes in `/DA`, as the import reads it back: none for 0. */
+function writtenSize(style: FreeTextStyle): number | undefined {
+  const size = style.fontSize ?? DEFAULT_FONT_SIZE
+  return size > 0 ? size : undefined
+}
+
+/** A free text's `/RD` insets: none on both, or each within 0.01. */
+function sameFringe(a: Fringe | undefined, b: Fringe | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return (
+    near(a.left, b.left) &&
+    near(a.top, b.top) &&
+    near(a.right, b.right) &&
+    near(a.bottom, b.bottom)
+  )
+}
 
 /**
  * Whether `restored`, what Inkbar's data says it saved, agrees with `imported`, the import's
- * reading of the same file annotation, in everything the import reads from the entries an update
- * owns: so the data is trusted only for what PDF entries cannot hold (a corner radius, a free
- * text's weight and family, a host's `custom`). `written` is the file's `/Rect`.
+ * reading of the same file annotation, and with `file`, what the file holds beside it, in
+ * everything the file's entries hold: so the data is trusted only for what PDF entries cannot
+ * hold (a free text's CSS family within its standard face, its decoration and border colour, a
+ * square's or free text's corner radius once `/Border` carries it, ink's pressure, a host's
+ * `custom`). `/Subj` is not read by the import, so `restorable` leaves the data's subject out.
  *
- * - Identity and place: `type`, `page` and `inReplyTo`, exactly.
+ * - Identity and place: `type`, `page` and `inReplyTo`, exactly; `createdAt` and the file's
+ *   `/CreationDate` to the second, when the file has one (`sameCreation`).
  * - Text: `contents` and `author`, exactly, an empty one as none (the import reads an empty
  *   entry as none).
  * - Look: the colour, a free text's text colour and the fill to 8 bits a channel (`#RRGGBB`);
  *   opacity within 0.001; the border width within 0.01 and, where it is above 0, the dashes
- *   within 0.01; `intent`; line endings (`None` when there are none); a note's icon (`Note` when
- *   none); a free text's alignment (left, centre, right); a redaction mark's overlay text.
+ *   within 0.01; the corner radius `/Border` carries (`sameRadius`); `intent`; line endings
+ *   (`None` when there are none); a note's icon (`Note` when none); a free text's alignment
+ *   (left, centre, right), font size within 0.01, standard face (family class, bold, italic) and
+ *   `/RD` insets within 0.01; a redaction mark's overlay text.
  * - Geometry: quads, a line's ends, vertices, ink strokes and a free text's callout point by point
  *   within 0.01, which covers the import's rounding of vertices and ink to 32-bit floats (an
- *   error under 0.001 point on a page under 10,000 points). A type whose geometry is only its
- *   rect (a note, square, circle, free text, or a mark with no quads) must have its rect inside
- *   `written` grown by `RECT_MARGIN_WRITTEN` (0.01).
+ *   error under 0.001 point on a page under 10,000 points); and the rect where a save leaves it
+ *   beside the `/Rect` (`placedAsWritten`).
+ *
+ * A free text's font and `/RD` come from the read after `ready`: one whose read did not land has
+ * nothing to compare with, and its data is not used (see `model/document.ts`).
  */
 export function agrees(
   restored: Annotation,
   imported: Annotation,
-  written: Rect
+  file: FileReading
 ): boolean {
   const r = restored as Annotation & Record<string, unknown>
   const i = imported as Annotation & Record<string, unknown>
   if (r.type !== i.type || r.page !== i.page || r.inReplyTo !== i.inReplyTo) return false
+  if (!sameCreation(r.createdAt, file.created)) return false
   if ((r.contents || undefined) !== (i.contents || undefined)) return false
   if ((r.author || undefined) !== (i.author || undefined)) return false
   if (!sameColor(r.color, i.color)) return false
@@ -324,64 +487,67 @@ export function agrees(
     const id = iw > 0 ? ((i.dashes as number[] | undefined) ?? []) : []
     if (rd.length !== id.length || rd.some((n, k) => !near(n, id[k]!))) return false
   }
+  if (!sameRadius(restored, file.border)) return false
   if (ending(r.head as string | undefined) !== ending(i.head as string | undefined))
     return false
   if (ending(r.tail as string | undefined) !== ending(i.tail as string | undefined))
     return false
+  if (!placedAsWritten(restored, file)) return false
   switch (restored.type) {
     case 'highlight':
     case 'underline':
     case 'strikeout':
-    case 'squiggly': {
-      if (imported.type !== restored.type) return false
-      const a = restored.quads.flatMap((q) => [q.p1, q.p2, q.p3, q.p4])
-      const b = imported.quads.flatMap((q) => [q.p1, q.p2, q.p3, q.p4])
-      return samePoints(a, b)
-    }
+    case 'squiggly':
     case 'line':
-      return (
-        imported.type === 'line' &&
-        samePoint(restored.start, imported.start) &&
-        samePoint(restored.end, imported.end)
-      )
     case 'polyline':
     case 'polygon':
-      return (
-        (imported.type === 'polyline' || imported.type === 'polygon') &&
-        samePoints(restored.vertices, imported.vertices)
-      )
     case 'ink':
       return (
-        imported.type === 'ink' &&
-        restored.inklist.length === imported.inklist.length &&
-        restored.inklist.every((s, k) => samePoints(s, imported.inklist[k]!))
+        samePoints(pointsOf(restored), pointsOf(imported)) &&
+        sameStrokes(restored, imported)
       )
     case 'text':
+      return imported.type === 'text' && icon(restored.icon) === icon(imported.icon)
+    case 'freetext': {
+      if (imported.type !== 'freetext') return false
+      const mine = restored.defaultStyle
+      const theirs = imported.defaultStyle
+      const size = writtenSize(mine)
+      const read = theirs.fontSize
       return (
-        imported.type === 'text' &&
-        icon(restored.icon) === icon(imported.icon) &&
-        inside(restored.rect, written, RECT_MARGIN_WRITTEN)
-      )
-    case 'freetext':
-      return (
-        imported.type === 'freetext' &&
-        sameColor(restored.defaultStyle.color, imported.defaultStyle.color) &&
-        alignment(restored.defaultStyle.textAlign) ===
-          alignment(imported.defaultStyle.textAlign) &&
+        sameColor(mine.color, theirs.color) &&
+        alignment(mine.textAlign) === alignment(theirs.textAlign) &&
+        (size === undefined
+          ? read === undefined
+          : read !== undefined && near(size, read)) &&
+        theirs.fontFamily !== undefined &&
+        faceOf(mine, DEFAULT_FONT_FAMILY) === faceOf(theirs) &&
+        sameFringe(restored.fringe, imported.fringe) &&
         (restored.callout === undefined) === (imported.callout === undefined) &&
-        samePoints(restored.callout ?? [], imported.callout ?? []) &&
-        inside(restored.rect, written, RECT_MARGIN_WRITTEN)
+        samePoints(restored.callout ?? [], imported.callout ?? [])
       )
-    case 'redact': {
-      if (imported.type !== 'redact') return false
-      if ((restored.overlayText ?? '') !== (imported.overlayText ?? '')) return false
-      const a = (restored.quads ?? []).flatMap((q) => [q.p1, q.p2, q.p3, q.p4])
-      const b = (imported.quads ?? []).flatMap((q) => [q.p1, q.p2, q.p3, q.p4])
-      return a.length > 0 || b.length > 0
-        ? samePoints(a, b)
-        : inside(restored.rect, written, RECT_MARGIN_WRITTEN)
     }
+    case 'redact':
+      return (
+        imported.type === 'redact' &&
+        (restored.overlayText ?? '') === (imported.overlayText ?? '') &&
+        samePoints(pointsOf(restored), pointsOf(imported))
+      )
     default:
-      return inside(restored.rect, written, RECT_MARGIN_WRITTEN)
+      return true
   }
+}
+
+/**
+ * Whether two annotations of the same type have their points in the same runs: ink's strokes one
+ * for one, a polyline against a polygon not at all.
+ */
+function sameStrokes(a: Annotation, b: Annotation): boolean {
+  if (a.type === 'ink')
+    return (
+      b.type === 'ink' &&
+      a.inklist.length === b.inklist.length &&
+      a.inklist.every((s, k) => s.length === b.inklist[k]!.length)
+    )
+  return a.type === b.type
 }

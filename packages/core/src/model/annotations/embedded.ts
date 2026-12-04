@@ -110,6 +110,10 @@ export interface FileSaveFacts {
   savedData: boolean
   /** `/IC` as written, when it is a list: a line's, which an update leaves, is recorded. */
   interior?: readonly (number | null)[]
+  /** `/Border`'s first three entries, when it is a list: its corner radius. */
+  border?: readonly (number | null)[]
+  /** `/CreationDate` as written, when it has one. */
+  created?: string
   /** Whether it has `/Contents`, empty or not. */
   contents: boolean
   /** Whether it has `/T`, empty or not. */
@@ -125,6 +129,8 @@ function saveFactsOf(d: FileAnnotation): FileSaveFacts {
     ...(w?.rect ? { rect: rectFromPdf(w.rect) } : {}),
     savedData: w?.savedData === true,
     ...(w?.interiorColor ? { interior: w.interiorColor } : {}),
+    ...(w?.border ? { border: w.border } : {}),
+    ...(d.created !== undefined ? { created: d.created } : {}),
     contents: keys.has('Contents'),
     author: keys.has('T'),
   }

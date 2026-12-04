@@ -59,6 +59,21 @@ function withArea(rect: Rect): Rect {
     : { x, y, width, height }
 }
 
+/**
+ * The box a redraw of one of the file's annotations paints `a` in, as `writeFileUpdate` writes it
+ * before anchoring it (`anchored`): its drawing's bounds, given an area. Text is clipped to its
+ * box, so the box does not depend on how text is measured. Undefined when it has no drawing, or
+ * its drawing cannot be described.
+ */
+export function drawnBounds(a: Annotation, page: DrawContext['page']): Rect | undefined {
+  try {
+    const drawing = describeDrawing(asRedrawn(a), { page, measure: standardMeasure })
+    return drawing ? withArea(drawing.bounds) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** `appearance` with every box in it, its nested drawings' included, given an area. */
 function boxed<T extends Appearance>(appearance: T): T {
   const out = { ...appearance, bounds: withArea(appearance.bounds) }
