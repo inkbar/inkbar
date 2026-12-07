@@ -1245,7 +1245,114 @@ describe('the facts a page reports for an annotation', () => {
     expect(callout.lineEnding).toBe('OpenArrow')
     expect(callout.callout).toEqual([60, 520, 80, 560, 100, 620])
     expect(callout.fringe).toEqual([43.5, 3.5, 3.5, 83.5])
-    expect(callout.appearanceText).toEqual({ fontSize: 12, color: [0.816, 0, 0] })
+    expect(callout.appearanceText).toEqual({
+      fontSize: 12,
+      color: [0.816, 0, 0],
+      origin: [104, 644],
+      font: 'Helvetica',
+    })
+    expect(callout.appearanceStroke).toEqual({ color: [0.816, 0, 0], rect: true })
+    expect(callout.truncated).toBeUndefined()
+  })
+
+  test.each([
+    'callout-xref-stream',
+    'callout-incremental',
+    'callout-encrypted',
+    'callout-bad-xref',
+  ] as const)('%s gives the same text and stroke as standard-callout', async (name) => {
+    const facts = (page: { annotations: AnnotationFacts[] }) => {
+      const callout = page.annotations.find((a) => a.subtype === 'FreeText')!
+      return [callout.appearanceText, callout.appearanceStroke, callout.truncated]
+    }
+    expect(facts(await fixture(name, (doc) => doc.pageAnnotations(0)))).toEqual(
+      facts(await fixture('standard-callout', (doc) => doc.pageAnnotations(0)))
+    )
+  })
+
+  test("other-a gives where each free text's words start, their font and the border's stroke", async () => {
+    const page = await fixture('other-a', (doc) => doc.pageAnnotations(0))
+    const by = (n: number) => page.annotations.find((a) => a.objectNumber === n)!
+    // The typewriter text: no border, so nothing is stroked.
+    expect(by(34).intent).toBe('FreeTextTypeWriter')
+    expect(by(34).appearanceText).toEqual({
+      fontSize: 12,
+      color: [0.1, 0.1, 0.5],
+      origin: [322, 446],
+      font: 'Helvetica',
+    })
+    expect(by(34).appearanceStroke).toBeUndefined()
+    // Two bordered boxes, black text, each border stroked in one colour.
+    expect(by(28).appearanceText).toEqual({
+      fontSize: 12,
+      color: [0, 0, 0],
+      origin: [76, 524],
+      font: 'Helvetica',
+    })
+    expect(by(28).appearanceStroke).toEqual({ color: [0.85, 0.1, 0.1], rect: true })
+    expect(by(31).appearanceText?.origin).toEqual([384, 524])
+    expect(by(31).appearanceStroke).toEqual({ color: [0, 0.3, 0.8], rect: true })
+    for (const a of page.annotations) {
+      expect(a.appearanceText?.fontEmbedded).toBeUndefined()
+      expect(a.appearanceStroke?.mixed).toBeUndefined()
+      // Only a free text has either.
+      if (a.subtype !== 'FreeText') {
+        expect(a.appearanceText).toBeUndefined()
+        expect(a.appearanceStroke).toBeUndefined()
+      }
+    }
+  })
+
+  test('the encrypted copy of other-a gives the same text and stroke facts', async () => {
+    const facts = (page: { annotations: AnnotationFacts[] }) =>
+      page.annotations.map((a) => [a.subtype, a.appearanceText, a.appearanceStroke])
+    expect(
+      facts(await fixture('other-a-encrypted', (doc) => doc.pageAnnotations(0)))
+    ).toEqual(facts(await fixture('other-a', (doc) => doc.pageAnnotations(0))))
+  })
+
+  test('other-locked names the bold face its first free text is drawn in', async () => {
+    const page = await fixture('other-locked', (doc) => doc.pageAnnotations(0))
+    const texts = page.annotations.filter((a) => a.subtype === 'FreeText')
+    expect(texts.map((a) => a.appearanceText?.font)).toEqual([
+      'Helvetica-Bold',
+      'Helvetica',
+    ])
+    expect(texts.map((a) => a.appearanceStroke)).toEqual([
+      { color: [0, 0, 0], rect: true },
+      { color: [0, 0, 0], rect: true },
+    ])
+  })
+
+  test("a saved file reports the graphics state inside the form a redaction mark's appearance paints", async () => {
+    const page = await fixture('saved-annotations', (doc) => doc.pageAnnotations(0))
+    const mark = page.annotations.find((a) => a.subtype === 'Redact')!
+    expect(mark.appearanceForms).toBe(true)
+    expect(mark.appearanceAlpha).toEqual({ fill: [0.15], stroke: [] })
+    const text = page.annotations.find((a) => a.subtype === 'FreeText')!
+    expect(text.appearanceForms).toBe(true)
+    expect(text.appearanceText).toEqual({
+      fontSize: 12,
+      color: [0.0824, 0.0941, 0.1255],
+      origin: [301, 587.642],
+      font: 'Helvetica',
+    })
+    expect(text.appearanceStroke).toEqual({ color: [0.2, 0.4, 0.6], rect: true })
+  })
+
+  test('no fixture annotation is cut by the walk of its appearance', async () => {
+    const cut: string[] = []
+    for (const [name, meta] of openable)
+      await opened(
+        await fixtureBytes(name),
+        async (doc) => {
+          for (let page = 0; page < doc.pageCount; page++)
+            for (const a of (await doc.pageAnnotations(page)).annotations)
+              if (a.truncated) cut.push(`${name} page ${page} index ${a.index}`)
+        },
+        meta.password
+      )
+    expect(cut).toEqual([])
   })
 
   test('saved-annotations flags the annotations that carry saved data', async () => {

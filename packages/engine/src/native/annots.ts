@@ -144,6 +144,8 @@ function annotation(raw: unknown, what: string): AnnotationFacts {
     )
   if (present(item.appearanceText))
     entry.appearanceText = appearanceText(item.appearanceText, what)
+  if (present(item.appearanceStroke))
+    entry.appearanceStroke = appearanceStroke(item.appearanceStroke, what)
   if (present(item.richText)) entry.richText = fileText(item.richText, what, 'richText')
   if (present(item.defaultStyle))
     entry.defaultStyle = fileText(item.defaultStyle, what, 'defaultStyle')
@@ -192,7 +194,34 @@ function appearanceText(
     text.color = array(item.color, what, 'appearanceText.color').map((n) =>
       number(n, what, 'appearanceText.color')
     )
+  if (present(item.origin)) {
+    const [x, y, ...rest] = array(item.origin, what, 'appearanceText.origin').map((n) =>
+      number(n, what, 'appearanceText.origin')
+    )
+    if (x === undefined || y === undefined || rest.length > 0)
+      throw bad(what, 'appearanceText.origin', 'two numbers')
+    text.origin = [x, y]
+  }
+  if (present(item.font)) text.font = name(item.font, what, 'appearanceText.font')
+  if (onlyTrue(item.fontEmbedded, what, 'appearanceText.fontEmbedded'))
+    text.fontEmbedded = true
   return text
+}
+
+/** `appearanceStroke`: the colour of the first stroke, and whether a later one differs. */
+function appearanceStroke(
+  raw: unknown,
+  what: string
+): NonNullable<AnnotationFacts['appearanceStroke']> {
+  const item = object(raw, what, 'appearanceStroke')
+  const stroke: NonNullable<AnnotationFacts['appearanceStroke']> = {
+    color: array(item.color, what, 'appearanceStroke.color').map((n) =>
+      number(n, what, 'appearanceStroke.color')
+    ),
+  }
+  if (onlyTrue(item.rect, what, 'appearanceStroke.rect')) stroke.rect = true
+  if (onlyTrue(item.mixed, what, 'appearanceStroke.mixed')) stroke.mixed = true
+  return stroke
 }
 
 /** The JSON `INK_Annots_Page` returns. */

@@ -56,6 +56,15 @@ test('every key the fork writes is read, in its public name', () => {
           defaultStyle: 'font: 12pt Helvetica',
           appearanceAlpha: { fill: [0.5], stroke: [0.25, 1] },
           appearanceBlend: ['Multiply', 'Normal'],
+          appearanceText: {
+            fontSize: 12,
+            color: [0.5],
+            origin: [322, 446.5],
+            font: 'ABCDEF+Helvetica',
+            fontEmbedded: true,
+          },
+          appearanceStroke: { color: [0.816, 0, 0], rect: true, mixed: true },
+          appearanceForms: true,
           keys: ['NM', 'RC', 'XYZ\u00e9'],
           truncated: true,
         }),
@@ -107,6 +116,15 @@ test('every key the fork writes is read, in its public name', () => {
         defaultStyle: 'font: 12pt Helvetica',
         appearanceAlpha: { fill: [0.5], stroke: [0.25, 1] },
         appearanceBlend: ['Multiply', 'Normal'],
+        appearanceText: {
+          fontSize: 12,
+          color: [0.5],
+          origin: [322, 446.5],
+          font: 'ABCDEF+Helvetica',
+          fontEmbedded: true,
+        },
+        appearanceStroke: { color: [0.816, 0, 0], rect: true, mixed: true },
+        appearanceForms: true,
         keys: ['NM', 'RC', 'XYZ\u00e9'],
         truncated: true,
       },
@@ -175,6 +193,41 @@ test('reads whether the appearance paints a form, and refuses a value but true',
     parsePageAnnotations(report([annot({ appearanceForms: false })]))
   ).toThrow()
   expect(() => parsePageAnnotations(report([annot({ appearanceForms: 1 })]))).toThrow()
+})
+
+test('reads where the first text starts and its font, each absent when the stream gives none', () => {
+  const page = parsePageAnnotations(
+    report([
+      annot({ appearanceText: { origin: [104, 644], font: 'Helvetica' } }),
+      annot({ index: 1, appearanceText: { fontSize: 12, font: null } }),
+    ])
+  )
+  expect(page.annotations[0]?.appearanceText).toEqual({
+    origin: [104, 644],
+    font: 'Helvetica',
+  })
+  expect(page.annotations[1]?.appearanceText).toEqual({ fontSize: 12 })
+})
+
+test('reads the colour an appearance strokes in, whether it strokes a rectangle, and whether a later stroke differs', () => {
+  const page = parsePageAnnotations(
+    report([
+      annot({ appearanceStroke: { color: [0] } }),
+      annot({ index: 1, appearanceStroke: { color: [0, 0.3, 0.8, 0], mixed: true } }),
+      annot({ index: 2 }),
+      annot({ index: 3, appearanceStroke: { color: [0.8, 0, 0], rect: true } }),
+    ])
+  )
+  expect(page.annotations[0]?.appearanceStroke).toEqual({ color: [0] })
+  expect(page.annotations[1]?.appearanceStroke).toEqual({
+    color: [0, 0.3, 0.8, 0],
+    mixed: true,
+  })
+  expect(page.annotations[2]).not.toHaveProperty('appearanceStroke')
+  expect(page.annotations[3]?.appearanceStroke).toEqual({
+    color: [0.8, 0, 0],
+    rect: true,
+  })
 })
 
 test('an entry without its key names is refused', () => {
@@ -334,6 +387,22 @@ test.each([
   ['appearanceText', []],
   ['appearanceText', { fontSize: 'big' }],
   ['appearanceText', { color: 'red' }],
+  ['appearanceText', { origin: [104] }],
+  ['appearanceText', { origin: [104, 644, 0] }],
+  ['appearanceText', { origin: [104, null] }],
+  ['appearanceText', { origin: '104 644' }],
+  ['appearanceText', { font: 3 }],
+  ['appearanceText', { font: 'Ā' }],
+  ['appearanceText', { fontEmbedded: false }],
+  ['appearanceText', { fontEmbedded: 'yes' }],
+  ['appearanceStroke', []],
+  ['appearanceStroke', {}],
+  ['appearanceStroke', { color: 'red' }],
+  ['appearanceStroke', { color: [0, null, 0] }],
+  ['appearanceStroke', { color: [0], mixed: false }],
+  ['appearanceStroke', { color: [0], mixed: 1 }],
+  ['appearanceStroke', { color: [0], rect: false }],
+  ['appearanceStroke', { color: [0], rect: 'yes' }],
 ])('%s written as %j is refused', (key, value) => {
   expect(() => parsePageAnnotations(report([annot({ [key]: value })]))).toThrow()
 })

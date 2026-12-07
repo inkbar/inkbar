@@ -166,10 +166,25 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   defaultAppearance?: FileTextShape
   /**
    * What a FreeText's appearance stream draws its first text with: the font size, scaled by the
-   * text and form matrices, and the fill colour (1, 3 or 4 components) in force. Absent when
-   * the stream shows no text or could not be read; a key is absent when it gave no answer.
+   * text and form matrices, the fill colour (1, 3 or 4 components) in force, where the text
+   * starts (`origin`, `[x, y]` in page user space), the `/BaseFont` of the font in force and
+   * whether that font holds a font file (`fontEmbedded`, only ever true). Absent when the stream
+   * shows no text or could not be read; a key is absent when it gave no answer.
    */
-  appearanceText?: { fontSize?: number; color?: number[] }
+  appearanceText?: {
+    fontSize?: number
+    color?: number[]
+    origin?: readonly [number, number]
+    font?: string
+    fontEmbedded?: true
+  }
+  /**
+   * The colour (1, 3 or 4 components) a FreeText's appearance stream strokes its first path in,
+   * the forms it paints included; `rect` is true when that path is one closed rectangle along the
+   * axes and nothing else, as a box's border is; `mixed` is true when a later stroke is in
+   * another colour. Absent when nothing is stroked or the colour is in no plain space.
+   */
+  appearanceStroke?: { color: readonly number[]; rect?: true; mixed?: true }
   paperMetadata?: true
   /** `/Parent`, when it is a reference: a popup's annotation. */
   parent?: ObjectRefShape
@@ -203,14 +218,15 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   defaultStyle?: FileTextShape
   /**
    * The distinct `/ca` (`fill`) and `/CA` (`stroke`) of the graphics states in the normal
-   * appearance stream's own resources; a nested form's are not seen.
+   * appearance stream's resources and in those of every form it paints, to any depth the engine
+   * draws.
    */
   appearanceAlpha?: { fill?: number[]; stroke?: number[] }
   /** The distinct `/BM` names of those graphics states. */
   appearanceBlend?: string[]
   /**
-   * True when that stream's own content paints a form XObject, whose graphics states the two
-   * above do not cover.
+   * True when that stream's own content paints a form XObject. The forms' graphics states are
+   * in the two above.
    */
   appearanceForms?: true
   /**
@@ -220,6 +236,10 @@ export interface AnnotationFactsShape extends AppearanceFactsShape {
   textEscapes?: string[]
   /** The names of the dictionary's own keys, at most 256 (`truncated` when it has more). */
   keys?: readonly string[]
+  /**
+   * True when the entry was cut, or the engine could not follow the whole normal appearance, so
+   * what it draws may not all be in the facts.
+   */
   truncated?: true
 }
 
