@@ -1106,6 +1106,62 @@ describe('save', () => {
     })
   })
 
+  describe('a form too large to load', () => {
+    /** One page and 50,001 text fields: more than the engine reads, so it refuses the form. */
+    const hostile = (): Uint8Array => {
+      const count = 50_001
+      const bodies = [
+        `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${Array.from(
+          { length: count },
+          (_, i) => `${i + 4} 0 R`
+        ).join(' ')}] >> >>`,
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+        ...Array.from({ length: count }, (_, i) => `<< /FT /Tx /T (f${i}) >>`),
+      ]
+      const parts = ['%PDF-1.7\n']
+      const offsets: number[] = []
+      let length = 9
+      bodies.forEach((body, i) => {
+        offsets.push(length)
+        const piece = `${i + 1} 0 obj\n${body}\nendobj\n`
+        parts.push(piece)
+        length += piece.length
+      })
+      parts.push(
+        `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n`,
+        ...offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`),
+        `trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`
+      )
+      return new Uint8Array(Buffer.from(parts.join(''), 'latin1'))
+    }
+
+    it('saves with no form values, after the bytes of the file, in bounded time', async () => {
+      const engine = realEngine()
+      const bytes = hostile()
+      // A value the host gives for a field of a form that was not read is not written.
+      const doc = await openBytes(bytes, {
+        fields: { mode: 'uncontrolled', initial: { f0: 'Ada' } },
+      })
+      await doc._liftSettled
+      expect(doc.form.fields.get()).toEqual([])
+      doc.annotations.add({
+        type: 'square',
+        page: 0,
+        rect: { x: 1, y: 1, width: 9, height: 9 },
+      })
+      const started = Date.now()
+      const out = await save(doc, 'form too large')
+      // Loading such a form takes PDFium over ten seconds.
+      expect(Date.now() - started).toBeLessThan(5000)
+      expect(engine.writes).toHaveLength(1)
+      expect(engine.writes[0]!.fields ?? {}).toEqual({})
+      // The form may hold a signature nothing read, so the save keeps the file's bytes.
+      expect(out.length).toBeGreaterThan(bytes.length)
+      expect(out.subarray(0, bytes.length)).toEqual(bytes)
+    }, 60_000)
+  })
+
   // Last, so it sees every file the tests above saved.
   it.skipIf(!qpdfAvailable)('saves files qpdf --check passes', async () => {
     expect(saved.length).toBeGreaterThan(10)

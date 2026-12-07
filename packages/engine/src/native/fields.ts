@@ -138,8 +138,10 @@ export function formFieldNames(heap: Heap, doc: number): Set<string> {
 }
 
 /**
- * Whether the document holds a digital signature: a signature field whose value is a signature
- * dictionary. An empty signature field, a place to sign later, is not one.
+ * Whether the loaded form holds a digital signature: a signature field whose value is a signature
+ * dictionary. An empty signature field, a place to sign later, is not one. It loads PDFium's
+ * form, which takes unbounded time on a form the report refuses as `tooLarge`: a save asks it
+ * only of a form the report loaded and then cut short.
  */
 export function hasSignature(heap: Heap, doc: number): boolean {
   const fn = heap.fn

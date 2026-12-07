@@ -7,7 +7,7 @@ import { readAnnotationData, readPageAnnotations, readStructureOrder } from './a
 import { checkAppearance } from './appearance.ts'
 import { hasSignature, writeFields } from './fields.ts'
 import { pageNeeds, registerFont } from './fonts.ts'
-import { readDocumentFacts, readForm, readScripts } from './form.ts'
+import { readDocumentFacts, readForm, readScripts, signedByReport } from './form.ts'
 import { FUNCTIONS } from './functions.ts'
 import { inspectDocument } from './inspect.ts'
 import { readNamedDestination, readOutline, readPageLinks } from './links.ts'
@@ -125,6 +125,11 @@ interface OpenDocument {
   openedAs: DocumentFacts['openedAs']
   /** The fallback fonts each page needs, by page index, as read so far from `doc`. */
   needs: Map<number, readonly FontKey[]>
+  /**
+   * Whether `doc` may hold a digital signature; undefined until a save or a form report that can
+   * say works it out, and again once `doc` is replaced.
+   */
+  signed: boolean | undefined
 }
 
 /** Options for `EngineCore`. */
@@ -328,6 +333,7 @@ export class EngineCore {
         encrypted: loaded.encrypted,
         openedAs,
         needs: new Map(),
+        signed: undefined,
       })
       return { id, pageCount }
     } catch (error) {
@@ -426,7 +432,12 @@ export class EngineCore {
 
   formFields(id: number): FormFacts {
     const entry = this.#get(id)
-    return this.#guard(() => readForm(this.#heap, entry.doc))
+    return this.#guard(() => {
+      const form = readForm(this.#heap, entry.doc)
+      // A report that cannot say is read again at a save, which then asks the loaded form.
+      entry.signed = signedByReport(form)
+      return form
+    })
   }
 
   scripts(id: number): ScriptFacts {
@@ -930,7 +941,7 @@ export class EngineCore {
     const fn = this.#fn
     const chosen = entry.redacted
       ? 'rewrite'
-      : (mode ?? (hasSignature(this.#heap, entry.doc) ? 'incremental' : 'rewrite'))
+      : (mode ?? (this.#mayBeSigned(entry) ? 'incremental' : 'rewrite'))
     const writer = fn.INK_Save(entry.doc, SAVE_FLAGS[chosen])
     if (writer === 0)
       throw new EngineError('engine-failure', 'The document could not be saved.')
@@ -941,6 +952,27 @@ export class EngineCore {
     } finally {
       if (!this.#stopped) fn.INK_WriterFree(writer)
     }
+  }
+
+  /**
+   * Whether the document may hold a digital signature, from its form's report: the report is
+   * bounded on any file, where loading the form is not. A form the report refuses as too large
+   * counts as signed, and so does a report that cannot be read or does not parse, so the save
+   * keeps the file's bytes. A report that loaded the form and was then cut short may lack the
+   * field that says: the loaded form is asked, which that report shows to be bounded. The answer
+   * is kept for the document as it stands.
+   */
+  #mayBeSigned(entry: OpenDocument): boolean {
+    if (entry.signed !== undefined) return entry.signed
+    let said: boolean | undefined
+    try {
+      said = signedByReport(readForm(this.#heap, entry.doc))
+    } catch (error) {
+      if (this.#stopped || !isOwnError(error)) throw error
+      return true
+    }
+    entry.signed = said ?? hasSignature(this.#heap, entry.doc)
+    return entry.signed
   }
 
   /**
@@ -1110,6 +1142,7 @@ export class EngineCore {
     fn.FPDF_CloseDocument(entry.doc)
     entry.doc = fresh
     entry.needs.clear()
+    entry.signed = undefined
     entry.written = true
     entry.redacted = redacted
     return result
@@ -1203,6 +1236,7 @@ export class EngineCore {
     this.#fn.FPDF_CloseDocument(entry.doc)
     entry.doc = doc
     entry.needs.clear()
+    entry.signed = undefined
     entry.written = false
     entry.redacted = false
   }

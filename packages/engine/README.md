@@ -294,7 +294,7 @@ The engine checks every update of a call before it writes anything. A `ref` that
 
 Saving:
 
-- `save()` rewrites the whole file, except when the document holds a digital signature: then it appends the changes after the original bytes, so the signature can still be verified. An empty signature field does not count. Pass `mode: 'rewrite'` or `mode: 'incremental'` to choose.
+- `save()` rewrites the whole file, except when the document holds a digital signature: then it appends the changes after the original bytes, so the signature can still be verified. An empty signature field does not count. The engine decides from the form as `formFields()` reports it, which takes bounded time on any file. A form that is `tooLarge`, or whose report could not be read, may hold a signature nothing read, so the engine appends for it too. When the report is `truncated` and lists no signature, the engine loads the form to look; the report loaded it already, so that is bounded. Pass `mode: 'rewrite'` or `mode: 'incremental'` to choose.
 - After a `redact`, `save()` always rewrites the whole file, signed or not, and `mode: 'incremental'` is a `RangeError`: an appended save would keep the original bytes, and with them everything the redaction removed.
 - Saving keeps the document's encryption and its password.
 
