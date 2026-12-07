@@ -982,9 +982,14 @@ export function strokedBorderColour(a: FileAnnotation): readonly number[] | unde
  * appearance says otherwise itself: it strokes in a colour that is not black, or in two, and
  * that colour was not taken as the border's. A redraw in black could then change the border (a
  * callout whose leader line is stroked first, in the border's red).
+ *
+ * A free text with no border (a width of 0) fails when its appearance strokes a rectangle first
+ * all the same: the file draws a border its entries do not state, and a redraw would draw none.
  */
 function borderColourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
-  if (a.subtype !== 'FreeText' || (a.border?.width ?? 0) <= 0) return true
+  if (a.subtype !== 'FreeText') return true
+  // No border in the file's entries, and one in its drawing: a redraw would draw none.
+  if ((a.border?.width ?? 0) <= 0) return w.appearanceStroke?.rect !== true
   const ops = w.defaultAppearanceOperators ?? []
   if (ops.some((op) => op === 'RG' || op === 'G' || op === 'K')) return true
   if (strokedBorderColour(a) !== undefined) return true

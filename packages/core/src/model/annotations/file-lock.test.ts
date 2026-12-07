@@ -702,6 +702,33 @@ describe('fileLock', () => {
         )
       })
 
+      it('locks one with no border whose appearance strokes a rectangle: a redraw would draw none', () => {
+        for (const color of [
+          [0, 0, 0],
+          [255, 0, 0],
+        ] as [number, number, number][]) {
+          const drawn = text(0, color, ['Tf', 'rg'], { color: [0, 0, 0], rect: true })
+          expect(unsupportedBy(drawn)).toBe('border-colour')
+          expect(fileLock(drawn, EDITABLE)).toEqual(UNSUPPORTED)
+          expect(strokedBorderColour(drawn)).toBe(undefined)
+          // Inkbar's own save, read back from its data, is drawn from that.
+          expect(
+            unsupportedBy(drawn, { restored: { type: 'freetext' } as Annotation })
+          ).toBe(undefined)
+        }
+        // Nothing stroked, or a first stroke that is no rectangle (a callout's line, an
+        // underline): no border is lost.
+        expect(unsupportedBy(text(0, [255, 0, 0]))).toBe(undefined)
+        expect(
+          unsupportedBy(text(0, [255, 0, 0], ['Tf', 'rg'], { color: [0, 0, 1] }))
+        ).toBe(undefined)
+        expect(
+          unsupportedBy(
+            text(0, [255, 0, 0], ['Tf', 'rg'], { color: [0, 0, 1], mixed: true })
+          )
+        ).toBe(undefined)
+      })
+
       it('locks one whose appearance strokes in two colours, or in one the model cannot hold', () => {
         const red = [255, 0, 0] as [number, number, number]
         const refused: FileAnnotationWritten['appearanceStroke'][] = [

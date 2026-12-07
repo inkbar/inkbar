@@ -713,6 +713,26 @@ describe('a file annotation judged by what its appearance draws', () => {
     }
   })
 
+  it('keeps a text box with no border locked when its appearance draws one', async () => {
+    const borderless = (contents: string, strokes: string) => {
+      const [dict, appearance] = freeText(contents, strokes)
+      return [dict.replace('/BS << /W 1 >>', '/BS << /W 0 >>'), appearance] as const
+    }
+    const drawn = await judged(page([borderless('Drawn border', border('0 0.2 0.8'))]))
+    expect(drawn.states).toEqual({ 'Drawn border': whole })
+    expect(drawn.rules).toEqual({ 'Drawn border': 'border-colour' })
+    expect(drawn.file[0]).toMatchObject({ type: 'freetext', width: 0 })
+    // Nothing stroked, or only a line under the words: no border to lose.
+    const [l, , , t] = box
+    for (const [contents, strokes] of [
+      ['No stroke', ''],
+      ['Underlined', `0 0.6 0 RG ${l + 3} ${t - 16} m ${l + 60} ${t - 16} l S`],
+    ] as const) {
+      const read = await judged(page([borderless(contents, strokes)]))
+      expect(read.states, contents).toEqual({ [contents]: 'editable' })
+    }
+  })
+
   it('keeps a text box locked when its appearance shows its words in another face, a subset or an embedded font', async () => {
     const stroke = border('0 0.2 0.8')
     const named = (base: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${base} >>`
