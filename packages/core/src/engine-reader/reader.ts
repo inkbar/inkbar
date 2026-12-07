@@ -671,6 +671,30 @@ export async function createEngineReader(
     )
   }
 
+  /**
+   * A page whose links the engine could not read in full gives the ones it read: some may be
+   * missing, and one whose page could not be looked up goes nowhere. An outline cut short, as
+   * one that loops or runs too deep or too long is, shows the items up to the cut. The host is
+   * told once per page, and once for the outline.
+   */
+  const cutLinks = new Set<number>()
+  const reportCutLinks = (page: number): void => {
+    if (cutLinks.has(page)) return
+    cutLinks.add(page)
+    warn(
+      `Inkbar: the links of page ${page + 1} could not all be read; ` +
+        'some are missing or do not go to their page.'
+    )
+  }
+  let outlineCut = false
+  const reportCutOutline = (): void => {
+    if (outlineCut) return
+    outlineCut = true
+    warn(
+      'Inkbar: the outline could not be read in full; it is shown up to where the reading stopped.'
+    )
+  }
+
   const draw = (
     request: DrawRequest,
     canvas: HTMLCanvasElement,
@@ -928,6 +952,7 @@ export async function createEngineReader(
           giveUp: () => linkStops >= STOPS_IN_A_ROW,
         })
         linkStops = 0
+        if (facts.truncated) reportCutLinks(page)
         return linksFromFacts(page, facts, refPages)
       },
       undefined,
@@ -1046,6 +1071,7 @@ export async function createEngineReader(
   const engineOutline = async (): Promise<OutlineItem[]> => {
     const facts = await run((doc) => doc.outline())
     if (destroyed) throw destroyedError()
+    if (facts.truncated) reportCutOutline()
     let stops = 0
     const resolve = async (raw: RawDestination): Promise<Destination | undefined> => {
       if (typeof raw !== 'string') return resolveDestination(raw)

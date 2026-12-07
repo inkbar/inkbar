@@ -234,6 +234,12 @@ export interface PageLinkFacts extends FileTarget {
 export interface PageLinks {
   annotations: PageAnnotationEntry[]
   links: PageLinkFacts[]
+  /**
+   * Present, and true, when the page's report was cut short, so `annotations` and `links` may
+   * lack entries, or when the page a destination names could not be looked up, so a link may
+   * give a `destination` with `page` -1 for a page the file has.
+   */
+  truncated?: true
 }
 
 export interface OutlineEntry extends FileTarget {

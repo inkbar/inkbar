@@ -170,7 +170,9 @@ export function parsePageLinks(text: string): PageLinks {
     }
     return link
   })
-  return { annotations, links }
+  const result: PageLinks = { annotations, links }
+  if (onlyTrue(root.truncated, what, 'truncated')) result.truncated = true
+  return result
 }
 
 /** The JSON `INK_Outline` returns, nested by each item's depth. */

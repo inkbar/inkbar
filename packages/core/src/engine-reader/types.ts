@@ -591,6 +591,8 @@ export interface PageLinkFactsShape extends FileTargetShape {
 export interface PageLinksShape {
   annotations: readonly PageAnnotationEntryShape[]
   links: readonly PageLinkFactsShape[]
+  /** True when the report was cut short or the page of a destination could not be looked up. */
+  truncated?: true
 }
 
 /** @internal One outline item as the file gives it. */
