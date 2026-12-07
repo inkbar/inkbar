@@ -298,8 +298,41 @@ describe('writes each Gloss type so other programs can read it', () => {
     expect(dict).toMatch(/\/CL\s*\[\s*110\s+310\s+150\s+340\s+200\s+340\s*\]/)
     expect(dict).toMatch(/\/IT\s*\/FreeTextCallout/)
     expect(dict).toMatch(/\/LE\s*\/OpenArrow/)
+    // Its text box is its /Rect: no /RD.
+    expect(dict).not.toMatch(/\/RD\b/)
     expect(read.hasAppearance).toBe(true)
     await reopens(saved)
+  })
+
+  test('writes the text box of a callout whose rect holds its line as /RD: left, top, right, bottom', async () => {
+    const annotation = {
+      ...common('callout', rect(100, 300, 250, 100)),
+      type: 'freetext',
+      width: 1,
+      fringe: { left: 80, top: 5, right: 10, bottom: 30 },
+      callout: [
+        { x: 100, y: 300 },
+        { x: 150, y: 340 },
+        { x: 180, y: 340 },
+      ],
+    } satisfies GlossAnnotation
+    const saved = await written('callout', { annotations: [item(annotation)] })
+    const { dict } = await only(saved)
+    expect(dict).toMatch(/\/RD\s*\[\s*80\s+5\s+10\s+30\s*\]/)
+    expect(dict).toMatch(/\/Rect\s*\[\s*100\s+300\s+350\s+400\s*\]/)
+    await reopens(saved)
+  })
+
+  test('refuses a text box whose fringe has an inset below 0', async () => {
+    const annotation = {
+      ...common('callout', rect(100, 300, 250, 100)),
+      type: 'freetext',
+      width: 1,
+      fringe: { left: -1, top: 0, right: 0, bottom: 0 },
+    } satisfies GlossAnnotation
+    await expect(written('callout', { annotations: [item(annotation)] })).rejects.toThrow(
+      /its fringe has an inset below 0/
+    )
   })
 
   test.each([

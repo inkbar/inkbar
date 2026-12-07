@@ -13,6 +13,7 @@ const VIEWER_STATE: ReadonlySet<string> = new Set([
   'deletable',
   'textLocked',
   'hasAppearance',
+  'textOffset',
   'removed',
 ])
 

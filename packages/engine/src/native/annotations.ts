@@ -276,6 +276,25 @@ export function writeAnnotation(
             // A free text box's /LE is the one ending, at the callout's tip.
             if (annotation.head !== undefined) setEndings(undefined, annotation.head)
           }
+          // The text box inside a /Rect that also holds a callout line: without /RD a reader
+          // takes the whole /Rect for the box.
+          const fringe = annotation.fringe
+          if (fringe) {
+            if (
+              ![fringe.left, fringe.top, fringe.right, fringe.bottom].every((n) => n >= 0)
+            )
+              throw failed('its fringe has an inset below 0')
+            check(
+              fn.INK_Annot_SetFringe(
+                annot,
+                fringe.left,
+                fringe.top,
+                fringe.right,
+                fringe.bottom
+              ),
+              '/RD'
+            )
+          }
           break
         }
         case 'square':

@@ -130,6 +130,8 @@ export interface FileSaveFacts {
   fringe: boolean
   /** `multiply` for text markup whose appearance the file drew with `Multiply` (`fileBlend`). */
   blend?: 'multiply'
+  /** A free text's: where its appearance starts its first text (`appearanceTextOrigin`). */
+  textOrigin?: readonly [number, number]
 }
 
 /**
@@ -161,6 +163,9 @@ function saveFactsOf(d: FileAnnotation): FileSaveFacts {
     author: keys.has('T'),
     fringe: keys.has('RD'),
     ...(blend ? { blend } : {}),
+    ...(d.subtype === 'FreeText' && w?.appearanceTextOrigin
+      ? { textOrigin: w.appearanceTextOrigin }
+      : {}),
   }
 }
 
@@ -217,6 +222,8 @@ export function importEmbeddedPage(
   locks: Map<string, FileLock>
   unreadLocks: Map<string, FileLock>
   restoredLocks: Map<string, (restored: Annotation) => FileLock>
+  /** The lock of each free text whose appearance shows text, should that text start outside its box. */
+  originLocks: Map<string, FileLock>
   saveFacts: Map<string, FileSaveFacts>
 } {
   const counts: Record<string, number> = {}
@@ -225,6 +232,7 @@ export function importEmbeddedPage(
   const locks = new Map<string, FileLock>()
   const unreadLocks = new Map<string, FileLock>()
   const restoredLocks = new Map<string, (restored: Annotation) => FileLock>()
+  const originLocks = new Map<string, FileLock>()
   const saveFacts = new Map<string, FileSaveFacts>()
   for (const data of raw) {
     counts[data.subtype] = (counts[data.subtype] ?? 0) + 1
@@ -235,6 +243,11 @@ export function importEmbeddedPage(
     const cut = data.written?.pageCut === true
     locks.set(converted.id, fileLock(data, { cut, host, pageRotate }))
     saveFacts.set(converted.id, saveFactsOf(data))
+    if (data.subtype === 'FreeText' && data.written?.appearanceTextOrigin)
+      originLocks.set(
+        converted.id,
+        fileLock(data, { cut, host, pageRotate, textUnplaced: true })
+      )
     if (data.written?.savedData)
       restoredLocks.set(converted.id, (restored) =>
         fileLock(data, { cut, host, pageRotate, restored })
@@ -248,7 +261,16 @@ export function importEmbeddedPage(
       )
     }
   }
-  return { annotations, counts, targets, locks, unreadLocks, restoredLocks, saveFacts }
+  return {
+    annotations,
+    counts,
+    targets,
+    locks,
+    unreadLocks,
+    restoredLocks,
+    originLocks,
+    saveFacts,
+  }
 }
 
 function targetOf(id: string, d: FileAnnotation): EmbeddedTarget | undefined {

@@ -49,8 +49,8 @@ export const KNOWN_TYPES: ReadonlySet<string> = new Set(
 
 /**
  * @internal One annotation as a Gloss file writes it: without its viewer state (`source`,
- * `locked`, `lockReason`, `deletable`, `textLocked`, `hasAppearance`, `removed`), with Inkbar's
- * own data under `custom.inkbar`.
+ * `locked`, `lockReason`, `deletable`, `textLocked`, `hasAppearance`, `textOffset`, `removed`),
+ * with Inkbar's own data under `custom.inkbar`.
  */
 export function toGloss(a: Annotation): GlossAnnotation {
   const {
@@ -60,6 +60,7 @@ export function toGloss(a: Annotation): GlossAnnotation {
     deletable: _deletable,
     textLocked: _textLocked,
     hasAppearance: _appearance,
+    textOffset: _offset,
     removed: _removed,
     ...rest
   } = a

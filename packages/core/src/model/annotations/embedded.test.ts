@@ -221,6 +221,7 @@ describe('embedded import across the fixtures', () => {
             locks: byId,
             unreadLocks: _unread,
             restoredLocks: _restored,
+            originLocks: _origins,
             saveFacts: _facts,
             ...page
           } = importEmbeddedPage(i, raw, NOW, 'editable', doc.pages[i]!.rotate)

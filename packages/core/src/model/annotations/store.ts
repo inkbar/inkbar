@@ -14,6 +14,7 @@ import {
   type Annotation,
   type AnnotationInput,
   type AnnotationPatch,
+  type TextOffset,
 } from './types'
 
 import type { AnnotationDefaults } from './defaults'
@@ -80,8 +81,8 @@ export interface AnnotationStore {
   add(input: AnnotationInput): Annotation
   /**
    * `id`, `type`, `createdAt`, `source` and `removed` cannot be patched, nor can `locked`,
-   * `lockReason`, `deletable`, `textLocked` or `hasAppearance` on an embedded (`source: 'pdf'`)
-   * annotation: those keys are ignored. `modifiedAt` is always bumped. A locked session
+   * `lockReason`, `deletable`, `textLocked`, `hasAppearance` or `textOffset` on an embedded
+   * (`source: 'pdf'`) annotation: those keys are ignored. `modifiedAt` is always bumped. A locked session
    * annotation refuses any patch to its geometry, `page` or `contents`. An embedded one refuses
    * a patch to its `page` or `inReplyTo`; one to its `contents` or `author` when its text is
    * locked (`textLocked`); and one to anything else when it is `locked`, or is a reply from the
@@ -122,8 +123,8 @@ export interface AnnotationStore {
    * An entry under a file annotation's id applies only when its `type`, `page` and `inReplyTo`
    * are the file's, and when the lock rules a user's edit goes through let every key it changes
    * change (`update`), or for a marker, when `remove` would let it go. Its viewer state
-   * (`source`, `locked`, `lockReason`, `deletable`, `textLocked`, `hasAppearance`) is the
-   * store's, whatever the entry says, and one equal to the file's copy shows that copy. Only the
+   * (`source`, `locked`, `lockReason`, `deletable`, `textLocked`, `hasAppearance`,
+   * `textOffset`) is the store's, whatever the entry says, and one equal to the file's copy shows that copy. Only the
    * first entry under an id is read. Ignored, and so not shown, not saved and left out of every
    * later proposal: an entry under such an id that does not apply; one under an id of that form
    * that names none of the file's annotations (one lifting took included); any later entry under
@@ -177,14 +178,16 @@ export interface AnnotationStore {
    * `deletable` and `textLocked` as `locks` says, each absent when it does not hold. Only ids
    * still present with `source: 'pdf'`. Each of them that `restored` holds with an annotation of
    * the same type is replaced by that annotation first (what Inkbar's data says it saved),
-   * keeping its `hasAppearance`. Applied directly in both modes and never passed to `onChange`;
+   * keeping its `hasAppearance` and `textOffset`. With `offsets`, each then takes its
+   * `textOffset` from it, and has none when it holds none for it. Applied directly in both modes and never passed to `onChange`;
    * not an undo step. In controlled mode the host's entries under the file's ids, held back
    * until now, apply in the same change. Emits
    * `{ kind: 'replace', reason: 'file', lifted: [], removed: [] }` when anything changed.
    */
   _setFileLocks(
     locks: ReadonlyMap<string, FileLockState>,
-    restored?: ReadonlyMap<string, Annotation>
+    restored?: ReadonlyMap<string, Annotation>,
+    offsets?: ReadonlyMap<string, TextOffset>
   ): void
   /**
    * @internal Like `get`, but in controlled mode it also sees changes proposed to the host and
@@ -313,7 +316,14 @@ function keepKey(target: Record<string, unknown>, from: Annotation, key: string)
 }
 
 /** The viewer state the file and the document own on an embedded annotation. */
-const FILE_STATE = ['locked', 'lockReason', 'deletable', 'textLocked', 'hasAppearance']
+const FILE_STATE = [
+  'locked',
+  'lockReason',
+  'deletable',
+  'textLocked',
+  'hasAppearance',
+  'textOffset',
+]
 
 /** Keys a patch never sets: the store's own, overwritten whatever the patch says. */
 const STORE_KEYS = new Set(['id', 'type', 'createdAt', 'source', 'modifiedAt'])
@@ -367,6 +377,15 @@ function withLock(a: Annotation, lock: FileLockState): Annotation {
     ...(lock.locked && lock.deletable ? { deletable: true } : {}),
     ...(lock.textLocked ? { textLocked: true } : {}),
   }
+}
+
+/**
+ * `a` with the text offset the document worked out for it from the file (see `textOffset` on the
+ * annotation), and without one when the file gives none: whatever `a` came with is dropped.
+ */
+function withTextOffset(a: Annotation, offset: TextOffset | undefined): Annotation {
+  const { textOffset: _offset, ...rest } = a
+  return offset && a.type === 'freetext' ? { ...rest, textOffset: offset } : rest
 }
 
 /**
@@ -781,6 +800,8 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       source: 'session',
     }
     delete candidate[REMOVED]
+    // The file's alone: a copy of one of its free texts is laid out as any new box is.
+    delete candidate.textOffset
     if (input.type === 'freetext') {
       // A box's `color` is its fill, which has no default: the default colour is the text's.
       if (input.color === undefined) delete candidate.color
@@ -1174,25 +1195,27 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
       pruneSelection(next)
       emitter.emit('change', { kind: 'replace', reason: 'file', lifted, removed })
     },
-    _setFileLocks(locks, restored) {
+    _setFileLocks(locks, restored, offsets) {
       if (destroyed) return
       let changed = false
       /** `a` as the data Inkbar stored with it says it was saved, when that is given. */
       const readBack = (a: Annotation): Annotation => {
         const back = restored?.get(a.id)
         if (!back || back.type !== a.type) return a
-        const { hasAppearance: _appearance, ...rest } = back
+        const { hasAppearance: _appearance, textOffset: _offset, ...rest } = back
         return {
           ...rest,
           source: 'pdf',
           ...(a.hasAppearance === undefined ? {} : { hasAppearance: a.hasAppearance }),
+          ...(a.textOffset === undefined ? {} : { textOffset: a.textOffset }),
         }
       }
       const apply = (items: readonly Annotation[]): Annotation[] =>
         items.map((a) => {
           const lock = a.source === 'pdf' ? locks.get(a.id) : undefined
           if (!lock) return a
-          const next = withLock(readBack(a), lock)
+          const locked = withLock(readBack(a), lock)
+          const next = offsets ? withTextOffset(locked, offsets.get(a.id)) : locked
           if (deepEqual(next, a)) return a
           changed = true
           return next

@@ -1776,6 +1776,34 @@ describe('fileLock', () => {
     })
   })
 
+  describe('a free text whose appearance starts its text outside its box', () => {
+    it('is locked, its text too: no offset keeps the text there', () => {
+      const text = ordinary('FreeText')
+      expect(unsupportedBy(text)).toBe(undefined)
+      expect(unsupportedBy(text, { textUnplaced: true })).toBe('text-origin')
+      expect(fileLock(text, { ...EDITABLE, textUnplaced: true })).toEqual(UNSUPPORTED)
+    })
+
+    it('comes after every rule of the import, and after a read that did not arrive', () => {
+      expect(
+        unsupportedBy(ordinary('FreeText'), { unread: true, textUnplaced: true })
+      ).toBe('unread')
+    })
+
+    it('is not held against Inkbar’s own save, or anything but a free text', () => {
+      expect(
+        unsupportedBy(ordinary('FreeText'), {
+          textUnplaced: true,
+          restored: { type: 'freetext' } as Annotation,
+        })
+      ).toBe(undefined)
+      expect(unsupportedBy(ordinary('Square'), { textUnplaced: true })).toBe(undefined)
+      expect(fileLock(ordinary('Square'), { ...EDITABLE, textUnplaced: true })).toEqual(
+        UNLOCKED
+      )
+    })
+  })
+
   describe('the author’s flags and the others', () => {
     it('leaves Print, NoZoom, NoRotate and Invisible', () => {
       for (const flags of [0, 1, 4, 28, 29])

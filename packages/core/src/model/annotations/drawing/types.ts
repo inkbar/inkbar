@@ -52,6 +52,12 @@ export type DrawItem = { role?: DrawRole } & (
       clip?: { rect: Rect; radius?: number }
       angle: 0 | 90 | 180 | 270
       outsideStandardFonts: boolean
+      /**
+       * A file writer makes the first text it shows start where the first line does, with a
+       * space when that line is a picture: a text of the file's, whose place the next open reads
+       * back from what the file shows.
+       */
+      startMark?: true
     }
   /** `data` (a data URL) is stretched to fill `rect`, whatever its aspect, upright for `angle`. */
   | { kind: 'image'; data: string; rect: Rect; angle: 0 | 90 | 180 | 270 }

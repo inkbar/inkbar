@@ -145,6 +145,13 @@ export interface FileLockContext {
    * page as it is displayed, so on a turned page a redraw can turn what the file drew.
    */
   pageRotate?: number
+  /**
+   * No text offset redraws a free text's words where its appearance has them (`fileTextOffset`):
+   * it starts them outside the text box, or Inkbar's layout of them with the offset does not
+   * start where the file's does or leaves the box. Known only once the fields read after `ready`
+   * give the box and the text. A redraw would move the text.
+   */
+  textUnplaced?: boolean
 }
 
 /**
@@ -1030,7 +1037,10 @@ function iconRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
  */
 function failing(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread' | 'restored' | 'pageRotate'> = {}
+  context: Pick<
+    FileLockContext,
+    'unread' | 'restored' | 'pageRotate' | 'textUnplaced'
+  > = {}
 ): { name: string; kind: RuleKind }[] {
   const w = a.written
   if (!w) return [{ name: 'facts', kind: 'text' }]
@@ -1045,20 +1055,29 @@ function failing(
   ).map(([name, kind]) => ({ name, kind }))
   // Fields read only after `ready` that did not arrive: a redraw would lose them.
   if (context.unread && !reply) out.push({ name: 'unread', kind: 'drawing' })
+  // A free text whose words Inkbar cannot redraw where the file has them. Inkbar's own save is
+  // laid out from its data, which a later resize may have left at odds with it: that is not
+  // held against it.
+  if (context.textUnplaced && !restored && a.subtype === 'FreeText')
+    out.push({ name: 'text-origin', kind: 'drawing' })
   return out
 }
 
 /**
  * @internal The first rule of what the model must hold that `a` fails, by name: `key` for a
  * key outside its type's `SAFE_KEYS` that ISO 32000 gives no meaning Inkbar can leave,
- * `feature` for one it can, and so on (see `RULES`), and `unread` for a target of the read after
- * `ready` that was not read. Undefined when it passes them all. A reply is judged only by the
+ * `feature` for one it can, and so on (see `RULES`), `unread` for a target of the read after
+ * `ready` that was not read, and `text-origin` for a free text whose appearance starts its text
+ * outside its box. Undefined when it passes them all. A reply is judged only by the
  * rules about its text. The reasons that are not about the model (the host, the author's flags,
  * an inline or cut annotation, a Redact annotation) are `fileLock`'s.
  */
 export function unsupportedBy(
   a: FileAnnotation,
-  context: Pick<FileLockContext, 'unread' | 'restored' | 'pageRotate'> = {}
+  context: Pick<
+    FileLockContext,
+    'unread' | 'restored' | 'pageRotate' | 'textUnplaced'
+  > = {}
 ): string | undefined {
   return failing(a, context)[0]?.name
 }
