@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.20.0](https://github.com/inkbar/inkbar/compare/v0.19.0...v0.20.0) (2026-12-07)
+
+
+### Features
+
+* **core:** apply redactions in an encrypted file as in any other ([#550](https://github.com/inkbar/inkbar/issues/550)) ([a518fbb](https://github.com/inkbar/inkbar/commit/a518fbb05545f3a308a4498d2b076f3c97eb8b58))
+* **core:** build saved annotations and form details from the engine's facts ([#547](https://github.com/inkbar/inkbar/issues/547)) ([44d6800](https://github.com/inkbar/inkbar/commit/44d6800640ba2ef89a52e5471d10ef777686777d))
+* **core:** draw a file annotation once it is edited and hide the file's copy ([#562](https://github.com/inkbar/inkbar/issues/562)) ([5c97f2a](https://github.com/inkbar/inkbar/commit/5c97f2a06e1fdb2b1bc7b782987411432e39cca7))
+* **core:** edit and delete a file's annotations in the list ([#561](https://github.com/inkbar/inkbar/issues/561)) ([d08822c](https://github.com/inkbar/inkbar/commit/d08822c3b18059bdfbac9a61abea1285b4812840))
+* **core:** hold edits and deletions of a file's annotations in a controlled list ([#565](https://github.com/inkbar/inkbar/issues/565)) ([c644e18](https://github.com/inkbar/inkbar/commit/c644e18f3ade8fffe47ca486c16d6b14bf0633ed))
+* **core:** judge a file's text boxes and painted forms by what their appearance draws ([#578](https://github.com/inkbar/inkbar/issues/578)) ([03dfdf4](https://github.com/inkbar/inkbar/commit/03dfdf407beca0598e8e9af709d47c94cf8991d4))
+* **core:** lift saved annotations and read form details through the engine ([#549](https://github.com/inkbar/inkbar/issues/549)) ([11bb2f2](https://github.com/inkbar/inkbar/commit/11bb2f21e40468b242b5b9de4d42a34b5eca8429))
+* **core:** read back what only Inkbar holds on a file annotation it redrew ([#564](https://github.com/inkbar/inkbar/issues/564)) ([948e80b](https://github.com/inkbar/inkbar/commit/948e80be2a115e56dbae5ee434accaef78eba44a))
+* **core:** read fills, opacity, dashes and real quads from a file's annotations ([#557](https://github.com/inkbar/inkbar/issues/557)) ([3733300](https://github.com/inkbar/inkbar/commit/373330015789773326e74a8e32d56fda4fce0984))
+* **core:** read saved annotations and form details through the reader ([#548](https://github.com/inkbar/inkbar/issues/548)) ([ccfd705](https://github.com/inkbar/inkbar/commit/ccfd705f652108e4e039d2471d29babd5bfaf9a3))
+* **core:** save edits and deletions of a file's annotations in place ([#563](https://github.com/inkbar/inkbar/issues/563)) ([e5d9566](https://github.com/inkbar/inkbar/commit/e5d956601821016d19857a55bd05c4715e9f61f2))
+* **core:** start a file text box's first line where the file drew it ([#579](https://github.com/inkbar/inkbar/issues/579)) ([615cdca](https://github.com/inkbar/inkbar/commit/615cdca66b1d0b416c197041bf26a06599340db4))
+* **core:** work out which of a file's annotations can be changed ([#560](https://github.com/inkbar/inkbar/issues/560)) ([add6f64](https://github.com/inkbar/inkbar/commit/add6f6443ad4f9c351345295c7a301c6f29f311d))
+* edit a comment's text in its thread ([#571](https://github.com/inkbar/inkbar/issues/571)) ([75b7353](https://github.com/inkbar/inkbar/commit/75b7353c6cf3af1a17d9fdbd64a8a36896925dcf))
+* edit a file's annotations from the framework packages ([#566](https://github.com/inkbar/inkbar/issues/566)) ([7667177](https://github.com/inkbar/inkbar/commit/7667177217a6dcc1005ae347b6e219e0c1527c87))
+* **engine:** change an annotation where it is in the file ([#559](https://github.com/inkbar/inkbar/issues/559)) ([e5e2bd8](https://github.com/inkbar/inkbar/commit/e5e2bd8b2c1757472caa3c1b6d575b356a844e41))
+* **engine:** read an annotation's saved data and the form's actions, locks and signatures ([#546](https://github.com/inkbar/inkbar/issues/546)) ([ac9dea9](https://github.com/inkbar/inkbar/commit/ac9dea900fc64cec54e811e14dc59a6861e6404d))
+* **engine:** read what a file's appearance draws from the PDFium build v8165.13 ([#577](https://github.com/inkbar/inkbar/issues/577)) ([53101ae](https://github.com/inkbar/inkbar/commit/53101ae480ba27ca16a1af602cb687c0d510268f))
+
+
+### Bug Fixes
+
+* **core:** give the pages their own layer while a pinch scales them ([#575](https://github.com/inkbar/inkbar/issues/575)) ([28cd1d3](https://github.com/inkbar/inkbar/commit/28cd1d3f4b463a1fb03df78564f8fd3a299c511b))
+* **core:** hold page draws while a pinch previews another zoom ([#573](https://github.com/inkbar/inkbar/issues/573)) ([8bb8b03](https://github.com/inkbar/inkbar/commit/8bb8b03050b0b24f3bdc18c089ee9cf5c144f712))
+* **core:** keep a file annotation locked where a redraw could not match the file ([#569](https://github.com/inkbar/inkbar/issues/569)) ([491c516](https://github.com/inkbar/inkbar/commit/491c516166a56d4ca2a0f78fe5ea677df43fd46c))
+* **core:** keep cut reports from lifting and a failed lookup from failing the open ([#554](https://github.com/inkbar/inkbar/issues/554)) ([bf07bec](https://github.com/inkbar/inkbar/commit/bf07becc2d0274a2eab1a658bc3ce7f3258c2c00))
+* **core:** read a free text's size and colour from its drawn appearance ([#551](https://github.com/inkbar/inkbar/issues/551)) ([530b708](https://github.com/inkbar/inkbar/commit/530b70892840ad48914ecb1e38f800bab0b745ed))
+* **core:** redraw a file's highlight and ink as the file drew them ([#568](https://github.com/inkbar/inkbar/issues/568)) ([74fdf29](https://github.com/inkbar/inkbar/commit/74fdf29c42e1024eed0e4b92c4ef45bb7d253826))
+* keep focus in a comment's edit box when its popover reopens ([#576](https://github.com/inkbar/inkbar/issues/576)) ([910d9da](https://github.com/inkbar/inkbar/commit/910d9daa56ed94429944e2d8f2e69904e1dc22f8))
+
 ## [0.19.0](https://github.com/inkbar/inkbar/compare/v0.18.0...v0.19.0) (2026-12-01)
 
 
