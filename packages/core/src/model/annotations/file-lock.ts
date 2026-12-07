@@ -463,6 +463,8 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
       !has(w, 'CA') ||
       (typeof w.opacity === 'number' && w.opacity >= 0 && w.opacity <= 1),
   ],
+  // The blend modes of the appearance and of every form it paints. Text markup that multiplies,
+  // inside a form or not, is redrawn multiplied (`fileBlend`).
   [
     'blend',
     'drawing',
@@ -470,24 +472,6 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
       (w.appearanceBlend ?? []).every((b) =>
         (MULTIPLIED_SUBTYPES.has(a.subtype) ? MARKUP_BLENDS : DRAWN_BLENDS).has(b)
       ),
-  ],
-  // Text markup whose appearance paints a form, which the engine does not enter: a `Multiply` set
-  // inside it is not reported, so a redraw in the normal blend would be an opaque block over the
-  // text. With `Multiply` outside the form the redraw multiplies as the file did. Inkbar's own
-  // redraw paints such a form only for a translucent underline, strikeout or squiggly in the
-  // normal blend (`paintGroup`), so a restored one of those with `/CA` below 1 passes; the alpha
-  // rule still holds its appearance's opacity to `/CA`.
-  [
-    'blend-form',
-    'drawing',
-    (a, w, restored) =>
-      !MULTIPLIED_SUBTYPES.has(a.subtype) ||
-      w.appearanceForms !== true ||
-      (w.appearanceBlend ?? []).includes('Multiply') ||
-      (restored !== undefined &&
-        TRANSLUCENT_FORM_SUBTYPES.has(a.subtype) &&
-        typeof w.opacity === 'number' &&
-        w.opacity < 1),
   ],
   ['alpha', 'drawing', alphaRule],
   ['border', 'drawing', borderRule],
@@ -549,36 +533,26 @@ const RULES: readonly (readonly [string, RuleKind, Rule])[] = [
  * - `border-colour`: Inkbar writes a free text's `/DA` with its text colour alone (`rg`), and its
  *   border colour only in the appearance and in its data, so its own bordered free text with
  *   coloured text states no border colour. The data holds the border colour the redraw drew
- *   with, so the next redraw draws the same.
- *
- * `blend-form` is not on the list: the rule itself lets through the one case Inkbar's own redraw
- * writes, a restored translucent underline, strikeout or squiggly. Agreement with the data does not
- * show the file's drawing is Inkbar's own (`agrees` does not read the drawing), so the rule passes
- * no more than that case.
+ *   with, so the next redraw draws the same, whatever the rule reads of the appearance: the
+ *   model is the data's, not the import's, and takes no border colour from the stroke.
  *
  * Every other rule was checked against what an update with an appearance writes, and is still
  * asked: the keys it writes are on each type's list; `/C` and `/IC` are RGB; `/CA` is in 0..1 and
- * the appearance's own graphics states set `/ca` and `/CA` to that same value, with no `/BM`; the
- * appearance is one stream; `/BS /S` is S or D with the width the model holds; the line endings
- * are names Inkbar draws; `/IT` is the model's; `/Rotate`, `/F` and `/RT` are never written; a
- * square's `/RD` is removed and a free text's written to fit; a free text's `/DA` is a standard
- * face, its size and an `rg` colour, `/Q` is 0, 1 or 2, `/RC` and `/DS` are removed; a note's
- * `/Name` is the model's icon and its `/Rect` is its 22-point box, which no rule reads. The
- * corner radius a square's or free text's `/Border` carries is let through by `borderRule` when
- * it is the restored annotation's own. One whose read after `ready` did not land is never
- * restored: its data has nothing to be compared with.
+ * the graphics states of the appearance set `/ca` and `/CA` to that same value, the forms it
+ * paints included (below full opacity an underline, strikeout, squiggly or any drawing of
+ * several items is a group painted as a form under that one opacity, `paintGroup`), and none
+ * sets a `/BM` but the `Multiply` of text markup the file drew with it; the appearance is one
+ * stream; `/BS /S` is S or D with the width the model holds; the line endings are names Inkbar
+ * draws; `/IT` is the model's; `/Rotate`, `/F` and `/RT` are never written; a square's `/RD` is
+ * removed and a free text's written to fit; a free text's `/DA` is a standard face, its size and
+ * an `rg` colour, and its appearance shows the text in that same face, which is never embedded;
+ * `/Q` is 0, 1 or 2, `/RC` and `/DS` are removed; a note's `/Name` is the model's icon and its
+ * `/Rect` is its 22-point box, which no rule reads. The corner radius a square's or free text's
+ * `/Border` carries is let through by `borderRule` when it is the restored annotation's own. One
+ * whose read after `ready` did not land is never restored: its data has nothing to be compared
+ * with.
  */
 const RESTORED_PASSES: ReadonlySet<string> = new Set(['line-fill', 'border-colour'])
-
-/**
- * The text markup Inkbar draws as a group of strokes, which below full opacity it paints as a
- * form (`describeMarkup`). A highlight carries its opacity on its fills and paints none.
- */
-const TRANSLUCENT_FORM_SUBTYPES: ReadonlySet<string> = new Set([
-  'Underline',
-  'StrikeOut',
-  'Squiggly',
-])
 
 /**
  * Flags Table 167 defines and the model can live with. Hidden locks an annotation (Inkbar's
@@ -723,15 +697,39 @@ const sameFace = (face: Face, model: FileAnnotationWritten['font']): boolean =>
   (model.fontStyle === 'italic') === face.italic
 
 /**
+ * The `/BaseFont` names of the twelve standard faces: `STANDARD_FACES` without the resource names
+ * programs give the regular ones, which are names in `/DR`, not fonts.
+ */
+const BASE_FONT_FACES = faces(
+  STANDARD_ROWS.map(([family, bold, italic, names]) => [
+    family,
+    bold,
+    italic,
+    names.slice(0, 1),
+  ]),
+  false
+)
+
+/**
  * A free text's `/DA` font one of the twelve standard faces by its exact name (see
  * `STANDARD_FACES`), and the model's font that same face. Any other (a custom or embedded font,
  * a lighter or narrower cut of a standard family) would be drawn in a standard face on the first
  * redraw, which rewrites `/DA`.
+ *
+ * The font its appearance shows its text in, when the engine names it, must be that face too, by
+ * its exact `/BaseFont`, and hold no font program: a redraw draws the text in the standard face
+ * `/DA` names, so an appearance set in another face, in a subset (`ABCDEF+Helvetica`) or in an
+ * embedded font, whatever its name, would change its letters. An appearance whose font the engine
+ * does not name (it shows no text, or its font has no `/BaseFont`) is judged by `/DA` alone.
  */
 function fontRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
   if (a.subtype !== 'FreeText') return true
   const face = w.fontName === undefined ? undefined : STANDARD_FACES.get(w.fontName)
-  return face !== undefined && sameFace(face, w.font)
+  if (face === undefined || !sameFace(face, w.font)) return false
+  if (w.appearanceFontEmbedded) return false
+  if (w.appearanceFont === undefined) return true
+  const drawn = BASE_FONT_FACES.get(w.appearanceFont)
+  return drawn !== undefined && sameFace(drawn, w.font)
 }
 
 /**
@@ -788,7 +786,8 @@ function fitsFreeText(
 /**
  * One normal appearance, written as a stream. A dictionary of states locks, whatever `/AS`
  * selects: with two or more a redraw would drop the others, and even with one the engine reports
- * the opacities and blend modes of a single stream only, so what it draws with cannot be told.
+ * the opacities and blend modes of an appearance written as one stream only, so what it draws
+ * with cannot be told.
  */
 function appearanceRule(_: FileAnnotation, w: FileAnnotationWritten): boolean {
   return !has(w, 'AP') || w.appearance === 'stream'
@@ -810,10 +809,10 @@ function colourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
 }
 
 /**
- * The opacities the appearance's own graphics states set (`/ca` for fills, `/CA` for strokes),
- * each the annotation's `/CA` (1 when absent) within 0.001: Inkbar draws fill and stroke at that
- * one opacity. A graphics state inside a form the appearance paints is not seen. With `/CA` below
- * 1, an appearance of its own that sets no opacity at all locks too: the file draws it opaque,
+ * The opacities the graphics states of the appearance set (`/ca` for fills, `/CA` for strokes),
+ * those of every form it paints included, each the annotation's `/CA` (1 when absent) within
+ * 0.001: Inkbar draws fill and stroke at that one opacity. With `/CA` below 1, an appearance of
+ * its own that sets no opacity at all locks too: the file draws it opaque,
  * and a redraw would draw it at `/CA`. (Inkbar's own redraw always sets `/CA`'s opacity in its
  * appearance.) One with no appearance of its own is drawn by a reader at `/CA`, as Inkbar draws
  * it.
@@ -955,19 +954,60 @@ function defaultAppearanceRule(a: FileAnnotation, w: FileAnnotationWritten): boo
 }
 
 /**
+ * @internal The colour the file's appearance strokes a bordered free text's border in, as one or
+ * three numbers in 0..1 (a grey, or RGB): the engine's `appearanceStroke`, when the first path
+ * the appearance strokes is a rectangle and nothing else (`rect`), every stroke of it is in that
+ * one colour and the model can hold it. Undefined for any other annotation, a free text with no
+ * border, an appearance that strokes nothing, one whose first stroke is something else (an
+ * underline, a strike, a callout's leader line over a border drawn as a filled frame: the colour
+ * is then not known to be the border's), one that strokes in two colours (`mixed`), and a CMYK
+ * colour. The import gives the model this as its `borderColor`, so a redraw
+ * strokes the border as the file did; the `border-colour` rule passes on it.
+ */
+export function strokedBorderColour(a: FileAnnotation): readonly number[] | undefined {
+  if (a.subtype !== 'FreeText' || (a.border?.width ?? 0) <= 0) return undefined
+  const stroke = a.written?.appearanceStroke
+  if (!stroke || !stroke.rect || stroke.mixed || !rgb(stroke.color)) return undefined
+  return stroke.color
+}
+
+/**
  * A bordered free text's border colour, where the file does not state it. The model draws the
- * border in its border colour, else the text colour, and the import reads none: so a `/DA` with
- * no stroke colour (one with one is the `default-appearance` rule's) leaves the border in the text
- * colour on the first redraw, whatever the file's appearance drew. Black text is let through: a
- * reader strokes in black where nothing says otherwise.
+ * border in its border colour, else the text colour. When the appearance strokes in one colour
+ * the import reads that as the border colour (`strokedBorderColour`), and a redraw keeps it.
+ * Without that (nothing stroked, a first stroke that is not a rectangle, or strokes in two
+ * colours, where which is the border's cannot be told) a `/DA` with no stroke colour (one with one is the `default-appearance` rule's) leaves
+ * the border in the text colour on the first redraw, whatever the file's appearance drew. Black
+ * text is let through, a reader stroking in black where nothing says otherwise, unless the
+ * appearance says otherwise itself: it strokes in a colour that is not black, or in two, and
+ * that colour was not taken as the border's. A redraw in black could then change the border (a
+ * callout whose leader line is stroked first, in the border's red).
+ *
+ * A free text with no border (a width of 0) fails when its appearance strokes a rectangle first
+ * all the same: the file draws a border its entries do not state, and a redraw would draw none.
  */
 function borderColourRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {
-  if (a.subtype !== 'FreeText' || (a.border?.width ?? 0) <= 0) return true
+  if (a.subtype !== 'FreeText') return true
+  // No border in the file's entries, and one in its drawing: a redraw would draw none.
+  if ((a.border?.width ?? 0) <= 0) return w.appearanceStroke?.rect !== true
   const ops = w.defaultAppearanceOperators ?? []
   if (ops.some((op) => op === 'RG' || op === 'G' || op === 'K')) return true
+  if (strokedBorderColour(a) !== undefined) return true
   const color = a.defaultAppearance?.color
-  return color !== undefined && color.every((n) => Math.round(n) === 0)
+  if (color === undefined || !color.every((n) => Math.round(n) === 0)) return false
+  const stroke = w.appearanceStroke
+  return !stroke || (!stroke.mixed && isBlack(stroke.color))
 }
+
+/**
+ * Whether a colour of numbers in 0..1 is black, as eight bits hold it: a grey or RGB colour of
+ * zeros, or a CMYK colour whose black is whole, whatever its other inks.
+ */
+const isBlack = (color: readonly number[]): boolean =>
+  color.length === 4
+    ? Math.round(color[3]! * 255) === 255
+    : (color.length === 1 || color.length === 3) &&
+      color.every((n) => Math.round(n * 255) === 0)
 
 /** A free text's `/CL`: four or six numbers, read only with the callout intent. */
 function calloutRule(a: FileAnnotation, w: FileAnnotationWritten): boolean {

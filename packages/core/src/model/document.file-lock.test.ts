@@ -536,3 +536,298 @@ describe('a file annotation on a turned page', () => {
     })
   })
 })
+
+describe('a file annotation judged by what its appearance draws', () => {
+  const whole = { reason: 'unsupported', deletable: true, textLocked: true }
+  const drawing = { reason: 'unsupported', deletable: true, textLocked: false }
+  const HELVETICA = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+
+  /** A one-page file holding `annots`, each an annotation's dictionary and its appearance. */
+  const page = (annots: readonly (readonly [string, string])[], rest: string[] = []) => {
+    const refs = annots.map((_, i) => `${4 + i * 2} 0 R`).join(' ')
+    return pdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [${refs}] >>`,
+      ...annots.flatMap(([dict, appearance], i) => [
+        dict.replace('AP_N', `${5 + i * 2} 0 R`),
+        appearance,
+      ]),
+      ...rest,
+    ])
+  }
+
+  /** The states, and the rule each fails, of a hand-built file's annotations, by contents. */
+  async function judged(bytes: Uint8Array) {
+    const doc = await openDocument(bytes, { assets: nodeAssets() })
+    opened.push(doc)
+    await doc.ready
+    await doc._liftSettled
+    const file = doc.annotations.list.get().filter((a) => a.source === 'pdf')
+    return { doc, file, states: states(file), rules: await rulesOf(doc) }
+  }
+
+  const box: Box = [300, 600, 450, 640]
+  /**
+   * A bordered free text, its words red and its `/DA` naming no border colour, whose appearance
+   * strokes `strokes` and shows its words in `font`.
+   */
+  const freeText = (contents: string, strokes: string, font = HELVETICA) =>
+    [
+      `<< /Type /Annot /Subtype /FreeText /Rect [${box.join(' ')}] /F 4 /BS << /W 1 >> /DA (/Helv 12 Tf 1 0 0 rg) /Contents (${contents}) /AP << /N AP_N >> >>`,
+      stream(
+        `/Type /XObject /Subtype /Form /BBox [${box.join(' ')}] /Resources << /Font << /Helv ${font} >> >>`,
+        `${strokes} BT /Helv 12 Tf 1 0 0 rg ${box[0] + 3} ${box[3] - 14} Td (${contents}) Tj ET`
+      ),
+    ] as const
+  const border = (colour: string) =>
+    `${colour} RG ${box[0] + 0.5} ${box[1] + 0.5} ${box[2] - box[0] - 1} ${box[3] - box[1] - 1} re S`
+
+  it('opens a bordered text box editable when its appearance strokes in one colour, and keeps that colour', async () => {
+    const {
+      doc,
+      file,
+      states: read,
+    } = await judged(page([freeText('Blue border', border('0 0.2 0.8'))]))
+    expect(read).toEqual({ 'Blue border': 'editable' })
+    expect(file[0]).toMatchObject({
+      type: 'freetext',
+      width: 1,
+      borderColor: '#0033CC',
+      defaultStyle: { color: '#FF0000' },
+    })
+    // Redrawn with other words, the saved appearance still strokes in the file's blue, and the
+    // annotation comes back from Inkbar's own data with it.
+    doc.annotations.update(file[0]!.id, { contents: 'Other words' })
+    const back = await judged(await doc.save())
+    expect(back.states).toEqual({ 'Other words': 'editable' })
+    expect(back.file[0]).toMatchObject({
+      borderColor: '#0033CC',
+      defaultStyle: { color: '#FF0000' },
+    })
+    const [raw] = await back.doc._reader.annotations(0)
+    expect(raw!.written?.savedData).toBe(true)
+    expect(raw!.written?.appearanceStroke).toEqual({ color: [0, 0.2, 0.8], rect: true })
+  })
+
+  it('keeps a bordered text box locked when its appearance strokes in two colours, or strokes nothing', async () => {
+    const two = await judged(
+      page([
+        freeText(
+          'Two colours',
+          `${border('0 0.2 0.8')} 0 0.6 0 RG 310 605 m 440 605 l S`
+        ),
+      ])
+    )
+    expect(two.states).toEqual({ 'Two colours': whole })
+    expect(two.rules).toEqual({ 'Two colours': 'border-colour' })
+    expect(two.file[0]).not.toHaveProperty('borderColor')
+    const none = await judged(page([freeText('No stroke', '')]))
+    expect(none.states).toEqual({ 'No stroke': whole })
+    expect(none.rules).toEqual({ 'No stroke': 'border-colour' })
+  })
+
+  it('keeps a bordered text box locked when the one colour its appearance strokes in is not a rectangle’s', async () => {
+    const [l, b, r, t] = box
+    // The border as a filled frame: the box filled in blue, then its inside in white.
+    const frame = `0 0.2 0.8 rg ${l} ${b} ${r - l} ${t - b} re f 1 1 1 rg ${l + 1} ${b + 1} ${r - l - 2} ${t - b - 2} re f`
+    const cases = [
+      // A green rule under the words, the only stroke.
+      ['Underline only', `0 0.6 0 RG ${l + 3} ${t - 16} m ${l + 60} ${t - 16} l S`],
+      ['Strike only', `0 0.6 0 RG ${l + 3} ${t - 10} m ${l + 60} ${t - 10} l S`],
+      [
+        'Frame and underline',
+        `${frame} 0 0.6 0 RG ${l + 3} ${t - 16} m ${l + 60} ${t - 16} l S`,
+      ],
+      // A callout's leader in another colour than the frame.
+      [
+        'Frame and leader',
+        `${frame} 0 0 1 RG ${l - 40} ${b - 30} m ${l - 10} ${b + 20} l ${l} ${b + 20} l S`,
+      ],
+      // Four sides, not closed: no rectangle.
+      [
+        'Open sides',
+        `0 0.2 0.8 RG ${l + 0.5} ${b + 0.5} m ${r - 0.5} ${b + 0.5} l ${r - 0.5} ${t - 0.5} l ${l + 0.5} ${t - 0.5} l S`,
+      ],
+    ] as const
+    for (const [contents, strokes] of cases) {
+      const {
+        states: read,
+        rules,
+        file,
+        doc,
+      } = await judged(page([freeText(contents, strokes)]))
+      expect(read, contents).toEqual({ [contents]: whole })
+      expect(rules, contents).toEqual({ [contents]: 'border-colour' })
+      expect(file[0], contents).not.toHaveProperty('borderColor')
+      const [raw] = await doc._reader.annotations(0)
+      expect(raw!.written?.appearanceStroke, contents).not.toHaveProperty('rect')
+      expect(raw!.written?.appearanceStroke, contents).not.toHaveProperty('mixed')
+    }
+  })
+
+  it('keeps a black-worded text box locked when its appearance strokes in a colour that is not its border’s and not black', async () => {
+    const [l, b] = box
+    /** The same box with black words, whose `/DA` a reader strokes the border in black by. */
+    const blackText = (contents: string, strokes: string) => {
+      const [dict, appearance] = freeText(contents, strokes)
+      return [
+        dict.replace('1 0 0 rg', '0 g'),
+        appearance.replace('1 0 0 rg', '0 g'),
+      ] as const
+    }
+    const leader = (colour: string) =>
+      `${colour} RG ${l - 40} ${b - 30} m ${l - 10} ${b + 20} l ${l} ${b + 20} l S`
+    // A callout drawn leader first, then the border, both in red: as Inkbar saves one. Read
+    // without Inkbar's data, the red is not known to be the border's, and a redraw in the
+    // words' black would change both.
+    const red = await judged(
+      page([blackText('Red leader first', `${leader('1 0 0')} ${border('1 0 0')}`)])
+    )
+    expect(red.states).toEqual({ 'Red leader first': whole })
+    expect(red.rules).toEqual({ 'Red leader first': 'border-colour' })
+    expect(red.file[0]).not.toHaveProperty('borderColor')
+    // Leader and border in two colours.
+    const two = await judged(
+      page([blackText('Two colours', `${leader('0 0 0')} ${border('1 0 0')}`)])
+    )
+    expect(two.rules).toEqual({ 'Two colours': 'border-colour' })
+
+    // All in black, the border a reader draws by default: editable, as is one that strokes
+    // nothing, and one whose first stroke is its red border.
+    for (const [contents, strokes, borderColor] of [
+      ['Black leader first', `${leader('0 G')} ${border('0 G')}`, undefined],
+      ['No stroke', '', undefined],
+      ['Red border', border('1 0 0'), '#FF0000'],
+      // Black in CMYK, which the model cannot hold and black draws.
+      ['CMYK black border', border('0 0 0 1').replace(' RG ', ' K '), undefined],
+    ] as const) {
+      const read = await judged(
+        page([blackText(contents, strokes.replaceAll('0 G RG', '0 G'))])
+      )
+      expect(read.states, contents).toEqual({ [contents]: 'editable' })
+      expect(
+        read.file[0]?.type === 'freetext' && read.file[0].borderColor,
+        contents
+      ).toBe(borderColor ?? undefined)
+    }
+  })
+
+  it('keeps a text box with no border locked when its appearance draws one', async () => {
+    const borderless = (contents: string, strokes: string) => {
+      const [dict, appearance] = freeText(contents, strokes)
+      return [dict.replace('/BS << /W 1 >>', '/BS << /W 0 >>'), appearance] as const
+    }
+    const drawn = await judged(page([borderless('Drawn border', border('0 0.2 0.8'))]))
+    expect(drawn.states).toEqual({ 'Drawn border': whole })
+    expect(drawn.rules).toEqual({ 'Drawn border': 'border-colour' })
+    expect(drawn.file[0]).toMatchObject({ type: 'freetext', width: 0 })
+    // Nothing stroked, or only a line under the words: no border to lose.
+    const [l, , , t] = box
+    for (const [contents, strokes] of [
+      ['No stroke', ''],
+      ['Underlined', `0 0.6 0 RG ${l + 3} ${t - 16} m ${l + 60} ${t - 16} l S`],
+    ] as const) {
+      const read = await judged(page([borderless(contents, strokes)]))
+      expect(read.states, contents).toEqual({ [contents]: 'editable' })
+    }
+  })
+
+  it('keeps a text box locked when its appearance shows its words in another face, a subset or an embedded font', async () => {
+    const stroke = border('0 0.2 0.8')
+    const named = (base: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${base} >>`
+    const cases = [
+      ['Bold face', named('Helvetica-Bold')],
+      ['Another family', named('Times-Roman')],
+      ['A subset', named('ABCDEF+Helvetica')],
+      ['Not a standard face', named('Calibri')],
+      // The name /DA gives the font, which is no /BaseFont of a standard face.
+      ['A resource name', named('Helv')],
+      [
+        'Embedded',
+        '<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FontDescriptor << /Type /FontDescriptor /FontName /Helvetica /FontFile2 6 0 R >> >>',
+      ],
+    ] as const
+    for (const [contents, font] of cases) {
+      const { states: read, rules } = await judged(
+        page([freeText(contents, stroke, font)], [stream('/Length1 4', 'abcd')])
+      )
+      expect(read, contents).toEqual({ [contents]: whole })
+      expect(rules, contents).toEqual({ [contents]: 'font' })
+    }
+    // The face /DA names, not embedded.
+    const same = await judged(page([freeText('Same face', stroke)]))
+    expect(same.states).toEqual({ 'Same face': 'editable' })
+  })
+
+  const shape: Box = [100, 400, 200, 460]
+  /** An annotation over `shape` whose appearance paints one form, drawn with `resources`. */
+  const formed = (subtype: string, contents: string, resources: string, extra = '') =>
+    [
+      [
+        `<< /Type /Annot /Subtype /${subtype} /Rect [${shape.join(' ')}] /F 4 /C [1 0 0] ${extra} /Contents (${contents}) /AP << /N AP_N >> >>`,
+        stream(
+          `/Type /XObject /Subtype /Form /BBox [${shape.join(' ')}] /Resources << /XObject << /Fm0 6 0 R >> >>`,
+          '/Fm0 Do'
+        ),
+      ] as const,
+      stream(
+        `/Type /XObject /Subtype /Form /BBox [${shape.join(' ')}] /Resources << ${resources} >>`,
+        `/GS0 gs 1 0 0 rg ${shape[0]} ${shape[1]} 100 60 re f`
+      ),
+    ] as const
+  const quads = `/QuadPoints [${shape[0]} ${shape[3]} ${shape[2]} ${shape[3]} ${shape[0]} ${shape[1]} ${shape[2]} ${shape[1]}]`
+  const gs = (entries: string) =>
+    `/ExtGState << /GS0 << /Type /ExtGState ${entries} >> >>`
+
+  it.each([
+    ['an opacity /CA does not state', gs('/ca 0.5'), 'alpha'],
+    ['a blend mode Inkbar does not draw with', gs('/BM /Darken'), 'blend'],
+    ['Multiply, on a type Inkbar does not multiply', gs('/BM /Multiply'), 'blend'],
+  ] as const)(
+    'keeps a square locked when a form its appearance paints sets %s',
+    async (_, resources, rule) => {
+      const [annot, form] = formed('Square', 'A square', resources, '/BS << /W 1 >>')
+      const { states: read, rules } = await judged(page([annot], [form]))
+      expect(read).toEqual({ 'A square': drawing })
+      expect(rules).toEqual({ 'A square': rule })
+    }
+  )
+
+  it('leaves a square and text markup editable when the form they paint sets nothing Inkbar cannot draw', async () => {
+    for (const [subtype, extra] of [
+      ['Square', '/BS << /W 1 >>'],
+      ['Underline', quads],
+      ['Highlight', quads],
+    ] as const) {
+      const [annot, form] = formed(subtype, 'Plain form', '', extra)
+      const { states: read, doc } = await judged(page([annot], [form]))
+      expect(read, subtype).toEqual({ 'Plain form': 'editable' })
+      const [raw] = await doc._reader.annotations(0)
+      expect(raw!.written?.appearanceForms, subtype).toBe(true)
+    }
+    // The opacity /CA states, set inside the form.
+    const [annot, form] = formed(
+      'Underline',
+      'Faint',
+      gs('/ca 0.4 /CA 0.4'),
+      `${quads} /CA 0.4`
+    )
+    expect((await judged(page([annot], [form]))).states).toEqual({ Faint: 'editable' })
+  })
+
+  it('keeps an annotation locked, its text too, when its appearance could not be followed to its end', async () => {
+    // A soft mask draws what the facts do not give.
+    const [annot, form] = formed(
+      'Square',
+      'Masked',
+      gs('/SMask << /Type /Mask /S /Alpha /G 6 0 R >>'),
+      '/BS << /W 1 >>'
+    )
+    const { states: read, rules, doc } = await judged(page([annot], [form]))
+    const [raw] = await doc._reader.annotations(0)
+    expect(raw!.written?.truncated).toBe(true)
+    expect(read).toEqual({ Masked: whole })
+    expect(rules).toEqual({ Masked: 'cut' })
+  })
+})

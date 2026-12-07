@@ -586,7 +586,8 @@ function buildOtherA(): Buffer {
       ].join('\n'),
       { resources: fonts }
     )
-    const fringe = [l - rect[0], b - rect[1], rect[2] - r, rect[3] - t]
+    // /RD is the left, top, right and bottom differences, in that order.
+    const fringe = [l - rect[0], rect[3] - t, rect[2] - r, b - rect[1]]
     markup(
       'FreeText',
       'Callout',

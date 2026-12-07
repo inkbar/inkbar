@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { fontFromBaseName } from '../../reader/file-extras'
 
-import { fileLock, plainRichText, SAFE_KEYS, unsupportedBy } from './file-lock'
+import {
+  fileLock,
+  plainRichText,
+  SAFE_KEYS,
+  strokedBorderColour,
+  unsupportedBy,
+} from './file-lock'
 
 import type { Annotation } from './types'
 import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
@@ -575,11 +581,12 @@ describe('fileLock', () => {
         ).toBe(undefined)
     })
 
-    it('locks a bordered free text whose text is coloured and whose border colour is not stated', () => {
+    describe('a bordered free text’s border colour', () => {
       const text = (
         width: number,
         color: [number, number, number] | undefined,
-        ops = ['Tf', 'rg']
+        ops = ['Tf', 'rg'],
+        appearanceStroke?: FileAnnotationWritten['appearanceStroke']
       ) =>
         ordinary(
           'FreeText',
@@ -591,28 +598,172 @@ describe('fileLock', () => {
               ...(color ? { color } : {}),
             },
           },
-          { borderWidth: width, defaultAppearanceOperators: ops }
+          {
+            borderWidth: width,
+            defaultAppearanceOperators: ops,
+            ...(appearanceStroke ? { appearanceStroke } : {}),
+          }
         )
-      // A redraw would draw the border in the text's colour, whatever the file drew.
-      expect(unsupportedBy(text(1, [255, 0, 0]))).toBe('border-colour')
-      expect(fileLock(text(1, [255, 0, 0]), EDITABLE)).toEqual(UNSUPPORTED)
-      expect(unsupportedBy(text(2, [0, 0, 128], ['Tf', 'g']))).toBe('border-colour')
-      // No colour in /DA: the model's text colour is not black either.
-      expect(unsupportedBy(text(1, undefined, ['Tf']))).toBe('border-colour')
-      // Black text: the border a reader draws by default.
-      expect(unsupportedBy(text(1, [0, 0, 0]))).toBe(undefined)
-      // No border.
-      expect(unsupportedBy(text(0, [255, 0, 0]))).toBe(undefined)
-      // A stroke colour in /DA is the rule before.
-      expect(unsupportedBy(text(1, [255, 0, 0], ['Tf', 'rg', 'RG']))).toBe(
-        'default-appearance'
-      )
-      // Inkbar's own redraw writes /DA without a stroke colour, and its data holds the border's.
-      expect(
-        unsupportedBy(text(1, [255, 0, 0]), {
-          restored: { type: 'freetext' } as Annotation,
-        })
-      ).toBe(undefined)
+
+      it('locks one whose text is coloured and whose border colour nothing gives', () => {
+        // A redraw would draw the border in the text's colour, whatever the file drew.
+        expect(unsupportedBy(text(1, [255, 0, 0]))).toBe('border-colour')
+        expect(fileLock(text(1, [255, 0, 0]), EDITABLE)).toEqual(UNSUPPORTED)
+        expect(unsupportedBy(text(2, [0, 0, 128], ['Tf', 'g']))).toBe('border-colour')
+        // No colour in /DA: the model's text colour is not black either.
+        expect(unsupportedBy(text(1, undefined, ['Tf']))).toBe('border-colour')
+        // Black text: the border a reader draws by default.
+        expect(unsupportedBy(text(1, [0, 0, 0]))).toBe(undefined)
+        // No border.
+        expect(unsupportedBy(text(0, [255, 0, 0]))).toBe(undefined)
+        // A stroke colour in /DA is the rule before.
+        expect(unsupportedBy(text(1, [255, 0, 0], ['Tf', 'rg', 'RG']))).toBe(
+          'default-appearance'
+        )
+        // Inkbar's own redraw writes /DA without a stroke colour, and its data holds the border's.
+        expect(
+          unsupportedBy(text(1, [255, 0, 0]), {
+            restored: { type: 'freetext' } as Annotation,
+          })
+        ).toBe(undefined)
+      })
+
+      it('leaves one whose appearance strokes a rectangle, all in one colour, which is the border’s', () => {
+        const red = [255, 0, 0] as [number, number, number]
+        for (const color of [[0.816, 0, 0], [0, 0.3, 0.8], [0.5], [0], [1, 1, 1]]) {
+          const stroked = text(1, red, ['Tf', 'rg'], { color, rect: true })
+          expect(unsupportedBy(stroked), color.join(' ')).toBe(undefined)
+          expect(fileLock(stroked, EDITABLE), color.join(' ')).toEqual(UNLOCKED)
+          expect(strokedBorderColour(stroked), color.join(' ')).toEqual(color)
+        }
+        // Black text is let through whatever is stroked, and the colour is still read.
+        expect(
+          strokedBorderColour(
+            text(1, [0, 0, 0], ['Tf', 'rg'], { color: [0.85, 0.1, 0.1], rect: true })
+          )
+        ).toEqual([0.85, 0.1, 0.1])
+      })
+
+      it('locks one whose first stroke is no rectangle: its colour may be an underline’s or a leader’s', () => {
+        const red = [255, 0, 0] as [number, number, number]
+        // One stroke, in one colour, that is not known to be the border.
+        const stroked = text(1, red, ['Tf', 'rg'], { color: [0, 0.6, 0] })
+        expect(unsupportedBy(stroked)).toBe('border-colour')
+        expect(fileLock(stroked, EDITABLE)).toEqual(UNSUPPORTED)
+        expect(strokedBorderColour(stroked)).toBe(undefined)
+      })
+
+      it('black text: locks one whose appearance strokes in a colour not taken as the border’s and not black', () => {
+        const black = [0, 0, 0] as [number, number, number]
+        // A callout whose leader line is stroked first, in the border's red: a redraw would
+        // stroke line and border in black.
+        const leader = text(1, black, ['Tf', 'rg'], { color: [1, 0, 0] })
+        expect(unsupportedBy(leader)).toBe('border-colour')
+        expect(fileLock(leader, EDITABLE)).toEqual(UNSUPPORTED)
+        expect(strokedBorderColour(leader)).toBe(undefined)
+        // Two colours, and one the model cannot hold.
+        for (const stroke of [
+          { color: [1, 0, 0], rect: true, mixed: true },
+          { color: [0, 0, 0], mixed: true },
+          { color: [0, 1, 1, 0], rect: true },
+          { color: [0, 0, 0, 0.5] },
+          { color: [0.01] },
+        ] satisfies FileAnnotationWritten['appearanceStroke'][])
+          expect(
+            unsupportedBy(text(1, black, ['Tf', 'rg'], stroke)),
+            JSON.stringify(stroke)
+          ).toBe('border-colour')
+        // Inkbar's own save, read back from its data, has the border's colour there.
+        expect(
+          unsupportedBy(leader, { restored: { type: 'freetext' } as Annotation })
+        ).toBe(undefined)
+      })
+
+      it('black text: leaves one whose appearance strokes nothing, or only in black', () => {
+        const black = [0, 0, 0] as [number, number, number]
+        expect(unsupportedBy(text(1, black))).toBe(undefined)
+        for (const stroke of [
+          { color: [0] },
+          { color: [0, 0, 0] },
+          { color: [0.001, 0, 0.0015] },
+          { color: [0, 0, 0], rect: true },
+          // CMYK black, as `0 0 0 1 K` strokes: the model cannot hold it, and black draws it.
+          { color: [0, 0, 0, 1], rect: true },
+          { color: [0, 0, 0, 1] },
+          { color: [0.2, 0.2, 0.2, 0.999] },
+        ] satisfies FileAnnotationWritten['appearanceStroke'][]) {
+          const stroked = text(1, black, ['Tf', 'rg'], stroke)
+          expect(unsupportedBy(stroked), JSON.stringify(stroke)).toBe(undefined)
+          expect(fileLock(stroked, EDITABLE), JSON.stringify(stroke)).toEqual(UNLOCKED)
+        }
+        // With no border there is nothing a redraw would stroke otherwise.
+        expect(unsupportedBy(text(0, black, ['Tf', 'rg'], { color: [1, 0, 0] }))).toBe(
+          undefined
+        )
+      })
+
+      it('locks one with no border whose appearance strokes a rectangle: a redraw would draw none', () => {
+        for (const color of [
+          [0, 0, 0],
+          [255, 0, 0],
+        ] as [number, number, number][]) {
+          const drawn = text(0, color, ['Tf', 'rg'], { color: [0, 0, 0], rect: true })
+          expect(unsupportedBy(drawn)).toBe('border-colour')
+          expect(fileLock(drawn, EDITABLE)).toEqual(UNSUPPORTED)
+          expect(strokedBorderColour(drawn)).toBe(undefined)
+          // Inkbar's own save, read back from its data, is drawn from that.
+          expect(
+            unsupportedBy(drawn, { restored: { type: 'freetext' } as Annotation })
+          ).toBe(undefined)
+        }
+        // Nothing stroked, or a first stroke that is no rectangle (a callout's line, an
+        // underline): no border is lost.
+        expect(unsupportedBy(text(0, [255, 0, 0]))).toBe(undefined)
+        expect(
+          unsupportedBy(text(0, [255, 0, 0], ['Tf', 'rg'], { color: [0, 0, 1] }))
+        ).toBe(undefined)
+        expect(
+          unsupportedBy(
+            text(0, [255, 0, 0], ['Tf', 'rg'], { color: [0, 0, 1], mixed: true })
+          )
+        ).toBe(undefined)
+      })
+
+      it('locks one whose appearance strokes in two colours, or in one the model cannot hold', () => {
+        const red = [255, 0, 0] as [number, number, number]
+        const refused: FileAnnotationWritten['appearanceStroke'][] = [
+          // A later stroke in another colour: which is the border's cannot be told.
+          { color: [0.816, 0, 0], rect: true, mixed: true },
+          // CMYK, and counts and values that are no grey or RGB colour.
+          { color: [0, 1, 1, 0], rect: true },
+          { color: [], rect: true },
+          { color: [0.5, 0.5], rect: true },
+          { color: [1.5, 0, 0], rect: true },
+          { color: [-0.1], rect: true },
+        ]
+        for (const stroke of refused) {
+          const stroked = text(1, red, ['Tf', 'rg'], stroke)
+          expect(unsupportedBy(stroked), JSON.stringify(stroke)).toBe('border-colour')
+          expect(fileLock(stroked, EDITABLE), JSON.stringify(stroke)).toEqual(UNSUPPORTED)
+          expect(strokedBorderColour(stroked), JSON.stringify(stroke)).toBe(undefined)
+        }
+      })
+
+      it('reads no border colour for a free text with no border, or any other type', () => {
+        // A callout's line may be stroked where the box has no border.
+        expect(
+          strokedBorderColour(
+            text(0, [255, 0, 0], ['Tf', 'rg'], { color: [0, 0, 1], rect: true })
+          )
+        ).toBe(undefined)
+        expect(
+          strokedBorderColour(
+            ordinary('Square', {}, { appearanceStroke: { color: [0, 0, 1], rect: true } })
+          )
+        ).toBe(undefined)
+        const { written: _, ...bare } = text(1, [255, 0, 0])
+        expect(strokedBorderColour(bare)).toBe(undefined)
+      })
     })
 
     describe('a free text’s /DA font', () => {
@@ -692,6 +843,112 @@ describe('fileLock', () => {
         expect(unsupportedBy(ordinary('FreeText', {}, { font: TIMES.font }))).toBe('font')
         // Not a free text: the model's font is not drawn.
         expect(unsupportedBy(ordinary('Square'))).toBe(undefined)
+      })
+    })
+
+    describe('the font a free text’s appearance shows its text in', () => {
+      /** A free text in `face`, its appearance set in `appearanceFont`. */
+      const drawn = (
+        face: Pick<FileAnnotationWritten, 'font' | 'fontName'>,
+        appearanceFont?: string,
+        embedded = false
+      ) =>
+        ordinary(
+          'FreeText',
+          {},
+          {
+            ...face,
+            ...(appearanceFont !== undefined ? { appearanceFont } : {}),
+            ...(embedded ? { appearanceFontEmbedded: true as const } : {}),
+          }
+        )
+      const HELVETICA = { fontName: 'Helvetica', font: { fontFamily: 'Helvetica' } }
+
+      it('leaves one set in the face /DA names, by its exact /BaseFont', () => {
+        for (const [face, name] of [
+          [HELVETICA, 'Helvetica'],
+          [{ fontName: 'Helv', font: { fontFamily: 'Helvetica' } }, 'Helvetica'],
+          [BOLD, 'Helvetica-Bold'],
+          [ITALIC, 'Helvetica-Oblique'],
+          [BOLD_ITALIC, 'Helvetica-BoldOblique'],
+          [TIMES, 'Times-Roman'],
+          [TIMES_BOLD, 'Times-Bold'],
+          [TIMES_ITALIC, 'Times-Italic'],
+          [COURIER, 'Courier'],
+          [COURIER_BOLD, 'Courier-Bold'],
+        ] as const) {
+          expect(unsupportedBy(drawn(face, name)), name).toBe(undefined)
+          expect(fileLock(drawn(face, name), EDITABLE), name).toEqual(UNLOCKED)
+        }
+      })
+
+      it('judges one whose appearance font is not named by /DA alone', () => {
+        expect(unsupportedBy(drawn(HELVETICA))).toBe(undefined)
+        expect(unsupportedBy(drawn(TIMES_BOLD))).toBe(undefined)
+        expect(unsupportedBy(drawn({ fontName: 'Calibri' }))).toBe('font')
+      })
+
+      it('locks one set in another face than /DA names', () => {
+        for (const [face, name] of [
+          [HELVETICA, 'Helvetica-Bold'],
+          [HELVETICA, 'Helvetica-Oblique'],
+          [HELVETICA, 'Times-Roman'],
+          [HELVETICA, 'Courier'],
+          [BOLD, 'Helvetica'],
+          [BOLD, 'Helvetica-BoldOblique'],
+          [TIMES, 'Helvetica'],
+          [TIMES_ITALIC, 'Times-Roman'],
+          [COURIER_BOLD, 'Courier'],
+        ] as const) {
+          expect(unsupportedBy(drawn(face, name)), name).toBe('font')
+          expect(fileLock(drawn(face, name), EDITABLE), name).toEqual(UNSUPPORTED)
+        }
+      })
+
+      it('locks one set in a subset, a font that is not a standard face, or a resource name', () => {
+        for (const name of [
+          'ABCDEF+Helvetica',
+          'HelveticaNeue',
+          'Helvetica-Light',
+          'ArialMT',
+          'Arial',
+          'Calibri',
+          'helvetica',
+          'HELVETICA',
+          // A name programs give the font in /DR, not a /BaseFont.
+          'Helv',
+          'F1',
+          '',
+        ])
+          expect(unsupportedBy(drawn(HELVETICA, name)), name).toBe('font')
+        // The same when /DA names the font that way too: `Helv` there is a standard face, and
+        // as a /BaseFont it is not.
+        const helv = { fontName: 'Helv', font: { fontFamily: 'Helvetica' } }
+        expect(unsupportedBy(drawn(helv))).toBe(undefined)
+        expect(unsupportedBy(drawn(helv, 'Helvetica'))).toBe(undefined)
+        expect(unsupportedBy(drawn(helv, 'Helv'))).toBe('font')
+        expect(unsupportedBy(drawn(HELVETICA, 'Helv'))).toBe('font')
+      })
+
+      it('locks one whose appearance font is embedded, whatever its name', () => {
+        expect(unsupportedBy(drawn(HELVETICA, 'Helvetica', true))).toBe('font')
+        expect(unsupportedBy(drawn(HELVETICA, undefined, true))).toBe('font')
+        expect(unsupportedBy(drawn(HELVETICA, 'ABCDEF+Helvetica', true))).toBe('font')
+        expect(fileLock(drawn(HELVETICA, 'Helvetica', true), EDITABLE)).toEqual(
+          UNSUPPORTED
+        )
+      })
+
+      it('reads neither on any other type', () => {
+        expect(
+          unsupportedBy(
+            ordinary(
+              'Square',
+              {},
+              { appearanceFont: 'Calibri', appearanceFontEmbedded: true }
+            )
+          )
+        ).toBe(undefined)
       })
     })
 
@@ -1353,45 +1610,57 @@ describe('fileLock', () => {
         expect(unsupportedBy(blended(subtype, 'Multiply')), subtype).toBe('blend')
     })
 
-    it('locks text markup whose drawing paints a form, unless it multiplies outside it', () => {
+    it('judges an appearance that paints a form by the graphics states reported for it', () => {
       const markup = ['Highlight', 'Underline', 'StrikeOut', 'Squiggly']
-      const formed = (subtype: string, ...appearanceBlend: string[]) =>
-        ordinary(
-          subtype,
-          {},
-          {
-            appearanceForms: true,
-            ...(appearanceBlend.length > 0 ? { appearanceBlend } : {}),
-          }
-        )
-      for (const subtype of markup) {
-        // The form may set Multiply where the engine does not look: a redraw in the normal blend
-        // would be an opaque block over the text.
-        expect(unsupportedBy(formed(subtype)), subtype).toBe('blend-form')
-        expect(unsupportedBy(formed(subtype, 'Normal')), subtype).toBe('blend-form')
-        expect(fileLock(formed(subtype), EDITABLE), subtype).toEqual(DRAWING)
-        // Multiply outside the form: the redraw multiplies too.
-        expect(unsupportedBy(formed(subtype, 'Multiply')), subtype).toBe(undefined)
-        expect(unsupportedBy(formed(subtype, 'Normal', 'Multiply')), subtype).toBe(
-          undefined
-        )
-        // No form: what the engine reports is the whole drawing.
-        expect(unsupportedBy(ordinary(subtype)), subtype).toBe(undefined)
-      }
-      // Other types are never multiplied, so a form does not change how they are redrawn.
-      for (const subtype of TYPES.filter((t) => !markup.includes(t)))
+      const formed = (subtype: string, written: Partial<FileAnnotationWritten> = {}) =>
+        ordinary(subtype, {}, { appearanceForms: true, ...written })
+      for (const subtype of TYPES) {
+        // A form alone locks nothing: what its graphics states set is reported with the rest.
         expect(unsupportedBy(formed(subtype)), subtype).toBe(undefined)
+        expect(fileLock(formed(subtype), EDITABLE), subtype).toEqual(UNLOCKED)
+        expect(
+          unsupportedBy(formed(subtype, { appearanceBlend: ['Normal'] })),
+          subtype
+        ).toBe(undefined)
+        // A blend mode set inside the form, which Inkbar does not draw with.
+        expect(
+          unsupportedBy(formed(subtype, { appearanceBlend: ['Darken'] })),
+          subtype
+        ).toBe('blend')
+        expect(
+          fileLock(formed(subtype, { appearanceBlend: ['Darken'] }), EDITABLE),
+          subtype
+        ).toEqual(subtype === 'FreeText' ? UNSUPPORTED : DRAWING)
+        // Multiply inside the form: text markup is redrawn multiplied, any other type locks.
+        expect(
+          unsupportedBy(formed(subtype, { appearanceBlend: ['Multiply'] })),
+          subtype
+        ).toBe(markup.includes(subtype) ? undefined : 'blend')
+        // An opacity set inside the form that is not the annotation's /CA.
+        expect(
+          unsupportedBy(
+            formed(subtype, { appearanceAlpha: { fill: [0.5], stroke: [] } })
+          ),
+          subtype
+        ).toBe('alpha')
+        expect(
+          unsupportedBy(
+            formed(subtype, { appearanceAlpha: { fill: [1], stroke: [0.3, 1] } })
+          ),
+          subtype
+        ).toBe('alpha')
+      }
     })
 
-    it("lets through only a restored translucent underline, strikeout or squiggly's form", () => {
-      /** Text markup whose appearance paints a form at `opacity`, its alpha set to match. */
-      const formed = (subtype: string, opacity: number) =>
+    it("leaves Inkbar's own translucent drawing, a form painted at the opacity of /CA", () => {
+      /** An appearance that paints a form at `opacity`, its graphics states all set to it. */
+      const formed = (subtype: string, opacity: number, stated = opacity) =>
         withKeys(
           ordinary(
             subtype,
-            { opacity },
+            { opacity: stated },
             {
-              opacity,
+              opacity: stated,
               appearanceForms: true,
               appearanceAlpha: { fill: [opacity], stroke: [opacity] },
             }
@@ -1399,36 +1668,27 @@ describe('fileLock', () => {
           'CA'
         )
       const restored = (type: string) => ({ restored: { type } as Annotation })
-      // Inkbar paints a form with no Multiply only for these, translucent in the normal blend.
       for (const [subtype, type] of [
         ['Underline', 'underline'],
         ['StrikeOut', 'strikeout'],
         ['Squiggly', 'squiggly'],
+        ['Highlight', 'highlight'],
+        ['Square', 'square'],
       ] as const) {
+        // Read back from Inkbar's data or not, the opacity is the one /CA states.
         expect(unsupportedBy(formed(subtype, 0.4), restored(type)), subtype).toBe(
           undefined
         )
+        expect(unsupportedBy(formed(subtype, 0.4)), subtype).toBe(undefined)
         expect(
           fileLock(formed(subtype, 0.4), { ...EDITABLE, ...restored(type) }),
           subtype
         ).toEqual(UNLOCKED)
-        // Not restored: the form may hide a Multiply.
-        expect(unsupportedBy(formed(subtype, 0.4)), subtype).toBe('blend-form')
+        // Data that matches does not excuse an opacity /CA does not state.
+        expect(unsupportedBy(formed(subtype, 0.4, 1), restored(type)), subtype).toBe(
+          'alpha'
+        )
       }
-      // Inkbar's own highlight carries its opacity on its fills and paints no form, and an opaque
-      // redraw paints none either: a form there is not Inkbar's drawing.
-      expect(unsupportedBy(formed('Highlight', 0.4), restored('highlight'))).toBe(
-        'blend-form'
-      )
-      expect(unsupportedBy(formed('Highlight', 1), restored('highlight'))).toBe(
-        'blend-form'
-      )
-      expect(
-        fileLock(formed('Highlight', 1), { ...EDITABLE, ...restored('highlight') })
-      ).toEqual(DRAWING)
-      expect(unsupportedBy(formed('Underline', 1), restored('underline'))).toBe(
-        'blend-form'
-      )
     })
 
     it('locks one whose appearance could not be read to tell whether it paints a form', () => {

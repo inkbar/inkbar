@@ -137,13 +137,11 @@ for (const framework of FRAMEWORK_ORDER) {
         '.ink-page[data-page="0"] .ink-annotation[data-type="freetext"][data-source="pdf"]'
       )
       await expect(callout).toHaveCount(1)
-      // Its text is red and its /DA states no border colour, so a redraw could not tell the
-      // border's: once the reads after opening settle it stays locked, and may be deleted.
-      await expect(callout).toHaveAttribute(
-        'title',
-        'Made in another program with features Inkbar cannot change. You can delete it.'
-      )
-      await expect(callout).toHaveAttribute('data-locked', '')
+      // Its text is red and its /DA states no border colour, but its appearance strokes the
+      // border in one colour, which a redraw keeps: once the reads after opening settle it may
+      // be changed.
+      await expect(callout).not.toHaveAttribute('data-locked')
+      await expect(callout).not.toHaveAttribute('title')
       // Untouched, the engine paints the callout; Inkbar adds only the invisible hit area over it.
       await expect(callout.locator('svg[data-ink-hit]')).toHaveCount(1)
     })

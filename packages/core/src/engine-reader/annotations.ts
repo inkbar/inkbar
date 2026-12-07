@@ -332,6 +332,19 @@ function writtenOf(
       : {}),
     ...(a.appearanceBlend ? { appearanceBlend: [...a.appearanceBlend] } : {}),
     ...(a.appearanceForms ? { appearanceForms: true as const } : {}),
+    ...(a.appearanceStroke
+      ? {
+          appearanceStroke: {
+            color: [...a.appearanceStroke.color],
+            ...(a.appearanceStroke.rect ? { rect: true as const } : {}),
+            ...(a.appearanceStroke.mixed ? { mixed: true as const } : {}),
+          },
+        }
+      : {}),
+    ...(a.appearanceText?.font !== undefined
+      ? { appearanceFont: a.appearanceText.font }
+      : {}),
+    ...(a.appearanceText?.fontEmbedded ? { appearanceFontEmbedded: true as const } : {}),
     ...(font ? { font } : {}),
     ...(fontName !== undefined ? { fontName } : {}),
   }

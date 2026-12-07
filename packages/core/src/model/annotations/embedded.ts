@@ -8,12 +8,17 @@ import {
 import { parsePdfDate } from '../pdf-date'
 
 import { staticDefaults } from './defaults'
-import { fileLock, MULTIPLIED_SUBTYPES, type FileLock } from './file-lock'
+import {
+  fileLock,
+  MULTIPLIED_SUBTYPES,
+  strokedBorderColour,
+  type FileLock,
+} from './file-lock'
 import { PDF_NAME } from './pdf-names'
 import { AnnotationSchema, type Annotation } from './types'
 
 import type { Fringe } from './callout'
-import type { FileAnnotation } from '../../reader/file'
+import type { FileAnnotation, FileAnnotationWritten } from '../../reader/file'
 
 export const SUPPORTED_SUBTYPES: ReadonlySet<string> = new Set([
   'Highlight',
@@ -288,6 +293,20 @@ function dashesOf(border: FileAnnotation['border']): { dashes?: number[] } {
   return ok ? { dashes: [...dash] } : {}
 }
 
+/** The most key names a report lists for one annotation. */
+const KEY_LIMIT = 256
+
+/**
+ * Whether `w.keys` names every key of the dictionary. A cut report (`truncated`) may have cut
+ * the list: at its limit, or on a page whose report ran out. `truncated` is also set when the
+ * engine could not follow the whole appearance (a soft mask, a pattern, a Type 3 font), which
+ * cuts no list: one shorter than the limit, on a page read to its end, is then still whole.
+ */
+function keysComplete(w: FileAnnotationWritten): boolean {
+  if (!w.truncated) return true
+  return !w.pageCut && w.keys.length > 0 && w.keys.length < KEY_LIMIT
+}
+
 function convert(
   page: number,
   d: FileAnnotation,
@@ -298,7 +317,7 @@ function convert(
   // ISO 32000's border is 1 wide when neither `/BS` nor `/Border` says otherwise (Table 166's
   // default `/Border`); the reader gives 0 there, as PDF.js reads it, so a shape, line or ink is
   // given the default. A free text with neither has no border.
-  const keys = d.written && !d.written.truncated ? d.written.keys : undefined
+  const keys = d.written && keysComplete(d.written) ? d.written.keys : undefined
   const stroke =
     keys && !keys.includes('BS') && !keys.includes('Border') ? 1 : (d.border?.width ?? 1)
   const quads: Quad[] = d.quads ?? []
@@ -354,6 +373,16 @@ function convert(
       // XFDF and PDF agree: `/C` is the box's fill, `/DA` the text's colour and size.
       const da = d.defaultAppearance
       const { color: _stroke, ...rest } = base('freetext')
+      // The colour the file's appearance strokes the border in, a grey as RGB of equal parts.
+      const stroked = strokedBorderColour(d)
+      const borderColor =
+        stroked &&
+        pdfColorToHex(
+          (stroked.length === 1 ? [stroked[0]!, stroked[0]!, stroked[0]!] : stroked).map(
+            (n) => n * 255
+          ),
+          '#000000'
+        )
       candidate = {
         ...rest,
         ...(d.color ? { color: pdfColorToHex(d.color, '#FFFFFF') } : {}),
@@ -361,6 +390,7 @@ function convert(
         contents: contents ?? '',
         width: d.border?.width ?? 0,
         ...dashes,
+        ...(borderColor ? { borderColor } : {}),
         defaultStyle: {
           color: pdfColorToHex(da?.color, staticDefaults.color('freetext')),
           ...(da && da.fontSize > 0 ? { fontSize: da.fontSize } : {}),

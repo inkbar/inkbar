@@ -75,7 +75,9 @@ export interface FileAnnotationWritten {
   keys: readonly string[]
   /**
    * Present when the report on it was cut: more than 256 keys, a string or a list past its cap,
-   * or the report's budget spent.
+   * or the report's budget spent; and when the engine could not follow the whole of its normal
+   * appearance (a stream or painted form past its bounds, a pattern, a Type 3 font, a soft mask),
+   * so the file may draw something the facts below do not give.
    */
   truncated?: true
   /** `/F`, 0 when absent. */
@@ -108,8 +110,8 @@ export interface FileAnnotationWritten {
   /** `/DS` as text; absent when there is none, or it is not a text string. */
   defaultStyle?: string
   /**
-   * The distinct `/ca` (`fill`) and `/CA` (`stroke`) the normal appearance stream's own graphics
-   * states set, when `/AP /N` is one stream; a form it paints is not entered.
+   * The distinct `/ca` (`fill`) and `/CA` (`stroke`) the graphics states of the normal appearance
+   * stream set, and those of every form it paints, when `/AP /N` is one stream.
    */
   appearanceAlpha?: {
     readonly fill?: readonly number[]
@@ -118,10 +120,29 @@ export interface FileAnnotationWritten {
   /** The distinct `/BM` names of those graphics states. */
   appearanceBlend?: readonly string[]
   /**
-   * That stream paints a form XObject, which the engine does not enter: `appearanceAlpha` and
-   * `appearanceBlend` may then miss what the form sets.
+   * That stream paints a form XObject. What the form's graphics states set is in
+   * `appearanceAlpha` and `appearanceBlend`.
    */
   appearanceForms?: true
+  /**
+   * A FreeText's: the colour its normal appearance strokes its first path in, by its components
+   * as set (one a grey, three RGB, four CMYK), the forms it paints included; `rect` when that
+   * path is one closed rectangle along the axes and nothing else, as a box's border is and an
+   * underline or a leader line is not; `mixed` when a later stroke is in another colour. Absent when it strokes nothing, or in a colour the engine cannot
+   * give.
+   */
+  appearanceStroke?: {
+    readonly color: readonly number[]
+    readonly rect?: true
+    readonly mixed?: true
+  }
+  /**
+   * A FreeText's: the `/BaseFont` of the font its normal appearance shows its first text in.
+   * Absent when it shows none, or the engine found no name for the font.
+   */
+  appearanceFont?: string
+  /** A FreeText's: that font holds a font program of its own. */
+  appearanceFontEmbedded?: true
   /**
    * A FreeText's: the font its `/DA` names, as the read after `ready` gives the model it (the
    * `/BaseFont` in `/DR`, else a standard font's resource name). Absent when it names none Inkbar

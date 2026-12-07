@@ -347,6 +347,34 @@ describe('fileAnnotationsFromEngine', () => {
     })
   })
 
+  it("carries a free text's stroke colour and appearance font into what the lock rules read", () => {
+    const text = (index: number, over: Partial<AnnotationFactsShape>) =>
+      annot(index, { subtype: 'FreeText', defaultAppearance: '/Helv 12 Tf', ...over })
+    const [plain, stroked, mixed, embedded] = read([
+      text(0, { appearanceText: { fontSize: 12, origin: [104, 644] } }),
+      text(1, {
+        appearanceText: { font: 'Helvetica' },
+        appearanceStroke: { color: [0.816, 0, 0], rect: true },
+      }),
+      text(2, { appearanceStroke: { color: [0], mixed: true } }),
+      text(3, { appearanceText: { font: 'ABCDEF+Calibri', fontEmbedded: true } }),
+    ])
+    for (const key of ['appearanceStroke', 'appearanceFont', 'appearanceFontEmbedded'])
+      expect(plain!.written).not.toHaveProperty(key)
+    expect(stroked!.written).toMatchObject({
+      appearanceStroke: { color: [0.816, 0, 0], rect: true },
+      appearanceFont: 'Helvetica',
+    })
+    expect(stroked!.written!.appearanceStroke).not.toHaveProperty('mixed')
+    expect(stroked!.written).not.toHaveProperty('appearanceFontEmbedded')
+    expect(mixed!.written!.appearanceStroke).toEqual({ color: [0], mixed: true })
+    expect(mixed!.written!.appearanceStroke).not.toHaveProperty('rect')
+    expect(embedded!.written).toMatchObject({
+      appearanceFont: 'ABCDEF+Calibri',
+      appearanceFontEmbedded: true,
+    })
+  })
+
   it("reads a popup's text, dates and colour from its parent", () => {
     const [square, popup] = read([
       annot(0, {
