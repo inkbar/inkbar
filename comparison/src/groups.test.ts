@@ -1,0 +1,94 @@
+import { fileURLToPath } from 'node:url'
+
+import { describe, expect, it } from 'vitest'
+
+import { groupOf, readFacts, STANDARD_14, type FileFacts } from './groups'
+
+const facts = (
+  fonts: FileFacts['fonts'],
+  annotationsWithoutAppearance = 0
+): FileFacts => ({
+  fonts,
+  annotationsWithoutAppearance,
+})
+const loose = (name: string) => facts([{ name, embedded: false }])
+
+describe('groupOf', () => {
+  it('puts a file with no fonts and no annotations in comparable', () => {
+    expect(groupOf(facts([]))).toBe('comparable')
+  })
+
+  it('puts a file whose fonts are all embedded in comparable', () => {
+    expect(groupOf(facts([{ name: 'ABCDEF+Garamond', embedded: true }]))).toBe(
+      'comparable'
+    )
+  })
+
+  it.each([
+    'Helvetica',
+    'ABCDEF+Helvetica-Bold',
+    'Times-Roman',
+    'Courier-Oblique',
+    'Symbol',
+    'ZapfDingbats',
+    'Arial',
+    'ArialMT',
+    'TimesNewRoman',
+    'TimesNewRomanPSMT',
+    'CourierNew',
+  ])('puts %s, not embedded, in standard-fonts', (name) => {
+    expect(groupOf(loose(name))).toBe('standard-fonts')
+  })
+
+  it('puts a font outside the standard set, not embedded, in other-fonts', () => {
+    expect(groupOf(loose('MSung-Light'))).toBe('other-fonts')
+  })
+
+  it('puts other-fonts first when a standard font is missing beside it', () => {
+    expect(
+      groupOf(
+        facts([
+          { name: 'Helvetica', embedded: false },
+          { name: 'MSung-Light', embedded: false },
+        ])
+      )
+    ).toBe('other-fonts')
+  })
+
+  it('puts an annotation without an appearance first, even with fonts missing', () => {
+    expect(groupOf(facts([{ name: 'MSung-Light', embedded: false }], 1))).toBe(
+      'no-appearance'
+    )
+  })
+
+  it('lists the fourteen standard names', () => {
+    expect(STANDARD_14.size).toBe(14)
+  })
+})
+
+const fixture = (dir: string, name: string) =>
+  fileURLToPath(new URL(`../../fixtures/${dir}/${name}.pdf`, import.meta.url))
+
+describe('readFacts', () => {
+  it('reads text-simple as standard-fonts', () => {
+    const read = readFacts(fixture('pdf', 'text-simple'))
+    expect(read.fonts).toEqual([{ name: 'Helvetica', embedded: false }])
+    expect(groupOf(read)).toBe('standard-fonts')
+  })
+
+  it('reads a corpus file with no fonts as comparable', () => {
+    expect(groupOf(readFacts(fixture('corpus', 'alpha_composite')))).toBe('comparable')
+  })
+
+  it('reads a file with annotations that have no /AP as no-appearance', () => {
+    const read = readFacts(fixture('pdf', 'annotated-notes-threaded'))
+    expect(read.annotationsWithoutAppearance).toBeGreaterThan(0)
+    expect(groupOf(read)).toBe('no-appearance')
+  })
+
+  it('does not count a file whose annotations all have an appearance', () => {
+    expect(readFacts(fixture('pdf', 'acroform-basic')).annotationsWithoutAppearance).toBe(
+      0
+    )
+  })
+})
