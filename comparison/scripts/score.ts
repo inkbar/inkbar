@@ -12,7 +12,8 @@ import { Worker } from 'node:worker_threads'
 
 import * as limits from '../src/compare.ts'
 import { versions as cliVersions } from '../src/draw-cli.ts'
-import { OUT_DIR, outDirOf, setFiles, writeWhole } from '../src/out-files.ts'
+import { OUT_DIR, setFiles, writeWhole } from '../src/out-files.ts'
+import { requirePageSizes } from '../src/score-file.ts'
 import { FIT_TOLERANCE, counts } from '../src/score.ts'
 
 import type { SetFile } from '../src/out-files.ts'
@@ -25,12 +26,7 @@ const WORKERS = 4
 
 const started = Date.now()
 const files = setFiles()
-const unsized = files.filter((file) => !existsSync(join(outDirOf(file), 'pages.json')))
-if (unsized.length > 0) {
-  throw new Error(
-    `no pages.json, so not drawn: ${unsized.map((f) => `${f.set}/${f.name}`).join(', ')}`
-  )
-}
+requirePageSizes(files)
 
 type Reply = { ok: true; pages: PageResult[] } | { ok: false; error: string }
 

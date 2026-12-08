@@ -24,11 +24,27 @@ export function notDrawn(failure: Failure, renderer: Renderer, page: number): bo
 }
 
 /**
- * The verdicts of every page of `file` that `pages.json` gives a size. Throws when the file has no
- * `pages.json`, or when a picture is there for a page `failed.json` says was not drawn.
+ * Throws, naming every file of `files` whose folder has no `pages.json`: a file the drawing runs
+ * never finished, which would otherwise drop out of the counts unseen.
  */
-export function scoreFile(file: SetFile): PageResult[] {
-  const dir = outDirOf(file)
+export function requirePageSizes(
+  files: SetFile[],
+  dirOf: (file: SetFile) => string = outDirOf
+): void {
+  const unsized = files.filter((file) => !existsSync(join(dirOf(file), 'pages.json')))
+  if (unsized.length > 0) {
+    throw new Error(
+      `no pages.json, so not drawn: ${unsized.map((f) => `${f.set}/${f.name}`).join(', ')}`
+    )
+  }
+}
+
+/**
+ * The verdicts of every page of `file` that `pages.json` gives a size, read from and written to
+ * `dir`. Throws when the file has no `pages.json`, or when a picture is there for a page
+ * `failed.json` says was not drawn.
+ */
+export function scoreFile(file: SetFile, dir: string = outDirOf(file)): PageResult[] {
   const sizes = readPageSizes(dir)
   if (sizes === undefined) throw new Error(`${file.set}/${file.name}: no pages.json`)
   const failures = readFailures(dir)

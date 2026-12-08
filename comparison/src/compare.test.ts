@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { compare, differenceImage, MAX_BLOCK, MAX_SHARE } from './compare'
+import { compare, differenceImage, MAX_BLOCK, MAX_SHARE, prepare } from './compare'
 
 import type { Picture } from './types'
 
@@ -229,5 +229,61 @@ describe('differenceImage', () => {
     const [r, g, bl] = px(35, 35)
     expect(r).toBe(g)
     expect(g).toBe(bl)
+  })
+})
+
+describe('prepare', () => {
+  /** Pairs from the cases above: some the same, some different on each of the three checks. */
+  function pairs(): [string, Picture, Picture][] {
+    const text = textPage()
+    const glyph = image(400, 400)
+    fill(glyph, 100, 100, 20, 20, BLACK)
+    const rule = image(400, 400)
+    fill(rule, 20, 200, 360, 1, BLACK)
+    const pale = image(400, 400)
+    fill(pale, 40, 100, 320, 50, [0xe6, 0xe6, 0xe6])
+    const fillA = image(400, 400)
+    const fillB = image(400, 400)
+    fill(fillA, 0, 0, 400, 40, [0x33, 0x66, 0x99])
+    fill(fillB, 0, 0, 400, 40, [0x99, 0x66, 0x33])
+    return [
+      ['identical text', text, copy(text)],
+      ['antialiasing half a pixel over', text, shiftedHalfPixel(text)],
+      ['a missing glyph box', glyph, image(400, 400)],
+      ['a missing hairline', rule, image(400, 400)],
+      ['a missing pale rectangle', pale, image(400, 400)],
+      ['a changed fill colour', fillA, fillB],
+    ]
+  }
+
+  it('gives compare the same result as the pictures themselves, in both orders', () => {
+    const verdicts: boolean[] = []
+    for (const [name, a, b] of pairs()) {
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const expected = compare(x, y)
+        verdicts.push(expected.same)
+        expect(compare(prepare(x), prepare(y)), name).toEqual(expected)
+        expect(compare(prepare(x), y), name).toEqual(expected)
+      }
+    }
+    expect(verdicts).toContain(true)
+    expect(verdicts).toContain(false)
+  })
+
+  it('gives differenceImage the same image as the pictures themselves, in both orders', () => {
+    for (const [name, a, b] of pairs()) {
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const expected = differenceImage(x, y)
+        const got = differenceImage(prepare(x), prepare(y))
+        expect([got.width, got.height], name).toEqual([expected.width, expected.height])
+        expect(Buffer.from(got.data).equals(Buffer.from(expected.data)), name).toBe(true)
+      }
+    }
   })
 })
