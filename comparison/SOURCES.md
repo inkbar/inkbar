@@ -54,7 +54,7 @@ A file is a candidate when all of these hold:
 3. The host in its original address is federal, by `isFederalHost` in `src/corpus.ts`:
    - a `.mil` host is federal;
    - a `.gov` host is federal when its registered name, the last two labels (`epa.gov` for `www.epa.gov`), is on the federal list in `federal-gov-domains.txt`. That list is the Domain name column of `current-federal.csv` in https://github.com/cisagov/dotgov-data at commit `55cd950fba14838a6f5dbaf05c8168b656926d66` (CC0 1.0), the registry's own list of .gov names held by federal executive, legislative and judicial bodies. States, cities, counties and tribes also hold .gov names, so `.gov` alone proves nothing. A name no longer registered is not on the list and does not count;
-   - in both cases the host is not, and does not end in, a name on `NOT_FEDERAL_WORK_HOSTS`: laboratories run by contractors (the Department of Energy's national laboratories and sites, NASA's Jet Propulsion Laboratory, the Frederick National Laboratory) and the § 105(d)(2) schools that publish under `.mil`;
+   - in both cases the host is not, and does not end in, a name on `NOT_FEDERAL_WORK_HOSTS`: laboratories run by contractors (the Department of Energy's national laboratories and sites, NASA's Jet Propulsion Laboratory, the Frederick National Laboratory); `osti.gov`, the Department of Energy's report library, which mostly holds papers from those laboratories; and the § 105(d)(2) schools that publish under `.mil`;
    - any other host is not federal, `fed.us` among them.
 4. It is not encrypted: `qpdf --is-encrypted` exits 2.
 5. It has at least one page, by `qpdf --show-npages`.
@@ -62,7 +62,7 @@ A file is a candidate when all of these hold:
 
 The checks run in this order. Each file read out of an archive must also match the SHA-1 the corpus metadata gives for it, which ties the file to its original address; a mismatch stops the run.
 
-The host rule and the notice check remove what can be seen. A federal site can still carry a contractor's report or a reprint with no notice in its first three pages, so `corpus.json` records each file's original address for anyone to check.
+The host rule and the notice check do not catch every file that is not a federal work. NASA centre hosts under `nasa.gov` carry papers by contractors, grantees and university staff, such as conference papers and workshop abstracts, and this rule keeps them. Any federal site can also carry a contractor's report or a reprint with no notice in its first three pages. `corpus.json` records each file's original address for anyone to check.
 
 ## The selection
 
@@ -74,15 +74,15 @@ The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`:
 | ----------------------------- | ----- |
 | PDFs in the four subsets      | 1,004 |
 | Removed: over 2,000,000 bytes | 100   |
-| Removed: host not federal     | 114   |
+| Removed: host not federal     | 115   |
 | Removed: encrypted            | 31    |
 | Removed: no pages             | 0     |
 | Removed: copyright notice     | 32    |
-| Candidates                    | 727   |
-| Chosen by `pick`, every 6th   | 122   |
+| Candidates                    | 726   |
+| Chosen by `pick`, every 6th   | 121   |
 | Added by hand                 | 1     |
 
-Six of the chosen files have a scanned page, one whose only image is at least a million pixels by `pdfimages -list`: `000357`, `000444`, `001081`, `001107`, `002978` and `003942`.
+Five of the chosen files have a scanned page, one whose only image is at least a million pixels by `pdfimages -list`: `000357`, `000444`, `001081`, `001107` and `003010`.
 
 The corpus serves its files only inside the archives, with no address of their own. `corpus.json` gives each file's archive as `url`, and the fetch script reads only that file out of the archive with HTTP range requests, then checks its SHA-256.
 

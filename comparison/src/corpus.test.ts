@@ -61,6 +61,8 @@ describe('isFederalHost', () => {
     ['public.lanl.gov', false],
     ['www.sandia.gov', false],
     ['www.jpl.nasa.gov', false],
+    // Serves reports written at laboratories run by contractors.
+    ['www.osti.gov', false],
     // Faculty of these schools own their writing (17 U.S.C. 105(b)).
     ['www.au.af.mil', false],
     ['www.nps.navy.mil', false],

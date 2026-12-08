@@ -80,6 +80,8 @@ export const NOT_FEDERAL_WORK_HOSTS: readonly string[] = [
   'sandia.gov',
   'srnl.gov',
   'srs.gov',
+  // The Department of Energy's report library, mostly papers from those laboratories.
+  'osti.gov',
   // Run by Caltech for NASA.
   'jpl.nasa.gov',
   // The Frederick National Laboratory, run by a contractor for the NIH.
