@@ -1419,6 +1419,24 @@ describe('links, the outline and destinations', () => {
     expect(t.engines[0]!.doc.pageLinks).toHaveBeenCalledWith(0)
   })
 
+  it('reads the links of a page whose report was cut short, and warns once for it', async () => {
+    const t = setup({
+      pageCount: 2,
+      pageLinks: (index) =>
+        index === 0
+          ? oneLink().then((facts) => ({ ...facts, truncated: true as const }))
+          : oneLink(),
+    })
+    const reader = await t.open()
+    expect(await reader.links(0)).toHaveLength(1)
+    await reader.links(0)
+    await reader.links(1)
+    expect(t.warn).toHaveBeenCalledTimes(1)
+    expect(t.warn).toHaveBeenCalledWith(
+      'Inkbar: the links of page 1 could not all be read; some are missing or do not go to their page.'
+    )
+  })
+
   it('replaces an engine that stops and reads the links once more', async () => {
     const t = setup({
       pageLinks: (_, engine) =>
@@ -1841,6 +1859,28 @@ describe('links, the outline and destinations', () => {
       { kind: 'resolved', dest: { page: 1, fit: 'fit' } },
     ])
     expect(t.createEngine).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads an outline that was cut short, and warns once for it', async () => {
+    const item = { title: 'Cover', bold: false, italic: false, count: 0, children: [] }
+    const t = setup({
+      outline: () => Promise.resolve({ items: [item], truncated: true }),
+    })
+    const reader = await t.open()
+    expect((await reader.outline()).map((i) => i.title)).toEqual(['Cover'])
+    await reader.outline()
+    expect(t.warn).toHaveBeenCalledTimes(1)
+    expect(t.warn).toHaveBeenCalledWith(
+      'Inkbar: the outline could not be read in full; it is shown up to where the reading stopped.'
+    )
+  })
+
+  it('reads a whole outline without a warning', async () => {
+    const t = setup({})
+    const reader = await t.open()
+    await reader.outline()
+    await reader.links(0)
+    expect(t.warn).not.toHaveBeenCalled()
   })
 
   it('an outline that cannot be read rejects', async () => {

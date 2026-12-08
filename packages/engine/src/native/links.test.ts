@@ -113,6 +113,23 @@ test('hex strings become bytes and null fields become absent keys', () => {
   expect(first).not.toHaveProperty('additionalAction')
 })
 
+test('a cut report says so, and a whole one has no such key', () => {
+  expect(parsePageLinks(pageLinks([]))).toEqual({ annotations: [], links: [] })
+  for (const whole of [null, undefined])
+    expect(
+      parsePageLinks(JSON.stringify({ annots: [], links: [], truncated: whole }))
+    ).not.toHaveProperty('truncated')
+  expect(
+    parsePageLinks(JSON.stringify({ annots: [annot()], links: [], truncated: true }))
+  ).toMatchObject({ annotations: [{ index: 0 }], links: [], truncated: true })
+})
+
+test.each([false, 1, 'true', {}])('a truncated of %j is refused', (truncated) => {
+  expect(() =>
+    parsePageLinks(JSON.stringify({ annots: [], links: [], truncated }))
+  ).toThrow(EngineError)
+})
+
 test('a direct annotation has no object number and no generation', () => {
   const [entry] = parsePageLinks(
     pageLinks([], [annot({ index: 2, obj: 0, rectOk: false, hasQuads: true })])
