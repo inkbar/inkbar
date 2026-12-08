@@ -3,6 +3,7 @@ packages:
   - apps/*
   - fixtures
   - parity
+  - comparison
 allowBuilds:
   esbuild: true
   unrs-resolver: true
