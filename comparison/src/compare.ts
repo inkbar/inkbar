@@ -131,11 +131,35 @@ function checkSizes(a: Picture, b: Picture): void {
   }
 }
 
+/**
+ * The work `compare` does on each picture alone: its blur, each channel's 3 × 3 range and its
+ * flat areas. A picture compared with several others is prepared once.
+ */
+export interface Prepared {
+  picture: Picture
+  blurred: Float32Array
+  /** Red, green and blue. */
+  ranges: { lo: Uint8Array; hi: Uint8Array }[]
+  flat: Uint8Array
+}
+
+export function prepare(picture: Picture): Prepared {
+  return {
+    picture,
+    blurred: blur(picture),
+    ranges: [0, 1, 2].map((c) => range3(picture, c)),
+    flat: flatMask(picture),
+  }
+}
+
+const prepared = (x: Picture | Prepared): Prepared => ('blurred' in x ? x : prepare(x))
+const pictureOf = (x: Picture | Prepared): Picture => ('blurred' in x ? x.picture : x)
+
 /** One flag per pixel: whether any blurred channel differs by more than `CHANNEL_TOLERANCE`. */
-function blurredFlags(a: Picture, b: Picture): Uint8Array {
-  const ba = blur(a)
-  const bb = blur(b)
-  const flags = new Uint8Array(a.width * a.height)
+function blurredFlags(a: Prepared, b: Prepared): Uint8Array {
+  const ba = a.blurred
+  const bb = b.blurred
+  const flags = new Uint8Array(ba.length / 3)
   for (let p = 0; p < flags.length; p++) {
     const i = p * 3
     if (
@@ -190,17 +214,17 @@ function range3(img: Picture, c: number): { lo: Uint8Array; hi: Uint8Array } {
  * neighbourhood. A stroke one reader snaps to whole pixels stays inside the other's range; a line
  * the other does not draw at all does not.
  */
-function unmatchedFlags(a: Picture, b: Picture): Uint8Array {
-  const n = a.width * a.height
+function unmatchedFlags(a: Prepared, b: Prepared): Uint8Array {
+  const n = a.picture.width * a.picture.height
   const flags = new Uint8Array(n)
   for (const [p, q] of [
     [a, b],
     [b, a],
   ] as const) {
     for (let c = 0; c < 3; c++) {
-      const { lo, hi } = range3(q, c)
+      const { lo, hi } = q.ranges[c]!
       for (let i = 0; i < n; i++) {
-        const v = p.data[i * 4 + c]!
+        const v = p.picture.data[i * 4 + c]!
         if (v < lo[i]! - SHIFT_TOLERANCE || v > hi[i]! + SHIFT_TOLERANCE) flags[i] = 1
       }
     }
@@ -260,9 +284,11 @@ function flatMask(img: Picture): Uint8Array {
 }
 
 /** One flag per pixel: flat in both images, and some channel differs by more than `FLAT_TOLERANCE`. */
-function flatFlags(a: Picture, b: Picture): Uint8Array {
-  const fa = flatMask(a)
-  const fb = flatMask(b)
+function flatFlags(pa: Prepared, pb: Prepared): Uint8Array {
+  const fa = pa.flat
+  const fb = pb.flat
+  const a = pa.picture
+  const b = pb.picture
   const flags = new Uint8Array(a.width * a.height)
   for (let p = 0; p < flags.length; p++) {
     if (!fa[p] || !fb[p]) continue
@@ -318,9 +344,11 @@ function longestRun(flags: Uint8Array, width: number, height: number): number {
 }
 
 /** Both images must have the same size; throws otherwise. */
-export function compare(a: Picture, b: Picture): Comparison {
-  checkSizes(a, b)
-  const { width, height } = a
+export function compare(x: Picture | Prepared, y: Picture | Prepared): Comparison {
+  checkSizes(pictureOf(x), pictureOf(y))
+  const a = prepared(x)
+  const b = prepared(y)
+  const { width, height } = a.picture
   const blurred = shares(blurredFlags(a, b), width, height)
   const unmatchedRun = longestRun(unmatchedFlags(a, b), width, height)
   const flat = shares(flatFlags(a, b), width, height)
@@ -343,11 +371,14 @@ export function compare(a: Picture, b: Picture): Comparison {
  * The differing pixels over a faded copy of the first image, for the report: red where the
  * blurred images differ, blue for unmatched pixels, orange where flat areas differ.
  */
-export function differenceImage(a: Picture, b: Picture): Picture {
-  checkSizes(a, b)
-  const blurred = blurredFlags(a, b)
-  const unmatched = unmatchedFlags(a, b)
-  const flat = flatFlags(a, b)
+export function differenceImage(x: Picture | Prepared, y: Picture | Prepared): Picture {
+  checkSizes(pictureOf(x), pictureOf(y))
+  const pa = prepared(x)
+  const pb = prepared(y)
+  const a = pa.picture
+  const blurred = blurredFlags(pa, pb)
+  const unmatched = unmatchedFlags(pa, pb)
+  const flat = flatFlags(pa, pb)
   const data = new Uint8ClampedArray(a.width * a.height * 4)
   for (let p = 0; p < blurred.length; p++) {
     const i = p * 4

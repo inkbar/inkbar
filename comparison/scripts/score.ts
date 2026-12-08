@@ -4,70 +4,84 @@
  *
  *   node scripts/score.ts
  */
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 
 import * as limits from '../src/compare.ts'
 import { versions as cliVersions } from '../src/draw-cli.ts'
-import { groupOf, readFacts } from '../src/groups.ts'
-import {
-  OUT_DIR,
-  outDirOf,
-  pictureOf,
-  readPageSizes,
-  setFiles,
-  writeWhole,
-} from '../src/out-files.ts'
-import { readPng, writePng } from '../src/png.ts'
-import { FIT_TOLERANCE, counts, pageResult } from '../src/score.ts'
-import { RENDERERS } from '../src/types.ts'
+import { OUT_DIR, outDirOf, setFiles, writeWhole } from '../src/out-files.ts'
+import { FIT_TOLERANCE, counts } from '../src/score.ts'
 
-import type { Picture, PageResult, Renderer, Results, SetName } from '../src/types.ts'
+import type { SetFile } from '../src/out-files.ts'
+import type { PageResult, Results, SetName } from '../src/types.ts'
 
 const require = createRequire(import.meta.url)
 const monorepo = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+/** Files scored at once, one per worker; each holds one page's pictures at a time. */
+const WORKERS = 4
 
 const started = Date.now()
-const results: PageResult[] = []
-
-for (const file of setFiles()) {
-  const dir = outDirOf(file)
-  const sizes = readPageSizes(dir)
-  if (sizes === undefined) continue
-  for (const name of readdirSync(dir)) {
-    if (name.endsWith('-diff.png') || name.endsWith('-diff.png.part')) {
-      rmSync(join(dir, name))
-    }
-  }
-  let group: ReturnType<typeof groupOf> | undefined
-  for (const [i, size] of sizes.entries()) {
-    if (size.width === 0 || size.height === 0) continue
-    const page = i + 1
-    group ??= groupOf(readFacts(file.path, file.password))
-    // One page at a time keeps the pictures in memory to five.
-    const drawings: Partial<Record<Renderer, Picture>> = {}
-    for (const renderer of RENDERERS) {
-      const path = pictureOf(dir, page, renderer)
-      if (existsSync(path)) drawings[renderer] = readPng(path)
-    }
-    results.push(
-      pageResult({
-        set: file.set,
-        file: file.name,
-        page,
-        group,
-        drawings,
-        onDifference: (a, b, [fa, fb]) => {
-          const path = join(dir, `page-${page}-${a}-${b}-diff.png`)
-          writePng(`${path}.part`, limits.differenceImage(fa, fb))
-          renameSync(`${path}.part`, path)
-        },
-      })
-    )
-  }
+const files = setFiles()
+const unsized = files.filter((file) => !existsSync(join(outDirOf(file), 'pages.json')))
+if (unsized.length > 0) {
+  throw new Error(
+    `no pages.json, so not drawn: ${unsized.map((f) => `${f.set}/${f.name}`).join(', ')}`
+  )
 }
+
+type Reply = { ok: true; pages: PageResult[] } | { ok: false; error: string }
+
+/** Scores every file in a pool of `WORKERS` threads; rejects on the first file that fails. */
+function scoreAll(queue: SetFile[]): Promise<PageResult[]> {
+  const results: PageResult[] = []
+  const workers: Worker[] = []
+  const finished = new Set<Worker>()
+  let next = 0
+  return new Promise<PageResult[]>((resolve, reject) => {
+    let running = 0
+    let failed = false
+    const stop = (error: Error) => {
+      if (failed) return
+      failed = true
+      for (const worker of workers) void worker.terminate()
+      reject(error)
+    }
+    const feed = (worker: Worker) => {
+      if (failed) return
+      if (next >= queue.length) {
+        finished.add(worker)
+        void worker.terminate()
+        running -= 1
+        if (running === 0) resolve(results)
+        return
+      }
+      const file = queue[next++]!
+      worker.once('message', (reply: Reply) => {
+        if (!reply.ok) return stop(new Error(reply.error))
+        results.push(...reply.pages)
+        feed(worker)
+      })
+      worker.postMessage(file)
+    }
+    for (let i = 0; i < Math.min(WORKERS, queue.length); i++) {
+      const worker = new Worker(new URL('./score-worker.ts', import.meta.url))
+      worker.on('error', stop)
+      worker.on('exit', (code) => {
+        if (!finished.has(worker))
+          stop(new Error(`a scoring thread stopped with code ${code}`))
+      })
+      workers.push(worker)
+      running += 1
+      feed(worker)
+    }
+    if (queue.length === 0) resolve(results)
+  })
+}
+
+const results = await scoreAll(files)
 
 const sets: SetName[] = ['fixtures', 'outside']
 results.sort(
