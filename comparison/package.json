@@ -9,10 +9,16 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src scripts",
     "test": "vitest run --project node",
-    "test:browser": "echo 'no browser tests yet'"
+    "test:browser": "vitest run --project browser"
   },
   "devDependencies": {
+    "@inkbar/core": "workspace:*",
+    "@inkbar/fixtures": "workspace:*",
+    "@inkbar/fonts": "^1.0.0",
+    "@vitest/browser-playwright": "^5.0.4",
     "fast-png": "^8.0.0",
+    "pdfjs-dist": "6.4.299",
+    "playwright": "1.62.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.4",
     "vitest": "^5.0.4"
