@@ -38,6 +38,7 @@ const ALIASES = new Set(
     ...['Bold', 'Italic', 'BoldItalic'].flatMap((style) => [
       `${family},${style}`,
       `${family}-${style}`,
+      `${family}-${style}MT`,
       `${family}PS-${style}MT`,
       `${family}PS-${style}`,
       `${family}${style}`,
@@ -67,20 +68,26 @@ export function groupOf(facts: FileFacts): Group {
   return 'comparable'
 }
 
-function run(command: string, args: string[]): { status: number | null; stdout: string } {
+/** Run a tool and return its output; throw when its exit status is not in `ok`, with its stderr. */
+function run(command: string, args: string[], ok: number[] = [0]): string {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     maxBuffer: 512 * 1024 * 1024,
   })
   if (result.error) throw result.error
-  return { status: result.status, stdout: result.stdout }
+  if (result.status === null || !ok.includes(result.status)) {
+    throw new Error(
+      `${command} exited with ${result.status ?? result.signal}: ${result.stderr.trim()}`
+    )
+  }
+  return result.stdout
 }
 
 /** Fonts from `pdffonts`, cutting each row at the column widths its dashed line gives. */
 function readFonts(path: string, password?: string): FileFacts['fonts'] {
   const args =
     password === undefined ? [path] : ['-upw', password, '-opw', password, path]
-  const lines = run('pdffonts', args).stdout.split('\n')
+  const lines = run('pdffonts', args).split('\n')
   const rule = lines[1]
   if (rule === undefined || !rule.startsWith('-')) return []
   const columns = [...rule.matchAll(/-+/g)].map((m) => ({
@@ -111,8 +118,8 @@ function countWithoutAppearance(path: string, password?: string): number {
     ...(password === undefined ? [] : [`--password=${password}`]),
     path,
   ]
-  const { stdout } = run('qpdf', args)
-  if (stdout === '') return 0
+  // Exit 3 means warnings, and the JSON is still complete.
+  const stdout = run('qpdf', args, [0, 3])
   const json = JSON.parse(stdout) as {
     pages: { object: string }[]
     qpdf: [unknown, Dict]

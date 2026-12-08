@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
@@ -36,6 +37,10 @@ describe('groupOf', () => {
     'TimesNewRoman',
     'TimesNewRomanPSMT',
     'CourierNew',
+    'Arial-BoldMT',
+    'Arial-ItalicMT',
+    'Arial-BoldItalicMT',
+    'TimesNewRomanPS-BoldMT',
   ])('puts %s, not embedded, in standard-fonts', (name) => {
     expect(groupOf(loose(name))).toBe('standard-fonts')
   })
@@ -90,5 +95,22 @@ describe('readFacts', () => {
     expect(readFacts(fixture('pdf', 'acroform-basic')).annotationsWithoutAppearance).toBe(
       0
     )
+  })
+
+  it('reads an encrypted file with its password', () => {
+    const read = readFacts(fixture('pdf', 'encrypted-aes'), 'inkbar')
+    expect(read.fonts).toEqual([{ name: 'Helvetica', embedded: false }])
+  })
+
+  it('throws on an encrypted file read without its password', () => {
+    expect(() => readFacts(fixture('pdf', 'encrypted-aes'))).toThrow(/password/i)
+  })
+
+  it('throws on a file that is not a PDF', () => {
+    const out = fileURLToPath(new URL('../.out/', import.meta.url))
+    mkdirSync(out, { recursive: true })
+    const junk = `${out}junk.pdf`
+    writeFileSync(junk, 'these bytes are not a PDF')
+    expect(() => readFacts(junk)).toThrow()
   })
 })
