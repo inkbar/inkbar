@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+
+import { hasCopyrightNotice, isFederalHost, pick } from './corpus'
+
+const names = (n: number): string[] =>
+  Array.from({ length: n }, (_, i) => String(i).padStart(6, '0'))
+
+describe('pick', () => {
+  it('takes every 8th of 1,000 sorted names for 120 wanted, starting at the first', () => {
+    const all = names(1000)
+    const chosen = pick(all, 120)
+    expect(chosen[0]).toBe('000000')
+    expect(chosen[1]).toBe('000008')
+    expect(chosen).toEqual(all.filter((_, i) => i % 8 === 0))
+    expect(chosen.length).toBeLessThanOrEqual(125)
+  })
+
+  it('returns every name when there are fewer than wanted', () => {
+    const all = names(50)
+    expect(pick(all, 120)).toEqual(all)
+  })
+
+  it('does not depend on the input order', () => {
+    const all = names(1000)
+    const shuffled = [...all].sort((a, b) =>
+      a.split('').reverse().join('') < b.split('').reverse().join('') ? -1 : 1
+    )
+    expect(shuffled).not.toEqual(all)
+    expect(pick(shuffled, 120)).toEqual(pick(all, 120))
+    expect(pick([...all].reverse(), 120)).toEqual(pick(all, 120))
+  })
+
+  it('leaves its input as it was', () => {
+    const input = ['b', 'a', 'c']
+    pick(input, 2)
+    expect(input).toEqual(['b', 'a', 'c'])
+  })
+})
+
+describe('isFederalHost', () => {
+  it.each([
+    ['www.epa.gov', true],
+    ['epa.gov', true],
+    ['EPA.GOV', true],
+    ['www.epa.gov.', true],
+    ['hraunfoss.fcc.gov', true],
+    ['www.uscourts.gov', true],
+    ['www.house.gov', true],
+    ['www.army.mil', true],
+    ['www.navy.mil', true],
+    // States, cities and counties register .gov names too.
+    ['www.ca.gov', false],
+    ['www.dot.ca.gov', false],
+    ['www.ny.gov', false],
+    ['www.nyc.gov', false],
+    ['www.azleg.gov', false],
+    // A .gov name that is no longer registered cannot be shown to be federal.
+    ['www.gpoaccess.gov', false],
+    // Laboratories run by contractors.
+    ['www.ornl.gov', false],
+    ['public.lanl.gov', false],
+    ['www.sandia.gov', false],
+    ['www.jpl.nasa.gov', false],
+    // Faculty of these schools own their writing (17 U.S.C. 105(b)).
+    ['www.au.af.mil', false],
+    ['www.nps.navy.mil', false],
+    ['www.carlisle.army.mil', false],
+    // Neither .gov nor .mil.
+    ['www.fs.fed.us', false],
+    ['www.dot.state.tx.us', false],
+    ['www.example.com', false],
+    ['nasa.gov.example.com', false],
+    ['gov', false],
+    ['mil', false],
+    ['', false],
+  ])('%s is %s', (host, federal) => {
+    expect(isFederalHost(host)).toBe(federal)
+  })
+
+  it('does not take a name that only ends with an excluded one', () => {
+    expect(isFederalHost('www.notornl.gov')).toBe(false)
+    expect(isFederalHost('www.nasa.gov')).toBe(true)
+    expect(isFederalHost('mail.jpl.nasa.gov')).toBe(false)
+  })
+})
+
+describe('hasCopyrightNotice', () => {
+  it.each([
+    ['© 2012-2014 Metromile Inc.', true],
+    ['Copyright 2009 ACM', true],
+    ['Copyright c 2009 ACM 978-1-60558-392-1', true],
+    ['COPYRIGHT © 1998 by the author', true],
+    ['Copyright (C) 2005 Someone', true],
+    ['Copyright, 2004, The Society', true],
+    ['(c) 2001 Example Press', true],
+    ['(C)2001 Example Press', true],
+    ['All rights reserved.', true],
+    ['ALL RIGHTS\nRESERVED', true],
+    ['This report was prepared by agency staff.', false],
+    ['Works of the government are not subject to copyright protection.', false],
+    ['Copyright law and fair use are discussed in section 3.', false],
+    ['See item (c) 2 of the form.', false],
+    ['', false],
+  ])('%j is %s', (text, notice) => {
+    expect(hasCopyrightNotice(text)).toBe(notice)
+  })
+})
