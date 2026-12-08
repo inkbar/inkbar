@@ -114,11 +114,17 @@ afterEach(async () => {
   try {
     // Whatever was saved, the document's own data stays the bytes it was opened from.
     for (const { doc, bytes } of docs)
-      if (doc.status.get().state === 'ready') expect(await doc.getData()).toEqual(bytes)
+      if (doc.status.get().state === 'ready')
+        expect(sameBytes(await doc.getData(), bytes)).toBe(true)
   } finally {
     docs.forEach(({ doc }) => doc.destroy())
   }
 })
+
+/** Whether two byte arrays hold the same bytes. A deep comparison of megabytes takes seconds. */
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return Buffer.from(a.buffer, a.byteOffset, a.length).equals(b)
+}
 
 async function openBytes(
   bytes: Uint8Array,
@@ -1158,7 +1164,7 @@ describe('save', () => {
       expect(engine.writes[0]!.fields ?? {}).toEqual({})
       // The form may hold a signature nothing read, so the save keeps the file's bytes.
       expect(out.length).toBeGreaterThan(bytes.length)
-      expect(out.subarray(0, bytes.length)).toEqual(bytes)
+      expect(sameBytes(out.subarray(0, bytes.length), bytes)).toBe(true)
     }, 60_000)
   })
 
