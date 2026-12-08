@@ -1,29 +1,79 @@
 // Draws a file's pages with PDF.js, loaded directly from pdfjs-dist with its own worker, fonts and
 // character maps, as its viewer draws a page canvas. Scripting stays off: PDF.js runs a file's
-// scripts only when a viewer asks it to, and nothing here does.
+// scripts only when a viewer asks it to, and nothing here does. PDF.js 6 has no `isEvalSupported`
+// option: it no longer compiles fonts with `eval`.
 import { AnnotationMode, getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 
 import { pixelsOf, PIXELS_PER_POINT, type OpenFile } from './draw-inkbar'
 
 /** Where the test server serves this package's pdfjs-dist. */
-const BASE = '/pdfjs-dist/'
+export const PDFJS_BASE = '/pdfjs-dist/'
 
-GlobalWorkerOptions.workerSrc = `${BASE}build/pdf.worker.min.mjs`
+/** The folders of `PDFJS_BASE` PDF.js is pointed at for character maps, fonts, decoders and ICC. */
+export const PDFJS_ASSET_FOLDERS = [
+  'cmaps/',
+  'standard_fonts/',
+  'wasm/',
+  'iccs/',
+] as const
 
-/** Opens `url` with PDF.js. Rejects if it does not open. */
+GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}build/pdf.worker.min.mjs`
+
+type AssetKind = 'cMapUrl' | 'standardFontDataUrl' | 'wasmUrl'
+
+/**
+ * A `BinaryDataFactory` for PDF.js that fetches its character maps, standard fonts and decoders
+ * and adds the address of each one it cannot fetch to `missing`. PDF.js draws on with a
+ * substitute when one of these is missing and says so only in a warning, so the caller reads
+ * `missing` instead.
+ */
+function recordingFactory(missing: string[]) {
+  return class {
+    readonly #bases: Record<AssetKind, string | null>
+    constructor(bases: Partial<Record<AssetKind, string | null>>) {
+      this.#bases = {
+        cMapUrl: bases.cMapUrl ?? null,
+        standardFontDataUrl: bases.standardFontDataUrl ?? null,
+        wasmUrl: bases.wasmUrl ?? null,
+      }
+    }
+    async fetch({ kind, filename }: { kind: AssetKind; filename: string }) {
+      const url = `${this.#bases[kind] ?? ''}${filename}`
+      try {
+        const response = await fetch(url)
+        if (!response.ok) throw new Error(`${response.status}`)
+        return new Uint8Array(await response.arrayBuffer())
+      } catch (err) {
+        missing.push(url)
+        throw new Error(`Unable to load ${url}`, { cause: err })
+      }
+    }
+  }
+}
+
+/**
+ * Opens `url` with PDF.js. Rejects if it does not open. `base` is where its assets are served;
+ * a page drawn while one of them could not be fetched rejects, naming it.
+ */
 export async function openPdfjs(
   url: string,
-  password: string | undefined
+  password: string | undefined,
+  base: string = PDFJS_BASE
 ): Promise<OpenFile> {
+  const missing: string[] = []
   const loading = getDocument({
     url,
     ...(password !== undefined && { password }),
-    cMapUrl: `${BASE}cmaps/`,
+    cMapUrl: `${base}cmaps/`,
     cMapPacked: true,
-    standardFontDataUrl: `${BASE}standard_fonts/`,
-    wasmUrl: `${BASE}wasm/`,
-    iccUrl: `${BASE}iccs/`,
+    standardFontDataUrl: `${base}standard_fonts/`,
+    wasmUrl: `${base}wasm/`,
+    iccUrl: `${base}iccs/`,
+    // The worker asks this thread for those files, through the factory that records failures.
+    useWorkerFetch: false,
+    BinaryDataFactory: recordingFactory(missing),
     enableXfa: false,
+    // Errors only: an asset that fails is caught through `missing`, not the console.
     verbosity: 0,
   })
   let doc
@@ -55,7 +105,12 @@ export async function openPdfjs(
         annotationMode: AnnotationMode.ENABLE,
       }).promise
       pdfPage.cleanup()
-      return pixelsOf(canvas)
+      const picture = pixelsOf(canvas)
+      // A failure on an earlier page counts too: PDF.js does not ask again for a file it could
+      // not load, and draws every later page with the substitute.
+      if (missing.length > 0)
+        throw new Error(`PDF.js could not load ${[...new Set(missing)].join(', ')}`)
+      return picture
     },
     close: () => loading.destroy(),
   }

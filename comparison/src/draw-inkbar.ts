@@ -1,7 +1,7 @@
 // Draws a file's pages with Inkbar's engine, through core's internal reader, as the viewer's page
 // canvas does: the whole page on white with nothing hidden.
 import { openDocument, type InkDocument } from '@inkbar/core'
-import { createPageTransform, normalizeRotation } from '@inkbar/core/dom'
+import { createPageTransform } from '@inkbar/core/dom'
 import { browserAssets } from '@inkbar/fixtures/urls'
 
 /** CSS pixels per point, at pixel ratio 1: every drawing is 2 pixels per point. */
@@ -41,12 +41,15 @@ export async function openInkbar(
     throw err
   }
   const reader = doc._reader
-  // The canvas size core gives a whole page: the page transform's CSS size, /UserUnit and
-  // /Rotate included, rounded as the page canvas rounds it.
+  // The canvas size and turn core gives a whole page: the page transform's CSS size, /UserUnit
+  // and /Rotate included, rounded as the page canvas rounds it, and its total rotation.
   const size = async (page: number) => {
-    const info = await reader.pageInfo(page - 1)
-    const t = createPageTransform(info, PIXELS_PER_POINT, 0)
-    return { info, width: Math.round(t.cssWidth), height: Math.round(t.cssHeight) }
+    const t = createPageTransform(await reader.pageInfo(page - 1), PIXELS_PER_POINT, 0)
+    return {
+      rotation: t.totalRotation,
+      width: Math.round(t.cssWidth),
+      height: Math.round(t.cssHeight),
+    }
   }
   return {
     pageCount: reader.pageCount,
@@ -55,12 +58,12 @@ export async function openInkbar(
       return { width, height }
     },
     async draw(page) {
-      const { info, width, height } = await size(page)
+      const { rotation, width, height } = await size(page)
       const canvas = document.createElement('canvas')
       await reader.draw(
         {
           page: page - 1,
-          rotation: normalizeRotation(info.rotate),
+          rotation,
           zoom: PIXELS_PER_POINT,
           pixelRatio: 1,
           width,

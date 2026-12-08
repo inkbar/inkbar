@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,8 +41,12 @@ const writeDrawing: BrowserCommand<[string, string, 'base64' | 'utf8']> = (
   encoding
 ) => {
   const file = insideOut(path)
+  // Written beside the file and renamed over it, so a run that stops mid-write leaves no
+  // half-written file under the final name.
+  const part = insideOut(`${path}.part`)
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, Buffer.from(content, encoding))
+  writeFileSync(part, Buffer.from(content, encoding))
+  renameSync(part, file)
 }
 
 const readDrawing: BrowserCommand<[string]> = (_ctx, path) => {
@@ -46,8 +57,30 @@ const readDrawing: BrowserCommand<[string]> = (_ctx, path) => {
 const drawingsExist: BrowserCommand<[string[]]> = (_ctx, paths) =>
   paths.map((path) => existsSync(insideOut(path)))
 
+/** Deletes the file or folder at `path` under `.out/`, if there is one. */
 const removeDrawing: BrowserCommand<[string]> = (_ctx, path) => {
-  rmSync(insideOut(path), { force: true })
+  rmSync(insideOut(path), { force: true, recursive: true })
+}
+
+/** The fallback font files the test server has served since the last call, in order. */
+const fontsServed: string[] = []
+
+const takeFontsServed: BrowserCommand<[]> = () => fontsServed.splice(0)
+
+/** Notes each request for a fallback font, which `serveFixtures()` then answers. */
+function recordFonts(): Plugin {
+  return {
+    name: 'comparison-record-fonts',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0] ?? ''
+        if (path.startsWith('/inkbar-fonts/')) {
+          res.on('finish', () => fontsServed.push(`${res.statusCode} ${path}`))
+        }
+        next()
+      })
+    },
+  }
 }
 
 /** Streams the files of `dir` whose names match `pattern` at `prefix`, and nothing else. */
@@ -115,6 +148,7 @@ export default defineConfig({
       },
       {
         plugins: [
+          recordFonts(),
           serveFixtures(),
           serveFlat('comparison-serve-outside', '/outside/', CORPUS_DIR, /^\w+\.pdf$/),
           servePdfjs(),
@@ -150,7 +184,13 @@ export default defineConfig({
               },
             }),
             instances: [{ browser: 'chromium', viewport: { width: 1280, height: 900 } }],
-            commands: { writeDrawing, readDrawing, drawingsExist, removeDrawing },
+            commands: {
+              writeDrawing,
+              readDrawing,
+              drawingsExist,
+              removeDrawing,
+              takeFontsServed,
+            },
             screenshotFailures: false,
           },
         },
