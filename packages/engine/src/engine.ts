@@ -213,7 +213,9 @@ export interface EngineDocument {
    * complete file. `'incremental'` returns the original bytes with the changes appended, so a
    * signature over them can still be verified. With no mode, a document that holds a digital
    * signature is saved incrementally and any other is rewritten; an empty signature field, still
-   * to be signed, does not count. After a `redact`, it always rewrites, and `'incremental'`
+   * to be signed, does not count. A document whose form is `tooLarge`, or whose form's report
+   * could not be read, is saved incrementally too, as it may hold a signature nothing read.
+   * After a `redact`, it always rewrites, and `'incremental'`
    * rejects with a `RangeError`: the earlier revision would keep what was removed. Saving keeps
    * the document's encryption.
    */

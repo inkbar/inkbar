@@ -1108,7 +1108,10 @@ export interface SaveOptions {
   /**
    * Default `'incremental'` when the document holds a digital signature, so the signature stays
    * verifiable, and `'rewrite'` otherwise. An empty signature field, still to be signed, does not
-   * count.
+   * count. The engine decides from the form as `formFields()` reports it. A form that is
+   * `tooLarge`, or whose report could not be read, is saved incrementally, as it may hold a
+   * signature nothing read. When the report is `truncated` and lists no signature, the engine
+   * loads the form to look.
    */
   mode?: SaveMode
 }

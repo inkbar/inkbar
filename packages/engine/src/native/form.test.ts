@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { parseDocumentFacts, parseForm } from './form.ts'
+import { parseDocumentFacts, parseForm, signedByReport } from './form.ts'
 
 const widget = (extra: object = {}) => ({
   page: 0,
@@ -1026,4 +1026,75 @@ test('the signatures ahead of the fields are read, a cut one last', () => {
     parseForm(form([], { signatures: [{ field: 'a', truncated: true }, { field: 'b' }] }))
   ).toThrow()
   expect(() => parseForm(form([], { signatures: undefined }))).toThrow()
+})
+
+const signatureField = (extra: object = {}) => field({ kind: 'signature', ...extra })
+
+test.each([
+  ['no fields', form([]), false],
+  ['an empty signature field', form([signatureField()]), false],
+  [
+    'a signature field with text',
+    form([signatureField({ valueKind: 'string', value: 'x' })]),
+    false,
+  ],
+  [
+    'a signature field with a name',
+    form([signatureField({ valueKind: 'name', value: 'x' })]),
+    false,
+  ],
+  [
+    'a signature field with a list of text',
+    form([signatureField({ valueKind: 'array', value: ['a', { bytes: 'ff' }] })]),
+    false,
+  ],
+  [
+    'a signature field with a lock and no value',
+    form([signatureField({ lock: { fields: [], refs: [] } })], {
+      signatures: [{ field: 'f', lock: { fields: [], refs: [] } }],
+    }),
+    false,
+  ],
+  [
+    'a text field with a value of another kind',
+    form([field({ valueKind: 'other' })]),
+    false,
+  ],
+  [
+    'a signature field with a signature',
+    form([signatureField({ valueKind: 'other' })]),
+    true,
+  ],
+  [
+    'a signature field with a list that holds a name',
+    form([signatureField({ valueKind: 'array', value: ['a', { name: 'b' }] })]),
+    true,
+  ],
+  [
+    'a signature field with a list that holds something else',
+    form([signatureField({ valueKind: 'array', value: [null] })]),
+    true,
+  ],
+  ['a form too large to load', form([], { tooLarge: true }), true],
+  [
+    'a form too large to load that lists a signature',
+    form([], {
+      tooLarge: true,
+      signatures: [{ field: 'f', signature: { references: [] } }],
+    }),
+    true,
+  ],
+  ['a report that was cut', form([field()], { truncated: true }), undefined],
+  [
+    'a report that was cut and lists a signature',
+    form([signatureField({ valueKind: 'other' })], { truncated: true }),
+    true,
+  ],
+  [
+    'a list of signatures that was cut',
+    form([], { signatures: [{ field: 'f', truncated: true }] }),
+    undefined,
+  ],
+])('%s: a save keeps the bytes of the file, or not, or asks', (_, report, signed) => {
+  expect(signedByReport(parseForm(report))).toBe(signed)
 })

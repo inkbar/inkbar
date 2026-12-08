@@ -202,7 +202,7 @@ const doc = await openDocument(file, {
 - Changed form values. Fields you did not change keep the look they came with.
 - A redaction mark becomes a Redact annotation. A save does not apply it: the text and images under it are still in the file and can still be copied. [Applying redactions](#applying-redactions) removes them.
 
-A file with a digital signature is saved by appending the changes after the signed bytes, so the signature still verifies; other viewers report that the file changed after signing. Any other file is rewritten. An encrypted file keeps its password.
+A file with a digital signature is saved by appending the changes after the signed bytes, so the signature still verifies; other viewers report that the file changed after signing. So is a file whose form has more than 50,000 fields, as it may hold a signature nothing read. Any other file is rewritten. An encrypted file keeps its password.
 
 Appending keeps the earlier versions of a signed file inside it. If you delete or edit an annotation that an earlier save wrote into a signed file, or one that came in the signed file, a reader can still recover the old one from the earlier version. A rewrite, which every unsigned file gets, drops it.
 

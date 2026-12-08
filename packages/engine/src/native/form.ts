@@ -557,6 +557,33 @@ export function readForm(heap: Heap, doc: number): FormFacts {
   return parseForm(takeJson(heap, heap.fn.INK_Form(doc), 'The form'))
 }
 
+/** A signature field whose value is neither text, a name nor a list of text. */
+const holdsSignature = (field: FieldFacts): boolean =>
+  field.kind === 'signature' &&
+  (field.valueKind === 'other' ||
+    (field.valueKind === 'array' &&
+      Array.isArray(field.value) &&
+      field.value.some(
+        (entry) => entry === null || (typeof entry === 'object' && 'name' in entry)
+      )))
+
+/**
+ * Whether a save must keep the file's bytes, for the digital signature the form may hold, as far
+ * as the report says. True when a signature field it lists has a value that is a signature
+ * dictionary (any value that is not text, a name or a list of text counts, and one inherited
+ * from a parent too; an empty signature field, a place to sign later, does not). True for a form
+ * refused as `tooLarge`: its list of signatures stops with the walk, and loading it to look
+ * takes unbounded time. Undefined for a report that was cut short and lists no such field: the
+ * cut may have left fields out, or entries of a value, so only the loaded form can say, and
+ * loading it is bounded as the report's own load was. False otherwise.
+ */
+export function signedByReport(form: FormFacts): boolean | undefined {
+  if (form.tooLarge || form.fields.some(holdsSignature)) return true
+  return form.truncated || form.signatures.some((entry) => entry.truncated)
+    ? undefined
+    : false
+}
+
 export function readDocumentFacts(heap: Heap, doc: number): DocumentFacts {
   return parseDocumentFacts(
     takeJson(heap, heap.fn.INK_Doc_Facts(doc), "The document's facts")
