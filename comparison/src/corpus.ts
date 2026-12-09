@@ -17,8 +17,48 @@ export interface CorpusFile {
 }
 
 export interface Corpus {
-  govdocs1: { subsets: string[] }
+  govdocs1: {
+    subsets: string[]
+    /** Files the selection rule chose. */
+    picked: number
+    /** Files added outside the rule. */
+    byHand: number
+    /** Files left out after a read-through, from those picked or added. */
+    removed: number
+  }
   files: CorpusFile[]
+}
+
+/** A file left out of the set after the rule's pick and the additions by hand. */
+export interface Removal {
+  name: string
+  /** A short category, such as `contractor report`. */
+  reason: string
+  /** Set when the file was added by hand and is removed on purpose all the same. */
+  overridesByHand?: true
+}
+
+/**
+ * `files` without the ones `removals` names, the rest in their order. Throws when a removal
+ * names a file not in `files`, so a stale list is noticed; when a name appears twice; and when
+ * it names a file added by hand, unless the removal says it overrides that.
+ */
+export function applyRemovals<T extends { name: string; byHand?: string }>(
+  files: readonly T[],
+  removals: readonly Removal[]
+): T[] {
+  const byName = new Map(files.map((file) => [file.name, file]))
+  const names = new Set<string>()
+  for (const { name, overridesByHand } of removals) {
+    if (names.has(name)) throw new Error(`${name} is removed twice`)
+    names.add(name)
+    const file = byName.get(name)
+    if (!file) throw new Error(`${name} is removed but is not in the list`)
+    if (file.byHand !== undefined && !overridesByHand) {
+      throw new Error(`${name} was added by hand; set overridesByHand to remove it`)
+    }
+  }
+  return files.filter((file) => !names.has(file.name))
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))

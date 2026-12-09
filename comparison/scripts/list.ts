@@ -3,8 +3,13 @@
  * numbered archives, lowest first, until enough files pass every filter, then
  * applies `pick`. Files are read out of the archives with range requests, one at
  * a time. Working files go to `.corpus/_src/`, which can be deleted afterwards.
+ * The files `REMOVALS` names are left out last, after the pick and the additions by hand.
  *
  *   node scripts/list.ts
+ *
+ * With `--removals-only` it downloads nothing: it reads the files `corpus.json` lists, which
+ * must be the rule's pick and the additions by hand with nothing yet removed, and writes them
+ * back without the files `REMOVALS` names, as a full run would.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -17,6 +22,8 @@ import {
   CORPUS_JSON,
   type Corpus,
   type CorpusFile,
+  type Removal,
+  applyRemovals,
   hasCopyrightNotice,
   isFederalHost,
   pick,
@@ -44,6 +51,62 @@ const BY_HAND: { name: string; reason: string }[] = [
     reason:
       'Chinese text drawn with embedded CID fonts; no file the rule chose has CJK text.',
   },
+]
+
+/**
+ * Files left out after a read-through of their first three pages, their document properties and
+ * their original address, each with its category. `SOURCES.md` gives the reasons. Applied after
+ * the pick and the additions by hand, so the pick does not shift.
+ */
+const REMOVALS: Removal[] = [
+  { name: '000016', reason: 'third-party illustration used with permission' },
+  { name: '000025', reason: 'third-party illustration used with permission' },
+  { name: '000142', reason: 'written by non-federal authors' },
+  { name: '000157', reason: 'contractor or grantee report' },
+  { name: '000266', reason: 'written by non-federal authors' },
+  { name: '000332', reason: 'names private individuals' },
+  { name: '000350', reason: 'names private individuals' },
+  { name: '000357', reason: 'authorship unclear' },
+  { name: '000370', reason: 'public comment or petition filed by an outside party' },
+  { name: '000570', reason: 'names private individuals' },
+  { name: '000594', reason: 'names private individuals' },
+  { name: '000676', reason: 'public comment or petition filed by an outside party' },
+  { name: '000840', reason: 'written by non-federal authors' },
+  { name: '000885', reason: 'written by non-federal authors' },
+  { name: '001107', reason: 'public comment or petition filed by an outside party' },
+  { name: '001298', reason: 'written by non-federal authors' },
+  { name: '001311', reason: 'authorship unclear' },
+  { name: '001379', reason: 'authorship unclear' },
+  { name: '001385', reason: 'written by non-federal authors' },
+  { name: '001465', reason: 'public comment or petition filed by an outside party' },
+  { name: '001488', reason: 'authorship unclear' },
+  { name: '001508', reason: 'public comment or petition filed by an outside party' },
+  { name: '001659', reason: 'contractor or grantee report' },
+  { name: '001666', reason: 'biographies of outside speakers' },
+  { name: '001796', reason: 'company-authored labelling' },
+  { name: '001854', reason: 'company-authored labelling' },
+  { name: '001980', reason: 'written jointly with non-federal authors' },
+  { name: '002165', reason: 'names private individuals' },
+  { name: '002173', reason: 'names private individuals' },
+  { name: '002319', reason: 'contractor or grantee report' },
+  { name: '002671', reason: 'written by non-federal authors' },
+  { name: '002704', reason: 'written jointly with non-federal authors' },
+  { name: '002713', reason: 'contractor or grantee report' },
+  { name: '002928', reason: 'names private individuals' },
+  { name: '003070', reason: 'carries a restrictive marking' },
+  { name: '003105', reason: 'journal article reprint' },
+  { name: '003173', reason: 'authorship unclear' },
+  { name: '003181', reason: 'written by non-federal authors' },
+  { name: '003401', reason: 'written by non-federal authors' },
+  { name: '003410', reason: 'written jointly with non-federal authors' },
+  { name: '003420', reason: 'journal article reprint' },
+  { name: '003432', reason: 'contractor or grantee report' },
+  { name: '003623', reason: 'names individual staff' },
+  { name: '003664', reason: 'public comment or petition filed by an outside party' },
+  { name: '003701', reason: 'names private individuals' },
+  { name: '003823', reason: 'written by non-federal authors' },
+  { name: '003945', reason: 'names private individuals' },
+  { name: '003952', reason: 'names private individuals' },
 ]
 
 interface Row {
@@ -95,6 +158,33 @@ const removed = {
   encrypted: 0,
   noPages: 0,
   copyrightNotice: 0,
+}
+
+/** Writes `corpus.json`: the picked and added files, without the ones `REMOVALS` names. */
+function writeCorpus(subsets: string[], files: CorpusFile[]): Corpus {
+  const kept = applyRemovals(files, REMOVALS)
+  const byHand = files.filter((file) => file.byHand !== undefined).length
+  const corpus: Corpus = {
+    govdocs1: {
+      subsets,
+      picked: files.length - byHand,
+      byHand,
+      removed: files.length - kept.length,
+    },
+    files: kept,
+  }
+  writeFileSync(CORPUS_JSON, `${JSON.stringify(corpus, null, 2)}\n`)
+  return corpus
+}
+
+/** Applies `REMOVALS` to the files `corpus.json` lists, downloading nothing. */
+function removalsOnly(): void {
+  const before = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
+  if (before.govdocs1.removed > 0) {
+    throw new Error('corpus.json already has files removed; run the full list instead')
+  }
+  const after = writeCorpus(before.govdocs1.subsets, before.files)
+  console.log(JSON.stringify({ ...after.govdocs1, files: after.files.length }, null, 2))
 }
 
 async function main(): Promise<void> {
@@ -179,8 +269,7 @@ async function main(): Promise<void> {
     if (!chosen.has(name)) add(name, reason)
   }
 
-  const corpus: Corpus = { govdocs1: { subsets }, files }
-  writeFileSync(CORPUS_JSON, `${JSON.stringify(corpus, null, 2)}\n`)
+  const corpus = writeCorpus(subsets, files)
   writeFileSync(
     `${work}/candidates.json`,
     `${JSON.stringify([...candidates.keys()], null, 2)}\n`
@@ -193,7 +282,9 @@ async function main(): Promise<void> {
         removed,
         candidates: candidates.size,
         chosen: chosen.size,
-        byHand: files.length - chosen.size,
+        byHand: corpus.govdocs1.byHand,
+        removedAfterReading: corpus.govdocs1.removed,
+        files: corpus.files.length,
       },
       null,
       2
@@ -201,4 +292,5 @@ async function main(): Promise<void> {
   )
 }
 
-await main()
+if (process.argv.includes('--removals-only')) removalsOnly()
+else await main()

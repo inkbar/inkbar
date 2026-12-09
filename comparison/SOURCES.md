@@ -1,6 +1,6 @@
 # Where the outside set comes from
 
-The outside set is a selection of PDF files from GovDocs1, a research corpus of files collected from United States government web sites. `corpus.json` lists each file with the address it was first downloaded from, the archive that holds it today and its SHA-256. `pnpm --filter @inkbar/comparison run fetch` downloads them into `.corpus/`.
+The outside set is a selection of PDF files from GovDocs1, a research corpus of files collected from United States government web sites: the files a fixed rule picks, one added by hand, less 48 that a read-through found unfit to publish. `corpus.json` lists each file with the address it was first downloaded from, the archive that holds it today and its SHA-256. `pnpm --filter @inkbar/comparison run fetch` downloads them into `.corpus/`.
 
 ## The corpus and its terms
 
@@ -66,9 +66,9 @@ The host rule and the notice check do not catch every file that is not a federal
 
 ## The selection
 
-GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then takes `pick(candidates, 120)`: the candidates sorted by name, every `Math.floor(n / 120)`th starting at the first.
+GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then takes `pick(candidates, 120)`: the candidates sorted by name, every `Math.floor(n / 120)`th starting at the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records how many files the rule picked, how many were added by hand and how many were removed, under `govdocs1`.
 
-The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`:
+The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`. The removals were applied later to the `corpus.json` it wrote, with `node scripts/list.ts --removals-only`, which reads that file and downloads nothing. They come after the pick, so the result is the list a full run of `list.ts` gives.
 
 |                               | Files |
 | ----------------------------- | ----- |
@@ -81,8 +81,10 @@ The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`:
 | Candidates                    | 726   |
 | Chosen by `pick`, every 6th   | 121   |
 | Added by hand                 | 1     |
+| Left out after a read-through | 48    |
+| In the set                    | 74    |
 
-Five of the chosen files have a scanned page, one whose only image is at least a million pixels by `pdfimages -list`: `000357`, `000444`, `001081`, `001107` and `003010`.
+Three files of the set have a scanned page, one whose only image is at least a million pixels by `pdfimages -list` over the first three pages: `000444`, `001081` and `003010`. Two more chosen files had one, `000357` and `001107`, and both were left out after the read-through.
 
 The corpus serves its files only inside the archives, with no address of their own. `corpus.json` gives each file's archive as `url`, and the fetch script reads only that file out of the archive with HTTP range requests, then checks its SHA-256.
 
@@ -94,4 +96,83 @@ None of the chosen files has CJK text. One candidate has Chinese text drawn with
 
 - `001955`, from http://catdir.loc.gov/catdir/pinyin/romx111.pdf, a Library of Congress romanization guide. Its first three pages use the embedded fonts PMingLiU and SimSun.
 
-The set has no Japanese or Korean text.
+The read-through kept `001955`, so it is still the set's one file with CJK text. The set has no Japanese or Korean text.
+
+## Files left out after a read-through
+
+The host rule and the notice check decide from the address a file came from and from what its text says about copyright. Neither shows who wrote a file. A federal site also serves papers by university staff, reports by contractors and grantees, public comments and petitions filed by outside parties, journal articles it reprints and labelling written by a company, and few of these carry a notice in their first three pages. And a federal work is free to publish as far as copyright goes, but it can still name private individuals.
+
+So every file of the selection was read before any of its pages is published: its original address, its document properties (title, author, creator and producer), and the text of its first three pages, the only pages ever drawn. For a scanned page the picture was read in place of the text. A file was left out when its first three pages, or plain evidence of who wrote it, show that it is not a work of the federal government; when its authorship could not be settled from what was read; or when it is a federal work that names private individuals or carries a restrictive marking. The maintainer approved the list. Nothing was downloaded for it.
+
+| Category                                             | Files |
+| ---------------------------------------------------- | ----- |
+| Written by non-federal authors                       | 10    |
+| Written jointly with non-federal authors             | 3     |
+| Contractor or grantee report                         | 5     |
+| Journal article reprint                              | 2     |
+| Public comment or petition filed by an outside party | 6     |
+| Third-party illustration used with permission        | 2     |
+| Company-authored labelling                           | 2     |
+| Biographies of outside speakers                      | 1     |
+| Not a federal work, in all                           | 31    |
+| Authorship unclear                                   | 5     |
+| Names private individuals                            | 10    |
+| Names individual staff                               | 1     |
+| Carries a restrictive marking                        | 1     |
+| Federal work left out for privacy, in all            | 12    |
+| Left out, in all                                     | 48    |
+
+The twelve federal works are in the public domain, and several are public records, such as court opinions and a sanctions listing. They are left out all the same. Their first three pages name private individuals together with the details of their cases, finances or work, and a published picture of those pages would spread those details further for no gain: the comparison needs ordinary pages, and any page will do. The restrictive marking is a release embargo on congressional testimony, long past, and is left out rather than judged.
+
+Each removed file, by its GovDocs1 number:
+
+| File     | Category                                             |
+| -------- | ---------------------------------------------------- |
+| `000016` | Third-party illustration used with permission        |
+| `000025` | Third-party illustration used with permission        |
+| `000142` | Written by non-federal authors                       |
+| `000157` | Contractor or grantee report                         |
+| `000266` | Written by non-federal authors                       |
+| `000332` | Names private individuals                            |
+| `000350` | Names private individuals                            |
+| `000357` | Authorship unclear                                   |
+| `000370` | Public comment or petition filed by an outside party |
+| `000570` | Names private individuals                            |
+| `000594` | Names private individuals                            |
+| `000676` | Public comment or petition filed by an outside party |
+| `000840` | Written by non-federal authors                       |
+| `000885` | Written by non-federal authors                       |
+| `001107` | Public comment or petition filed by an outside party |
+| `001298` | Written by non-federal authors                       |
+| `001311` | Authorship unclear                                   |
+| `001379` | Authorship unclear                                   |
+| `001385` | Written by non-federal authors                       |
+| `001465` | Public comment or petition filed by an outside party |
+| `001488` | Authorship unclear                                   |
+| `001508` | Public comment or petition filed by an outside party |
+| `001659` | Contractor or grantee report                         |
+| `001666` | Biographies of outside speakers                      |
+| `001796` | Company-authored labelling                           |
+| `001854` | Company-authored labelling                           |
+| `001980` | Written jointly with non-federal authors             |
+| `002165` | Names private individuals                            |
+| `002173` | Names private individuals                            |
+| `002319` | Contractor or grantee report                         |
+| `002671` | Written by non-federal authors                       |
+| `002704` | Written jointly with non-federal authors             |
+| `002713` | Contractor or grantee report                         |
+| `002928` | Names private individuals                            |
+| `003070` | Carries a restrictive marking                        |
+| `003105` | Journal article reprint                              |
+| `003173` | Authorship unclear                                   |
+| `003181` | Written by non-federal authors                       |
+| `003401` | Written by non-federal authors                       |
+| `003410` | Written jointly with non-federal authors             |
+| `003420` | Journal article reprint                              |
+| `003432` | Contractor or grantee report                         |
+| `003623` | Names individual staff                               |
+| `003664` | Public comment or petition filed by an outside party |
+| `003701` | Names private individuals                            |
+| `003823` | Written by non-federal authors                       |
+| `003945` | Names private individuals                            |
+| `003952` | Names private individuals                            |

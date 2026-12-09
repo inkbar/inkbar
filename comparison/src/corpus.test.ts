@@ -1,9 +1,70 @@
 import { describe, expect, it } from 'vitest'
 
-import { hasCopyrightNotice, isFederalHost, pick } from './corpus'
+import { applyRemovals, hasCopyrightNotice, isFederalHost, pick } from './corpus'
 
 const names = (n: number): string[] =>
   Array.from({ length: n }, (_, i) => String(i).padStart(6, '0'))
+
+describe('applyRemovals', () => {
+  const files = [
+    { name: '000003' },
+    { name: '000001' },
+    { name: '000004' },
+    { name: '000002', byHand: 'added for its fonts' },
+    { name: '000005' },
+  ]
+
+  it('removes exactly the named files and keeps the order of the rest', () => {
+    const kept = applyRemovals(files, [
+      { name: '000004', reason: 'contractor report' },
+      { name: '000003', reason: 'authorship unclear' },
+    ])
+    expect(kept.map((file) => file.name)).toEqual(['000001', '000002', '000005'])
+  })
+
+  it('returns every file when nothing is removed', () => {
+    expect(applyRemovals(files, [])).toEqual(files)
+  })
+
+  it('leaves its input as it was', () => {
+    const input = [...files]
+    applyRemovals(input, [{ name: '000001', reason: 'contractor report' }])
+    expect(input).toEqual(files)
+  })
+
+  it('throws when a removal names a file that is not in the list', () => {
+    expect(() =>
+      applyRemovals(files, [
+        { name: '000001', reason: 'contractor report' },
+        { name: '000009', reason: 'authorship unclear' },
+      ])
+    ).toThrow(/000009/)
+  })
+
+  it('throws when a file is named twice', () => {
+    expect(() =>
+      applyRemovals(files, [
+        { name: '000001', reason: 'contractor report' },
+        { name: '000001', reason: 'authorship unclear' },
+      ])
+    ).toThrow(/000001/)
+  })
+
+  it('throws when a removal names a file added by hand, unless it says it overrides that', () => {
+    expect(() =>
+      applyRemovals(files, [{ name: '000002', reason: 'names private individuals' }])
+    ).toThrow(/000002/)
+    const kept = applyRemovals(files, [
+      { name: '000002', reason: 'names private individuals', overridesByHand: true },
+    ])
+    expect(kept.map((file) => file.name)).toEqual([
+      '000003',
+      '000001',
+      '000004',
+      '000005',
+    ])
+  })
+})
 
 describe('pick', () => {
   it('takes every 8th of 1,000 sorted names for 120 wanted, starting at the first', () => {
