@@ -137,6 +137,38 @@ describe('buildShown', () => {
     })
   })
 
+  it('makes the difference image against the next renderer that has one, or leaves it out', () => {
+    const built = buildShown(results(pages), undefined, sourceOf, (p, r) =>
+      p.file === 'alone' ? r === 'ghostscript' : false
+    )
+    const alone = built.differs.find((s) => s.file === 'alone')!
+    const camps = built.differs.find((s) => s.file === 'camps')!
+    expect(alone.diffWith).toBe('ghostscript')
+    expect(camps).not.toHaveProperty('diffWith')
+    expect(
+      imagesOf(built, '/out').some((c) => c.to === 'fixtures/camps-1-inkbar-diff.webp')
+    ).toBe(false)
+  })
+
+  it('keeps only the known fields of an earlier hard or left-out entry', () => {
+    const stale = {
+      ...shown('fixtures', 'agrees', 1, { title: 'Blends', cause: 'Blend modes.' }),
+      diffWith: 'pdfjs' as const,
+      note: 'left over',
+    }
+    const previous: ShownFile = { ...empty, hard: [stale] }
+    const built = buildShown(results(pages), previous, sourceOf)
+    expect(built.hard[0]).toEqual({
+      set: 'fixtures',
+      file: 'agrees',
+      page: 1,
+      title: 'Blends',
+      cause: 'Blend modes.',
+      source: 'fixtures source of agrees',
+      group: 'comparable',
+    })
+  })
+
   it('records the scale and the format of the pictures', () => {
     const built = buildShown(results(pages), undefined, sourceOf)
     expect(built.images).toEqual({ maxWidth: 612, pixelsPerPoint: 2, format: 'webp' })
@@ -226,6 +258,16 @@ describe('diffWith', () => {
       )
     ).toBe('quartz')
   })
+
+  it('falls back to the next renderer when the first has no difference image', () => {
+    const p = page('fixtures', 'a', 1, inkbarAlone)
+    expect(diffWith(p, (r) => r !== 'pdfjs')).toBe('poppler')
+    expect(diffWith(p, (r) => r === 'quartz')).toBe('quartz')
+  })
+
+  it('gives no renderer when none has a difference image', () => {
+    expect(diffWith(page('fixtures', 'a', 1, inkbarAlone), () => false)).toBeUndefined()
+  })
 })
 
 describe('imagesOf', () => {
@@ -287,9 +329,7 @@ describe('checkPublishable', () => {
 
   it('refuses any picture under the checks folder', () => {
     const path = join(out, 'checks', 'outside', '000001', 'page-1-inkbar.png')
-    expect(() =>
-      checkPublishable(path, { ...rules, outDir: join(out, 'checks') })
-    ).toThrow(/checks/)
+    expect(() => checkPublishable(path, rules)).toThrow(/checks folder/)
   })
 
   it('refuses a picture outside the drawing folder', () => {

@@ -68,27 +68,33 @@ const isSplit = (p: PageResult) =>
 
 /**
  * The renderer Inkbar's difference image is made against: of those Inkbar does not agree with,
- * the one that agrees with the most others, the first in RENDERERS order on a tie.
+ * the one that agrees with the most others, the first in RENDERERS order on a tie, passing over
+ * any for which `hasDiff` says there is no difference image (a pair that could not be fitted).
+ * Undefined when none has one.
  */
-export function diffWith(page: PageResult): Renderer | undefined {
-  let best: Renderer | undefined
-  for (const r of RENDERERS) {
-    if (r === 'inkbar' || page.agree[pairKey('inkbar', r)] !== false) continue
-    if (best === undefined || agreeing(page, r) > agreeing(page, best)) best = r
-  }
-  return best
+export function diffWith(
+  page: PageResult,
+  hasDiff: (renderer: Renderer) => boolean = () => true
+): Renderer | undefined {
+  return RENDERERS.filter(
+    (r) => r !== 'inkbar' && page.agree[pairKey('inkbar', r)] === false
+  )
+    .sort((a, b) => agreeing(page, b) - agreeing(page, a))
+    .find((r) => hasDiff(r))
 }
 
 /**
  * The lists for `shown.json`. `differs` and `split` are rebuilt from the results every time, so
  * no page can be left off by hand; each keeps the title and cause an earlier entry for the same
  * page gave it, from the same list or else the other. `hard` and `leftOut` are kept as they were,
- * and each entry must still fit its list. Every source is taken afresh from `sourceOf`.
+ * and each entry must still fit its list; only their known fields are kept. Every source and
+ * group is taken afresh. `hasDiff` says whether a page has a difference image against a renderer.
  */
 export function buildShown(
   results: Results,
   previous: ShownFile | undefined,
-  sourceOf: (set: SetName, file: string) => string
+  sourceOf: (set: SetName, file: string) => string,
+  hasDiff: (page: PageResult, renderer: Renderer) => boolean = () => true
 ): ShownFile {
   const before = (list: Shown[] | undefined) =>
     new Map((list ?? []).map((s) => [keyOf(s), s]))
@@ -101,7 +107,7 @@ export function buildShown(
   ) =>
     pages.map((p): Shown => {
       const old = own.get(keyOf(p)) ?? other.get(keyOf(p))
-      const diff = diffWith(p)
+      const diff = diffWith(p, (r) => hasDiff(p, r))
       return {
         set: p.set,
         file: p.file,
@@ -127,7 +133,15 @@ export function buildShown(
       if (seen.has(keyOf(entry))) throw new Error(`${nameOf(entry)} is listed twice`)
       seen.add(keyOf(entry))
       if (!fits(page)) throw new Error(`${nameOf(entry)} is not ${what}`)
-      return { ...entry, source: sourceOf(entry.set, entry.file), group: page.group }
+      return {
+        set: entry.set,
+        file: entry.file,
+        page: entry.page,
+        title: entry.title,
+        ...(entry.cause !== undefined && { cause: entry.cause }),
+        source: sourceOf(entry.set, entry.file),
+        group: page.group,
+      }
     })
   }
 

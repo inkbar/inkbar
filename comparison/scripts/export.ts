@@ -7,13 +7,16 @@
  * `differs` and `split` are rebuilt from the results each time; the titles and causes written
  * into an earlier `shown.json`, and its `hard` and `leftOut` lists, are kept. Each drawing is
  * scaled down to at most `MAX_WIDTH` pixels wide and written as lossless WebP with the site's
- * own `sharp`, and each is decoded again to check every pixel survived. Nothing is written when a picture is not a
- * drawing of a file in the current sets, or when the pictures take more than `BUDGET` bytes.
+ * own `sharp`, and each is decoded again to check every pixel survived. Nothing is written when
+ * the target is not the site, when the site has uncommitted changes among the files the export
+ * replaces (`shown.json` aside, which it reads), when the site lacks `sharp` or prettier, when a
+ * picture is not a drawing of a file in the current sets, or when the pictures take more than
+ * `BUDGET` bytes. A page whose difference image against its first choice is missing takes the
+ * next renderer that has one, or none.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import { CORPUS_JSON, outsideFiles } from '../src/corpus.ts'
 import {
@@ -28,6 +31,7 @@ import {
 import { OUT_DIR, writeWhole } from '../src/out-files.ts'
 import { readPng } from '../src/png.ts'
 import { openingFixtures } from '../src/sets.ts'
+import { checkSite, prettierOf, requireFromSite, siteDir } from '../src/site.ts'
 
 import type { Corpus } from '../src/corpus.ts'
 import type { ShownFile } from '../src/export.ts'
@@ -39,15 +43,32 @@ if (at === -1 || args[at + 1] === undefined) {
   console.error('usage: export --to <the site repository>')
   process.exit(1)
 }
-// pnpm runs the script in this package; a relative path is meant from where pnpm was run.
-const site = resolve(process.env.INIT_CWD ?? process.cwd(), args[at + 1]!)
-if (
-  !existsSync(join(site, 'astro.config.mjs')) &&
-  !existsSync(join(site, 'astro.config.ts'))
-) {
-  console.error(`${site} is not the site's repository`)
-  process.exit(1)
+const site = siteDir(args[at + 1]!, process.env, process.cwd())
+
+/** What `git status` lists under the export's folders, but `shown.json`, which it reads. */
+function uncommitted(): string[] {
+  const run = spawnSync(
+    'git',
+    ['status', '--porcelain', '--', 'src/data/rendering', 'src/assets/rendering'],
+    { cwd: site, encoding: 'utf8' }
+  )
+  if (run.status !== 0) throw new Error(`${site} is not a git repository: ${run.stderr}`)
+  return run.stdout
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => line.slice(3))
+    .filter((path) => path !== 'src/data/rendering/shown.json')
 }
+
+const sitePackage = join(site, 'package.json')
+checkSite(
+  site,
+  existsSync(sitePackage)
+    ? (JSON.parse(readFileSync(sitePackage, 'utf8')) as { name?: string }).name
+    : undefined,
+  existsSync(sitePackage) ? uncommitted() : []
+)
+const prettier = prettierOf(site)
 
 /** The part of `sharp` the export uses. */
 interface Sharp {
@@ -60,7 +81,7 @@ type SharpFactory = (
   options?: { raw: { width: number; height: number; channels: 3 | 4 } }
 ) => Sharp
 // The site already depends on sharp for its own pictures; the export uses that copy.
-const sharp = createRequire(join(site, 'package.json'))('sharp') as SharpFactory
+const sharp = requireFromSite(site, 'sharp') as SharpFactory
 const dataDir = join(site, 'src', 'data', 'rendering')
 const assetsDir = join(site, 'src', 'assets', 'rendering')
 
@@ -103,7 +124,11 @@ const shownPath = join(dataDir, 'shown.json')
 const previous = existsSync(shownPath)
   ? (JSON.parse(readFileSync(shownPath, 'utf8')) as ShownFile)
   : undefined
-const shown = buildShown(results, previous, sourceOf)
+const shown = buildShown(results, previous, sourceOf, (page, renderer) =>
+  existsSync(
+    join(OUT_DIR, page.set, page.file, `page-${page.page}-inkbar-${renderer}-diff.png`)
+  )
+)
 
 /**
  * `picture` as lossless WebP, without alpha when it is opaque throughout. Throws when the file
@@ -154,14 +179,11 @@ writeWhole(join(dataDir, 'results.json'), resultsText)
 writeWhole(shownPath, `${JSON.stringify(shown, null, 2)}\n`)
 
 // The site checks its formatting; write the two files as its formatter would.
-const prettier = join(site, 'node_modules', '.bin', 'prettier')
-if (existsSync(prettier)) {
-  const run = spawnSync(prettier, ['--write', 'src/data/rendering/'], {
-    cwd: site,
-    stdio: 'inherit',
-  })
-  if (run.status !== 0) throw new Error('the site formatter failed')
-}
+const formatted = spawnSync(prettier, ['--write', 'src/data/rendering/'], {
+  cwd: site,
+  stdio: 'inherit',
+})
+if (formatted.status !== 0) throw new Error('the site formatter failed')
 
 const untold = [...shown.differs, ...shown.split].filter((s) => !s.title || !s.cause)
 console.log(
