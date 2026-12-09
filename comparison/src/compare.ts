@@ -183,16 +183,23 @@ const TONES: Tone[] = ['dark', 'light']
 export interface ThinMarks {
   /**
    * Three channels per pixel, for pixels with ink: how far the pixel lies from the background on
-   * one side of its mark (above or left) and on the other (below or right). On a pixel drawn at a
-   * fraction of a line's colour, each channel departs by that fraction, so the three keep the
-   * line's proportions at any weight. The two sides differ for a line along the edge of a fill.
+   * one side of its mark (above or left) and on the other (below or right), signed, positive the
+   * tone's way. On a pixel drawn at a fraction of a line's colour, each channel departs by that
+   * fraction, so the three keep the line's proportions at any weight. A channel that moves the
+   * other way, as blue does where a blue line crosses yellow, is negative. The two sides differ
+   * for a line along the edge of a fill.
    */
-  before: Uint8Array
-  after: Uint8Array
+  before: Int16Array
+  after: Int16Array
   /** Three channels per pixel: the colour either side of the mark, the tone's way up. */
   background: Uint8Array
   /** 1 where some channel departs by at least `INK_TOLERANCE`. */
   ink: Uint8Array
+  /**
+   * 1 where the pixel has ink either side of it across its mark. Such a pixel is fully covered
+   * by the mark, so it shows the mark's full colour: it cannot be paler for being part covered.
+   */
+  core: Uint8Array
   /**
    * Ink on a thin mark at least `THIN_LINE_LENGTH` long: bit 1 for a line along a row, bit 2
    * along a column.
@@ -239,7 +246,7 @@ function closing(g: Uint8Array, w: number, h: number, down: boolean): Uint8Array
 }
 
 /** The largest of three channels of `d` at pixel `i`. */
-const most = (d: Uint8Array, i: number) =>
+const most = (d: ArrayLike<number>, i: number) =>
   Math.max(d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!)
 
 /**
@@ -312,6 +319,7 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
   const colBg = closing(g, w, h, false)
   const rowDepart = new Uint8Array(n * 3)
   const colDepart = new Uint8Array(n * 3)
+  // The closing only fills in, so neither departure is negative.
   for (let k = 0; k < n * 3; k++) {
     rowDepart[k] = rowBg[k]! - g[k]!
     colDepart[k] = colBg[k]! - g[k]!
@@ -324,10 +332,11 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
   }
   const rowLine = longRuns(rowInk, colInk, w, h, false)
   const colLine = longRuns(colInk, rowInk, w, h, true)
-  const before = new Uint8Array(n * 3)
-  const after = new Uint8Array(n * 3)
+  const before = new Int16Array(n * 3)
+  const after = new Int16Array(n * 3)
   const background = new Uint8Array(n * 3)
   const ink = new Uint8Array(n)
+  const core = new Uint8Array(n)
   const line = new Uint8Array(n)
   const reach = THIN_LINE_WIDTH
   for (let i = 0; i < n; i++) {
@@ -342,6 +351,8 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
     const x = i % w
     const y = (i - x) / w
     const [k, len, stride] = useRow ? [y, h, w] : [x, w, 1]
+    const across = useRow ? rowInk : colInk
+    if (k > 0 && k < len - 1 && across[i - stride] && across[i + stride]) core[i] = 1
     for (let c = 0; c < 3; c++) {
       const v = g[i * 3 + c]!
       let up = 0
@@ -351,12 +362,12 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
       for (let j = 1; j <= Math.min(reach, len - 1 - k); j++) {
         on = Math.max(on, g[(i + j * stride) * 3 + c]!)
       }
-      before[i * 3 + c] = Math.max(0, up - v)
-      after[i * 3 + c] = Math.max(0, on - v)
+      before[i * 3 + c] = up - v
+      after[i * 3 + c] = on - v
       background[i * 3 + c] = bg[i * 3 + c]!
     }
   }
-  return { before, after, background, ink, line }
+  return { before, after, background, ink, core, line }
 }
 
 function marksOf(p: Prepared, tone: Tone): ThinMarks {
@@ -365,9 +376,11 @@ function marksOf(p: Prepared, tone: Tone): ThinMarks {
 
 /**
  * Whether the ink at `j` in `y` has the colour of the ink at `i` in `x`: measured from the
- * background on one side of the mark, the same side in both, and scaled to the same strength,
- * every channel's departure within `SHIFT_TOLERANCE`, as the unscaled pixels of two lines of one
- * weight would have to be.
+ * background on one side of the mark, the same side in both, every channel's signed departure
+ * within `SHIFT_TOLERANCE`, as the pixels of two lines of one weight would have to be. The two are
+ * first scaled to the same strength, since a pixel part covered by a line departs by a fraction
+ * of its colour, unless the paler of the two is fully covered (`core`): then it already shows its
+ * full colour, and a paler colour is a different one.
  */
 function sameInk(x: ThinMarks, i: number, y: ThinMarks, j: number): boolean {
   side: for (const [dx, dy] of [
@@ -377,8 +390,10 @@ function sameInk(x: ThinMarks, i: number, y: ThinMarks, j: number): boolean {
     const mx = most(dx, i)
     const my = most(dy, j)
     if (mx < INK_TOLERANCE || my < INK_TOLERANCE) continue
+    const paler = my <= mx ? y.core[j] : x.core[i]
+    const scale = paler ? 1 : mx / my
     for (let c = 0; c < 3; c++) {
-      if (Math.abs(dx[i * 3 + c]! - (dy[j * 3 + c]! * mx) / my) > SHIFT_TOLERANCE)
+      if (Math.abs(dx[i * 3 + c]! - dy[j * 3 + c]! * scale) > SHIFT_TOLERANCE)
         continue side
     }
     return true
@@ -387,9 +402,11 @@ function sameInk(x: ThinMarks, i: number, y: ThinMarks, j: number): boolean {
 }
 
 /**
- * One flag per pixel of `x`: on a thin line, with ink of the same colour in `y` within its 3 × 3
- * neighbourhood, whatever that ink's weight. Such a pixel is the same line drawn at another
- * weight or half a pixel over, not a line the other picture leaves out.
+ * One flag per pixel of `x`: on a thin line, with ink of the same colour on a thin line in `y`
+ * within its 3 × 3 neighbourhood, whatever that ink's weight. Such a pixel is the same line drawn
+ * at another weight or half a pixel over, not a line the other picture leaves out. The ink in `y`
+ * must be on a line too, so that dots or short dashes do not stand in for a line across their
+ * gaps.
  */
 function matchedLines(x: ThinMarks, y: ThinMarks, w: number, h: number): Uint8Array {
   const out = new Uint8Array(w * h)
@@ -400,7 +417,7 @@ function matchedLines(x: ThinMarks, y: ThinMarks, w: number, h: number): Uint8Ar
     search: for (let yy = Math.max(0, py - 1); yy <= Math.min(h - 1, py + 1); yy++) {
       for (let xx = Math.max(0, px - 1); xx <= Math.min(w - 1, px + 1); xx++) {
         const j = yy * w + xx
-        if (y.ink[j] && sameInk(x, i, y, j)) {
+        if (y.line[j] && sameInk(x, i, y, j)) {
           out[i] = 1
           break search
         }
@@ -548,13 +565,16 @@ function blurredFlagsWithoutLines(
 ): Uint8Array {
   const flags = blurredFlags(a, b)
   if (!flags.includes(1)) return flags
+  // A pixel matched in both tones is painted with the background of the first, dark marks.
   const painted = (p: Picture, side: 'a' | 'b'): Picture | undefined => {
     let data: Uint8ClampedArray | undefined
+    const done = new Uint8Array(p.width * p.height)
     for (const m of found) {
       const matched = side === 'a' ? m.inA : m.inB
       const marks = side === 'a' ? m.a : m.b
       for (let i = 0; i < matched.length; i++) {
-        if (!matched[i]) continue
+        if (!matched[i] || done[i]) continue
+        done[i] = 1
         data ??= new Uint8ClampedArray(p.data)
         for (let c = 0; c < 3; c++) {
           const v = marks.background[i * 3 + c]!

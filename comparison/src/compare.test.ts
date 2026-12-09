@@ -350,6 +350,113 @@ describe('compare', () => {
     expect(compare(a, b).same).toBe(false)
   })
 
+  it('finds a thin line on a coloured fill drawn in another hue', () => {
+    // On yellow, black and blue both darken red and green; blue also brightens blue.
+    const cases: [
+      string,
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+    ][] = [
+      ['black against blue on yellow', [255, 255, 0], BLACK, [0, 0, 255]],
+      ['black against red on cyan', [0, 255, 255], BLACK, [255, 0, 0]],
+      ['green against blue on red', [255, 0, 0], [0, 255, 0], [0, 0, 255]],
+    ]
+    for (const [name, ground, inA, inB] of cases) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      fill(a, 100, 300, 600, 200, ground)
+      fill(b, 100, 300, 600, 200, ground)
+      fill(a, 100, 400, 600, 1, inA)
+      fill(b, 100, 400, 600, 1, inB)
+      expect(compare(a, b).same, name).toBe(false)
+      expect(compare(b, a).same, name).toBe(false)
+    }
+  })
+
+  it('finds a 3 px rule drawn in a tint of its colour', () => {
+    // The middle row of a 3 px rule is fully covered, so a paler one is a paler colour, not a
+    // thinner line: wrong opacity, transfer or tint.
+    const cases: [string, [number, number, number], [number, number, number]][] = [
+      ['black against pale grey', BLACK, [200, 200, 200]],
+      ['black against mid grey', BLACK, [128, 128, 128]],
+      ['red against pink', [255, 0, 0], [255, 128, 128]],
+      ['blue against pale blue', [0, 0, 255], [150, 150, 255]],
+    ]
+    for (const [name, inA, inB] of cases) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      fill(a, 100, 400, 600, 3, inA)
+      fill(b, 100, 400, 600, 3, inB)
+      expect(compare(a, b).same, name).toBe(false)
+      expect(compare(b, a).same, name).toBe(false)
+    }
+  })
+
+  it('finds a solid hairline against a dotted one at another weight', () => {
+    // Dots and gaps of 1 or 2 px at half strength over two rows: the dots must not stand in for
+    // the line across the gaps.
+    for (const [on, off] of [
+      [2, 2],
+      [1, 1],
+      [2, 1],
+      [1, 2],
+    ] as const) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      fill(a, 100, 400, 600, 1, BLACK)
+      for (let x = 100; x < 700; x += on + off) fill(b, x, 400, on, 2, [128, 128, 128])
+      expect(compare(a, b).same, `${on}/${off}`).toBe(false)
+      expect(compare(b, a).same, `${on}/${off}`).toBe(false)
+    }
+  })
+
+  it('finds a hairline against a heavier rule that reaches past it', () => {
+    const a = image(800, 800)
+    const b = image(800, 800)
+    fill(a, 100, 400, 600, 1, BLACK)
+    fill(b, 100, 400, 600, 3, BLACK)
+    expect(compare(a, b).same).toBe(false)
+  })
+
+  it('cannot tell a grey hairline from a black one', () => {
+    // A 0.5 pt line in 0.5 G against one in 0 G, one pixel wide: a pixel at half strength may
+    // be a black line covering half of it. This is a blind spot, pinned so a change shows.
+    const a = image(800, 800)
+    const b = image(800, 800)
+    fill(a, 100, 400, 600, 1, BLACK)
+    fill(b, 100, 400, 600, 1, [128, 128, 128])
+    expect(compare(a, b).same).toBe(true)
+    const c = image(800, 800)
+    fill(c, 100, 400, 600, 2, [255, 128, 128])
+    const d = image(800, 800)
+    fill(d, 100, 400, 600, 2, [255, 0, 0])
+    expect(compare(c, d).same).toBe(true)
+  })
+
+  it('cannot tell a double hairline from a single line between its two', () => {
+    // A blind spot, pinned so a change shows.
+    const a = image(800, 800)
+    const b = image(800, 800)
+    fill(a, 100, 400, 600, 1, BLACK)
+    fill(a, 100, 403, 600, 1, BLACK)
+    fill(b, 100, 401, 600, 2, [128, 128, 128])
+    expect(compare(a, b).same).toBe(true)
+  })
+
+  it('cannot see a missing rule a pixel from a paler stripe', () => {
+    // Grey stripes every 3 rows, and a black rule between two of them in one picture only. The
+    // stripe a pixel away counts as the rule at another weight. A blind spot, pinned.
+    const a = image(800, 800)
+    const b = image(800, 800)
+    for (let y = 350; y < 450; y += 3) {
+      fill(a, 100, y, 600, 1, [60, 60, 60])
+      fill(b, 100, y, 600, 1, [60, 60, 60])
+    }
+    fill(a, 100, 400, 600, 1, BLACK)
+    expect(compare(a, b).same).toBe(true)
+  })
+
   it('throws on images of different sizes', () => {
     expect(() => compare(image(10, 10), image(10, 11))).toThrow(/size/)
   })
