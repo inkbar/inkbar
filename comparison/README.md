@@ -8,7 +8,7 @@ The tool answers one question: on a page whose file leaves nothing to the render
 
 The fixtures set is Inkbar's opening fixtures: every file `fixtures/manifest.json` marks as opening, passwords included. Many are small test files written to exercise one feature of the format, so they are harder than ordinary documents.
 
-The outside set is ordinary documents: a selection from GovDocs1, files collected from United States government web sites. `corpus.json` lists each file with where it came from and its SHA-256, and `SOURCES.md` gives the corpus, its terms and the rule the selection follows. `pnpm fetch` downloads them into `.corpus/`.
+The outside set is ordinary documents: a selection from GovDocs1, files collected from United States government web sites, 74 files with 191 pages among their first three. `corpus.json` lists each file with where it came from and its SHA-256, and `SOURCES.md` gives the corpus, its terms, the rule the selection follows and the 48 files a read-through left out, because they are not federal works, their authorship is unclear, or they name private individuals. `pnpm fetch` downloads them into `.corpus/`.
 
 Every drawing is of one of a file's first three pages, at 2 pixels per point, on white, at the page's own `/Rotate`. Output goes to `.out/`, which git ignores.
 
@@ -43,7 +43,7 @@ Run the parts in this order. Times are from 2026-12-08 (scoring from 2026-12-09)
 | `pnpm test:browser --maxWorkers=4` | Draws with Inkbar and PDF.js                  | 134 s                                                                             |
 | `pnpm draw:cli`                    | Draws with Poppler and Ghostscript            | 58 s                                                                              |
 | `pnpm draw:quartz`                 | Draws with Quartz on a Mac over SSH           | 70 s                                                                              |
-| `pnpm score`                       | Compares every pair and writes `results.json` | 7 min 30 s                                                                        |
+| `pnpm score`                       | Compares every pair and writes `results.json` | 5 min 40 s                                                                        |
 
 `pnpm list` rebuilds `corpus.json` from GovDocs1 by the rule in `SOURCES.md`; it is not part of a normal run. `pnpm test --maxWorkers=4` runs the tool's own tests.
 
@@ -59,7 +59,7 @@ For each file the run writes, under `.out/<set>/<file>/`:
 
 A file whose `pages.json` and drawings are already there is skipped, so a run that stops can be started again. `pages.json` is deleted before a file is drawn and written last, and every file is written beside its name and renamed into place, so a run that stops part way leaves no file looking drawn. Delete a file's folder to draw it again. `.out/checks/` holds what the tests of the run's own handling write.
 
-The run on 2026-12-08 drew 207 fixtures (254 pages) and 122 outside files (321 pages), each page by both renderers, with nothing in `failed.json`. The drawings take 198 MB. A second run, with every file already drawn, takes under 2 s.
+The run on 2026-12-08 drew 207 fixtures (254 pages) and 122 outside files (321 pages), each page by both renderers, with nothing in `failed.json`. 48 of the outside files have since left the set and their drawings were deleted, which leaves 74 outside files (191 pages). A second run, with every file already drawn, takes under 2 s.
 
 ### Drawing with Poppler, Ghostscript and Quartz
 
@@ -74,13 +74,13 @@ These runs draw the pages `pages.json` sizes, so they come after the browser dra
 
 Name files as `<set>/<name>` after either command to draw only those. `QUARTZ_HOST=apollo pnpm test --maxWorkers=4 src/quartz.test.ts` checks that Quartz and Poppler draw a flat grey page, in DeviceGray and in DeviceRGB, to the same pixels; without `QUARTZ_HOST` that check is skipped.
 
-On 2026-12-08 both commands drew all 575 pages of both sets. Every page has a picture from each renderer. `failed.json` holds only size differences: Poppler and Quartz ignore `/UserUnit`, so each draws four pages at half the size, and Poppler gives two pages one pixel more. All the drawings together take 485 MB. A second run of either command, with every page drawn, takes under 2 s.
+On 2026-12-08 both commands drew all 575 pages of both sets, 445 of them in the files still in the sets. Every page has a picture from each renderer. `failed.json` holds only size differences: Poppler and Quartz ignore `/UserUnit`, so each draws four pages at half the size, and Poppler gives two pages one pixel more. All the drawings of the files still in the sets, difference images included, take 417 MB. A second run of either command, with every page drawn, takes under 2 s.
 
 ### Scoring
 
 `pnpm score` reads every page's pictures, one page of a file at a time, and compares each pair of renderers that drew it, ten pairs when all five did. Two drawings whose width and height each differ by at most 2 pixels (`FIT_TOLERANCE`) are cropped from the top-left to the common size and compared with the check in `src/compare.ts`; a larger difference is a different page size and the pair does not agree. A page `pages.json` gives as `0 x 0`, which no renderer drew, is left out. A picture that is there counts as drawn, a size mismatch included. The run stops, naming the files, when a file of either set has no `pages.json`, and stops, naming the file, when a picture is there for a page that `failed.json` says the renderer did not draw. For each pair that differs and could be fitted, the run writes `page-<n>-<a>-<b>-diff.png` beside the drawings, and it deletes each file's old ones first. Since the difference images are replaced file by file as the run goes, a run that fails leaves a mix of old and new ones: run it again to the end before reading them. It writes `.out/results.json`: the run's date, the versions of the five renderers, the two machines by OS and version, the check's constants, the counts of each set and the verdict of every pair of every page, sorted by set, file and page. Apart from `date`, two runs over the same pictures give the same file.
 
-The run scores four files at a time, each in a thread of its own, and prepares each picture's blur, ranges, flat areas and thin marks once for its four pairs. On 2026-12-09 it used at most 5.7 GB of memory and wrote 598 difference images for the fixtures and 641 for the outside files. Each picture keeps only its thin-line pixels for the matching, not a value for every pixel. In a difference image red marks pixels that differ after the blur, blue marks unmatched pixels and orange marks flat areas that differ, over a faded copy of the first drawing.
+The run scores four files at a time, each in a thread of its own, and prepares each picture's blur, ranges, flat areas and thin marks once for its four pairs. On 2026-12-09, over the 74 outside files, it used at most 5.7 GB of memory and wrote 598 difference images for the fixtures and 409 for the outside files. By group, the fixtures have 45 comparable pages, 151 with a standard font not embedded, 6 with another font not embedded and 52 with an annotation without an appearance; the outside files have 49, 104, 38 and 0. Each picture keeps only its thin-line pixels for the matching, not a value for every pixel. In a difference image red marks pixels that differ after the blur, blue marks unmatched pixels and orange marks flat areas that differ, over a faded copy of the first drawing.
 
 ## The check
 
@@ -153,7 +153,7 @@ A thin line on the last two rows or columns of the picture is not found as a lin
 - A line wider than `THIN_LINE_WIDTH` drawn at another weight or a pixel over, such as the green lines of the map on outside file 003959, five pixels wide in Inkbar and three in PDF.js.
 - The edge of a large glyph or a fill a pixel over along more than 30 pt, such as the left edge of a headline letter 77 px tall on outside file 001928.
 - A pale seam one renderer leaves where a fill meets a line or another fill.
-- An image resampled with softer edges, where the blurred check's block limit is reached, as on outside file 003410, page 3.
+- An image resampled with softer edges, where the blurred check's block limit is reached, as on outside file 003410, page 3, a file that has since left the set.
 
 ## Counting
 
@@ -169,6 +169,8 @@ A page is **split** when no renderer agrees with three others, and **blank** whe
 
 Two samples of pairs were looked at by eye. Each pair's two drawings and difference image were read, enlarged where needed, and judged strictly: changed glyph shapes, missing or extra marks, a colour change visible side by side, or text moved enough to see at normal zoom count as different.
 
+Both samples were taken while the outside set still had 122 files, before 48 left it (see `SOURCES.md`), and were not taken again. Each says below how many of its pairs were on files since removed. The counts are given for the sets as they are now.
+
 ### The first sample, and what it found
 
 On 2026-12-08 a sample of 60 pairs was taken by rule from `results.json`, all of them Inkbar against one other renderer: among comparable pages all five drew, 30 pairs marked different and 30 marked same, each 30 spread as evenly as possible over the four other renderers (8, 8, 7 and 7) and taken at even intervals in set, file and page order.
@@ -176,18 +178,20 @@ On 2026-12-08 a sample of 60 pairs was taken by rule from `results.json`, all of
 - Of the 30 pairs marked different, 14 were the same page to a person. Every one of the 14 was a thin line drawn at another weight or half a pixel away. The other 16 differ: missing or extra shapes, a pattern filled black, colours converted from CMYK differently (a shift of about 8 to 11 in Lab terms, visible side by side), and soft masks and shadings drawn differently. Three of the 16 are such slight CMYK shifts and were borderline.
 - Of the 30 pairs marked same, 1 differs: on `corpus-type3` Ghostscript leaves out two small pale marks, a short pale line the check cannot see.
 
+16 of the 60 pairs were on outside files since removed: 10 of those marked different and 6 of those marked same.
+
 No setting of the old constants separated the two kinds of pair: to pass the 14, `SHIFT_TOLERANCE` would have had to rise to 132, and from 127 a half-strength hairline is judged the same as no line at all. So the measure changed, as described under "Thin lines" above.
 
 ### What changed
 
-Run over the same 60 pairs, the check now calls 13 of the 14 the same. All 16 real differences stay different, and all 30 pairs marked same stay the same. The one of the 14 still marked different, outside file 003410, page 3, against PDF.js, has a second cause: a diagram image whose edges PDF.js resamples more softly, which reaches the block limit (0.227 against 0.2) as it did before.
+Run over the same 60 pairs, the check now calls 13 of the 14 the same. All 16 real differences stay different, and all 30 pairs marked same stay the same. The one of the 14 still marked different, outside file 003410, page 3, against PDF.js, a file since removed, has a second cause: a diagram image whose edges PDF.js resamples more softly, which reaches the block limit (0.227 against 0.2) as it did before.
 
-Across both sets 520 pairs went from different to same and none the other way: 181 on comparable pages all five drew, all of them outside files, and the rest on pages left out of the counts for their fonts. On the fixtures no comparable page changed. Counts before and after, on comparable pages all five drew:
+Across both sets, with the 122 outside files of the time, 520 pairs went from different to same and none the other way. On the files still in the sets the figure is 342: 88 on comparable pages all five drew, all of them outside files, and the rest on pages left out of the counts for their fonts. On the fixtures no comparable page changed. Counts before and after, on comparable pages all five drew, for the sets as they are now:
 
 | Set      | Pages | Split before | Split after |
 | -------- | ----- | ------------ | ----------- |
 | Fixtures | 45    | 15           | 15          |
-| Outside  | 90    | 28           | 11          |
+| Outside  | 49    | 13           | 10          |
 
 Fixtures, the same before and after:
 
@@ -203,11 +207,11 @@ Outside files, before and after:
 
 | Renderer    | Agrees with most | Stands alone | Agrees with Inkbar |
 | ----------- | ---------------- | ------------ | ------------------ |
-| Inkbar      | 61, now 78       | 0, now 0     | 90, now 90         |
-| PDF.js      | 60, now 74       | 0, now 2     | 67, now 76         |
-| Poppler     | 46, now 77       | 14, now 0    | 59, now 87         |
-| Ghostscript | 60, now 76       | 0, now 0     | 73, now 84         |
-| Quartz      | 58, now 77       | 0, now 0     | 65, now 79         |
+| Inkbar      | 35, now 38       | 0, now 0     | 49, now 49         |
+| PDF.js      | 34, now 37       | 0, now 0     | 38, now 39         |
+| Poppler     | 22, now 38       | 13, now 0    | 28, now 48         |
+| Ghostscript | 35, now 38       | 0, now 0     | 44, now 44         |
+| Quartz      | 32, now 37       | 0, now 0     | 35, now 39         |
 
 Two reviews of the rule found holes, now closed. A thin line on a coloured fill matched a line of another hue, because each tone kept only the channels moving its way, so on yellow a blue line and a black one looked alike; departures are now signed. A rule matched a tint of itself, because any strength was scaled to any other; the colour of each line is now read across it, exact where it has a fully covered pixel and a lower bound where it has none, as described under "Thin lines". Dots could stand in for a line across their gaps, so a line now matches only a line. And a tall table at another weight was called different because the pixel where two borders cross belonged to neither; it now belongs to both.
 
@@ -220,15 +224,15 @@ Since the version before the reviews, 5 pairs went back to different and 3 went 
 
 The counts above did not change, and the 60 pairs kept their verdicts.
 
-Poppler's 14 pages standing alone were the thin-line effect: Poppler draws hairlines one pixel wide and black where the others draw them grey. PDF.js now stands alone on two pages, outside file 001298, pages 2 and 3, where it draws the pale blue diagram boxes a little darker; before, the thin lines on those pages hid that it was the only one.
+Poppler's 13 pages standing alone were the thin-line effect: Poppler draws hairlines one pixel wide and black where the others draw them grey. With the rule, and before the set shrank, PDF.js stood alone on two pages, outside file 001298, pages 2 and 3, where it draws the pale blue diagram boxes a little darker; the thin lines on those pages had hidden that it was the only one. That file has since left the set, and no renderer now stands alone on an outside page.
 
 ### The second sample
 
 On 2026-12-09 two more samples were taken by rule from the new `results.json`, among comparable pages all five drew, across all ten pairs of renderers, spread as evenly as the data allows and taken at even intervals in set, file and page order:
 
-- 30 of the pairs that went from different to same. All 30 are on outside files, since no fixture page changed. All 30 are the same page to a person, and all 30 stay the same after the review's fixes: underlines, rules, table borders, double rules under mastheads and a fraction bar, at another weight or half a pixel over. Two of them also show Ghostscript setting small text a shade lighter or a letter a pixel apart, which the old check did not flag either.
-- 20 of the pairs still marked different. All 20 are real differences, and none is thin-line weight: a pattern filled black (6), soft masks, including one with `/Matte`, and blend modes (4), transfer functions (2), shadings (2), a JPEG 2000 image decoded differently, an extra pale edge Ghostscript draws inside a black box (2), a rectangle PDF.js leaves out, CMYK colour, and a red square Quartz draws black. The rule that takes the sample starts each list at its first pair, so 19 of the 20 come from the fixtures, which are listed first.
+- 30 of the pairs that went from different to same. All 30 are on outside files, since no fixture page changed. All 30 are the same page to a person, and all 30 stay the same after the review's fixes: underlines, rules, table borders, double rules under mastheads and a fraction bar, at another weight or half a pixel over. Two of them also show Ghostscript setting small text a shade lighter or a letter a pixel apart, which the old check did not flag either. 17 of the 30 are on outside files since removed.
+- 20 of the pairs still marked different. All 20 are real differences, and none is thin-line weight: a pattern filled black (6), soft masks, including one with `/Matte`, and blend modes (4), transfer functions (2), shadings (2), a JPEG 2000 image decoded differently, an extra pale edge Ghostscript draws inside a black box (2), a rectangle PDF.js leaves out, CMYK colour, and a red square Quartz draws black. The rule that takes the sample starts each list at its first pair, so 19 of the 20 come from the fixtures, which are listed first. The one outside pair is on a file still in the set.
 
-Pages where Inkbar agrees with fewer than three others went from 45 to 28: 16 fixtures, as before, and 12 outside files, down from 29. Of the 12, 6 are CMYK colour, 2 letters built from hairline strips, 2 a pale seam where a fill meets a line or another fill, 1 a headline's glyph edges, and 1 the map whose lines are wider than `THIN_LINE_WIDTH`. Thin lines at another weight no longer account for any of them.
+Pages where Inkbar agrees with fewer than three others went from 30 to 27 on the sets as they are now: 16 fixtures, as before, and 11 outside pages, down from 14. Of the 11, 6 are CMYK colour, 2 letters built from hairline strips, 1 a pale seam where a fill meets a line, 1 a headline's glyph edges, and 1 the map whose lines are wider than `THIN_LINE_WIDTH`. Thin lines at another weight no longer account for any of them. With the 122 outside files of the time the figures were 45 and 28; the twelfth outside page, a seam between two touching fills, is on a file since removed.
 
 Read the counts with this in mind. Both samples are small and give rough shares, not measured rates. The check now overstates disagreement much less, but it still calls some pairs different that a person would not, listed above, and it still misses the marks listed under "What the check cannot see".
