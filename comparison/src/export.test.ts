@@ -10,6 +10,7 @@ import {
   diffWith,
   imagesOf,
   scaleToWidth,
+  selectionOf,
 } from './export.ts'
 import { pairKey } from './score.ts'
 import { RENDERERS } from './types.ts'
@@ -411,5 +412,32 @@ describe('scaleToWidth', () => {
     expect([scaled.width, scaled.height]).toEqual([2, 2])
     expect(scaled.data[0]).toBe(85)
     expect(scaled.data[4]).toBe(85)
+  })
+})
+
+describe('selectionOf', () => {
+  const govdocs1 = {
+    subsets: ['000'],
+    stride: 6,
+    passes: [{ offset: 0, picked: 121, read: true }],
+    picked: 121,
+    byHand: 1,
+    removed: 69,
+    pending: 0,
+  }
+
+  it('gives how many files the rule picked, were added by hand and were left out', () => {
+    expect(selectionOf(govdocs1)).toEqual({ picked: 121, byHand: 1, removed: 69 })
+  })
+
+  it('refuses while any file has pages not yet read, since the set is not settled', () => {
+    expect(() =>
+      selectionOf({
+        ...govdocs1,
+        passes: [...govdocs1.passes, { offset: 2, picked: 121, read: false }],
+        picked: 242,
+        pending: 121,
+      })
+    ).toThrow(/121 outside files are pending/)
   })
 })

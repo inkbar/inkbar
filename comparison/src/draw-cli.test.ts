@@ -1,14 +1,22 @@
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { drawFile, drawPage, installed, versions, type CliRenderer } from './draw-cli.ts'
+import {
+  drawFile,
+  drawPage,
+  drawWithPopplerOnly,
+  installed,
+  versions,
+  type CliRenderer,
+} from './draw-cli.ts'
 import {
   OUT_DIR,
   pictureOf,
   pngSize,
   readFailures,
+  readPageSizes,
   setFiles,
   writeWhole,
   type SetFile,
@@ -32,6 +40,17 @@ const freshDir = (name: string): string => {
 
 const writePages = (dir: string, pages: { width: number; height: number }[]) =>
   writeWhole(join(dir, 'pages.json'), `${JSON.stringify({ pages })}\n`)
+
+/** The start of a PNG, as far as its header: enough for `pngSize`, and no picture. */
+const pngHead = (width: number, height: number): Uint8Array => {
+  const head = Buffer.alloc(24)
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head)
+  head.writeUInt32BE(13, 8)
+  head.write('IHDR', 12, 'latin1')
+  head.writeUInt32BE(width, 16)
+  head.writeUInt32BE(height, 20)
+  return head
+}
 
 for (const renderer of ['poppler', 'ghostscript'] as const satisfies CliRenderer[]) {
   describe.skipIf(!installed(renderer))(renderer, () => {
@@ -128,9 +147,87 @@ describe.skipIf(!installed('poppler') || !installed('ghostscript'))('drawFile', 
   it('leaves a file an earlier run drew', async () => {
     const dir = freshDir('file-drawn-before')
     writePages(dir, [{ width: 1224, height: 1584 }])
-    writeWhole(pictureOf(dir, 1, 'poppler'), 'not drawn by this run')
+    const earlier = pngHead(1224, 1584)
+    writeWhole(pictureOf(dir, 1, 'poppler'), earlier)
     const drawn = await drawFile(fixture('text-simple'), dir, ['poppler'])
     expect(drawn).toEqual([])
-    expect(pngSize.bind(null, pictureOf(dir, 1, 'poppler'))).toThrow()
+    expect(readFileSync(pictureOf(dir, 1, 'poppler'))).toEqual(Buffer.from(earlier))
+  })
+
+  it('leaves a picture of another size that failed.json records', async () => {
+    const dir = freshDir('file-drawn-before-other-size')
+    writePages(dir, [{ width: 1225, height: 1584 }])
+    writeWhole(pictureOf(dir, 1, 'poppler'), pngHead(1224, 1584))
+    const recorded = {
+      renderer: 'poppler',
+      reason: 'page 1: drawn 1224 x 1584, pages.json has 1225 x 1584',
+    }
+    writeWhole(join(dir, 'failed.json'), JSON.stringify([recorded]))
+    expect(await drawFile(fixture('text-simple'), dir, ['poppler'])).toEqual([])
+  })
+
+  it('draws again a picture of another size that failed.json does not record', async () => {
+    // Drawn while pages.json gave other sizes, as for a file Poppler alone drew first.
+    const dir = freshDir('file-sizes-changed')
+    writePages(dir, [{ width: 1225, height: 1584 }])
+    writeWhole(pictureOf(dir, 1, 'poppler'), pngHead(1224, 1584))
+    expect(await drawFile(fixture('text-simple'), dir, ['poppler'])).toEqual(['poppler'])
+    expect(readFailures(dir)).toEqual([
+      {
+        renderer: 'poppler',
+        reason: 'page 1: drawn 1224 x 1584, pages.json has 1225 x 1584',
+      },
+    ])
+    expect(readFileSync(pictureOf(dir, 1, 'poppler')).length).toBeGreaterThan(24)
+  })
+})
+
+describe.skipIf(!installed('poppler'))('drawWithPopplerOnly', () => {
+  it('draws the first three pages with Poppler alone and sizes them as Poppler draws them', async () => {
+    const dir = freshDir('poppler-only')
+    expect(await drawWithPopplerOnly(fixture('outline'), dir)).toBe(true)
+    expect(readPageSizes(dir)).toEqual([
+      { width: 1224, height: 1584 },
+      { width: 1224, height: 1584 },
+      { width: 1224, height: 1584 },
+    ])
+    for (const page of [1, 2, 3]) {
+      expect(pngSize(pictureOf(dir, page, 'poppler'))).toEqual({
+        width: 1224,
+        height: 1584,
+      })
+    }
+    expect(existsSync(pictureOf(dir, 4, 'poppler'))).toBe(false)
+    for (const renderer of ['inkbar', 'pdfjs', 'ghostscript', 'quartz']) {
+      expect(existsSync(pictureOf(dir, 1, renderer))).toBe(false)
+    }
+    expect(readFailures(dir)).toEqual([])
+  })
+
+  it('draws a file of fewer pages than three, at its own /Rotate', async () => {
+    const dir = freshDir('poppler-only-rotated')
+    await drawWithPopplerOnly(fixture('text-rotated-90'), dir)
+    expect(readPageSizes(dir)).toEqual([{ width: 1584, height: 1224 }])
+  })
+
+  it('leaves a file it drew before', async () => {
+    const dir = freshDir('poppler-only-before')
+    await drawWithPopplerOnly(fixture('text-simple'), dir)
+    expect(await drawWithPopplerOnly(fixture('text-simple'), dir)).toBe(false)
+  })
+
+  it('records a file Poppler cannot open, and writes no pages.json', async () => {
+    const dir = freshDir('poppler-only-missing')
+    const other = { renderer: 'inkbar', reason: 'written by another run' }
+    writeWhole(join(dir, 'failed.json'), JSON.stringify([other]))
+    await drawWithPopplerOnly(
+      { set: 'outside', name: 'missing', path: join(dir, 'no-such.pdf') },
+      dir
+    )
+    const failures = readFailures(dir)
+    expect(failures[0]).toEqual(other)
+    expect(failures.slice(1).map((f) => f.renderer)).toEqual(['poppler'])
+    expect(failures[1]?.reason).toMatch(/^pdfinfo exited/)
+    expect(readPageSizes(dir)).toBeUndefined()
   })
 })

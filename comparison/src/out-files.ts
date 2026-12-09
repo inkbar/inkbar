@@ -110,9 +110,11 @@ const pageOf = (failure: Failure): number | undefined => {
 
 /**
  * What `renderer` has to draw in `dir`: the pages `pages.json` gives a size other than 0 x 0,
- * each with its size, and whether an earlier run drew them all. A page counts as drawn when its
- * picture is there or a `failed.json` entry says `renderer` could not draw it. A file with no
- * `pages.json` has nothing to draw.
+ * each with its size, and whether an earlier run drew them all. A page counts as drawn when a
+ * `failed.json` entry of `renderer` names it, or when its picture is there at the size
+ * `pages.json` gives. A picture of another size that no entry records was drawn before
+ * `pages.json` was written anew, and is drawn again. A file with no `pages.json` has nothing to
+ * draw.
  */
 export function pagesFor(
   dir: string,
@@ -123,11 +125,15 @@ export function pagesFor(
     .map((size, i) => ({ ...size, page: i + 1 }))
     .filter(({ width, height }) => width > 0 && height > 0)
   const failures = readFailures(dir).filter((f) => f.renderer === renderer)
-  const done = pages.every(
-    ({ page }) =>
-      existsSync(pictureOf(dir, page, renderer)) ||
-      failures.some((f) => [undefined, page].includes(pageOf(f)))
-  )
+  const recorded = (page: number) =>
+    failures.some((f) => [undefined, page].includes(pageOf(f)))
+  const done = pages.every(({ page, width, height }) => {
+    if (recorded(page)) return true
+    const path = pictureOf(dir, page, renderer)
+    return (
+      existsSync(path) && sizeReason(page, pngSize(path), { width, height }) === undefined
+    )
+  })
   return { pages, done }
 }
 

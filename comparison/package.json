@@ -7,6 +7,7 @@
     "fetch": "node scripts/fetch.ts",
     "list": "node scripts/list.ts",
     "draw:cli": "node scripts/draw-cli.ts",
+    "draw:pending": "node scripts/draw-pending.ts",
     "draw:quartz": "node scripts/draw-quartz.ts",
     "score": "node scripts/score.ts",
     "export": "node scripts/export.ts",

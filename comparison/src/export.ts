@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { agreeing, pairKey } from './score.ts'
 import { RENDERERS } from './types.ts'
 
+import type { Corpus } from './corpus.ts'
 import type { Group, PageResult, Picture, Renderer, Results, SetName } from './types.ts'
 
 /** One page the site shows. */
@@ -37,6 +38,21 @@ export interface Selection {
   byHand: number
   /** Files left out after a read-through, from those picked or added. */
   removed: number
+}
+
+/**
+ * How the outside set was chosen, from `corpus.json`'s `govdocs1`. Throws while any file is
+ * pending: its pages are not yet read, so the set and its counts are not settled, and the site
+ * checks that the files it shows are the ones picked and added less the ones left out.
+ */
+export function selectionOf(govdocs1: Corpus['govdocs1']): Selection {
+  const { picked, byHand, removed, pending } = govdocs1
+  if (pending > 0) {
+    throw new Error(
+      `${pending} outside files are pending: read their pages and clear the flag before exporting`
+    )
+  }
+  return { picked, byHand, removed }
 }
 
 /** What the export knows about the sets beyond the results. */

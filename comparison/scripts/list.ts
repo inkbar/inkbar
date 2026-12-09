@@ -1,19 +1,21 @@
 /**
  * Builds `corpus.json` from GovDocs1: reads the corpus's metadata and its
  * numbered archives, lowest first, until enough files pass every filter, then
- * applies `pick`. Files are read out of the archives with range requests, one at
- * a time. Working files go to `.corpus/_src/`, which can be deleted afterwards.
+ * applies `pick` once for each of `PASSES`. Files are read out of the archives with range requests, one at
+ * a time. Working files go to `.corpus/_src/`, which can be deleted afterwards; a run that
+ * stops part way uses the ones already there again when their SHA-1 still matches.
  * The files `REMOVALS` names are left out last, after the pick and the additions by hand.
  *
  *   node scripts/list.ts
  *
  * With `--removals-only` it downloads nothing: it reads the files `corpus.json` lists and writes
- * them back without the files `REMOVALS` names, as a full run would. The files it no longer lists
- * must be exactly the ones `REMOVALS` named before; a file can come back only through a full run.
+ * them back without the files `REMOVALS` names, and with the pending flag cleared on the files of
+ * every pass `PASSES` marks read, as a full run would. The files it no longer lists must be
+ * exactly the ones `REMOVALS` named before; a file can come back only through a full run.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 
@@ -26,8 +28,12 @@ import {
   applyRemovals,
   hasCopyrightNotice,
   isFederalHost,
-  pick,
+  passOffsets,
+  pendingFiles,
+  pickPasses,
+  placeByHand,
   reviseCorpus,
+  strideOf,
 } from '../src/corpus.ts'
 import { httpRange, listZip, readZipEntry } from '../src/zip.ts'
 
@@ -44,6 +50,15 @@ const WANT = 120
 const LICENCE = 'US federal government work, public domain in the US (17 U.S.C. 105)'
 /** Subsets 000 to 099; the metadata kept covers these. */
 const MAX_SUBSETS = 100
+
+/**
+ * The passes of the selection rule, in order. Each takes every stride-th candidate by name; the
+ * first starts at the first candidate and the others an even share of the stride after it, so
+ * no two take the same file and the first pass is the pick as it was before there were more.
+ * `read` says whether the pages of the files a pass chose have been read for whether they are fit
+ * to publish; the files of a pass not read are marked pending.
+ */
+const PASSES: { read: boolean }[] = [{ read: true }, { read: false }, { read: false }]
 
 /** Files added outside the selection rule, each with the reason. */
 const BY_HAND: { name: string; reason: string }[] = [
@@ -132,6 +147,9 @@ const REMOVALS: Removal[] = [
   { name: '003969', reason: 'names staff with direct contact details' },
 ]
 
+const sha1Of = (bytes: Uint8Array): string =>
+  createHash('sha1').update(bytes).digest('hex')
+
 interface Row {
   url: string
   sha1: string
@@ -184,15 +202,23 @@ const removed = {
 }
 
 /** Writes `corpus.json`: the picked and added files, without the ones `REMOVALS` names. */
-function writeCorpus(subsets: string[], files: CorpusFile[]): Corpus {
+function writeCorpus(
+  subsets: string[],
+  stride: number,
+  passes: Corpus['govdocs1']['passes'],
+  files: CorpusFile[]
+): Corpus {
   const kept = applyRemovals(files, REMOVALS)
   const byHand = files.filter((file) => file.byHand !== undefined).length
   const corpus: Corpus = {
     govdocs1: {
       subsets,
+      stride,
+      passes,
       picked: files.length - byHand,
       byHand,
       removed: files.length - kept.length,
+      pending: pendingFiles(kept).length,
     },
     files: kept,
   }
@@ -200,10 +226,14 @@ function writeCorpus(subsets: string[], files: CorpusFile[]): Corpus {
   return corpus
 }
 
-/** Applies `REMOVALS` to the files `corpus.json` lists, downloading nothing. */
+/** Applies `REMOVALS` and `PASSES` to the files `corpus.json` lists, downloading nothing. */
 function removalsOnly(): void {
   const before = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
-  const after = reviseCorpus(before, REMOVALS)
+  const after = reviseCorpus(
+    before,
+    REMOVALS,
+    PASSES.map((pass) => pass.read)
+  )
   writeFileSync(CORPUS_JSON, `${JSON.stringify(after, null, 2)}\n`)
   console.log(JSON.stringify({ ...after.govdocs1, files: after.files.length }, null, 2))
 }
@@ -244,11 +274,16 @@ async function main(): Promise<void> {
         removed.notFederal++
         continue
       }
-      const bytes = await readZipEntry(archive.read, entry)
-      const sha1 = createHash('sha1').update(bytes).digest('hex')
+      const path = `${work}/${subset}/${name}.pdf`
+      // A file an earlier run read out of the archive is used again when it still matches.
+      const kept = existsSync(path) ? readFileSync(path) : undefined
+      const bytes =
+        kept !== undefined && sha1Of(kept) === row.sha1
+          ? kept
+          : await readZipEntry(archive.read, entry)
+      const sha1 = sha1Of(bytes)
       if (sha1 !== row.sha1)
         throw new Error(`${entry.name}: SHA-1 ${sha1}, the metadata says ${row.sha1}`)
-      const path = `${work}/${subset}/${name}.pdf`
       writeFileSync(path, bytes)
       // qpdf --is-encrypted exits 0 when the file is encrypted and 2 when it is not.
       if (run('qpdf', ['--is-encrypted', path]).status !== 2) {
@@ -269,9 +304,15 @@ async function main(): Promise<void> {
     console.log(`Subset ${subset}: ${candidates.size} candidates so far`)
   }
 
-  const chosen = new Set(pick([...candidates.keys()], WANT))
+  const stride = strideOf(candidates.size, WANT)
+  const offsets = passOffsets(stride, PASSES.length)
+  const placed = placeByHand(
+    pickPasses([...candidates.keys()], WANT, offsets),
+    BY_HAND.map(({ name }) => name)
+  )
+  const passes = placed.passes
   const files: CorpusFile[] = []
-  const add = (name: string, byHand?: string): void => {
+  const add = (name: string, extra: Partial<CorpusFile> = {}): void => {
     const candidate = candidates.get(name)
     if (!candidate) throw new Error(`${name} is not a candidate`)
     const sha256 = createHash('sha256').update(readFileSync(candidate.path)).digest('hex')
@@ -282,15 +323,31 @@ async function main(): Promise<void> {
       source: 'govdocs1',
       origin: candidate.origin,
       licence: LICENCE,
-      ...(byHand ? { byHand } : {}),
+      ...extra,
     })
   }
-  for (const name of chosen) add(name)
+  for (const [p, names] of passes.entries()) {
+    for (const name of names) {
+      add(name, {
+        ...(p > 0 ? { pass: p } : {}),
+        ...(PASSES[p]!.read ? {} : { pending: true as const }),
+      })
+    }
+  }
   for (const { name, reason } of BY_HAND) {
-    if (!chosen.has(name)) add(name, reason)
+    if (placed.byHand.includes(name)) add(name, { byHand: reason })
   }
 
-  const corpus = writeCorpus(subsets, files)
+  const corpus = writeCorpus(
+    subsets,
+    stride,
+    passes.map((names, p) => ({
+      offset: offsets[p]!,
+      picked: names.length,
+      read: PASSES[p]!.read,
+    })),
+    files
+  )
   writeFileSync(
     `${work}/candidates.json`,
     `${JSON.stringify([...candidates.keys()], null, 2)}\n`
@@ -302,10 +359,12 @@ async function main(): Promise<void> {
         pdfs,
         removed,
         candidates: candidates.size,
-        chosen: chosen.size,
+        stride,
+        chosen: passes.map((names, p) => ({ offset: offsets[p], picked: names.length })),
         byHand: corpus.govdocs1.byHand,
         removedAfterReading: corpus.govdocs1.removed,
         files: corpus.files.length,
+        pending: corpus.govdocs1.pending,
       },
       null,
       2

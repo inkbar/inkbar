@@ -93,18 +93,33 @@ export async function readZipEntry(
   return bytes
 }
 
+/** Requests made for one read before a failed connection stops the run. */
+const ATTEMPTS = 3
+
 /**
  * Range reads over HTTP. Each read is one request; callers make them one at a
- * time.
+ * time. A request whose connection fails is made again, up to `ATTEMPTS` times in all,
+ * `waitMs` apart; an answer of the wrong kind is not.
  */
 export function httpRange(
   url: string,
-  doFetch: typeof fetch = fetch
+  doFetch: typeof fetch = fetch,
+  waitMs = 5000
 ): { read: ReadRange; length: () => Promise<number> } {
   const headers = { 'user-agent': 'inkbar-comparison' }
+  const request = async (init: RequestInit): Promise<Response> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await doFetch(url, init)
+      } catch (error) {
+        if (attempt >= ATTEMPTS) throw error
+        await new Promise((resolve) => setTimeout(resolve, waitMs))
+      }
+    }
+  }
   return {
     async length() {
-      const response = await doFetch(url, { method: 'HEAD', headers })
+      const response = await request({ method: 'HEAD', headers })
       const length = Number(response.headers.get('content-length'))
       if (!response.ok || !Number.isFinite(length) || length <= 0) {
         throw new Error(`Could not read the size of ${url}: HTTP ${response.status}`)
@@ -112,7 +127,7 @@ export function httpRange(
       return length
     },
     async read(start, end) {
-      const response = await doFetch(url, {
+      const response = await request({
         headers: { ...headers, range: `bytes=${start}-${end - 1}` },
       })
       if (response.status !== 206) {

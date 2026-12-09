@@ -27,6 +27,7 @@ import {
   checkPublishable,
   imagesOf,
   scaleToWidth,
+  selectionOf,
 } from '../src/export.ts'
 import { OUT_DIR, writeWhole } from '../src/out-files.ts'
 import { readPng } from '../src/png.ts'
@@ -87,6 +88,8 @@ const assetsDir = join(site, 'src', 'assets', 'rendering')
 
 const fixtures = openingFixtures()
 const corpus = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
+// Refuses while any outside file is pending; `outsideFiles()` leaves pending files out as well.
+const selection = selectionOf(corpus.govdocs1)
 const origins = new Map(corpus.files.map((f) => [f.name, f.origin]))
 const files: Record<SetName, ReadonlySet<string>> = {
   outside: new Set(outsideFiles().map((f) => f.name)),
@@ -127,7 +130,6 @@ const previous = existsSync(shownPath)
 const handPicked = new Set(
   corpus.files.filter((f) => f.byHand !== undefined).map((f) => f.name)
 )
-const { picked, byHand, removed } = corpus.govdocs1
 const shown = buildShown(
   results,
   previous,
@@ -137,7 +139,7 @@ const shown = buildShown(
       join(OUT_DIR, page.set, page.file, `page-${page.page}-inkbar-${renderer}-diff.png`)
     ),
   {
-    selection: { picked, byHand, removed },
+    selection,
     byHand: (set, file) => set === 'outside' && handPicked.has(file),
   }
 )

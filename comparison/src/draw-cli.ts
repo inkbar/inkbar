@@ -8,10 +8,13 @@ import {
   pagesFor,
   pictureOf,
   pngSize,
+  readPageSizes,
   replaceFailures,
   sizeReason,
+  writeWhole,
   type Failure,
   type SetFile,
+  type Size,
 } from './out-files.ts'
 
 export type CliRenderer = 'poppler' | 'ghostscript'
@@ -143,6 +146,54 @@ export async function drawFile(
     replaceFailures(dir, renderer, failures)
   }
   return drawn
+}
+
+/** Pages drawn per file: the first three, as the browser drawing draws. */
+const FIRST_PAGES = 3
+
+/**
+ * Draws the first pages of a file with Poppler alone, for a file whose pages are to be read
+ * before any other renderer draws it. With no browser drawing to size the pages, each page takes
+ * the size Poppler draws it at, and `pages.json` is written from those sizes, last, so each
+ * picture is where a full run puts it. A page Poppler cannot draw is recorded in `failed.json`
+ * and sized 0 x 0. A file Poppler cannot open is recorded there and gets no `pages.json`. The
+ * browser drawing later writes `pages.json` anew, and a picture of another size is then drawn
+ * again by `drawFile`. Resolves with whether it drew; a file drawn before is left as it is.
+ */
+export async function drawWithPopplerOnly(
+  file: SetFile,
+  dir: string,
+  limitMs = LIMIT_MS
+): Promise<boolean> {
+  if (readPageSizes(dir) !== undefined && pagesFor(dir, 'poppler').done) return false
+  rmSync(`${dir}/pages.json`, { force: true })
+  const args = file.password === undefined ? [] : ['-upw', file.password]
+  const info = spawnSync('pdfinfo', [...args, file.path], { encoding: 'utf8' })
+  const count = /^Pages:\s+(\d+)/m.exec(info.stdout ?? '')
+  if (info.status !== 0 || count === null) {
+    const why = errorLine(`${info.stderr ?? ''}`) || String(info.error ?? '')
+    replaceFailures(dir, 'poppler', [
+      { renderer: 'poppler', reason: `pdfinfo exited ${String(info.status)}: ${why}` },
+    ])
+    return true
+  }
+  const failures: Failure[] = []
+  const sizes: Size[] = []
+  for (let page = 1; page <= Math.min(FIRST_PAGES, Number(count[1])); page++) {
+    const out = pictureOf(dir, page, 'poppler')
+    rmSync(out, { force: true })
+    const reason = await drawPage('poppler', file.path, page, out, file.password, limitMs)
+    if (reason === undefined) sizes.push(pngSize(out))
+    else {
+      failures.push({ renderer: 'poppler', reason: `page ${page}: ${reason}` })
+      sizes.push({ width: 0, height: 0 })
+    }
+  }
+  replaceFailures(dir, 'poppler', failures)
+  if (sizes.length > 0) {
+    writeWhole(`${dir}/pages.json`, `${JSON.stringify({ pages: sizes }, null, 1)}\n`)
+  }
+  return true
 }
 
 /** Whether the program `renderer` draws with is on this machine. */
