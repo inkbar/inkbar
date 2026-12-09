@@ -9,6 +9,7 @@
     "draw:cli": "node scripts/draw-cli.ts",
     "draw:quartz": "node scripts/draw-quartz.ts",
     "score": "node scripts/score.ts",
+    "export": "node scripts/export.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src scripts",
     "test": "vitest run --project node",

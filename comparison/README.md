@@ -45,6 +45,8 @@ Run the parts in this order. Times are from 2026-12-08 (scoring from 2026-12-09)
 | `pnpm draw:quartz`                 | Draws with Quartz on a Mac over SSH           | 70 s                                                                              |
 | `pnpm score`                       | Compares every pair and writes `results.json` | 5 min 40 s                                                                        |
 
+`pnpm export -- --to <site>` copies `results.json` and the drawings of the pages the site shows into the site's repository, with the list of those pages as `src/data/rendering/shown.json`. It lists every comparable page all five drew where Inkbar agrees with fewer than three others, and every split page, afresh from the results each time, so no such page can be left off by hand; the titles and causes written into `shown.json`, and its `hard` and `leftOut` lists, are kept. Each drawing is scaled down to at most 612 px wide. It writes nothing when a picture is not a drawing of a file in the current sets, or when the pictures would take more than 10,000,000 bytes.
+
 `pnpm list` rebuilds `corpus.json` from GovDocs1 by the rule in `SOURCES.md`; it is not part of a normal run. `pnpm test --maxWorkers=4` runs the tool's own tests.
 
 ### Drawing with Inkbar and PDF.js

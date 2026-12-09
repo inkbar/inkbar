@@ -1,0 +1,334 @@
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import {
+  BUDGET,
+  buildShown,
+  checkBudget,
+  checkPublishable,
+  diffWith,
+  imagesOf,
+  scaleToWidth,
+} from './export.ts'
+import { pairKey } from './score.ts'
+import { RENDERERS } from './types.ts'
+
+import type { Shown, ShownFile } from './export.ts'
+import type { Group, PageResult, Renderer, Results, SetName } from './types.ts'
+
+/** A page all five drew, where exactly the pairs in `agreeing` agree. */
+function page(
+  set: SetName,
+  file: string,
+  pageNumber: number,
+  agreeing: [Renderer, Renderer][],
+  group: Group = 'comparable'
+): PageResult {
+  const agree: Record<string, boolean> = {}
+  for (const [i, a] of RENDERERS.entries()) {
+    for (const b of RENDERERS.slice(i + 1)) agree[pairKey(a, b)] = false
+  }
+  for (const [a, b] of agreeing) agree[pairKey(a, b)] = true
+  return {
+    set,
+    file,
+    page: pageNumber,
+    group,
+    drawn: [...RENDERERS],
+    blank: false,
+    agree,
+  }
+}
+
+/** Every pair agrees. */
+const all: [Renderer, Renderer][] = RENDERERS.flatMap((a, i) =>
+  RENDERERS.slice(i + 1).map((b): [Renderer, Renderer] => [a, b])
+)
+/** The four others agree with each other and Inkbar with none. */
+const inkbarAlone = all.filter(([a]) => a !== 'inkbar')
+/** Inkbar with Poppler and Ghostscript, and those two with each other; PDF.js and Quartz apart. */
+const twoCamps: [Renderer, Renderer][] = [
+  ['inkbar', 'poppler'],
+  ['inkbar', 'ghostscript'],
+  ['poppler', 'ghostscript'],
+]
+
+function results(pages: PageResult[]): Results {
+  return { pages } as unknown as Results
+}
+
+const sourceOf = (set: SetName, file: string) => `${set} source of ${file}`
+
+const empty: ShownFile = {
+  images: { maxWidth: 612, pixelsPerPoint: 2 },
+  differs: [],
+  split: [],
+  hard: [],
+  leftOut: [],
+}
+
+const shown = (
+  set: SetName,
+  file: string,
+  pageNumber: number,
+  extra: Partial<Shown> = {}
+): Shown => ({
+  set,
+  file,
+  page: pageNumber,
+  title: '',
+  cause: '',
+  source: sourceOf(set, file),
+  ...extra,
+})
+
+describe('buildShown', () => {
+  const pages = [
+    page('fixtures', 'agrees', 1, all),
+    page('fixtures', 'alone', 1, inkbarAlone),
+    page('fixtures', 'camps', 1, twoCamps),
+    page('outside', '000001', 2, twoCamps),
+    page('outside', '000002', 1, inkbarAlone, 'standard-fonts'),
+    { ...page('outside', '000003', 1, inkbarAlone), drawn: RENDERERS.slice(0, 4) },
+  ]
+
+  it('lists every comparable page all five drew where Inkbar agrees with fewer than three others', () => {
+    const built = buildShown(results(pages), undefined, sourceOf)
+    expect(built.differs.map((s) => `${s.set}/${s.file}/${s.page}`)).toEqual([
+      'fixtures/alone/1',
+      'fixtures/camps/1',
+      'outside/000001/2',
+    ])
+  })
+
+  it('lists every split page, and only those', () => {
+    const built = buildShown(results(pages), undefined, sourceOf)
+    expect(built.split.map((s) => `${s.set}/${s.file}/${s.page}`)).toEqual([
+      'fixtures/camps/1',
+      'outside/000001/2',
+    ])
+  })
+
+  it('puts back a page an earlier shown.json dropped by hand', () => {
+    const previous: ShownFile = { ...empty, differs: [shown('fixtures', 'alone', 1)] }
+    const built = buildShown(results(pages), previous, sourceOf)
+    expect(built.differs).toHaveLength(3)
+    expect(built.split).toHaveLength(2)
+  })
+
+  it('drops an entry an earlier shown.json listed for a page where Inkbar now agrees', () => {
+    const previous: ShownFile = { ...empty, differs: [shown('fixtures', 'agrees', 1)] }
+    const built = buildShown(results(pages), previous, sourceOf)
+    expect(built.differs.some((s) => s.file === 'agrees')).toBe(false)
+  })
+
+  it('gives a new entry an empty title and cause and the source of its file', () => {
+    const built = buildShown(results(pages), undefined, sourceOf)
+    expect(built.differs[0]).toEqual({
+      set: 'fixtures',
+      file: 'alone',
+      page: 1,
+      title: '',
+      cause: '',
+      source: 'fixtures source of alone',
+      diffWith: 'pdfjs',
+    })
+  })
+
+  it('keeps the title and cause of an earlier entry, and takes them for a split page from its differs entry', () => {
+    const previous: ShownFile = {
+      ...empty,
+      differs: [
+        shown('fixtures', 'camps', 1, {
+          title: 'Camps',
+          cause: 'Two camps.',
+          source: 'old',
+        }),
+      ],
+    }
+    const built = buildShown(results(pages), previous, sourceOf)
+    const differs = built.differs.find((s) => s.file === 'camps')!
+    const split = built.split.find((s) => s.file === 'camps')!
+    expect([differs.title, differs.cause, differs.source]).toEqual([
+      'Camps',
+      'Two camps.',
+      'fixtures source of camps',
+    ])
+    expect([split.title, split.cause]).toEqual(['Camps', 'Two camps.'])
+  })
+
+  it('keeps the hard and left-out entries of an earlier shown.json', () => {
+    const previous: ShownFile = {
+      ...empty,
+      hard: [shown('fixtures', 'agrees', 1, { title: 'Blends', cause: 'Blend modes.' })],
+      leftOut: [
+        shown('outside', '000002', 1, { title: 'Arial', cause: 'Not embedded.' }),
+      ],
+    }
+    const built = buildShown(results(pages), previous, sourceOf)
+    expect(built.hard).toEqual(previous.hard)
+    expect(built.leftOut).toEqual(previous.leftOut)
+  })
+
+  it('refuses a hard entry where Inkbar agrees with fewer than three others, naming it', () => {
+    const previous: ShownFile = { ...empty, hard: [shown('fixtures', 'camps', 1)] }
+    expect(() => buildShown(results(pages), previous, sourceOf)).toThrow(
+      /fixtures\/camps page 1/
+    )
+  })
+
+  it('refuses a hard or left-out entry for a page not in the results', () => {
+    const hard: ShownFile = { ...empty, hard: [shown('fixtures', 'gone', 1)] }
+    expect(() => buildShown(results(pages), hard, sourceOf)).toThrow(
+      /fixtures\/gone page 1/
+    )
+    const leftOut: ShownFile = { ...empty, leftOut: [shown('outside', '000009', 1)] }
+    expect(() => buildShown(results(pages), leftOut, sourceOf)).toThrow(/outside\/000009/)
+  })
+
+  it('refuses a left-out entry for a comparable page', () => {
+    const previous: ShownFile = { ...empty, leftOut: [shown('fixtures', 'agrees', 1)] }
+    expect(() => buildShown(results(pages), previous, sourceOf)).toThrow(
+      /fixtures\/agrees/
+    )
+  })
+})
+
+describe('diffWith', () => {
+  it('picks, of the renderers Inkbar does not agree with, the one that agrees with most others', () => {
+    expect(diffWith(page('fixtures', 'a', 1, inkbarAlone))).toBe('pdfjs')
+    expect(
+      diffWith(
+        page('fixtures', 'a', 1, [
+          ['inkbar', 'pdfjs'],
+          ['poppler', 'quartz'],
+          ['ghostscript', 'quartz'],
+        ])
+      )
+    ).toBe('quartz')
+  })
+})
+
+describe('imagesOf', () => {
+  const out = '/out'
+  it('copies five drawings of each page and the difference image of a page where Inkbar differs, once each', () => {
+    const file: ShownFile = {
+      ...empty,
+      differs: [shown('fixtures', 'camps', 1, { diffWith: 'pdfjs' })],
+      split: [shown('fixtures', 'camps', 1)],
+      hard: [shown('outside', '000001', 2)],
+    }
+    const images = imagesOf(file, out)
+    expect(images).toHaveLength(11)
+    expect(images.slice(0, 6)).toEqual([
+      ...RENDERERS.map((r) => ({
+        from: join(out, 'fixtures', 'camps', `page-1-${r}.png`),
+        to: `fixtures/camps-1-${r}.png`,
+      })),
+      {
+        from: join(out, 'fixtures', 'camps', 'page-1-inkbar-pdfjs-diff.png'),
+        to: 'fixtures/camps-1-inkbar-diff.png',
+      },
+    ])
+    expect(images.at(-1)).toEqual({
+      from: join(out, 'outside', '000001', 'page-2-quartz.png'),
+      to: 'outside/000001-2-quartz.png',
+    })
+  })
+})
+
+describe('checkPublishable', () => {
+  const out = '/repo/comparison/.out'
+  const rules = {
+    outDir: out,
+    checksDir: join(out, 'checks'),
+    files: { outside: new Set(['000001']), fixtures: new Set(['camps']) },
+  }
+
+  it('lets through a drawing of a file in the current sets', () => {
+    expect(() =>
+      checkPublishable(join(out, 'outside', '000001', 'page-1-inkbar.png'), rules)
+    ).not.toThrow()
+    expect(() =>
+      checkPublishable(join(out, 'fixtures', 'camps', 'page-1-inkbar.png'), rules)
+    ).not.toThrow()
+  })
+
+  it('refuses an outside drawing whose file is not in corpus.json, naming the file', () => {
+    expect(() =>
+      checkPublishable(join(out, 'outside', '003410', 'page-3-pdfjs.png'), rules)
+    ).toThrow(/003410/)
+  })
+
+  it('refuses a fixture drawing whose file is not in the fixtures set', () => {
+    expect(() =>
+      checkPublishable(join(out, 'fixtures', 'old', 'page-1-pdfjs.png'), rules)
+    ).toThrow(/old/)
+  })
+
+  it('refuses any picture under the checks folder', () => {
+    const path = join(out, 'checks', 'outside', '000001', 'page-1-inkbar.png')
+    expect(() =>
+      checkPublishable(path, { ...rules, outDir: join(out, 'checks') })
+    ).toThrow(/checks/)
+  })
+
+  it('refuses a picture outside the drawing folder', () => {
+    expect(() =>
+      checkPublishable('/elsewhere/outside/000001/page-1-inkbar.png', rules)
+    ).toThrow(/elsewhere/)
+    expect(() =>
+      checkPublishable(join(out, 'outside', '000001', '..', '..', 'x.png'), rules)
+    ).toThrow()
+  })
+})
+
+describe('checkBudget', () => {
+  it('passes a total within the budget', () => {
+    expect(BUDGET).toBe(10_000_000)
+    expect(() => checkBudget(10_000_000)).not.toThrow()
+  })
+
+  it('fails a total over the budget, naming the total', () => {
+    expect(() => checkBudget(10_000_001)).toThrow(/10,000,001 bytes/)
+  })
+})
+
+describe('scaleToWidth', () => {
+  const picture = (
+    width: number,
+    height: number,
+    fill: (x: number, y: number) => number
+  ) => {
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const v = fill(x, y)
+        data.set([v, v, v, 255], (y * width + x) * 4)
+      }
+    }
+    return { width, height, data }
+  }
+
+  it('leaves a picture no wider than the width as it is', () => {
+    const small = picture(4, 4, () => 0)
+    expect(scaleToWidth(small, 8)).toBe(small)
+  })
+
+  it('halves a picture by averaging each 2 by 2 block', () => {
+    const checker = picture(4, 2, (x, y) => ((x + y) % 2 === 0 ? 0 : 255))
+    const half = scaleToWidth(checker, 2)
+    expect([half.width, half.height]).toEqual([2, 1])
+    expect([...half.data]).toEqual([128, 128, 128, 255, 128, 128, 128, 255])
+  })
+
+  it('weights a source pixel by how much of it each output pixel covers', () => {
+    // Three pixels to two: the middle one is split between them.
+    const row = picture(3, 3, (x) => [0, 255, 0][x]!)
+    const scaled = scaleToWidth(row, 2)
+    expect([scaled.width, scaled.height]).toEqual([2, 2])
+    expect(scaled.data[0]).toBe(85)
+    expect(scaled.data[4]).toBe(85)
+  })
+})
