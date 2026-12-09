@@ -61,6 +61,30 @@ export function applyRemovals<T extends { name: string; byHand?: string }>(
   return files.filter((file) => !names.has(file.name))
 }
 
+/**
+ * `corpus` with `removals` applied, downloading nothing. `removals` is the whole list, earlier
+ * removals included: those name files `corpus` no longer lists, and there must be exactly as many
+ * of them as `corpus` counts as removed. The rest must be files it lists. Throws otherwise, since
+ * a file once removed can only come back through a full run of the rule.
+ */
+export function reviseCorpus(corpus: Corpus, removals: readonly Removal[]): Corpus {
+  const listed = new Set(corpus.files.map((file) => file.name))
+  const absent = removals.filter(({ name }) => !listed.has(name))
+  if (absent.length !== corpus.govdocs1.removed) {
+    throw new Error(
+      `corpus.json counts ${corpus.govdocs1.removed} files removed, but ${absent.length} of the removals name files it does not list (${absent.map((r) => r.name).join(', ') || 'none'}); run the full list instead`
+    )
+  }
+  const files = applyRemovals(
+    corpus.files,
+    removals.filter(({ name }) => listed.has(name))
+  )
+  return {
+    govdocs1: { ...corpus.govdocs1, removed: removals.length },
+    files,
+  }
+}
+
 const root = fileURLToPath(new URL('..', import.meta.url))
 
 /** Where `corpus.json` is and where the fetch script puts the files. */

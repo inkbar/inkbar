@@ -8,7 +8,7 @@ The tool answers one question: on a page whose file leaves nothing to the render
 
 The fixtures set is Inkbar's opening fixtures: every file `fixtures/manifest.json` marks as opening, passwords included. Many are small test files written to exercise one feature of the format, so they are harder than ordinary documents.
 
-The outside set is ordinary documents: a selection from GovDocs1, files collected from United States government web sites, 74 files with 191 pages among their first three. `corpus.json` lists each file with where it came from and its SHA-256, and `SOURCES.md` gives the corpus, its terms, the rule the selection follows and the 48 files a read-through left out, because they are not federal works, their authorship is unclear, or they name private individuals. `pnpm fetch` downloads them into `.corpus/`.
+The outside set is ordinary documents: a selection from GovDocs1, files collected from United States government web sites, 53 files with 139 pages among their first three. `corpus.json` lists each file with where it came from and its SHA-256, and `SOURCES.md` gives the corpus, its terms, the rule the selection follows and the 69 files left out after a read-through of their text and a look at the drawings of their pages, because they are not federal works, their authorship is unclear, they name or picture people, or they could not be confirmed fit to publish. `pnpm fetch` downloads them into `.corpus/`.
 
 Every drawing is of one of a file's first three pages, at 2 pixels per point, on white, at the page's own `/Rotate`. Output goes to `.out/`, which git ignores.
 
@@ -61,7 +61,7 @@ For each file the run writes, under `.out/<set>/<file>/`:
 
 A file whose `pages.json` and drawings are already there is skipped, so a run that stops can be started again. `pages.json` is deleted before a file is drawn and written last, and every file is written beside its name and renamed into place, so a run that stops part way leaves no file looking drawn. Delete a file's folder to draw it again. `.out/checks/` holds what the tests of the run's own handling write.
 
-The run on 2026-12-08 drew 207 fixtures (254 pages) and 122 outside files (321 pages), each page by both renderers, with nothing in `failed.json`. 48 of the outside files have since left the set and their drawings were deleted, which leaves 74 outside files (191 pages). A second run, with every file already drawn, takes under 2 s.
+The run on 2026-12-08 drew 207 fixtures (254 pages) and 122 outside files (321 pages), each page by both renderers, with nothing in `failed.json`. 48 of the outside files have since left the set and their drawings were deleted, which left 74 outside files (191 pages). 21 more left the set after a look at the drawings of their pages, and their drawings were deleted too, which leaves 53 outside files (139 pages). A second run, with every file already drawn, takes under 2 s.
 
 ### Drawing with Poppler, Ghostscript and Quartz
 
@@ -152,8 +152,8 @@ A thin line on the last two rows or columns of the picture is not found as a lin
 
 - A thin line against the same line at another weight, where one drawing's line is broken into pieces shorter than `THIN_LINE_LENGTH`, for instance where bold text touches it. A piece that short is not a line, so it cannot match.
 - A hairline one renderer smooths into grey with a faint fringe on both sides, which reads as a fully covered grey line, against the same line drawn black. On outside file 000444, page 1, the double rules are part of a scanned image: PDF.js smooths them to 228, 90 and 159 across, while Poppler draws 255, 0 and 127 and Ghostscript 255, 0 and 255. Smoothed scans on counted pages could meet this in later runs.
-- A line wider than `THIN_LINE_WIDTH` drawn at another weight or a pixel over, such as the green lines of the map on outside file 003959, five pixels wide in Inkbar and three in PDF.js.
-- The edge of a large glyph or a fill a pixel over along more than 30 pt, such as the left edge of a headline letter 77 px tall on outside file 001928.
+- A line wider than `THIN_LINE_WIDTH` drawn at another weight or a pixel over, such as the green lines of the map on outside file 003959, five pixels wide in Inkbar and three in PDF.js, a file that has since left the set.
+- The edge of a large glyph or a fill a pixel over along more than 30 pt, such as the left edge of a headline letter 77 px tall on outside file 001928, a file that has since left the set.
 - A pale seam one renderer leaves where a fill meets a line or another fill.
 - An image resampled with softer edges, where the blurred check's block limit is reached, as on outside file 003410, page 3, a file that has since left the set.
 
@@ -171,7 +171,7 @@ A page is **split** when no renderer agrees with three others, and **blank** whe
 
 Two samples of pairs were looked at by eye. Each pair's two drawings and difference image were read, enlarged where needed, and judged strictly: changed glyph shapes, missing or extra marks, a colour change visible side by side, or text moved enough to see at normal zoom count as different.
 
-Both samples were taken while the outside set still had 122 files, before 48 left it (see `SOURCES.md`), and were not taken again. Each says below how many of its pairs were on files since removed. The counts are given for the sets as they are now.
+Both samples were taken while the outside set still had 122 files, before 48 left it (see `SOURCES.md`), and were not taken again. Each says below how many of its pairs were on those 48 files. The counts are given for the sets as they were with 74 outside files. 21 more outside files have left the set since, after a look at the drawings of their pages, and the next scoring run gives the counts without them.
 
 ### The first sample, and what it found
 

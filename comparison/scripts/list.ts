@@ -7,9 +7,9 @@
  *
  *   node scripts/list.ts
  *
- * With `--removals-only` it downloads nothing: it reads the files `corpus.json` lists, which
- * must be the rule's pick and the additions by hand with nothing yet removed, and writes them
- * back without the files `REMOVALS` names, as a full run would.
+ * With `--removals-only` it downloads nothing: it reads the files `corpus.json` lists and writes
+ * them back without the files `REMOVALS` names, as a full run would. The files it no longer lists
+ * must be exactly the ones `REMOVALS` named before; a file can come back only through a full run.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -27,6 +27,7 @@ import {
   hasCopyrightNotice,
   isFederalHost,
   pick,
+  reviseCorpus,
 } from '../src/corpus.ts'
 import { httpRange, listZip, readZipEntry } from '../src/zip.ts'
 
@@ -55,8 +56,9 @@ const BY_HAND: { name: string; reason: string }[] = [
 
 /**
  * Files left out after a read-through of their first three pages, their document properties and
- * their original address, each with its category. `SOURCES.md` gives the reasons. Applied after
- * the pick and the additions by hand, so the pick does not shift.
+ * their original address, or after a look at the drawings of those pages, each with its
+ * category. `SOURCES.md` gives the reasons. Applied after the pick and the additions by hand, so
+ * the pick does not shift.
  */
 const REMOVALS: Removal[] = [
   { name: '000016', reason: 'third-party illustration used with permission' },
@@ -65,48 +67,69 @@ const REMOVALS: Removal[] = [
   { name: '000157', reason: 'contractor or grantee report' },
   { name: '000266', reason: 'written by non-federal authors' },
   { name: '000332', reason: 'names private individuals' },
+  { name: '000340', reason: 'names private individuals' },
   { name: '000350', reason: 'names private individuals' },
   { name: '000357', reason: 'authorship unclear' },
   { name: '000370', reason: 'public comment or petition filed by an outside party' },
   { name: '000570', reason: 'names private individuals' },
+  { name: '000588', reason: 'shows photographs of people' },
   { name: '000594', reason: 'names private individuals' },
   { name: '000676', reason: 'public comment or petition filed by an outside party' },
+  { name: '000748', reason: 'third-party material' },
   { name: '000840', reason: 'written by non-federal authors' },
   { name: '000885', reason: 'written by non-federal authors' },
+  { name: '001081', reason: 'names private individuals' },
   { name: '001107', reason: 'public comment or petition filed by an outside party' },
+  { name: '001256', reason: 'could not be confirmed fit to publish' },
+  { name: '001280', reason: 'could not be confirmed fit to publish' },
   { name: '001298', reason: 'written by non-federal authors' },
   { name: '001311', reason: 'authorship unclear' },
   { name: '001379', reason: 'authorship unclear' },
   { name: '001385', reason: 'written by non-federal authors' },
   { name: '001465', reason: 'public comment or petition filed by an outside party' },
   { name: '001488', reason: 'authorship unclear' },
+  { name: '001499', reason: 'names staff with direct contact details' },
   { name: '001508', reason: 'public comment or petition filed by an outside party' },
+  { name: '001565', reason: 'names private individuals' },
   { name: '001659', reason: 'contractor or grantee report' },
   { name: '001666', reason: 'biographies of outside speakers' },
   { name: '001796', reason: 'company-authored labelling' },
   { name: '001854', reason: 'company-authored labelling' },
+  { name: '001928', reason: 'names staff with direct contact details' },
   { name: '001980', reason: 'written jointly with non-federal authors' },
   { name: '002165', reason: 'names private individuals' },
   { name: '002173', reason: 'names private individuals' },
+  { name: '002181', reason: 'not a federal work' },
+  { name: '002207', reason: 'could not be confirmed fit to publish' },
+  { name: '002250', reason: 'names staff with direct contact details' },
   { name: '002319', reason: 'contractor or grantee report' },
+  { name: '002388', reason: 'names staff with direct contact details' },
+  { name: '002478', reason: 'could not be confirmed fit to publish' },
   { name: '002671', reason: 'written by non-federal authors' },
   { name: '002704', reason: 'written jointly with non-federal authors' },
   { name: '002713', reason: 'contractor or grantee report' },
   { name: '002928', reason: 'names private individuals' },
+  { name: '003010', reason: 'could not be confirmed fit to publish' },
+  { name: '003049', reason: 'shows photographs of people' },
   { name: '003070', reason: 'carries a restrictive marking' },
   { name: '003105', reason: 'journal article reprint' },
+  { name: '003166', reason: 'could not be confirmed fit to publish' },
   { name: '003173', reason: 'authorship unclear' },
   { name: '003181', reason: 'written by non-federal authors' },
+  { name: '003188', reason: 'names staff with direct contact details' },
   { name: '003401', reason: 'written by non-federal authors' },
   { name: '003410', reason: 'written jointly with non-federal authors' },
   { name: '003420', reason: 'journal article reprint' },
   { name: '003432', reason: 'contractor or grantee report' },
   { name: '003623', reason: 'names individual staff' },
   { name: '003664', reason: 'public comment or petition filed by an outside party' },
+  { name: '003677', reason: 'could not be confirmed fit to publish' },
   { name: '003701', reason: 'names private individuals' },
   { name: '003823', reason: 'written by non-federal authors' },
   { name: '003945', reason: 'names private individuals' },
   { name: '003952', reason: 'names private individuals' },
+  { name: '003959', reason: 'names private individuals' },
+  { name: '003969', reason: 'names staff with direct contact details' },
 ]
 
 interface Row {
@@ -180,10 +203,8 @@ function writeCorpus(subsets: string[], files: CorpusFile[]): Corpus {
 /** Applies `REMOVALS` to the files `corpus.json` lists, downloading nothing. */
 function removalsOnly(): void {
   const before = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
-  if (before.govdocs1.removed > 0) {
-    throw new Error('corpus.json already has files removed; run the full list instead')
-  }
-  const after = writeCorpus(before.govdocs1.subsets, before.files)
+  const after = reviseCorpus(before, REMOVALS)
+  writeFileSync(CORPUS_JSON, `${JSON.stringify(after, null, 2)}\n`)
   console.log(JSON.stringify({ ...after.govdocs1, files: after.files.length }, null, 2))
 }
 

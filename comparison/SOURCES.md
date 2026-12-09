@@ -1,6 +1,6 @@
 # Where the outside set comes from
 
-The outside set is a selection of PDF files from GovDocs1, a research corpus of files collected from United States government web sites: the files a fixed rule picks, one added by hand, less 48 that a read-through found unfit to publish. `corpus.json` lists each file with the address it was first downloaded from, the archive that holds it today and its SHA-256. `pnpm --filter @inkbar/comparison run fetch` downloads them into `.corpus/`.
+The outside set is a selection of PDF files from GovDocs1, a research corpus of files collected from United States government web sites: the files a fixed rule picks, one added by hand, less 69 that two read-throughs found unfit to publish: 48 after a reading of their text and 21 after a look at the drawings of their pages. `corpus.json` lists each file with the address it was first downloaded from, the archive that holds it today and its SHA-256. `pnpm --filter @inkbar/comparison run fetch` downloads them into `.corpus/`.
 
 ## The corpus and its terms
 
@@ -66,9 +66,9 @@ The host rule and the notice check do not catch every file that is not a federal
 
 ## The selection
 
-GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then takes `pick(candidates, 120)`: the candidates sorted by name, every `Math.floor(n / 120)`th starting at the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records how many files the rule picked, how many were added by hand and how many were removed, under `govdocs1`.
+GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then takes `pick(candidates, 120)`: the candidates sorted by name, every `Math.floor(n / 120)`th starting at the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through" and "Files left out after a look at the drawings". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records how many files the rule picked, how many were added by hand and how many were removed, under `govdocs1`.
 
-The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`. The removals were applied later to the `corpus.json` it wrote, with `node scripts/list.ts --removals-only`, which reads that file and downloads nothing. They come after the pick, so the result is the list a full run of `list.ts` gives.
+The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`. The removals were applied later to the `corpus.json` it wrote, with `node scripts/list.ts --removals-only`, which reads that file and downloads nothing. It applies the removals not yet applied and checks that the files the file no longer lists are the ones removed before. They come after the pick, so the result is the list a full run of `list.ts` gives.
 
 |                               | Files |
 | ----------------------------- | ----- |
@@ -82,9 +82,10 @@ The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`. The remov
 | Chosen by `pick`, every 6th   | 121   |
 | Added by hand                 | 1     |
 | Left out after a read-through | 48    |
-| In the set                    | 74    |
+| Left out after the drawings   | 21    |
+| In the set                    | 53    |
 
-Three files of the set have a scanned page, one whose only image is at least a million pixels by `pdfimages -list` over the first three pages: `000444`, `001081` and `003010`. Two more chosen files had one, `000357` and `001107`, and both were left out after the read-through.
+One file of the set has a scanned page, one whose only image is at least a million pixels by `pdfimages -list` over the first three pages: `000444`. Four more chosen files had one: `000357` and `001107`, left out after the read-through, and `001081` and `003010`, left out after the look at the drawings.
 
 The corpus serves its files only inside the archives, with no address of their own. `corpus.json` gives each file's archive as `url`, and the fetch script reads only that file out of the archive with HTTP range requests, then checks its SHA-256.
 
@@ -96,7 +97,7 @@ None of the chosen files has CJK text. One candidate has Chinese text drawn with
 
 - `001955`, from http://catdir.loc.gov/catdir/pinyin/romx111.pdf, a Library of Congress romanization guide. Its first three pages use the embedded fonts PMingLiU and SimSun.
 
-The read-through kept `001955`, so it is still the set's one file with CJK text. The set has no Japanese or Korean text.
+Both read-throughs kept `001955`, so it is still the set's one file with CJK text. The set has no Japanese or Korean text.
 
 ## Files left out after a read-through
 
@@ -176,3 +177,57 @@ Each removed file, by its GovDocs1 number:
 | `003823` | Written by non-federal authors                       |
 | `003945` | Names private individuals                            |
 | `003952` | Names private individuals                            |
+
+## Files left out after a look at the drawings
+
+The read-through above worked from text: the original address, the document properties and the words `pdftotext` takes out of each page. Extracted text loses what a page shows. A photograph of a person has no text at all; a name printed across a map, a contact block set beside a headline or a credit line in a margin comes out of order or out of context, if it comes out at all. A drawing on the site shows all of it as the page does.
+
+So every page of the 74 files then in the set, 191 pages, was looked at as a picture: each of the first three pages as Poppler drew it at 2 pixels per point, enlarged where the print was small, with its text checked through `pdftotext` where the wording mattered. The drawings were used only to read the pages. How any renderer drew a page played no part, and no file was kept or left out for it. A file was left out when a page shows:
+
+- a private individual, named or pictured;
+- a photograph of a person who can be recognised;
+- a named member of staff with a direct telephone number or email address, outside the exception below;
+- material by a third party, such as a company's products and artwork;
+- plain evidence that the document is not a work of the federal government.
+
+A file was also left out when the pages could not be confirmed fit to publish: where it was unclear whether a person named on a page acts for the government or as a private individual, where a page carries a marking whose meaning out of context is unclear, or where a page links to a personal web page. These seven were left out without a ruling on each. The maintainer approved the list.
+
+| Category                                | Files |
+| --------------------------------------- | ----- |
+| Names private individuals               | 4     |
+| Shows photographs of people             | 2     |
+| Names staff with direct contact details | 6     |
+| Third-party material                    | 1     |
+| Not a federal work                      | 1     |
+| Could not be confirmed fit to publish   | 7     |
+| Left out, in all                        | 21    |
+
+Each removed file, by its GovDocs1 number:
+
+| File     | Category                                |
+| -------- | --------------------------------------- |
+| `000340` | Names private individuals               |
+| `000588` | Shows photographs of people             |
+| `000748` | Third-party material                    |
+| `001081` | Names private individuals               |
+| `001256` | Could not be confirmed fit to publish   |
+| `001280` | Could not be confirmed fit to publish   |
+| `001499` | Names staff with direct contact details |
+| `001565` | Names private individuals               |
+| `001928` | Names staff with direct contact details |
+| `002181` | Not a federal work                      |
+| `002207` | Could not be confirmed fit to publish   |
+| `002250` | Names staff with direct contact details |
+| `002388` | Names staff with direct contact details |
+| `002478` | Could not be confirmed fit to publish   |
+| `003010` | Could not be confirmed fit to publish   |
+| `003049` | Shows photographs of people             |
+| `003166` | Could not be confirmed fit to publish   |
+| `003188` | Names staff with direct contact details |
+| `003677` | Could not be confirmed fit to publish   |
+| `003959` | Names private individuals               |
+| `003969` | Names staff with direct contact details |
+
+### The Federal Register exception
+
+A notice in the Federal Register ends with a block headed "For further information contact", which names an official of the agency with an office telephone number and often an email address. Every notice carries one. It is the contact point the agency publishes for the public to use about that notice, printed in the official journal for that purpose, so a drawing of it spreads nothing the government did not set out to publish. Six files of the set are Federal Register notices whose only finding was that block, and they stay: `001030`, `001363`, `002372`, `002450`, `003830` and `003855`. The exception covers that block in a Federal Register notice and nothing else. A press contact on a news release or a named officer on a job announcement is left out, as above.

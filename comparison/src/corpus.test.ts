@@ -1,9 +1,96 @@
 import { describe, expect, it } from 'vitest'
 
-import { applyRemovals, hasCopyrightNotice, isFederalHost, pick } from './corpus'
+import {
+  type Corpus,
+  type CorpusFile,
+  applyRemovals,
+  hasCopyrightNotice,
+  isFederalHost,
+  pick,
+  reviseCorpus,
+} from './corpus'
 
 const names = (n: number): string[] =>
   Array.from({ length: n }, (_, i) => String(i).padStart(6, '0'))
+
+const corpusFile = (name: string, extra: Partial<CorpusFile> = {}): CorpusFile => ({
+  name,
+  url: 'https://example.org/000.zip',
+  sha256: name.repeat(2),
+  source: 'govdocs1',
+  origin: `http://www.example.gov/${name}.pdf`,
+  licence: 'public domain',
+  ...extra,
+})
+
+describe('reviseCorpus', () => {
+  // Picked 000001 to 000005 and added 000009 by hand; 000002 was removed earlier.
+  const corpus: Corpus = {
+    govdocs1: { subsets: ['000'], picked: 5, byHand: 1, removed: 1 },
+    files: [
+      corpusFile('000001'),
+      corpusFile('000003'),
+      corpusFile('000004'),
+      corpusFile('000005'),
+      corpusFile('000009', { byHand: 'added for its fonts' }),
+    ],
+  }
+  const earlier = { name: '000002', reason: 'contractor report' }
+
+  it('applies new removals on top of earlier ones and counts them all', () => {
+    const revised = reviseCorpus(corpus, [
+      earlier,
+      { name: '000004', reason: 'names private individuals' },
+    ])
+    expect(revised.files.map((f) => f.name)).toEqual([
+      '000001',
+      '000003',
+      '000005',
+      '000009',
+    ])
+    expect(revised.govdocs1).toEqual({
+      subsets: ['000'],
+      picked: 5,
+      byHand: 1,
+      removed: 2,
+    })
+  })
+
+  it('changes nothing when the removals are the earlier ones', () => {
+    expect(reviseCorpus(corpus, [earlier])).toEqual(corpus)
+  })
+
+  it('takes a corpus with nothing removed yet', () => {
+    const fresh: Corpus = {
+      govdocs1: { ...corpus.govdocs1, removed: 0 },
+      files: [corpusFile('000002'), ...corpus.files],
+    }
+    expect(reviseCorpus(fresh, [earlier])).toEqual(corpus)
+  })
+
+  it('leaves its input as it was', () => {
+    const before = structuredClone(corpus)
+    reviseCorpus(corpus, [earlier, { name: '000001', reason: 'contractor report' }])
+    expect(corpus).toEqual(before)
+  })
+
+  it('throws when the absent removals are not the ones counted as removed', () => {
+    // 000007 is in no list: a stale or mistyped name.
+    expect(() =>
+      reviseCorpus(corpus, [earlier, { name: '000007', reason: 'contractor report' }])
+    ).toThrow(/000007/)
+    // The earlier removal is no longer listed, so the file would have to come back.
+    expect(() =>
+      reviseCorpus(corpus, [{ name: '000004', reason: 'contractor report' }])
+    ).toThrow(/full list/)
+  })
+
+  it('throws when a removal names a file added by hand without saying it overrides that', () => {
+    expect(() =>
+      reviseCorpus(corpus, [earlier, { name: '000009', reason: 'contractor report' }])
+    ).toThrow(/000009/)
+  })
+})
 
 describe('applyRemovals', () => {
   const files = [
