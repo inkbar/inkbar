@@ -5,7 +5,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { agreeing, pairKey } from './score.ts'
 import { RENDERERS } from './types.ts'
 
-import type { PageResult, Picture, Renderer, Results, SetName } from './types.ts'
+import type { Group, PageResult, Picture, Renderer, Results, SetName } from './types.ts'
 
 /** One page the site shows. */
 export interface Shown {
@@ -21,14 +21,19 @@ export interface Shown {
   cause?: string
   /** Where the file comes from: its address for an outside file, a description for a fixture. */
   source: string
+  /** The page's group in the results, so a page outside the counts can say so. */
+  group?: Group
   /** Where Inkbar differs: the renderer its difference image compares it with. */
   diffWith?: Renderer
 }
 
 /** `src/data/rendering/shown.json` in the site's repository. */
 export interface ShownFile {
-  /** Every drawing is made at `pixelsPerPoint` and scaled down to at most `maxWidth` pixels wide. */
-  images: { maxWidth: number; pixelsPerPoint: number }
+  /**
+   * Every drawing is made at `pixelsPerPoint`, scaled down to at most `maxWidth` pixels wide and
+   * written in `format`, lossless.
+   */
+  images: { maxWidth: number; pixelsPerPoint: number; format: typeof FORMAT }
   /** Every comparable page all five drew where Inkbar agrees with fewer than three others. */
   differs: Shown[]
   /** Every comparable page all five drew where no renderer agrees with three others. */
@@ -40,7 +45,10 @@ export interface ShownFile {
 }
 
 /** The most bytes all the pictures copied to the site may take together. */
-export const BUDGET = 10_000_000
+export const BUDGET = 14_000_000
+
+/** The pictures' format on the site: lossless WebP, so every pixel stays as drawn. */
+export const FORMAT = 'webp'
 
 /** The widest a picture on the site is: half the drawn width of a Letter page. */
 export const MAX_WIDTH = 612
@@ -101,6 +109,7 @@ export function buildShown(
         title: old?.title ?? '',
         cause: old?.cause ?? '',
         source: sourceOf(p.set, p.file),
+        group: p.group,
         ...(diff !== undefined && { diffWith: diff }),
       }
     })
@@ -118,12 +127,12 @@ export function buildShown(
       if (seen.has(keyOf(entry))) throw new Error(`${nameOf(entry)} is listed twice`)
       seen.add(keyOf(entry))
       if (!fits(page)) throw new Error(`${nameOf(entry)} is not ${what}`)
-      return { ...entry, source: sourceOf(entry.set, entry.file) }
+      return { ...entry, source: sourceOf(entry.set, entry.file), group: page.group }
     })
   }
 
   return {
-    images: { maxWidth: MAX_WIDTH, pixelsPerPoint: 2 },
+    images: { maxWidth: MAX_WIDTH, pixelsPerPoint: 2, format: FORMAT },
     differs: rebuild(results.pages.filter(inkbarDiffers), oldDiffers, oldSplit),
     split: rebuild(results.pages.filter(isSplit), oldSplit, oldDiffers),
     hard: kept(
@@ -152,7 +161,7 @@ export interface Copy {
 export function imagesOf(shown: ShownFile, outDir: string): Copy[] {
   const copies = new Map<string, Copy>()
   const add = (s: Shown, from: string, name: string) => {
-    const to = `${s.set}/${s.file}-${s.page}-${name}.png`
+    const to = `${s.set}/${s.file}-${s.page}-${name}.${FORMAT}`
     if (!copies.has(to)) copies.set(to, { from: join(outDir, s.set, s.file, from), to })
   }
   const lists = [shown.differs, shown.split, shown.hard, shown.leftOut]

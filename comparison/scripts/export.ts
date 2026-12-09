@@ -6,17 +6,18 @@
  *
  * `differs` and `split` are rebuilt from the results each time; the titles and causes written
  * into an earlier `shown.json`, and its `hard` and `leftOut` lists, are kept. Each drawing is
- * scaled down to at most `MAX_WIDTH` pixels wide. Nothing is written when a picture is not a
+ * scaled down to at most `MAX_WIDTH` pixels wide and written as lossless WebP with the site's
+ * own `sharp`, and each is decoded again to check every pixel survived. Nothing is written when a picture is not a
  * drawing of a file in the current sets, or when the pictures take more than `BUDGET` bytes.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
-
-import { encode } from 'fast-png'
 
 import { CORPUS_JSON, outsideFiles } from '../src/corpus.ts'
 import {
+  FORMAT,
   MAX_WIDTH,
   buildShown,
   checkBudget,
@@ -47,6 +48,19 @@ if (
   console.error(`${site} is not the site's repository`)
   process.exit(1)
 }
+
+/** The part of `sharp` the export uses. */
+interface Sharp {
+  webp(options: { lossless: true; effort: number }): Sharp
+  raw(): Sharp
+  toBuffer(): Promise<Buffer>
+}
+type SharpFactory = (
+  input: Buffer,
+  options?: { raw: { width: number; height: number; channels: 3 | 4 } }
+) => Sharp
+// The site already depends on sharp for its own pictures; the export uses that copy.
+const sharp = createRequire(join(site, 'package.json'))('sharp') as SharpFactory
 const dataDir = join(site, 'src', 'data', 'rendering')
 const assetsDir = join(site, 'src', 'assets', 'rendering')
 
@@ -91,8 +105,11 @@ const previous = existsSync(shownPath)
   : undefined
 const shown = buildShown(results, previous, sourceOf)
 
-/** A PNG of `picture`, without alpha when it is opaque throughout. */
-function png(picture: Picture): Uint8Array {
+/**
+ * `picture` as lossless WebP, without alpha when it is opaque throughout. Throws when the file
+ * does not decode to the same pixels.
+ */
+async function webp(picture: Picture, name: string): Promise<Uint8Array> {
   const { width, height, data } = picture
   let opaque = true
   for (let i = 3; i < data.length; i += 4) {
@@ -109,10 +126,15 @@ function png(picture: Picture): Uint8Array {
       pixels[p * 3 + 2] = data[p * 4 + 2]!
     }
   }
-  return encode(
-    { width, height, data: pixels, channels: opaque ? 3 : 4, depth: 8 },
-    { zlib: { level: 9 } }
-  )
+  const raw = { width, height, channels: opaque ? (3 as const) : (4 as const) }
+  const bytes = await sharp(Buffer.from(pixels), { raw })
+    .webp({ lossless: true, effort: 6 })
+    .toBuffer()
+  const back = await sharp(bytes).raw().toBuffer()
+  if (!back.equals(Buffer.from(pixels))) {
+    throw new Error(`${name}: the WebP does not decode to the drawn pixels`)
+  }
+  return new Uint8Array(bytes)
 }
 
 const rules = { outDir: OUT_DIR, checksDir: join(OUT_DIR, 'checks'), files }
@@ -121,7 +143,7 @@ const written: { to: string; bytes: Uint8Array }[] = []
 for (const { from, to } of copies) {
   checkPublishable(from, rules)
   if (!existsSync(from)) throw new Error(`${from} is not there`)
-  written.push({ to, bytes: png(scaleToWidth(readPng(from), MAX_WIDTH)) })
+  written.push({ to, bytes: await webp(scaleToWidth(readPng(from), MAX_WIDTH), to) })
 }
 const total = written.reduce((sum, { bytes }) => sum + bytes.length, 0)
 checkBudget(total)
@@ -146,7 +168,7 @@ console.log(
   `differs ${shown.differs.length}, split ${shown.split.length}, hard ${shown.hard.length}, left out ${shown.leftOut.length}`
 )
 console.log(
-  `${written.length} pictures, ${total.toLocaleString('en')} bytes, at most ${MAX_WIDTH} px wide`
+  `${written.length} pictures, ${total.toLocaleString('en')} bytes, at most ${MAX_WIDTH} px wide, lossless ${FORMAT}`
 )
 if (untold.length > 0) {
   console.log(`${untold.length} entries have no title or cause yet`)

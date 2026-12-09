@@ -61,7 +61,7 @@ function results(pages: PageResult[]): Results {
 const sourceOf = (set: SetName, file: string) => `${set} source of ${file}`
 
 const empty: ShownFile = {
-  images: { maxWidth: 612, pixelsPerPoint: 2 },
+  images: { maxWidth: 612, pixelsPerPoint: 2, format: 'webp' },
   differs: [],
   split: [],
   hard: [],
@@ -132,8 +132,26 @@ describe('buildShown', () => {
       title: '',
       cause: '',
       source: 'fixtures source of alone',
+      group: 'comparable',
       diffWith: 'pdfjs',
     })
+  })
+
+  it('records the scale and the format of the pictures', () => {
+    const built = buildShown(results(pages), undefined, sourceOf)
+    expect(built.images).toEqual({ maxWidth: 612, pixelsPerPoint: 2, format: 'webp' })
+  })
+
+  it("sets every entry's group from the results, over what an earlier entry said", () => {
+    const previous: ShownFile = {
+      ...empty,
+      hard: [shown('fixtures', 'agrees', 1, { group: 'other-fonts' })],
+      leftOut: [shown('outside', '000002', 1)],
+    }
+    const built = buildShown(results(pages), previous, sourceOf)
+    expect(built.hard[0]!.group).toBe('comparable')
+    expect(built.leftOut[0]!.group).toBe('standard-fonts')
+    expect(built.split.every((s) => s.group === 'comparable')).toBe(true)
   })
 
   it('keeps the title and cause of an earlier entry, and takes them for a split page from its differs entry', () => {
@@ -167,8 +185,8 @@ describe('buildShown', () => {
       ],
     }
     const built = buildShown(results(pages), previous, sourceOf)
-    expect(built.hard).toEqual(previous.hard)
-    expect(built.leftOut).toEqual(previous.leftOut)
+    expect(built.hard).toEqual([{ ...previous.hard[0], group: 'comparable' }])
+    expect(built.leftOut).toEqual([{ ...previous.leftOut[0], group: 'standard-fonts' }])
   })
 
   it('refuses a hard entry where Inkbar agrees with fewer than three others, naming it', () => {
@@ -224,16 +242,16 @@ describe('imagesOf', () => {
     expect(images.slice(0, 6)).toEqual([
       ...RENDERERS.map((r) => ({
         from: join(out, 'fixtures', 'camps', `page-1-${r}.png`),
-        to: `fixtures/camps-1-${r}.png`,
+        to: `fixtures/camps-1-${r}.webp`,
       })),
       {
         from: join(out, 'fixtures', 'camps', 'page-1-inkbar-pdfjs-diff.png'),
-        to: 'fixtures/camps-1-inkbar-diff.png',
+        to: 'fixtures/camps-1-inkbar-diff.webp',
       },
     ])
     expect(images.at(-1)).toEqual({
       from: join(out, 'outside', '000001', 'page-2-quartz.png'),
-      to: 'outside/000001-2-quartz.png',
+      to: 'outside/000001-2-quartz.webp',
     })
   })
 })
@@ -286,12 +304,12 @@ describe('checkPublishable', () => {
 
 describe('checkBudget', () => {
   it('passes a total within the budget', () => {
-    expect(BUDGET).toBe(10_000_000)
-    expect(() => checkBudget(10_000_000)).not.toThrow()
+    expect(BUDGET).toBe(14_000_000)
+    expect(() => checkBudget(14_000_000)).not.toThrow()
   })
 
   it('fails a total over the budget, naming the total', () => {
-    expect(() => checkBudget(10_000_001)).toThrow(/10,000,001 bytes/)
+    expect(() => checkBudget(14_000_001)).toThrow(/14,000,001 bytes/)
   })
 })
 
