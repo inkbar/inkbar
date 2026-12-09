@@ -10,8 +10,9 @@
  *
  * With `--removals-only` it downloads nothing: it reads the files `corpus.json` lists and writes
  * them back without the files `REMOVALS` names, and with the pending flag cleared on the files of
- * every pass `PASSES` marks read, as a full run would. The files it no longer lists must be
- * exactly the ones `REMOVALS` named before; a file can come back only through a full run.
+ * every pass `PASSES` marks read, as a full run would. The files `corpus.json` records as removed
+ * must be exactly the ones `REMOVALS` named before, by name; a file can come back only through a
+ * full run.
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -25,7 +26,6 @@ import {
   type Corpus,
   type CorpusFile,
   type Removal,
-  applyRemovals,
   hasCopyrightNotice,
   isFederalHost,
   passOffsets,
@@ -205,23 +205,34 @@ const removed = {
 function writeCorpus(
   subsets: string[],
   stride: number,
-  passes: Corpus['govdocs1']['passes'],
+  passes: { offset: number; picked: number }[],
   files: CorpusFile[]
 ): Corpus {
-  const kept = applyRemovals(files, REMOVALS)
   const byHand = files.filter((file) => file.byHand !== undefined).length
-  const corpus: Corpus = {
+  // Every file picked or added, nothing removed yet; `reviseCorpus` removes and records.
+  const whole: Corpus = {
     govdocs1: {
       subsets,
       stride,
-      passes,
+      passes: passes.map((pass, p) => ({
+        ...pass,
+        read: PASSES[p]!.read,
+        leftOut: 0,
+        removed: [],
+      })),
       picked: files.length - byHand,
       byHand,
-      removed: files.length - kept.length,
-      pending: pendingFiles(kept).length,
+      removedByHand: [],
+      removed: 0,
+      pending: pendingFiles(files).length,
     },
-    files: kept,
+    files,
   }
+  const corpus = reviseCorpus(
+    whole,
+    REMOVALS,
+    PASSES.map((pass) => pass.read)
+  )
   writeFileSync(CORPUS_JSON, `${JSON.stringify(corpus, null, 2)}\n`)
   return corpus
 }
@@ -341,11 +352,7 @@ async function main(): Promise<void> {
   const corpus = writeCorpus(
     subsets,
     stride,
-    passes.map((names, p) => ({
-      offset: offsets[p]!,
-      picked: names.length,
-      read: PASSES[p]!.read,
-    })),
+    passes.map((names, p) => ({ offset: offsets[p]!, picked: names.length })),
     files
   )
   writeFileSync(

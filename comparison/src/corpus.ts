@@ -30,6 +30,10 @@ export interface Pass {
   picked: number
   /** Whether the pages of the files the pass chose have been read. */
   read: boolean
+  /** Files of the pass left out after a read-through. */
+  leftOut: number
+  /** Their names, in order. */
+  removed: string[]
 }
 
 export interface Corpus {
@@ -42,6 +46,8 @@ export interface Corpus {
     picked: number
     /** Files added outside the rule. */
     byHand: number
+    /** The names of files added by hand and left out all the same, in order. */
+    removedByHand: string[]
     /** Files left out after a read-through, from those picked or added. */
     removed: number
     /** Files whose pages have not been read yet. */
@@ -91,17 +97,19 @@ export function applyRemovals<T extends { name: string; byHand?: string }>(
 }
 
 /**
- * `corpus` with `removals` applied, downloading nothing. `removals` is the whole list, earlier
- * removals included: those name files `corpus` no longer lists, and there must be exactly as many
- * of them as `corpus` counts as removed. The rest must be files it lists. Throws otherwise, since
- * a file once removed can only come back through a full run of the rule.
+ * `corpus` with `removals` applied, downloading nothing, and with the pending flag cleared on the
+ * files of every pass `read` marks read. `removals` is the whole list, earlier removals included.
+ * Each removal names a file `corpus` lists, which is removed and recorded under its pass, or one
+ * `corpus` records as removed before. Throws on a removal that is neither, on a file recorded as
+ * removed that `removals` no longer names, and on a pass read before that `read` marks not read:
+ * a file once removed, or a pass once read, changes back only through a full run of the rule.
  */
 export function reviseCorpus(
   corpus: Corpus,
   removals: readonly Removal[],
   read: readonly boolean[]
 ): Corpus {
-  const { passes } = corpus.govdocs1
+  const { passes, removedByHand } = corpus.govdocs1
   if (read.length !== passes.length) {
     throw new Error(
       `corpus.json has ${passes.length} passes, but read was given for ${read.length}`
@@ -112,25 +120,51 @@ export function reviseCorpus(
       throw new Error(`pass ${i} was read before; run the full list to mark it not read`)
     }
   }
-  const listed = new Set(corpus.files.map((file) => file.name))
-  const absent = removals.filter(({ name }) => !listed.has(name))
-  if (absent.length !== corpus.govdocs1.removed) {
+  const listed = new Map(corpus.files.map((file) => [file.name, file]))
+  const before = new Set([...passes.flatMap((pass) => pass.removed), ...removedByHand])
+  const named = new Set(removals.map(({ name }) => name))
+  const back = [...before].filter((name) => !named.has(name))
+  if (back.length > 0) {
     throw new Error(
-      `corpus.json counts ${corpus.govdocs1.removed} files removed, but ${absent.length} of the removals name files it does not list (${absent.map((r) => r.name).join(', ') || 'none'}); run the full list instead`
+      `removed before but no longer named: ${back.join(', ')}; run the full list to bring them back`
     )
   }
-  const files = applyRemovals(
-    corpus.files,
-    removals.filter(({ name }) => listed.has(name))
-  ).map((file): CorpusFile => {
+  const unknown = removals.filter(({ name }) => !listed.has(name) && !before.has(name))
+  if (unknown.length > 0) {
+    throw new Error(
+      `removed but neither listed nor removed before: ${unknown.map((r) => r.name).join(', ')}`
+    )
+  }
+  const fresh = removals.filter(({ name }) => listed.has(name))
+  const files = applyRemovals(corpus.files, fresh).map((file): CorpusFile => {
     if (file.pending === undefined || !read[file.pass ?? 0]) return file
     const { pending: _, ...rest } = file
     return rest
   })
+  const sorted = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b, 'en'))
+  const newly = fresh.map(({ name }) => listed.get(name)!)
+  const passRemoved = passes.map((pass, i) =>
+    sorted([
+      ...pass.removed,
+      ...newly
+        .filter((file) => file.byHand === undefined && (file.pass ?? 0) === i)
+        .map((file) => file.name),
+    ])
+  )
+  const handRemoved = sorted([
+    ...removedByHand,
+    ...newly.filter((file) => file.byHand !== undefined).map((file) => file.name),
+  ])
   return {
     govdocs1: {
       ...corpus.govdocs1,
-      passes: passes.map((pass, i) => ({ ...pass, read: read[i]! })),
+      passes: passes.map((pass, i) => ({
+        ...pass,
+        read: read[i]!,
+        leftOut: passRemoved[i]!.length,
+        removed: passRemoved[i]!,
+      })),
+      removedByHand: handRemoved,
       removed: removals.length,
       pending: pendingFiles(files).length,
     },
@@ -299,12 +333,14 @@ export function hasCopyrightNotice(text: string): boolean {
 
 /**
  * The outside set's files, where the fetch script puts them: those whose pages have been read,
- * or with `'pending'` those whose pages have not.
+ * or with `'pending'` those whose pages have not. Every run that draws for the results, scores
+ * or publishes takes its outside files from here, so a pending file reaches none of them.
  */
 export function outsideFiles(
-  which: 'read' | 'pending' = 'read'
+  which: 'read' | 'pending' = 'read',
+  corpusJson: string = CORPUS_JSON
 ): { name: string; path: string }[] {
-  const corpus = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
+  const corpus = JSON.parse(readFileSync(corpusJson, 'utf8')) as Corpus
   const files = which === 'read' ? readFiles(corpus.files) : pendingFiles(corpus.files)
   return files.map(({ name }) => ({ name, path: `${CORPUS_DIR}/${name}.pdf` }))
 }

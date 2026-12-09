@@ -419,9 +419,10 @@ describe('selectionOf', () => {
   const govdocs1 = {
     subsets: ['000'],
     stride: 6,
-    passes: [{ offset: 0, picked: 121, read: true }],
+    passes: [{ offset: 0, picked: 121, read: true, leftOut: 0, removed: [] }],
     picked: 121,
     byHand: 1,
+    removedByHand: [],
     removed: 69,
     pending: 0,
   }
@@ -434,7 +435,10 @@ describe('selectionOf', () => {
     expect(() =>
       selectionOf({
         ...govdocs1,
-        passes: [...govdocs1.passes, { offset: 2, picked: 121, read: false }],
+        passes: [
+          ...govdocs1.passes,
+          { offset: 2, picked: 121, read: false, leftOut: 0, removed: [] },
+        ],
         picked: 242,
         pending: 121,
       })

@@ -34,9 +34,10 @@ describe('reviseCorpus', () => {
     govdocs1: {
       subsets: ['000'],
       stride: 1,
-      passes: [{ offset: 0, picked: 5, read: true }],
+      passes: [{ offset: 0, picked: 5, read: true, leftOut: 1, removed: ['000002'] }],
       picked: 5,
       byHand: 1,
+      removedByHand: [],
       removed: 1,
       pending: 0,
     },
@@ -50,7 +51,7 @@ describe('reviseCorpus', () => {
   }
   const earlier = { name: '000002', reason: 'contractor report' }
 
-  it('applies new removals on top of earlier ones and counts them all', () => {
+  it('applies new removals on top of earlier ones and records them all', () => {
     const revised = reviseCorpus(
       corpus,
       [earlier, { name: '000004', reason: 'names private individuals' }],
@@ -62,7 +63,24 @@ describe('reviseCorpus', () => {
       '000005',
       '000009',
     ])
-    expect(revised.govdocs1).toEqual({ ...corpus.govdocs1, removed: 2 })
+    expect(revised.govdocs1).toEqual({
+      ...corpus.govdocs1,
+      passes: [
+        { offset: 0, picked: 5, read: true, leftOut: 2, removed: ['000002', '000004'] },
+      ],
+      removed: 2,
+    })
+  })
+
+  it('records a file added by hand and removed on purpose apart from the passes', () => {
+    const revised = reviseCorpus(
+      corpus,
+      [earlier, { name: '000009', reason: 'contractor report', overridesByHand: true }],
+      [true]
+    )
+    expect(revised.govdocs1.removedByHand).toEqual(['000009'])
+    expect(revised.govdocs1.passes[0]!.removed).toEqual(['000002'])
+    expect(revised.govdocs1.removed).toBe(2)
   })
 
   it('changes nothing when the removals are the earlier ones', () => {
@@ -71,7 +89,11 @@ describe('reviseCorpus', () => {
 
   it('takes a corpus with nothing removed yet', () => {
     const fresh: Corpus = {
-      govdocs1: { ...corpus.govdocs1, removed: 0 },
+      govdocs1: {
+        ...corpus.govdocs1,
+        passes: [{ offset: 0, picked: 5, read: true, leftOut: 0, removed: [] }],
+        removed: 0,
+      },
       files: [corpusFile('000002'), ...corpus.files],
     }
     expect(reviseCorpus(fresh, [earlier], [true])).toEqual(corpus)
@@ -87,8 +109,7 @@ describe('reviseCorpus', () => {
     expect(corpus).toEqual(before)
   })
 
-  it('throws when the absent removals are not the ones counted as removed', () => {
-    // 000007 is in no list: a stale or mistyped name.
+  it('throws on a removal that names a file neither listed nor removed before', () => {
     expect(() =>
       reviseCorpus(
         corpus,
@@ -96,10 +117,17 @@ describe('reviseCorpus', () => {
         [true]
       )
     ).toThrow(/000007/)
-    // The earlier removal is no longer listed, so the file would have to come back.
+  })
+
+  it('throws when a file removed before is no longer named, even if the count still matches', () => {
+    // The earlier removal is gone and a mistyped name took its place.
+    expect(() =>
+      reviseCorpus(corpus, [{ name: '000020', reason: 'contractor report' }], [true])
+    ).toThrow(/000002/)
+    // The earlier removal is gone and a listed file is removed instead.
     expect(() =>
       reviseCorpus(corpus, [{ name: '000004', reason: 'contractor report' }], [true])
-    ).toThrow(/full list/)
+    ).toThrow(/000002.*full list/)
   })
 
   it('throws when a removal names a file added by hand without saying it overrides that', () => {
@@ -181,11 +209,12 @@ describe('reviseCorpus with passes not yet read', () => {
       subsets: ['000'],
       stride: 2,
       passes: [
-        { offset: 0, picked: 2, read: true },
-        { offset: 1, picked: 2, read: false },
+        { offset: 0, picked: 2, read: true, leftOut: 0, removed: [] },
+        { offset: 1, picked: 2, read: false, leftOut: 0, removed: [] },
       ],
       picked: 4,
       byHand: 1,
+      removedByHand: [],
       removed: 0,
       pending: 2,
     },
@@ -197,28 +226,29 @@ describe('reviseCorpus with passes not yet read', () => {
       corpusFile('000009', { byHand: 'added for its fonts' }),
     ],
   }
+  const removal = { name: '000003', reason: 'names private individuals' }
 
-  it('keeps the flag while the pass is not read, and removes pending files like any other', () => {
-    const revised = reviseCorpus(
-      corpus,
-      [{ name: '000003', reason: 'names private individuals' }],
-      [true, false]
-    )
+  it('keeps the flag while the pass is not read, and records a removal under its pass', () => {
+    const revised = reviseCorpus(corpus, [removal], [true, false])
     expect(revised.files.map((f) => [f.name, f.pending])).toEqual([
       ['000000', undefined],
       ['000002', undefined],
       ['000001', true],
       ['000009', undefined],
     ])
-    expect(revised.govdocs1).toEqual({ ...corpus.govdocs1, removed: 1, pending: 1 })
+    expect(revised.govdocs1).toEqual({
+      ...corpus.govdocs1,
+      passes: [
+        corpus.govdocs1.passes[0],
+        { offset: 1, picked: 2, read: false, leftOut: 1, removed: ['000003'] },
+      ],
+      removed: 1,
+      pending: 1,
+    })
   })
 
   it('clears the flag on every file of a pass marked read', () => {
-    const revised = reviseCorpus(
-      corpus,
-      [{ name: '000003', reason: 'names private individuals' }],
-      [true, true]
-    )
+    const revised = reviseCorpus(corpus, [removal], [true, true])
     expect(revised.files.some((f) => 'pending' in f)).toBe(false)
     expect(revised.files.find((f) => f.name === '000001')).toEqual(
       corpusFile('000001', { pass: 1 })

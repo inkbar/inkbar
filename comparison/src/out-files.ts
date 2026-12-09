@@ -46,8 +46,11 @@ export interface Size {
   height: number
 }
 
-/** Every file of both sets, fixtures first. Throws on a name of the wrong shape. */
-export function setFiles(): SetFile[] {
+/**
+ * Every file of both sets, fixtures first, the outside files from `corpusJson` without the
+ * pending ones. Throws on a name of the wrong shape.
+ */
+export function setFiles(corpusJson?: string): SetFile[] {
   const files: SetFile[] = [
     ...openingFixtures().map(({ name, file, password }) => ({
       set: 'fixtures' as const,
@@ -55,7 +58,11 @@ export function setFiles(): SetFile[] {
       path: join(fixturesDir, file),
       ...(password !== undefined && { password }),
     })),
-    ...outsideFiles().map(({ name, path }) => ({ set: 'outside' as const, name, path })),
+    ...outsideFiles('read', corpusJson).map(({ name, path }) => ({
+      set: 'outside' as const,
+      name,
+      path,
+    })),
   ]
   for (const { set, name } of files) {
     if (!NAME_SHAPES[set].test(name)) throw new Error(`${set}: unexpected name ${name}`)
@@ -113,7 +120,7 @@ const pageOf = (failure: Failure): number | undefined => {
  * each with its size, and whether an earlier run drew them all. A page counts as drawn when a
  * `failed.json` entry of `renderer` names it, or when its picture is there at the size
  * `pages.json` gives. A picture of another size that no entry records was drawn before
- * `pages.json` was written anew, and is drawn again. A file with no `pages.json` has nothing to
+ * `pages.json` was written anew, and is drawn again, as is a file there that is not a PNG. A file with no `pages.json` has nothing to
  * draw.
  */
 export function pagesFor(
@@ -130,9 +137,15 @@ export function pagesFor(
   const done = pages.every(({ page, width, height }) => {
     if (recorded(page)) return true
     const path = pictureOf(dir, page, renderer)
-    return (
-      existsSync(path) && sizeReason(page, pngSize(path), { width, height }) === undefined
-    )
+    if (!existsSync(path)) return false
+    let size: Size
+    try {
+      size = pngSize(path)
+    } catch {
+      // Not a PNG: drawn again.
+      return false
+    }
+    return sizeReason(page, size, { width, height }) === undefined
   })
   return { pages, done }
 }
