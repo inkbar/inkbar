@@ -78,7 +78,9 @@
           "003952",
           "003959",
           "003969"
-        ]
+        ],
+        "readBeforeDrawing": false,
+        "leftOutShowedDifferences": true
       },
       {
         "offset": 2,
@@ -165,7 +167,8 @@
           "003954",
           "003962",
           "003971"
-        ]
+        ],
+        "readBeforeDrawing": true
       },
       {
         "offset": 4,
@@ -253,7 +256,8 @@
           "003950",
           "003957",
           "003978"
-        ]
+        ],
+        "readBeforeDrawing": true
       }
     ],
     "picked": 362,

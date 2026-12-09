@@ -34,6 +34,52 @@ export interface Pass {
   leftOut: number
   /** Their names, in order. */
   removed: string[]
+  /**
+   * Whether the pass's files were read for whether they are fit to publish before any renderer
+   * but Poppler drew them: false for the first pass, drawn and scored before it was read; true
+   * for every pass added as pending. Written by `scripts/list.ts` from its `PASSES`.
+   */
+  readBeforeDrawing?: boolean
+  /**
+   * Set on a pass read after drawing when the files it left out included pages where a renderer
+   * other than Inkbar stood alone and pages where Inkbar differed. The drawings of those files
+   * are deleted, so this is recorded when they were left out and cannot be worked out again.
+   */
+  leftOutShowedDifferences?: true
+}
+
+/** What `scripts/list.ts` knows about each pass beyond what the rule and the removals give. */
+export interface PassFacts {
+  read: boolean
+  readBeforeDrawing: boolean
+  leftOutShowedDifferences?: true
+}
+
+/** `corpus` with `facts` written onto its passes, in order. Throws when the counts differ. */
+export function withPassFacts(corpus: Corpus, facts: readonly PassFacts[]): Corpus {
+  const { passes } = corpus.govdocs1
+  if (facts.length !== passes.length) {
+    throw new Error(
+      `corpus.json has ${passes.length} passes, but facts were given for ${facts.length}`
+    )
+  }
+  return {
+    ...corpus,
+    govdocs1: {
+      ...corpus.govdocs1,
+      passes: passes.map((pass, i) => {
+        const { leftOutShowedDifferences: _, ...rest } = pass
+        const fact = facts[i]!
+        return {
+          ...rest,
+          readBeforeDrawing: fact.readBeforeDrawing,
+          ...(fact.leftOutShowedDifferences && {
+            leftOutShowedDifferences: true as const,
+          }),
+        }
+      }),
+    },
+  }
 }
 
 export interface Corpus {

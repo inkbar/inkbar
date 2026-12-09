@@ -28,6 +28,11 @@ export interface Shown {
   diffWith?: Renderer
   /** Set when the file was added to its set by hand, outside the selection rule. */
   byHand?: true
+  /**
+   * Set where Inkbar differs and its difference picture shows no mark at the width the site
+   * shows it; the picture is then not copied. Decided afresh by every export.
+   */
+  diffTooFine?: true
 }
 
 /** One pass of the selection rule, as the site tells it. */
@@ -41,6 +46,11 @@ export interface PassSummary {
    * but Poppler drew them; false when they were read after the comparison had drawn them.
    */
   readBeforeDrawing: boolean
+  /**
+   * Whether the files the pass left out, after drawing, included pages where a renderer other
+   * than Inkbar stood alone and pages where Inkbar differed. Never true for a pass read first.
+   */
+  leftOutShowedDifferences: boolean
 }
 
 /** How the outside set was chosen, from `corpus.json`. */
@@ -49,38 +59,38 @@ export interface Selection {
   picked: number
   /** Files added outside the rule. */
   byHand: number
+  /** Of the files added by hand, those later left out. */
+  byHandLeftOut: number
   /** Files left out after a read-through, from those picked or added. */
   removed: number
   passes: PassSummary[]
 }
 
 /**
- * Whether each pass of `corpus.json`, in order, was read before the comparison drew it.
- * `SOURCES.md` tells it: the first pass was drawn and scored before its two read-throughs; the
- * further passes were held out as pending, drawn with Poppler alone, and read before any other
- * renderer drew them. A new pass needs its entry here, and the export refuses to run without one.
- */
-export const READ_BEFORE_DRAWING: readonly boolean[] = [false, true, true]
-
-/**
  * The site's account of the selection: the totals and each pass. Throws while any file is
- * pending, since its pages are not yet read and the set is not settled; when `readBeforeDrawing`
- * does not give one entry per pass; and when the passes do not add up to the totals.
+ * pending, since its pages are not yet read and the set is not settled; when a pass does not say
+ * whether it was read before drawing, or claims what the drawings of its left-out files showed
+ * though it was read first; and when the passes and the files added by hand do not add up to
+ * the totals.
  */
-export function selectionOf(
-  govdocs1: Corpus['govdocs1'],
-  readBeforeDrawing: readonly boolean[] = READ_BEFORE_DRAWING
-): Selection {
+export function selectionOf(govdocs1: Corpus['govdocs1']): Selection {
   const { passes, picked, byHand, removed, removedByHand, pending } = govdocs1
   if (pending > 0) {
     throw new Error(
       `${pending} outside files are pending: read their pages and clear the flag before exporting`
     )
   }
-  if (readBeforeDrawing.length !== passes.length) {
-    throw new Error(
-      `corpus.json has ${passes.length} passes, but when they were read is known for ${readBeforeDrawing.length}`
-    )
+  for (const [i, pass] of passes.entries()) {
+    if (pass.readBeforeDrawing === undefined) {
+      throw new Error(
+        `pass ${i + 1} does not say whether it was read before drawing; set it in PASSES in scripts/list.ts`
+      )
+    }
+    if (pass.readBeforeDrawing && pass.leftOutShowedDifferences) {
+      throw new Error(
+        `pass ${i + 1} was read before drawing, so its left-out files showed nothing drawn`
+      )
+    }
   }
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
   if (sum(passes.map((pass) => pass.picked)) !== picked) {
@@ -97,11 +107,13 @@ export function selectionOf(
   return {
     picked,
     byHand,
+    byHandLeftOut: removedByHand.length,
     removed,
-    passes: passes.map((pass, i) => ({
+    passes: passes.map((pass) => ({
       picked: pass.picked,
       leftOut: pass.leftOut,
-      readBeforeDrawing: readBeforeDrawing[i]!,
+      readBeforeDrawing: pass.readBeforeDrawing!,
+      leftOutShowedDifferences: pass.leftOutShowedDifferences === true,
     })),
   }
 }
@@ -140,6 +152,46 @@ export const FORMAT = 'webp'
 
 /** The widest a picture on the site is: half the drawn width of a Letter page. */
 export const MAX_WIDTH = 612
+
+/** The width the site shows each picture at in a page's row, before it is opened. */
+export const THUMBNAIL_WIDTH = 180
+
+/**
+ * How far apart a pixel's strongest and weakest channels must be, out of 255, for it to read as
+ * a mark: the faded copy under the marks is grey, and the marks are red, blue and orange.
+ */
+const MARK_CHROMA = 48
+
+/**
+ * Whether a difference picture, scaled to `THUMBNAIL_WIDTH`, still shows a mark. A line one
+ * pixel wide at the drawn size fades into the grey there, and a picture whose only marks are
+ * such lines looks blank on the site.
+ */
+export function marksShow(picture: Picture): boolean {
+  const { data } = scaleToWidth(picture, THUMBNAIL_WIDTH)
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]!
+    const g = data[i + 1]!
+    const b = data[i + 2]!
+    if (Math.max(r, g, b) - Math.min(r, g, b) >= MARK_CHROMA) return true
+  }
+  return false
+}
+
+/**
+ * `shown` with `diffTooFine` set on every differing or split entry that has a difference picture
+ * for which `tooFine` says no mark shows at the site's size.
+ */
+export function markTooFine(
+  shown: ShownFile,
+  tooFine: (entry: Shown) => boolean
+): ShownFile {
+  const mark = (entry: Shown): Shown =>
+    entry.diffWith !== undefined && tooFine(entry)
+      ? { ...entry, diffTooFine: true }
+      : entry
+  return { ...shown, differs: shown.differs.map(mark), split: shown.split.map(mark) }
+}
 
 const keyOf = (p: { set: SetName; file: string; page: number }) =>
   `${p.set}/${p.file}/${p.page}`
@@ -280,7 +332,7 @@ export function imagesOf(shown: ShownFile, outDir: string): Copy[] {
   for (const [i, list] of lists.entries()) {
     for (const s of list) {
       for (const r of RENDERERS) add(s, `page-${s.page}-${r}.png`, r)
-      if (i === 0 && s.diffWith !== undefined) {
+      if (i === 0 && s.diffWith !== undefined && !s.diffTooFine) {
         add(s, `page-${s.page}-inkbar-${s.diffWith}-diff.png`, 'inkbar-diff')
       }
     }

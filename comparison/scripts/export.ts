@@ -26,6 +26,8 @@ import {
   checkBudget,
   checkPublishable,
   imagesOf,
+  markTooFine,
+  marksShow,
   scaleToWidth,
   selectionOf,
 } from '../src/export.ts'
@@ -130,7 +132,7 @@ const previous = existsSync(shownPath)
 const handPicked = new Set(
   corpus.files.filter((f) => f.byHand !== undefined).map((f) => f.name)
 )
-const shown = buildShown(
+const built = buildShown(
   results,
   previous,
   sourceOf,
@@ -142,6 +144,22 @@ const shown = buildShown(
     selection,
     byHand: (set, file) => set === 'outside' && handPicked.has(file),
   }
+)
+// A difference picture whose marks fade out at the width the site shows it is left out, and the
+// site says the difference is too fine to show.
+const shown = markTooFine(
+  built,
+  (entry) =>
+    !marksShow(
+      readPng(
+        join(
+          OUT_DIR,
+          entry.set,
+          entry.file,
+          `page-${entry.page}-inkbar-${entry.diffWith}-diff.png`
+        )
+      )
+    )
 )
 
 /**

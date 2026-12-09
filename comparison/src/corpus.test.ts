@@ -13,6 +13,7 @@ import {
   pickPasses,
   readFiles,
   reviseCorpus,
+  withPassFacts,
 } from './corpus'
 
 const names = (n: number): string[] =>
@@ -456,5 +457,52 @@ describe('hasCopyrightNotice', () => {
     ['', false],
   ])('%j is %s', (text, notice) => {
     expect(hasCopyrightNotice(text)).toBe(notice)
+  })
+})
+
+describe('withPassFacts', () => {
+  const corpus: Corpus = {
+    govdocs1: {
+      subsets: ['000'],
+      stride: 2,
+      passes: [
+        { offset: 0, picked: 2, read: true, leftOut: 1, removed: ['000000'] },
+        {
+          offset: 1,
+          picked: 2,
+          read: true,
+          leftOut: 0,
+          removed: [],
+          leftOutShowedDifferences: true,
+        },
+      ],
+      picked: 4,
+      byHand: 0,
+      removedByHand: [],
+      removed: 1,
+      pending: 0,
+    },
+    files: [],
+  }
+
+  it('writes onto each pass when it was read and what its files left out after drawing showed', () => {
+    const facts = [
+      { read: true, readBeforeDrawing: false, leftOutShowedDifferences: true as const },
+      { read: true, readBeforeDrawing: true },
+    ]
+    const passes = withPassFacts(corpus, facts).govdocs1.passes
+    expect(passes[0]).toMatchObject({
+      readBeforeDrawing: false,
+      leftOutShowedDifferences: true,
+    })
+    expect(passes[1]).toMatchObject({ readBeforeDrawing: true })
+    expect(passes[1]).not.toHaveProperty('leftOutShowedDifferences')
+    expect(passes[0]?.removed).toEqual(['000000'])
+  })
+
+  it('refuses facts for another number of passes', () => {
+    expect(() =>
+      withPassFacts(corpus, [{ read: true, readBeforeDrawing: false }])
+    ).toThrow(/2 passes/)
   })
 })

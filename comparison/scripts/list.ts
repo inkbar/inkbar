@@ -25,6 +25,7 @@ import {
   CORPUS_JSON,
   type Corpus,
   type CorpusFile,
+  type PassFacts,
   type Removal,
   hasCopyrightNotice,
   isFederalHost,
@@ -34,6 +35,7 @@ import {
   placeByHand,
   reviseCorpus,
   strideOf,
+  withPassFacts,
 } from '../src/corpus.ts'
 import { httpRange, listZip, readZipEntry } from '../src/zip.ts'
 
@@ -56,9 +58,17 @@ const MAX_SUBSETS = 100
  * first starts at the first candidate and the others an even share of the stride after it, so
  * no two take the same file and the first pass is the pick as it was before there were more.
  * `read` says whether the pages of the files a pass chose have been read for whether they are fit
- * to publish; the files of a pass not read are marked pending.
+ * to publish; the files of a pass not read are marked pending. `readBeforeDrawing` is false for
+ * the first pass, drawn and scored before it was read, and true for every pass added as pending,
+ * read with only Poppler's drawings (see `SOURCES.md`). `leftOutShowedDifferences` records, for a
+ * pass read after drawing, that the files it left out included pages where a renderer other
+ * than Inkbar stood alone and pages where Inkbar differed; their drawings are since deleted.
  */
-const PASSES: { read: boolean }[] = [{ read: true }, { read: true }, { read: true }]
+const PASSES: PassFacts[] = [
+  { read: true, readBeforeDrawing: false, leftOutShowedDifferences: true },
+  { read: true, readBeforeDrawing: true },
+  { read: true, readBeforeDrawing: true },
+]
 
 /** Files added outside the selection rule, each with the reason. */
 const BY_HAND: { name: string; reason: string }[] = [
@@ -388,7 +398,7 @@ function writeCorpus(
     files,
   }
   const corpus = reviseCorpus(
-    whole,
+    withPassFacts(whole, PASSES),
     REMOVALS,
     PASSES.map((pass) => pass.read)
   )
@@ -400,7 +410,7 @@ function writeCorpus(
 function removalsOnly(): void {
   const before = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
   const after = reviseCorpus(
-    before,
+    withPassFacts(before, PASSES),
     REMOVALS,
     PASSES.map((pass) => pass.read)
   )

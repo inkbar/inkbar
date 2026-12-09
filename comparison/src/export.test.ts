@@ -9,8 +9,11 @@ import {
   checkPublishable,
   diffWith,
   imagesOf,
+  markTooFine,
+  marksShow,
   scaleToWidth,
   selectionOf,
+  THUMBNAIL_WIDTH,
 } from './export.ts'
 import { pairKey } from './score.ts'
 import { RENDERERS } from './types.ts'
@@ -249,8 +252,16 @@ describe('buildShown', () => {
     const selection = {
       picked: 121,
       byHand: 1,
+      byHandLeftOut: 0,
       removed: 48,
-      passes: [{ picked: 121, leftOut: 48, readBeforeDrawing: false }],
+      passes: [
+        {
+          picked: 121,
+          leftOut: 48,
+          readBeforeDrawing: false,
+          leftOutShowedDifferences: true,
+        },
+      ],
     }
     const built = buildShown(results(pages), undefined, sourceOf, undefined, {
       selection,
@@ -420,51 +431,127 @@ describe('scaleToWidth', () => {
   })
 })
 
-describe('selectionOf', () => {
-  const pass = (picked: number, removed: string[]) => ({
-    offset: 0,
-    picked,
-    read: true,
-    leftOut: removed.length,
-    removed,
+describe('marksShow', () => {
+  /** A picture of faded grey, with the given pixels marked red. */
+  const picture = (width: number, height: number, marked: [number, number][] = []) => {
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let p = 0; p < width * height; p++) data.set([240, 240, 240, 255], p * 4)
+    for (const [x, y] of marked) data.set([255, 0, 0, 255], (y * width + x) * 4)
+    return { width, height, data }
+  }
+
+  it('finds a mark block that still shows at the width the site shows a picture', () => {
+    // A Letter page drawn at 2 pixels per point.
+    const width = 1224
+    const block: [number, number][] = []
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) block.push([100 + x, 100 + y])
+    expect(marksShow(picture(width, 400, block))).toBe(true)
   })
+
+  it('does not count a line one pixel wide, which fades out at that width', () => {
+    const width = 1224
+    expect(width / THUMBNAIL_WIDTH).toBeGreaterThan(6)
+    const line: [number, number][] = Array.from({ length: 400 }, (_, y) => [width - 1, y])
+    expect(marksShow(picture(width, 400, line))).toBe(false)
+    expect(marksShow(picture(width, 400))).toBe(false)
+  })
+})
+
+describe('markTooFine', () => {
+  const pages = [page('outside', 'a', 1, twoCamps), page('outside', 'b', 1, twoCamps)]
+
+  it('marks a differing page whose difference picture shows nothing, and copies no such picture', () => {
+    const built = buildShown(results(pages), undefined, sourceOf)
+    const marked = markTooFine(built, (s) => s.file === 'a')
+    const a = marked.differs.find((s) => s.file === 'a')
+    const b = marked.differs.find((s) => s.file === 'b')
+    expect(a?.diffTooFine).toBe(true)
+    expect(b && 'diffTooFine' in b).toBe(false)
+    expect(marked.split.find((s) => s.file === 'a')?.diffTooFine).toBe(true)
+    const copies = imagesOf(marked, '/out').map((c) => c.to)
+    expect(copies).not.toContain('outside/a-1-inkbar-diff.webp')
+    expect(copies).toContain('outside/b-1-inkbar-diff.webp')
+  })
+
+  it('is decided afresh: an earlier flag is not carried over', () => {
+    const built = buildShown(results(pages), undefined, sourceOf)
+    const marked = markTooFine(built, () => true)
+    expect(buildShown(results(pages), marked, sourceOf).differs[0]).not.toHaveProperty(
+      'diffTooFine'
+    )
+  })
+})
+
+describe('selectionOf', () => {
+  const pass = (
+    picked: number,
+    removed: string[],
+    facts: { readBeforeDrawing?: boolean; leftOutShowedDifferences?: true } = {}
+  ) => ({ offset: 0, picked, read: true, leftOut: removed.length, removed, ...facts })
   const govdocs1 = {
     subsets: ['000'],
     stride: 6,
-    passes: [pass(4, ['a', 'b']), pass(3, ['c'])],
+    passes: [
+      pass(4, ['a', 'b'], { readBeforeDrawing: false, leftOutShowedDifferences: true }),
+      pass(3, ['c'], { readBeforeDrawing: true }),
+    ],
     picked: 7,
-    byHand: 1,
+    byHand: 2,
     removedByHand: ['d'],
     removed: 4,
     pending: 0,
   }
 
   it('gives the totals and, for each pass, what it picked, what it left out and when it was read', () => {
-    expect(selectionOf(govdocs1, [false, true])).toEqual({
+    expect(selectionOf(govdocs1)).toEqual({
       picked: 7,
-      byHand: 1,
+      byHand: 2,
+      byHandLeftOut: 1,
       removed: 4,
       passes: [
-        { picked: 4, leftOut: 2, readBeforeDrawing: false },
-        { picked: 3, leftOut: 1, readBeforeDrawing: true },
+        {
+          picked: 4,
+          leftOut: 2,
+          readBeforeDrawing: false,
+          leftOutShowedDifferences: true,
+        },
+        {
+          picked: 3,
+          leftOut: 1,
+          readBeforeDrawing: true,
+          leftOutShowedDifferences: false,
+        },
       ],
     })
   })
 
   it('refuses while any file has pages not yet read, since the set is not settled', () => {
-    expect(() => selectionOf({ ...govdocs1, pending: 3 }, [false, true])).toThrow(
+    expect(() => selectionOf({ ...govdocs1, pending: 3 })).toThrow(
       /3 outside files are pending/
     )
   })
 
-  it('refuses a list of when each pass was read that does not match the passes', () => {
-    expect(() => selectionOf(govdocs1, [false])).toThrow(/2 passes/)
+  it('refuses a pass that does not say when it was read', () => {
+    expect(() =>
+      selectionOf({ ...govdocs1, passes: [govdocs1.passes[0]!, pass(3, ['c'])] })
+    ).toThrow(/pass 2 does not say whether it was read before drawing/)
+  })
+
+  it('refuses a pass read before drawing that claims what its drawings showed', () => {
+    expect(() =>
+      selectionOf({
+        ...govdocs1,
+        passes: [
+          govdocs1.passes[0]!,
+          pass(3, ['c'], { readBeforeDrawing: true, leftOutShowedDifferences: true }),
+        ],
+      })
+    ).toThrow(/pass 2 was read before drawing/)
   })
 
   it('refuses passes that do not add up to the totals', () => {
-    expect(() => selectionOf({ ...govdocs1, picked: 8 }, [false, true])).toThrow(/picked/)
-    expect(() => selectionOf({ ...govdocs1, removed: 3 }, [false, true])).toThrow(
-      /left out/
-    )
+    expect(() => selectionOf({ ...govdocs1, picked: 8 })).toThrow(/picked/)
+    expect(() => selectionOf({ ...govdocs1, removed: 3 })).toThrow(/left out/)
   })
 })
