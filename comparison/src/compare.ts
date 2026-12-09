@@ -176,35 +176,50 @@ type Tone = 'dark' | 'light'
 const TONES: Tone[] = ['dark', 'light']
 
 /**
- * The marks of one picture, in one tone, at most `THIN_LINE_WIDTH` pixels across. Values are
- * measured towards the tone: for light marks every channel is turned over, so a mark always lies
- * below its background.
+ * The thin lines of one picture, in one tone: pixels on a mark at most `THIN_LINE_WIDTH` pixels
+ * across and at least `THIN_LINE_LENGTH` long. Values are measured towards the tone: for light
+ * marks every channel is turned over, so a mark always lies below its background. Only line
+ * pixels are kept, row by row in order across, since nothing else is read: most of a page has
+ * none.
  */
 export interface ThinMarks {
+  /** For each row, the index of its first line pixel in the lists below; then their count. */
+  rowStart: Uint32Array
+  /** The column of each line pixel. */
+  column: Uint32Array
   /**
-   * Three channels per pixel, for pixels with ink: how far the pixel lies from the background on
-   * one side of its mark (above or left) and on the other (below or right), signed, positive the
-   * tone's way. On a pixel drawn at a fraction of a line's colour, each channel departs by that
-   * fraction, so the three keep the line's proportions at any weight. A channel that moves the
-   * other way, as blue does where a blue line crosses yellow, is negative. The two sides differ
-   * for a line along the edge of a fill.
+   * Three channels per line pixel: how far the pixel lies from the background on one side of its
+   * mark (above or left) and on the other (below or right), signed, positive the tone's way. On a
+   * pixel drawn at a fraction of a line's colour, each channel departs by that fraction, so the
+   * three keep the line's proportions at any weight. A channel that moves the other way, as blue
+   * does where a blue line crosses yellow, is negative. The two sides differ for a line along the
+   * edge of a fill.
    */
   before: Int16Array
   after: Int16Array
-  /** Three channels per pixel: the colour either side of the mark, the tone's way up. */
+  /** Three channels per line pixel: the colour either side of the mark, the tone's way up. */
   background: Uint8Array
-  /** 1 where some channel departs by at least `INK_TOLERANCE`. */
-  ink: Uint8Array
   /**
    * 1 where the pixel has ink either side of it across its mark. Such a pixel is fully covered
    * by the mark, so it shows the mark's full colour: it cannot be paler for being part covered.
    */
   core: Uint8Array
-  /**
-   * Ink on a thin mark at least `THIN_LINE_LENGTH` long: bit 1 for a line along a row, bit 2
-   * along a column.
-   */
+  /** Bit 1 for a line along a row, bit 2 along a column. */
   line: Uint8Array
+}
+
+/** The index of the line pixel at `x`, `y` in `m`, or -1 if that pixel is on no line. */
+function lineAt(m: ThinMarks, x: number, y: number): number {
+  let lo = m.rowStart[y]!
+  let hi = m.rowStart[y + 1]!
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    const v = m.column[mid]!
+    if (v === x) return mid
+    if (v < x) lo = mid + 1
+    else hi = mid
+  }
+  return -1
 }
 
 /**
@@ -314,45 +329,53 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
       g[i * 3 + c] = tone === 'dark' ? v : 255 - v
     }
   }
-  // Lines along a row are thin down a column, and the other way about.
+  // Lines along a row are thin down a column, and the other way about. The closing only fills
+  // in, so neither departure, background less pixel, is negative.
   const rowBg = closing(g, w, h, true)
   const colBg = closing(g, w, h, false)
-  const rowDepart = new Uint8Array(n * 3)
-  const colDepart = new Uint8Array(n * 3)
-  // The closing only fills in, so neither departure is negative.
-  for (let k = 0; k < n * 3; k++) {
-    rowDepart[k] = rowBg[k]! - g[k]!
-    colDepart[k] = colBg[k]! - g[k]!
-  }
+  const depart = (bg: Uint8Array, i: number) =>
+    Math.max(
+      bg[i * 3]! - g[i * 3]!,
+      bg[i * 3 + 1]! - g[i * 3 + 1]!,
+      bg[i * 3 + 2]! - g[i * 3 + 2]!
+    )
   const rowInk = new Uint8Array(n)
   const colInk = new Uint8Array(n)
   for (let i = 0; i < n; i++) {
-    if (most(rowDepart, i) >= INK_TOLERANCE) rowInk[i] = 1
-    if (most(colDepart, i) >= INK_TOLERANCE) colInk[i] = 1
+    if (depart(rowBg, i) >= INK_TOLERANCE) rowInk[i] = 1
+    if (depart(colBg, i) >= INK_TOLERANCE) colInk[i] = 1
   }
   const rowLine = longRuns(rowInk, colInk, w, h, false)
   const colLine = longRuns(colInk, rowInk, w, h, true)
-  const before = new Int16Array(n * 3)
-  const after = new Int16Array(n * 3)
-  const background = new Uint8Array(n * 3)
-  const ink = new Uint8Array(n)
-  const core = new Uint8Array(n)
-  const line = new Uint8Array(n)
-  const reach = THIN_LINE_WIDTH
+  const rowStart = new Uint32Array(h + 1)
+  let count = 0
   for (let i = 0; i < n; i++) {
-    if (!rowInk[i] && !colInk[i]) continue
-    ink[i] = 1
-    line[i] = rowLine[i]! | (colLine[i]! << 1)
-    const useRow =
-      line[i] === 1 || (line[i] !== 2 && most(rowDepart, i) >= most(colDepart, i))
-    const bg = useRow ? rowBg : colBg
-    // Each side's background is its lightest value within `THIN_LINE_WIDTH` across the mark,
-    // which reaches past a mark that thin from any pixel on it.
+    if (i % w === 0) rowStart[i / w] = count
+    if (rowLine[i] || colLine[i]) count++
+  }
+  rowStart[h] = count
+  const column = new Uint32Array(count)
+  const before = new Int16Array(count * 3)
+  const after = new Int16Array(count * 3)
+  const background = new Uint8Array(count * 3)
+  const core = new Uint8Array(count)
+  const line = new Uint8Array(count)
+  const reach = THIN_LINE_WIDTH
+  let s = 0
+  for (let i = 0; i < n; i++) {
+    const bits = rowLine[i]! | (colLine[i]! << 1)
+    if (!bits) continue
     const x = i % w
     const y = (i - x) / w
+    column[s] = x
+    line[s] = bits
+    const useRow = bits === 1 || (bits !== 2 && depart(rowBg, i) >= depart(colBg, i))
+    const bg = useRow ? rowBg : colBg
     const [k, len, stride] = useRow ? [y, h, w] : [x, w, 1]
     const across = useRow ? rowInk : colInk
-    if (k > 0 && k < len - 1 && across[i - stride] && across[i + stride]) core[i] = 1
+    if (k > 0 && k < len - 1 && across[i - stride] && across[i + stride]) core[s] = 1
+    // Each side's background is its lightest value within `THIN_LINE_WIDTH` across the mark,
+    // which reaches past a mark that thin from any pixel on it.
     for (let c = 0; c < 3; c++) {
       const v = g[i * 3 + c]!
       let up = 0
@@ -362,12 +385,13 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
       for (let j = 1; j <= Math.min(reach, len - 1 - k); j++) {
         on = Math.max(on, g[(i + j * stride) * 3 + c]!)
       }
-      before[i * 3 + c] = up - v
-      after[i * 3 + c] = on - v
-      background[i * 3 + c] = bg[i * 3 + c]!
+      before[s * 3 + c] = up - v
+      after[s * 3 + c] = on - v
+      background[s * 3 + c] = bg[i * 3 + c]!
     }
+    s++
   }
-  return { before, after, background, ink, core, line }
+  return { rowStart, column, before, after, background, core, line }
 }
 
 function marksOf(p: Prepared, tone: Tone): ThinMarks {
@@ -402,24 +426,23 @@ function sameInk(x: ThinMarks, i: number, y: ThinMarks, j: number): boolean {
 }
 
 /**
- * One flag per pixel of `x`: on a thin line, with ink of the same colour on a thin line in `y`
- * within its 3 × 3 neighbourhood, whatever that ink's weight. Such a pixel is the same line drawn
- * at another weight or half a pixel over, not a line the other picture leaves out. The ink in `y`
- * must be on a line too, so that dots or short dashes do not stand in for a line across their
- * gaps.
+ * One flag per line pixel of `x`: with ink of the same colour on a thin line in `y` within its
+ * 3 × 3 neighbourhood, whatever that ink's weight. Such a pixel is the same line drawn at another
+ * weight or half a pixel over, not a line the other picture leaves out. The ink in `y` must be on
+ * a line too, so that dots or short dashes do not stand in for a line across their gaps.
  */
 function matchedLines(x: ThinMarks, y: ThinMarks, w: number, h: number): Uint8Array {
-  const out = new Uint8Array(w * h)
-  for (let i = 0; i < w * h; i++) {
-    if (!x.line[i]) continue
-    const px = i % w
-    const py = (i - px) / w
-    search: for (let yy = Math.max(0, py - 1); yy <= Math.min(h - 1, py + 1); yy++) {
-      for (let xx = Math.max(0, px - 1); xx <= Math.min(w - 1, px + 1); xx++) {
-        const j = yy * w + xx
-        if (y.line[j] && sameInk(x, i, y, j)) {
-          out[i] = 1
-          break search
+  const out = new Uint8Array(x.column.length)
+  for (let py = 0; py < h; py++) {
+    for (let i = x.rowStart[py]!; i < x.rowStart[py + 1]!; i++) {
+      const px = x.column[i]!
+      search: for (let yy = Math.max(0, py - 1); yy <= Math.min(h - 1, py + 1); yy++) {
+        for (let xx = Math.max(0, px - 1); xx <= Math.min(w - 1, px + 1); xx++) {
+          const j = lineAt(y, xx, yy)
+          if (j >= 0 && sameInk(x, i, y, j)) {
+            out[i] = 1
+            break search
+          }
         }
       }
     }
@@ -427,7 +450,7 @@ function matchedLines(x: ThinMarks, y: ThinMarks, w: number, h: number): Uint8Ar
   return out
 }
 
-/** For each tone, the pixels of each picture on a thin line the other matches. */
+/** For each tone, which line pixels of each picture the other matches, one flag each. */
 interface Matches {
   tone: Tone
   a: ThinMarks
@@ -539,11 +562,14 @@ function unmatchedFlags(
         if (v < lo[i]! - SHIFT_TOLERANCE || v > hi[i]! + SHIFT_TOLERANCE) outside[i] = 1
       }
     }
+    const w = a.picture.width
     for (let i = 0; i < n; i++) {
       if (!outside[i]) continue
       let line = 0
       for (const m of found) {
-        if ((side === 'a' ? m.inA : m.inB)[i]) line |= (side === 'a' ? m.a : m.b).line[i]!
+        const marks = side === 'a' ? m.a : m.b
+        const j = lineAt(marks, i % w, Math.floor(i / w))
+        if (j >= 0 && (side === 'a' ? m.inA : m.inB)[j]) line |= marks.line[j]!
       }
       if (line) bridge[i]! |= line
       else flags[i] = 1
@@ -572,13 +598,16 @@ function blurredFlagsWithoutLines(
     for (const m of found) {
       const matched = side === 'a' ? m.inA : m.inB
       const marks = side === 'a' ? m.a : m.b
-      for (let i = 0; i < matched.length; i++) {
-        if (!matched[i] || done[i]) continue
-        done[i] = 1
-        data ??= new Uint8ClampedArray(p.data)
-        for (let c = 0; c < 3; c++) {
-          const v = marks.background[i * 3 + c]!
-          data[i * 4 + c] = m.tone === 'dark' ? v : 255 - v
+      for (let y = 0; y < p.height; y++) {
+        for (let j = marks.rowStart[y]!; j < marks.rowStart[y + 1]!; j++) {
+          const i = y * p.width + marks.column[j]!
+          if (!matched[j] || done[i]) continue
+          done[i] = 1
+          data ??= new Uint8ClampedArray(p.data)
+          for (let c = 0; c < 3; c++) {
+            const v = marks.background[j * 3 + c]!
+            data[i * 4 + c] = m.tone === 'dark' ? v : 255 - v
+          }
         }
       }
     }
@@ -719,6 +748,13 @@ function longestRun(
   return best
 }
 
+/**
+ * The flags behind a pair's verdict: bit 1 where the blurred pictures differ, 2 for unmatched
+ * pixels and 4 where flat areas differ. `compare` keeps them for the last pair it found different
+ * with a prepared picture first, since `differenceImage` is usually asked for that pair next.
+ */
+const lastFlags = new WeakMap<Prepared, { other: Prepared; flags: Uint8Array }>()
+
 /** Both images must have the same size; throws otherwise. */
 export function compare(x: Picture | Prepared, y: Picture | Prepared): Comparison {
   checkSizes(pictureOf(x), pictureOf(y))
@@ -726,22 +762,32 @@ export function compare(x: Picture | Prepared, y: Picture | Prepared): Compariso
   const b = prepared(y)
   const { width, height } = a.picture
   const found = matches(a, b)
-  const blurred = shares(blurredFlagsWithoutLines(a, b, found), width, height)
+  const blurredMap = blurredFlagsWithoutLines(a, b, found)
+  const blurred = shares(blurredMap, width, height)
   const { flags, bridge } = unmatchedFlags(a, b, found)
   const unmatchedRun = longestRun(flags, bridge, width, height)
-  const flat = shares(flatFlags(a, b), width, height)
+  const flatMap = flatFlags(a, b)
+  const flat = shares(flatMap, width, height)
+  const same =
+    blurred.share <= MAX_SHARE &&
+    blurred.worst <= MAX_BLOCK &&
+    unmatchedRun <= MAX_UNMATCHED_RUN &&
+    flat.share <= MAX_FLAT_SHARE &&
+    flat.worst <= MAX_FLAT_BLOCK
+  lastFlags.delete(a)
+  if (!same && 'blurred' in x) {
+    const all = blurredMap
+    for (let i = 0; i < all.length; i++)
+      all[i] = all[i]! | (flags[i]! << 1) | (flatMap[i]! << 2)
+    lastFlags.set(a, { other: b, flags: all })
+  }
   return {
     share: blurred.share,
     worstBlock: blurred.worst,
     unmatchedRun,
     flatShare: flat.share,
     flatBlock: flat.worst,
-    same:
-      blurred.share <= MAX_SHARE &&
-      blurred.worst <= MAX_BLOCK &&
-      unmatchedRun <= MAX_UNMATCHED_RUN &&
-      flat.share <= MAX_FLAT_SHARE &&
-      flat.worst <= MAX_FLAT_BLOCK,
+    same,
   }
 }
 
@@ -754,22 +800,32 @@ export function differenceImage(x: Picture | Prepared, y: Picture | Prepared): P
   const pa = prepared(x)
   const pb = prepared(y)
   const a = pa.picture
-  const found = matches(pa, pb)
-  const blurred = blurredFlagsWithoutLines(pa, pb, found)
-  const unmatched = unmatchedFlags(pa, pb, found).flags
-  const flat = flatFlags(pa, pb)
+  const kept = lastFlags.get(pa)
+  lastFlags.delete(pa)
+  let all: Uint8Array
+  if (kept !== undefined && kept.other === pb) {
+    all = kept.flags
+  } else {
+    const found = matches(pa, pb)
+    all = blurredFlagsWithoutLines(pa, pb, found)
+    const unmatched = unmatchedFlags(pa, pb, found).flags
+    const flat = flatFlags(pa, pb)
+    for (let i = 0; i < all.length; i++) {
+      all[i] = all[i]! | (unmatched[i]! << 1) | (flat[i]! << 2)
+    }
+  }
   const data = new Uint8ClampedArray(a.width * a.height * 4)
-  for (let p = 0; p < blurred.length; p++) {
+  for (let p = 0; p < all.length; p++) {
     const i = p * 4
-    if (blurred[p]) {
+    if (all[p]! & 1) {
       data[i] = 255
       data[i + 1] = 0
       data[i + 2] = 0
-    } else if (unmatched[p]) {
+    } else if (all[p]! & 2) {
       data[i] = 0
       data[i + 1] = 64
       data[i + 2] = 255
-    } else if (flat[p]) {
+    } else if (all[p]! & 4) {
       data[i] = 255
       data[i + 1] = 140
       data[i + 2] = 0

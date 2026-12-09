@@ -472,6 +472,20 @@ describe('compare', () => {
 })
 
 describe('differenceImage', () => {
+  it('draws the same after compare on prepared pictures as on the pictures alone', () => {
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    fill(b, 20, 200, 360, 2, [128, 128, 128])
+    fill(a, 100, 210, 20, 20, BLACK)
+    const [pa, pb] = [prepare(a), prepare(b)]
+    expect(compare(pa, pb).same).toBe(false)
+    expect(differenceImage(pa, pb)).toEqual(differenceImage(a, b))
+    // Asked again, or the other way round, it works it out afresh.
+    expect(differenceImage(pa, pb)).toEqual(differenceImage(a, b))
+    expect(differenceImage(pb, pa)).toEqual(differenceImage(b, a))
+  })
+
   it('marks differing pixels red over a grey copy of the first image', () => {
     const a = image(40, 40)
     const b = copy(a)
