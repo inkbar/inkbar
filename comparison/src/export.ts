@@ -25,6 +25,25 @@ export interface Shown {
   group?: Group
   /** Where Inkbar differs: the renderer its difference image compares it with. */
   diffWith?: Renderer
+  /** Set when the file was added to its set by hand, outside the selection rule. */
+  byHand?: true
+}
+
+/** How the outside set was chosen, from `corpus.json`. */
+export interface Selection {
+  /** Files the selection rule chose. */
+  picked: number
+  /** Files added outside the rule. */
+  byHand: number
+  /** Files left out after a read-through, from those picked or added. */
+  removed: number
+}
+
+/** What the export knows about the sets beyond the results. */
+export interface SetsInfo {
+  selection?: Selection
+  /** Whether a file was added to its set by hand. */
+  byHand?: (set: SetName, file: string) => boolean
 }
 
 /** `src/data/rendering/shown.json` in the site's repository. */
@@ -34,6 +53,8 @@ export interface ShownFile {
    * written in `format`, lossless.
    */
   images: { maxWidth: number; pixelsPerPoint: number; format: typeof FORMAT }
+  /** How the outside set was chosen. */
+  selection?: Selection
   /** Every comparable page all five drew where Inkbar agrees with fewer than three others. */
   differs: Shown[]
   /** Every comparable page all five drew where no renderer agrees with three others. */
@@ -89,13 +110,18 @@ export function diffWith(
  * page gave it, from the same list or else the other. `hard` and `leftOut` are kept as they were,
  * and each entry must still fit its list; only their known fields are kept. Every source and
  * group is taken afresh. `hasDiff` says whether a page has a difference image against a renderer.
+ * `sets` gives how the outside set was chosen and which files were added by hand, both written
+ * into the result.
  */
 export function buildShown(
   results: Results,
   previous: ShownFile | undefined,
   sourceOf: (set: SetName, file: string) => string,
-  hasDiff: (page: PageResult, renderer: Renderer) => boolean = () => true
+  hasDiff: (page: PageResult, renderer: Renderer) => boolean = () => true,
+  { selection, byHand = () => false }: SetsInfo = {}
 ): ShownFile {
+  const handMark = (p: { set: SetName; file: string }) =>
+    byHand(p.set, p.file) ? { byHand: true as const } : {}
   const before = (list: Shown[] | undefined) =>
     new Map((list ?? []).map((s) => [keyOf(s), s]))
   const oldDiffers = before(previous?.differs)
@@ -117,6 +143,7 @@ export function buildShown(
         source: sourceOf(p.set, p.file),
         group: p.group,
         ...(diff !== undefined && { diffWith: diff }),
+        ...handMark(p),
       }
     })
 
@@ -141,12 +168,14 @@ export function buildShown(
         ...(entry.cause !== undefined && { cause: entry.cause }),
         source: sourceOf(entry.set, entry.file),
         group: page.group,
+        ...handMark(entry),
       }
     })
   }
 
   return {
     images: { maxWidth: MAX_WIDTH, pixelsPerPoint: 2, format: FORMAT },
+    ...(selection !== undefined && { selection: { ...selection } }),
     differs: rebuild(results.pages.filter(inkbarDiffers), oldDiffers, oldSplit),
     split: rebuild(results.pages.filter(isSplit), oldSplit, oldDiffers),
     hard: kept(

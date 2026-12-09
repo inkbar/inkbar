@@ -124,10 +124,22 @@ const shownPath = join(dataDir, 'shown.json')
 const previous = existsSync(shownPath)
   ? (JSON.parse(readFileSync(shownPath, 'utf8')) as ShownFile)
   : undefined
-const shown = buildShown(results, previous, sourceOf, (page, renderer) =>
-  existsSync(
-    join(OUT_DIR, page.set, page.file, `page-${page.page}-inkbar-${renderer}-diff.png`)
-  )
+const handPicked = new Set(
+  corpus.files.filter((f) => f.byHand !== undefined).map((f) => f.name)
+)
+const { picked, byHand, removed } = corpus.govdocs1
+const shown = buildShown(
+  results,
+  previous,
+  sourceOf,
+  (page, renderer) =>
+    existsSync(
+      join(OUT_DIR, page.set, page.file, `page-${page.page}-inkbar-${renderer}-diff.png`)
+    ),
+  {
+    selection: { picked, byHand, removed },
+    byHand: (set, file) => set === 'outside' && handPicked.has(file),
+  }
 )
 
 /**

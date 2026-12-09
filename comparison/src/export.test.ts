@@ -243,6 +243,29 @@ describe('buildShown', () => {
       /fixtures\/agrees/
     )
   })
+
+  it('records how the outside set was chosen, when told', () => {
+    const selection = { picked: 121, byHand: 1, removed: 48 }
+    const built = buildShown(results(pages), undefined, sourceOf, undefined, {
+      selection,
+    })
+    expect(built.selection).toEqual(selection)
+    expect('selection' in buildShown(results(pages), undefined, sourceOf)).toBe(false)
+  })
+
+  it('marks the entries whose file was added by hand, and only those', () => {
+    const previous: ShownFile = {
+      ...empty,
+      leftOut: [
+        shown('outside', '000002', 1, { title: 'Arial', cause: 'Not embedded.' }),
+      ],
+    }
+    const built = buildShown(results(pages), previous, sourceOf, undefined, {
+      byHand: (set, file) => set === 'outside' && file === '000002',
+    })
+    expect(built.leftOut[0]!.byHand).toBe(true)
+    expect([...built.differs, ...built.split].some((s) => 'byHand' in s)).toBe(false)
+  })
 })
 
 describe('diffWith', () => {
