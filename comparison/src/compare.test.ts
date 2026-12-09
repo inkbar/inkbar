@@ -502,6 +502,8 @@ describe('compare', () => {
         [grey(128), grey(0), grey(128)],
         [grey(223), grey(191), grey(223)],
       ],
+      // The 0.8 G rule's edge rows depart by 25, one level above `COVER_TOLERANCE`: caught only
+      // because its edges count as covered. At other offsets this tint is missed (pinned below).
       [
         'black against 0.8 G, .5/1/.5',
         [grey(128), grey(0), grey(128)],
@@ -603,6 +605,64 @@ describe('compare', () => {
       rows(b, 400, inB)
       expect(verdict(a, b, name), name).toBe(false)
     }
+  }, 60_000)
+
+  it('finds a 1 pt rule drawn in 0.5 G at a third of a pixel over', () => {
+    // A 2 px rule at offset .3 covers rows .3, 1 and .7: the grey rule's edges depart by 38 and
+    // 89, well over `COVER_TOLERANCE`, so its middle row reads as its full colour.
+    const a = image(800, 800)
+    const b = image(800, 800)
+    rows(a, 400, [grey(179), grey(0), grey(77)])
+    rows(b, 400, [grey(217), grey(128), grey(166)])
+    expect(verdict(a, b, 'black against 0.5 G at offset .3')).toBe(false)
+  }, 60_000)
+
+  it('misses a pale tint of a 1 pt rule where its edge pixels are faint (known misses)', () => {
+    // The paler rule's edge pixels depart by `COVER_TOLERANCE` or less, so none of its pixels
+    // reads as fully covered and its colour is only a lower bound. Pinned so a change shows.
+    const cases: [string, number[], number[]][] = [
+      ['black against 0.8 G at offset .2', [230, 0, 204], [245, 204, 214]],
+      ['black against 0.5 G at offset .1', [242, 0, 141], [242, 128, 141]],
+      ['black against 0.8 G at offset .4', [153, 0, 102], [235, 204, 225]],
+    ]
+    for (const [name, inA, inB] of cases) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      rows(a, 400, inA.map(grey))
+      rows(b, 400, inB.map(grey))
+      expect(verdict(a, b, name), name).toBe(true)
+    }
+  }, 60_000)
+
+  it('cannot tell a 2 px grey rule from black dashes or dots 1 px wide (known misses)', () => {
+    // At the same weight as before the thin-line rule: the dashes and dots lie within the
+    // grey rule's 3 × 3 range, and their gaps are shorter than `MAX_UNMATCHED_RUN`.
+    for (const [on, off] of [
+      [10, 10],
+      [2, 2],
+    ] as const) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      fill(a, 100, 400, 600, 2, grey(128))
+      for (let x = 100; x < 700; x += on + off) fill(b, x, 400, on, 1, BLACK)
+      expect(verdict(a, b, `${on}/${off}`), `${on}/${off}`).toBe(true)
+    }
+  }, 60_000)
+
+  it('matches a thin line on the first rows of the page but not on the last two', () => {
+    // A line on the last two rows or columns is not found as a line, so another weight there
+    // is judged by the unmatched check alone. Pinned so a change shows.
+    const at = (y: number) => {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      fill(a, 100, y, 600, 1, BLACK)
+      fill(b, 100, y, 600, 2, grey(128))
+      return verdict(a, b, `row ${y}`)
+    }
+    expect(at(0)).toBe(true)
+    expect(at(1)).toBe(true)
+    expect(at(797)).toBe(true)
+    expect(at(798)).toBe(false)
   }, 60_000)
 
   it('cannot tell a 3 px black rule from two rows of grey', () => {
