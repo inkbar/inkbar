@@ -136,6 +136,7 @@ const output: Results = {
     THIN_LINE_WIDTH: limits.THIN_LINE_WIDTH,
     THIN_LINE_LENGTH: limits.THIN_LINE_LENGTH,
     INK_TOLERANCE: limits.INK_TOLERANCE,
+    COVER_TOLERANCE: limits.COVER_TOLERANCE,
   },
   counts: {
     fixtures: counts(results, 'fixtures'),

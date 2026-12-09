@@ -78,6 +78,14 @@ export const THIN_LINE_LENGTH = 40
  * count as ink. A line paler than this opposite a stronger one does not match it.
  */
 export const INK_TOLERANCE = 48
+/**
+ * Of 255, any channel: how far a pixel beside a thin mark must depart from the background to
+ * count as partly covered by it. A pixel with covered pixels on both sides across a line is fully
+ * covered, so it shows the line's full colour. Half of `INK_TOLERANCE`: the faint fringe some
+ * renderers leave beside a hairline, 20 or so, stays below it, and a line's edge pixel covered a
+ * third or more by a mid grey reaches it.
+ */
+export const COVER_TOLERANCE = 24
 
 const BLOCK = 16
 
@@ -183,12 +191,12 @@ const TONES: Tone[] = ['dark', 'light']
  * none.
  */
 export interface ThinMarks {
-  /** For each row, the index of its first line pixel in the lists below; then their count. */
+  /** For each row, the index of its first kept pixel in the lists below; then their count. */
   rowStart: Uint32Array
-  /** The column of each line pixel. */
+  /** The column of each kept pixel. */
   column: Uint32Array
   /**
-   * Three channels per line pixel: how far the pixel lies from the background on one side of its
+   * Three channels per kept pixel: how far the pixel lies from the background on one side of its
    * mark (above or left) and on the other (below or right), signed, positive the tone's way. On a
    * pixel drawn at a fraction of a line's colour, each channel departs by that fraction, so the
    * three keep the line's proportions at any weight. A channel that moves the other way, as blue
@@ -197,18 +205,25 @@ export interface ThinMarks {
    */
   before: Int16Array
   after: Int16Array
-  /** Three channels per line pixel: the colour either side of the mark, the tone's way up. */
+  /**
+   * Three channels per kept pixel, measured as `before` and `after`: the line's own colour, from
+   * the strongest pixel across the line through this one. Where the line has a fully covered
+   * pixel across (`exact`), its strongest such pixel shows the colour itself. Otherwise the
+   * strongest pixel shows at most the colour, since a pixel cannot be more than fully covered.
+   */
+  tintBefore: Int16Array
+  tintAfter: Int16Array
+  exact: Uint8Array
+  /** Three channels per kept pixel: the colour either side of the mark, the tone's way up. */
   background: Uint8Array
   /**
-   * 1 where the pixel has ink either side of it across its mark. Such a pixel is fully covered
-   * by the mark, so it shows the mark's full colour: it cannot be paler for being part covered.
+   * Bit 1 for a line along a row, bit 2 along a column. 0 for a pixel where two lines cross and
+   * neither has ink of its own: it belongs to both, but has no colour to match.
    */
-  core: Uint8Array
-  /** Bit 1 for a line along a row, bit 2 along a column. */
   line: Uint8Array
 }
 
-/** The index of the line pixel at `x`, `y` in `m`, or -1 if that pixel is on no line. */
+/** The index of the kept pixel at `x`, `y` in `m`, or -1 if that pixel is on no line. */
 function lineAt(m: ThinMarks, x: number, y: number): number {
   let lo = m.rowStart[y]!
   let hi = m.rowStart[y + 1]!
@@ -265,11 +280,12 @@ const most = (d: ArrayLike<number>, i: number) =>
   Math.max(d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!)
 
 /**
- * 1 where `ink` holds at a pixel and the run through it is at least `THIN_LINE_LENGTH` long. The
- * run is of pixels with `ink` at most one pixel to either side across it, so a line a little off
- * the horizontal or vertical moves across rows or columns and still makes one run. It carries on
- * through at most `THIN_LINE_WIDTH` pixels where a thin line the other way, `crossing`, passes
- * within that distance across it: a table border is one line from end to end, not one per cell.
+ * In `line`, 1 where `ink` holds at a pixel and the run through it is at least `THIN_LINE_LENGTH`
+ * long. The run is of pixels with `ink` at most one pixel to either side across it, so a line a
+ * little off the horizontal or vertical moves across rows or columns and still makes one run. It
+ * carries on through at most `THIN_LINE_WIDTH` pixels where a thin line the other way, `crossing`,
+ * passes within that distance across it: a table border is one line from end to end, not one per
+ * cell. In `carried`, 1 for the pixels such a run carried on through.
  */
 function longRuns(
   ink: Uint8Array,
@@ -277,8 +293,9 @@ function longRuns(
   w: number,
   h: number,
   down: boolean
-): Uint8Array {
+): { line: Uint8Array; carried: Uint8Array } {
   const out = new Uint8Array(w * h)
+  const carried = new Uint8Array(w * h)
   const len = down ? h : w
   const lines = down ? w : h
   const at = (l: number, k: number) => (down ? k * w + l : l * w + k)
@@ -311,12 +328,15 @@ function longRuns(
         end += gap
       }
       if (end - k >= THIN_LINE_LENGTH) {
-        for (let j = k; j < end; j++) if (ink[at(l, j)]) out[at(l, j)] = 1
+        for (let j = k; j < end; j++) {
+          if (ink[at(l, j)]) out[at(l, j)] = 1
+          else if (!near(ink, l, j, 1)) carried[at(l, j)] = 1
+        }
       }
       k = end
     }
   }
-  return out
+  return { line: out, carried }
 }
 
 function findMarks(picture: Picture, tone: Tone): ThinMarks {
@@ -345,53 +365,134 @@ function findMarks(picture: Picture, tone: Tone): ThinMarks {
     if (depart(rowBg, i) >= INK_TOLERANCE) rowInk[i] = 1
     if (depart(colBg, i) >= INK_TOLERANCE) colInk[i] = 1
   }
-  const rowLine = longRuns(rowInk, colInk, w, h, false)
-  const colLine = longRuns(colInk, rowInk, w, h, true)
+  const rows = longRuns(rowInk, colInk, w, h, false)
+  const cols = longRuns(colInk, rowInk, w, h, true)
+  const rowLine = rows.line
+  const colLine = cols.line
+  const reach = THIN_LINE_WIDTH
+  // A pixel a run carried on through, with a line the other way within reach: where two lines
+  // cross. It belongs to both.
+  const lineNear = (lines: Uint8Array, i: number) => {
+    const x = i % w
+    const y = (i - x) / w
+    for (let yy = Math.max(0, y - reach); yy <= Math.min(h - 1, y + reach); yy++) {
+      for (let xx = Math.max(0, x - reach); xx <= Math.min(w - 1, x + reach); xx++) {
+        if (lines[yy * w + xx]) return true
+      }
+    }
+    return false
+  }
+  const joint = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    if (rowLine[i] || colLine[i]) continue
+    if (
+      (rows.carried[i] && lineNear(colLine, i)) ||
+      (cols.carried[i] && lineNear(rowLine, i))
+    )
+      joint[i] = 1
+  }
   const rowStart = new Uint32Array(h + 1)
   let count = 0
   for (let i = 0; i < n; i++) {
     if (i % w === 0) rowStart[i / w] = count
-    if (rowLine[i] || colLine[i]) count++
+    if (rowLine[i] || colLine[i] || joint[i]) count++
   }
   rowStart[h] = count
   const column = new Uint32Array(count)
   const before = new Int16Array(count * 3)
   const after = new Int16Array(count * 3)
+  const tintBefore = new Int16Array(count * 3)
+  const tintAfter = new Int16Array(count * 3)
+  const exact = new Uint8Array(count)
   const background = new Uint8Array(count * 3)
-  const core = new Uint8Array(count)
   const line = new Uint8Array(count)
-  const reach = THIN_LINE_WIDTH
+  const up = [0, 0, 0]
+  const on = [0, 0, 0]
   let s = 0
   for (let i = 0; i < n; i++) {
     const bits = rowLine[i]! | (colLine[i]! << 1)
-    if (!bits) continue
+    if (!bits && !joint[i]) continue
     const x = i % w
     const y = (i - x) / w
     column[s] = x
     line[s] = bits
+    if (!bits) {
+      s++
+      continue
+    }
     const useRow = bits === 1 || (bits !== 2 && depart(rowBg, i) >= depart(colBg, i))
     const bg = useRow ? rowBg : colBg
     const [k, len, stride] = useRow ? [y, h, w] : [x, w, 1]
-    const across = useRow ? rowInk : colInk
-    if (k > 0 && k < len - 1 && across[i - stride] && across[i + stride]) core[s] = 1
     // Each side's background is its lightest value within `THIN_LINE_WIDTH` across the mark,
     // which reaches past a mark that thin from any pixel on it.
     for (let c = 0; c < 3; c++) {
       const v = g[i * 3 + c]!
-      let up = 0
+      up[c] = 0
       for (let j = 1; j <= Math.min(reach, k); j++)
-        up = Math.max(up, g[(i - j * stride) * 3 + c]!)
-      let on = 0
+        up[c] = Math.max(up[c]!, g[(i - j * stride) * 3 + c]!)
+      on[c] = 0
       for (let j = 1; j <= Math.min(reach, len - 1 - k); j++) {
-        on = Math.max(on, g[(i + j * stride) * 3 + c]!)
+        on[c] = Math.max(on[c]!, g[(i + j * stride) * 3 + c]!)
       }
-      before[s * 3 + c] = up - v
-      after[s * 3 + c] = on - v
+      before[s * 3 + c] = up[c]! - v
+      after[s * 3 + c] = on[c]! - v
       background[s * 3 + c] = bg[i * 3 + c]!
     }
+    // The pixels across the line through this one that it covers at least in part: those
+    // departing by more than `COVER_TOLERANCE` from the paler background either side, in an
+    // unbroken run, at most `THIN_LINE_WIDTH` either way.
+    const covered = (d: number) => {
+      const q = k + d
+      if (q < 0 || q >= len) return false
+      const p = i + d * stride
+      for (let c = 0; c < 3; c++) {
+        if (Math.min(up[c]!, on[c]!) - g[p * 3 + c]! > COVER_TOLERANCE) return true
+      }
+      return false
+    }
+    let first = 0
+    while (first > -reach && covered(first - 1)) first--
+    let last = 0
+    while (last < reach && covered(last + 1)) last++
+    if (!covered(0)) first = last = 0
+    // Fully covered pixels have covered pixels both sides; the colour is read from the strongest
+    // of them, or from the strongest pixel of all when there is none.
+    const full = last - first >= 2
+    const [from, to] = full ? [first + 1, last - 1] : [first, last]
+    for (const [side, tint] of [
+      [up, tintBefore],
+      [on, tintAfter],
+    ] as const) {
+      let best = -Infinity
+      let at = 0
+      for (let d = from; d <= to; d++) {
+        const p = i + d * stride
+        const m = Math.max(
+          side[0]! - g[p * 3]!,
+          side[1]! - g[p * 3 + 1]!,
+          side[2]! - g[p * 3 + 2]!
+        )
+        if (m > best) {
+          best = m
+          at = p
+        }
+      }
+      for (let c = 0; c < 3; c++) tint[s * 3 + c] = side[c]! - g[at * 3 + c]!
+    }
+    exact[s] = full ? 1 : 0
     s++
   }
-  return { rowStart, column, before, after, background, core, line }
+  return {
+    rowStart,
+    column,
+    before,
+    after,
+    tintBefore,
+    tintAfter,
+    exact,
+    background,
+    line,
+  }
 }
 
 function marksOf(p: Prepared, tone: Tone): ThinMarks {
@@ -399,28 +500,49 @@ function marksOf(p: Prepared, tone: Tone): ThinMarks {
 }
 
 /**
- * Whether the ink at `j` in `y` has the colour of the ink at `i` in `x`: measured from the
- * background on one side of the mark, the same side in both, every channel's signed departure
- * within `SHIFT_TOLERANCE`, as the pixels of two lines of one weight would have to be. The two are
- * first scaled to the same strength, since a pixel part covered by a line departs by a fraction
- * of its colour, unless the paler of the two is fully covered (`core`): then it already shows its
- * full colour, and a paler colour is a different one.
+ * Whether `a` and `b`, two colours measured from the same background, are one colour within
+ * `SHIFT_TOLERANCE` on every channel, signed. `a` may be scaled up by up to `growA`, and `b` by up
+ * to `growB`, but neither past the other's strength: a colour read from a pixel part covered by a
+ * line is a fraction of the line's colour.
+ */
+function sameColour(
+  a: ArrayLike<number>,
+  i: number,
+  growA: boolean,
+  b: ArrayLike<number>,
+  j: number,
+  growB: boolean
+): boolean {
+  const ma = most(a, i)
+  const mb = most(b, j)
+  if (ma < INK_TOLERANCE || mb < INK_TOLERANCE) return false
+  const sa = growA && ma < mb ? mb / ma : 1
+  const sb = growB && mb < ma ? ma / mb : 1
+  for (let c = 0; c < 3; c++) {
+    if (Math.abs(a[i * 3 + c]! * sa - b[j * 3 + c]! * sb) > SHIFT_TOLERANCE) return false
+  }
+  return true
+}
+
+/**
+ * Whether the ink at `j` in `y` has the colour of the ink at `i` in `x`, measured from the
+ * background on one side of the mark, the same side in both. The two pixels must agree once
+ * scaled to the same strength, since a pixel part covered by a line departs by a fraction of its
+ * colour. And the two lines' own colours must agree: a line's colour read from a fully covered
+ * pixel is exact and is not scaled; read from a part covered one it is at least that strong, so it
+ * may be scaled up to the other's.
  */
 function sameInk(x: ThinMarks, i: number, y: ThinMarks, j: number): boolean {
-  side: for (const [dx, dy] of [
-    [x.before, y.before],
-    [x.after, y.after],
+  for (const [dx, dy, tx, ty] of [
+    [x.before, y.before, x.tintBefore, y.tintBefore],
+    [x.after, y.after, x.tintAfter, y.tintAfter],
   ] as const) {
-    const mx = most(dx, i)
-    const my = most(dy, j)
-    if (mx < INK_TOLERANCE || my < INK_TOLERANCE) continue
-    const paler = my <= mx ? y.core[j] : x.core[i]
-    const scale = paler ? 1 : mx / my
-    for (let c = 0; c < 3; c++) {
-      if (Math.abs(dx[i * 3 + c]! - dy[j * 3 + c]! * scale) > SHIFT_TOLERANCE)
-        continue side
+    if (
+      sameColour(dx, i, true, dy, j, true) &&
+      sameColour(tx, i, !x.exact[i], ty, j, !y.exact[j])
+    ) {
+      return true
     }
-    return true
   }
   return false
 }
@@ -435,11 +557,12 @@ function matchedLines(x: ThinMarks, y: ThinMarks, w: number, h: number): Uint8Ar
   const out = new Uint8Array(x.column.length)
   for (let py = 0; py < h; py++) {
     for (let i = x.rowStart[py]!; i < x.rowStart[py + 1]!; i++) {
+      if (!x.line[i]) continue
       const px = x.column[i]!
       search: for (let yy = Math.max(0, py - 1); yy <= Math.min(h - 1, py + 1); yy++) {
         for (let xx = Math.max(0, px - 1); xx <= Math.min(w - 1, px + 1); xx++) {
           const j = lineAt(y, xx, yy)
-          if (j >= 0 && sameInk(x, i, y, j)) {
+          if (j >= 0 && y.line[j] && sameInk(x, i, y, j)) {
             out[i] = 1
             break search
           }
@@ -562,14 +685,31 @@ function unmatchedFlags(
         if (v < lo[i]! - SHIFT_TOLERANCE || v > hi[i]! + SHIFT_TOLERANCE) outside[i] = 1
       }
     }
-    const w = a.picture.width
+    const { width: w, height: h } = a.picture
     for (let i = 0; i < n; i++) {
       if (!outside[i]) continue
       let line = 0
+      const x = i % w
+      const y = (i - x) / w
       for (const m of found) {
         const marks = side === 'a' ? m.a : m.b
-        const j = lineAt(marks, i % w, Math.floor(i / w))
-        if (j >= 0 && (side === 'a' ? m.inA : m.inB)[j]) line |= marks.line[j]!
+        const matched = side === 'a' ? m.inA : m.inB
+        const j = lineAt(marks, x, y)
+        if (j < 0) continue
+        if (marks.line[j]) {
+          if (matched[j]) line |= marks.line[j]
+          continue
+        }
+        // Where two lines cross: part of both, so matched when a line beside it is.
+        search: for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) {
+          for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) {
+            const k = lineAt(marks, xx, yy)
+            if (k >= 0 && marks.line[k] && matched[k]) {
+              line |= 3
+              break search
+            }
+          }
+        }
       }
       if (line) bridge[i]! |= line
       else flags[i] = 1

@@ -457,6 +457,227 @@ describe('compare', () => {
     expect(compare(a, b).same).toBe(true)
   })
 
+  /** `img` turned on its side: rows become columns. */
+  const transposed = (img: Picture): Picture => {
+    const out = image(img.height, img.width)
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const i = (y * img.width + x) * 4
+        const j = (x * img.height + y) * 4
+        for (let c = 0; c < 4; c++) out.data[j + c] = img.data[i + c]!
+      }
+    }
+    return out
+  }
+
+  /** The verdict in both orders, as drawn and turned on its side; all four must agree. */
+  const verdict = (a: Picture, b: Picture, name: string): boolean => {
+    const results = [
+      compare(a, b).same,
+      compare(b, a).same,
+      compare(transposed(a), transposed(b)).same,
+      compare(transposed(b), transposed(a)).same,
+    ]
+    expect(new Set(results).size, `${name}: ${results.join(' ')}`).toBe(1)
+    return results[0]!
+  }
+
+  /** Rows `y` onwards across x 100 to 699, one colour per row. */
+  const rows = (img: Picture, y: number, colours: [number, number, number][]) => {
+    colours.forEach((c, k) => fill(img, 100, y + k, 600, 1, c))
+  }
+  const grey = (v: number): [number, number, number] => [v, v, v]
+
+  it('finds an antialiased thin rule drawn in a tint of its colour', () => {
+    // The same coverage across the rule in both, so the fully covered middle row shows each
+    // rule's colour: black against a tint.
+    const cases: [string, [number, number, number][], [number, number, number][]][] = [
+      [
+        'black against 0.5 G, .5/1/.5',
+        [grey(128), grey(0), grey(128)],
+        [grey(191), grey(128), grey(191)],
+      ],
+      [
+        'black against 0.75 G, .5/1/.5',
+        [grey(128), grey(0), grey(128)],
+        [grey(223), grey(191), grey(223)],
+      ],
+      [
+        'black against 0.8 G, .5/1/.5',
+        [grey(128), grey(0), grey(128)],
+        [grey(230), grey(204), grey(230)],
+      ],
+      [
+        'red against pink, .5/1/.5',
+        [
+          [255, 128, 128],
+          [255, 0, 0],
+          [255, 128, 128],
+        ],
+        [
+          [255, 191, 191],
+          [255, 128, 128],
+          [255, 191, 191],
+        ],
+      ],
+      [
+        'black against 0.5 G, .7/1/.3',
+        [grey(77), grey(0), grey(179)],
+        [grey(166), grey(128), grey(217)],
+      ],
+      [
+        'black against 0.5 G, .25/1/1/.25',
+        [grey(191), grey(0), grey(0), grey(191)],
+        [grey(223), grey(128), grey(128), grey(223)],
+      ],
+    ]
+    for (const [name, inA, inB] of cases) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      rows(a, 400, inA)
+      rows(b, 400, inB)
+      expect(verdict(a, b, name), name).toBe(false)
+    }
+  }, 60_000)
+
+  it('finds a 3 px tint against a narrower full-strength rule inside it', () => {
+    const cases: [
+      string,
+      [number, number, number][],
+      [number, number, number][],
+      [number, number, number]?,
+    ][] = [
+      [
+        '3 px grey 128 against 1 px black',
+        [grey(128), grey(128), grey(128)],
+        [grey(255), grey(0), grey(255)],
+      ],
+      [
+        '3 px grey 200 against 1 px black',
+        [grey(200), grey(200), grey(200)],
+        [grey(255), grey(0), grey(255)],
+      ],
+      [
+        '3 px pink against 1 px red',
+        [
+          [255, 128, 128],
+          [255, 128, 128],
+          [255, 128, 128],
+        ],
+        [grey(255), [255, 0, 0], grey(255)],
+      ],
+      [
+        '3 px pale blue against 1 px blue',
+        [
+          [150, 150, 255],
+          [150, 150, 255],
+          [150, 150, 255],
+        ],
+        [grey(255), [0, 0, 255], grey(255)],
+      ],
+      [
+        '3 px grey 128 against 2 px black',
+        [grey(128), grey(128), grey(128)],
+        [grey(0), grey(0), grey(255)],
+      ],
+      [
+        '3 px grey 128 against 1 px black on yellow',
+        [grey(128), grey(128), grey(128)],
+        [[255, 255, 0], grey(0), [255, 255, 0]],
+        [255, 255, 0],
+      ],
+      [
+        'black .5/1/.5 against flat 3 px grey 128',
+        [grey(128), grey(0), grey(128)],
+        [grey(128), grey(128), grey(128)],
+      ],
+    ]
+    for (const [name, inA, inB, ground] of cases) {
+      const a = image(800, 800)
+      const b = image(800, 800)
+      if (ground) {
+        fill(a, 100, 300, 600, 200, ground)
+        fill(b, 100, 300, 600, 200, ground)
+      }
+      rows(a, 400, inA)
+      rows(b, 400, inB)
+      expect(verdict(a, b, name), name).toBe(false)
+    }
+  }, 60_000)
+
+  it('cannot tell a 3 px black rule from two rows of grey', () => {
+    // Two rows at half strength may be a black line 1 px wide across a pixel boundary, so a
+    // heavier black rule drawn over them agrees. A blind spot, pinned so a change shows.
+    const a = image(800, 800)
+    const b = image(800, 800)
+    rows(a, 400, [grey(0), grey(0), grey(0)])
+    rows(b, 400, [grey(128), grey(128)])
+    expect(verdict(a, b, '3 px black against 2 px grey')).toBe(true)
+  }, 60_000)
+
+  /**
+   * A table on a tall page: rules across every `pitch` px from y 50 to 1550, and columns every
+   * 150 px from x 50 to 650, `width` px wide in `colour`.
+   */
+  const table = (
+    pitch: number,
+    width: number,
+    colour: [number, number, number]
+  ): Picture => {
+    const img = image(800, 1600)
+    for (let y = 50; y <= 1550; y += pitch) fill(img, 50, y, 600 + width, width, colour)
+    for (let x = 50; x <= 650; x += 150) fill(img, x, 50, width, 1500 + width, colour)
+    return img
+  }
+
+  it('finds a tall table the same at another weight, through every crossing', () => {
+    for (const pitch of [23, 40]) {
+      const a = table(pitch, 1, BLACK)
+      const b = table(pitch, 2, grey(160))
+      expect(verdict(a, b, `pitch ${pitch}`), `pitch ${pitch}`).toBe(true)
+    }
+  }, 60_000)
+
+  it('finds a missing inner border of a table drawn at another weight', () => {
+    const a = table(23, 1, BLACK)
+    const b = table(23, 2, grey(160))
+    fill(b, 350, 50, 2, 1502, [255, 255, 255])
+    for (let y = 50; y <= 1550; y += 23) fill(b, 350, y, 2, 2, grey(160))
+    expect(verdict(a, b, 'missing inner border')).toBe(false)
+  }, 60_000)
+
+  it('finds a cell filled in one table and not the other', () => {
+    const a = table(23, 1, BLACK)
+    const b = table(23, 2, grey(160))
+    fill(a, 201, 120, 149, 22, grey(100))
+    expect(verdict(a, b, 'one cell filled')).toBe(false)
+  }, 60_000)
+
+  it('finds a border missing where a shaded cell meets it', () => {
+    // A shaded column beside a border in both; one drawing leaves the border out, so only the
+    // shading's edge is left.
+    const a = table(23, 1, BLACK)
+    const b = table(23, 2, grey(160))
+    for (const img of [a, b]) fill(img, 352, 52, 148, 1496, [200, 200, 230])
+    fill(b, 350, 50, 2, 1502, [200, 200, 230])
+    expect(verdict(a, b, 'border at a shaded cell')).toBe(false)
+  }, 60_000)
+
+  it('finds text that differs where it touches a border', () => {
+    // Glyph-like strokes touching a column border; one drawing leaves a run of them out.
+    const a = table(23, 1, BLACK)
+    const b = table(23, 2, grey(160))
+    for (let y = 60; y < 1540; y += 23) {
+      fill(a, 202, y, 2, 10, BLACK)
+      fill(a, 202, y, 8, 2, BLACK)
+      if (y < 600) {
+        fill(b, 202, y, 2, 10, BLACK)
+        fill(b, 202, y, 8, 2, BLACK)
+      }
+    }
+    expect(verdict(a, b, 'text at a border')).toBe(false)
+  }, 60_000)
+
   it('throws on images of different sizes', () => {
     expect(() => compare(image(10, 10), image(10, 11))).toThrow(/size/)
   })
@@ -481,7 +702,7 @@ describe('differenceImage', () => {
     const [pa, pb] = [prepare(a), prepare(b)]
     expect(compare(pa, pb).same).toBe(false)
     expect(differenceImage(pa, pb)).toEqual(differenceImage(a, b))
-    // Asked again, or the other way round, it works it out afresh.
+    // Asked again, or with the pictures in the other order, it works it out afresh.
     expect(differenceImage(pa, pb)).toEqual(differenceImage(a, b))
     expect(differenceImage(pb, pa)).toEqual(differenceImage(b, a))
   })
