@@ -201,6 +201,155 @@ describe('compare', () => {
     expect(result.same).toBe(true)
   })
 
+  it('finds a 1 px black line the same as a 2 px line at half strength in its place', () => {
+    // Poppler draws a hairline one pixel wide and black; PDF.js spreads it over two columns.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 200, 20, 1, 360, BLACK)
+    fill(b, 199, 20, 2, 360, [128, 128, 128])
+    expect(compare(a, b).same).toBe(true)
+    expect(compare(b, a).same).toBe(true)
+  })
+
+  it('finds a hairline the same as the line half a pixel lower, across two rows', () => {
+    const a = textPage()
+    const b = copy(a)
+    fill(a, 20, 380, 560, 1, BLACK)
+    fill(b, 20, 380, 560, 2, [128, 128, 128])
+    expect(compare(a, b).same).toBe(true)
+  })
+
+  it('finds thin table borders the same at another weight', () => {
+    // A grid of 1 px black borders against the same grid spread over two rows and columns.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    for (let at = 40; at <= 360; at += 80) {
+      fill(a, 40, at, 321, 1, BLACK)
+      fill(a, at, 40, 1, 321, BLACK)
+      fill(b, 40, at, 322, 2, [128, 128, 128])
+      fill(b, at, 40, 2, 322, [128, 128, 128])
+    }
+    expect(compare(a, b).same).toBe(true)
+  })
+
+  it('finds the borders of a table with small cells the same at another weight', () => {
+    // Cells 30 px tall: each border runs on through the borders crossing it.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    for (let at = 40; at <= 340; at += 30) {
+      fill(a, 40, at, 301, 1, BLACK)
+      fill(b, 40, at, 302, 2, [128, 128, 128])
+    }
+    for (let at = 40; at <= 340; at += 100) {
+      fill(a, at, 40, 1, 301, BLACK)
+      fill(b, at, 40, 2, 302, [128, 128, 128])
+    }
+    expect(compare(a, b).same).toBe(true)
+  })
+
+  it('finds a rule along the edge of a fill the same at another weight', () => {
+    // White on one side of the rule and a lilac fill on the other, as table borders often are.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 201, 20, 180, 360, [204, 154, 255])
+    fill(b, 201, 20, 180, 360, [204, 154, 255])
+    fill(a, 200, 20, 1, 360, BLACK)
+    fill(b, 199, 20, 1, 360, [132, 132, 132])
+    fill(b, 200, 20, 1, 360, [126, 119, 133])
+    expect(compare(a, b).same).toBe(true)
+  })
+
+  it('finds a white hairline on a dark fill the same at another weight', () => {
+    const a = image(400, 400, [0x33, 0x33, 0x33])
+    const b = image(400, 400, [0x33, 0x33, 0x33])
+    fill(a, 20, 200, 360, 1, [255, 255, 255])
+    fill(b, 20, 200, 360, 2, [0x99, 0x99, 0x99])
+    expect(compare(a, b).same).toBe(true)
+  })
+
+  it('finds a missing white hairline on a dark fill', () => {
+    const a = image(400, 400, [0x33, 0x33, 0x33])
+    fill(a, 20, 200, 360, 2, [0x99, 0x99, 0x99])
+    expect(compare(a, image(400, 400, [0x33, 0x33, 0x33])).same).toBe(false)
+  })
+
+  it('finds a rule at another weight the same on the blurred check too', () => {
+    // Three black rows against two at half strength differ by more than `CHANNEL_TOLERANCE` once
+    // blurred, over more than `MAX_SHARE` of this small page.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 3, BLACK)
+    fill(b, 20, 200, 360, 2, [128, 128, 128])
+    const result = compare(a, b)
+    expect(result.share).toBe(0)
+    expect(result.same).toBe(true)
+  })
+
+  it('finds a black hairline against a red one', () => {
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    fill(b, 20, 200, 360, 1, [255, 0, 0])
+    expect(compare(a, b).same).toBe(false)
+    expect(compare(b, a).same).toBe(false)
+  })
+
+  it('finds a black hairline against a red one at half strength across two rows', () => {
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    fill(b, 20, 200, 360, 2, [255, 128, 128])
+    expect(compare(a, b).same).toBe(false)
+  })
+
+  it('finds a black hairline against a dark red one at half strength', () => {
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    fill(b, 20, 200, 360, 2, [180, 64, 64])
+    expect(compare(a, b).same).toBe(false)
+  })
+
+  it('finds a hairline moved by more than a pixel', () => {
+    for (const by of [2, 3]) {
+      const a = image(400, 400)
+      const b = image(400, 400)
+      fill(a, 20, 200, 360, 1, BLACK)
+      fill(b, 20, 200 + by, 360, 2, [128, 128, 128])
+      expect(compare(a, b).same, `${by} px`).toBe(false)
+    }
+  })
+
+  it('finds a dashed hairline against a solid one', () => {
+    // Dashes of 3 pt with gaps of 3 pt at 2 px per point, at half strength over two rows, against
+    // a solid black hairline.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    for (let x = 20; x < 380; x += 12) fill(b, x, 200, 6, 2, [128, 128, 128])
+    expect(compare(a, b).same).toBe(false)
+    expect(compare(b, a).same).toBe(false)
+  })
+
+  it('finds a missing hairline at half strength beside a black one', () => {
+    // Two rules 8 px apart, one of them left out: the one still there must not cover for it.
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    fill(a, 20, 208, 360, 1, BLACK)
+    fill(b, 20, 200, 360, 2, [128, 128, 128])
+    expect(compare(a, b).same).toBe(false)
+  })
+
+  it('finds a missing glyph box beside a hairline drawn at another weight', () => {
+    const a = image(400, 400)
+    const b = image(400, 400)
+    fill(a, 20, 200, 360, 1, BLACK)
+    fill(b, 20, 200, 360, 2, [128, 128, 128])
+    fill(a, 100, 210, 20, 20, BLACK)
+    expect(compare(a, b).same).toBe(false)
+  })
+
   it('throws on images of different sizes', () => {
     expect(() => compare(image(10, 10), image(10, 11))).toThrow(/size/)
   })
@@ -271,6 +420,38 @@ describe('prepare', () => {
     }
     expect(verdicts).toContain(true)
     expect(verdicts).toContain(false)
+  })
+
+  it('gives the same result in either order and prepared, for thin lines', () => {
+    const black = image(400, 400)
+    fill(black, 20, 200, 360, 1, BLACK)
+    const half = image(400, 400)
+    fill(half, 20, 200, 360, 2, [128, 128, 128])
+    const red = image(400, 400)
+    fill(red, 20, 200, 360, 1, [255, 0, 0])
+    const dashed = image(400, 400)
+    for (let x = 20; x < 380; x += 12) fill(dashed, x, 200, 6, 2, [128, 128, 128])
+    const moved = image(400, 400)
+    fill(moved, 20, 203, 360, 1, BLACK)
+    const verdicts: boolean[] = []
+    for (const [a, b] of [
+      [black, half],
+      [black, red],
+      [black, dashed],
+      [black, moved],
+      [half, image(400, 400)],
+    ]) {
+      const expected = compare(a!, b!)
+      verdicts.push(expected.same)
+      expect(compare(b!, a!)).toEqual(expected)
+      expect(compare(prepare(a!), prepare(b!))).toEqual(expected)
+      expect(compare(prepare(b!), a!)).toEqual(expected)
+      const image1 = differenceImage(prepare(a!), prepare(b!))
+      expect(
+        Buffer.from(image1.data).equals(Buffer.from(differenceImage(a!, b!).data))
+      ).toBe(true)
+    }
+    expect(verdicts).toEqual([true, false, false, false, false])
   })
 
   it('gives differenceImage the same image as the pictures themselves, in both orders', () => {
