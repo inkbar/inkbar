@@ -30,29 +30,80 @@ export interface Shown {
   byHand?: true
 }
 
+/** One pass of the selection rule, as the site tells it. */
+export interface PassSummary {
+  /** Files the pass chose. */
+  picked: number
+  /** Files of the pass left out after a read-through. */
+  leftOut: number
+  /**
+   * Whether the pass's files were read for whether they are fit to publish before any renderer
+   * but Poppler drew them; false when they were read after the comparison had drawn them.
+   */
+  readBeforeDrawing: boolean
+}
+
 /** How the outside set was chosen, from `corpus.json`. */
 export interface Selection {
-  /** Files the selection rule chose. */
+  /** Files the selection rule chose, in all its passes. */
   picked: number
   /** Files added outside the rule. */
   byHand: number
   /** Files left out after a read-through, from those picked or added. */
   removed: number
+  passes: PassSummary[]
 }
 
 /**
- * How the outside set was chosen, from `corpus.json`'s `govdocs1`. Throws while any file is
- * pending: its pages are not yet read, so the set and its counts are not settled, and the site
- * checks that the files it shows are the ones picked and added less the ones left out.
+ * Whether each pass of `corpus.json`, in order, was read before the comparison drew it.
+ * `SOURCES.md` tells it: the first pass was drawn and scored before its two read-throughs; the
+ * further passes were held out as pending, drawn with Poppler alone, and read before any other
+ * renderer drew them. A new pass needs its entry here, and the export refuses to run without one.
  */
-export function selectionOf(govdocs1: Corpus['govdocs1']): Selection {
-  const { picked, byHand, removed, pending } = govdocs1
+export const READ_BEFORE_DRAWING: readonly boolean[] = [false, true, true]
+
+/**
+ * The site's account of the selection: the totals and each pass. Throws while any file is
+ * pending, since its pages are not yet read and the set is not settled; when `readBeforeDrawing`
+ * does not give one entry per pass; and when the passes do not add up to the totals.
+ */
+export function selectionOf(
+  govdocs1: Corpus['govdocs1'],
+  readBeforeDrawing: readonly boolean[] = READ_BEFORE_DRAWING
+): Selection {
+  const { passes, picked, byHand, removed, removedByHand, pending } = govdocs1
   if (pending > 0) {
     throw new Error(
       `${pending} outside files are pending: read their pages and clear the flag before exporting`
     )
   }
-  return { picked, byHand, removed }
+  if (readBeforeDrawing.length !== passes.length) {
+    throw new Error(
+      `corpus.json has ${passes.length} passes, but when they were read is known for ${readBeforeDrawing.length}`
+    )
+  }
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
+  if (sum(passes.map((pass) => pass.picked)) !== picked) {
+    throw new Error(
+      `the passes picked ${sum(passes.map((p) => p.picked))}, not ${picked}`
+    )
+  }
+  const leftOut = sum(passes.map((pass) => pass.leftOut)) + removedByHand.length
+  if (leftOut !== removed) {
+    throw new Error(
+      `the passes and the files added by hand left out ${leftOut}, not ${removed}`
+    )
+  }
+  return {
+    picked,
+    byHand,
+    removed,
+    passes: passes.map((pass, i) => ({
+      picked: pass.picked,
+      leftOut: pass.leftOut,
+      readBeforeDrawing: readBeforeDrawing[i]!,
+    })),
+  }
 }
 
 /** What the export knows about the sets beyond the results. */
@@ -191,7 +242,9 @@ export function buildShown(
 
   return {
     images: { maxWidth: MAX_WIDTH, pixelsPerPoint: 2, format: FORMAT },
-    ...(selection !== undefined && { selection: { ...selection } }),
+    ...(selection !== undefined && {
+      selection: { ...selection, passes: selection.passes.map((p) => ({ ...p })) },
+    }),
     differs: rebuild(results.pages.filter(inkbarDiffers), oldDiffers, oldSplit),
     split: rebuild(results.pages.filter(isSplit), oldSplit, oldDiffers),
     hard: kept(

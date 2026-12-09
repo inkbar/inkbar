@@ -246,7 +246,12 @@ describe('buildShown', () => {
   })
 
   it('records how the outside set was chosen, when told', () => {
-    const selection = { picked: 121, byHand: 1, removed: 48 }
+    const selection = {
+      picked: 121,
+      byHand: 1,
+      removed: 48,
+      passes: [{ picked: 121, leftOut: 48, readBeforeDrawing: false }],
+    }
     const built = buildShown(results(pages), undefined, sourceOf, undefined, {
       selection,
     })
@@ -416,32 +421,50 @@ describe('scaleToWidth', () => {
 })
 
 describe('selectionOf', () => {
+  const pass = (picked: number, removed: string[]) => ({
+    offset: 0,
+    picked,
+    read: true,
+    leftOut: removed.length,
+    removed,
+  })
   const govdocs1 = {
     subsets: ['000'],
     stride: 6,
-    passes: [{ offset: 0, picked: 121, read: true, leftOut: 0, removed: [] }],
-    picked: 121,
+    passes: [pass(4, ['a', 'b']), pass(3, ['c'])],
+    picked: 7,
     byHand: 1,
-    removedByHand: [],
-    removed: 69,
+    removedByHand: ['d'],
+    removed: 4,
     pending: 0,
   }
 
-  it('gives how many files the rule picked, were added by hand and were left out', () => {
-    expect(selectionOf(govdocs1)).toEqual({ picked: 121, byHand: 1, removed: 69 })
+  it('gives the totals and, for each pass, what it picked, what it left out and when it was read', () => {
+    expect(selectionOf(govdocs1, [false, true])).toEqual({
+      picked: 7,
+      byHand: 1,
+      removed: 4,
+      passes: [
+        { picked: 4, leftOut: 2, readBeforeDrawing: false },
+        { picked: 3, leftOut: 1, readBeforeDrawing: true },
+      ],
+    })
   })
 
   it('refuses while any file has pages not yet read, since the set is not settled', () => {
-    expect(() =>
-      selectionOf({
-        ...govdocs1,
-        passes: [
-          ...govdocs1.passes,
-          { offset: 2, picked: 121, read: false, leftOut: 0, removed: [] },
-        ],
-        picked: 242,
-        pending: 121,
-      })
-    ).toThrow(/121 outside files are pending/)
+    expect(() => selectionOf({ ...govdocs1, pending: 3 }, [false, true])).toThrow(
+      /3 outside files are pending/
+    )
+  })
+
+  it('refuses a list of when each pass was read that does not match the passes', () => {
+    expect(() => selectionOf(govdocs1, [false])).toThrow(/2 passes/)
+  })
+
+  it('refuses passes that do not add up to the totals', () => {
+    expect(() => selectionOf({ ...govdocs1, picked: 8 }, [false, true])).toThrow(/picked/)
+    expect(() => selectionOf({ ...govdocs1, removed: 3 }, [false, true])).toThrow(
+      /left out/
+    )
   })
 })
