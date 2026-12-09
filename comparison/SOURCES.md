@@ -1,6 +1,6 @@
 # Where the outside set comes from
 
-The outside set is a selection of PDF files from GovDocs1, a research corpus of files collected from United States government web sites: the files a fixed rule picks, one added by hand, less 69 that two read-throughs found unfit to publish: 48 after a reading of their text and 21 after a look at the drawings of their pages. `corpus.json` lists each file with the address it was first downloaded from, the archive that holds it today and its SHA-256. `pnpm --filter @inkbar/comparison run fetch` downloads them into `.corpus/`.
+The outside set is a selection of PDF files from GovDocs1, a research corpus of files collected from United States government web sites: the files a fixed rule picks, one added by hand, less 228 that read-throughs found unfit to publish: from the first pass of the rule, 48 after a reading of their text and 21 after a look at the drawings of their pages, and from two further passes, 159 after a reading of both together. 135 files remain. `corpus.json` lists each file with the address it was first downloaded from, the archive that holds it today and its SHA-256. `pnpm --filter @inkbar/comparison run fetch` downloads them into `.corpus/`.
 
 ## The corpus and its terms
 
@@ -66,27 +66,28 @@ The host rule and the notice check do not catch every file that is not a federal
 
 ## The selection
 
-GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then makes three passes over the candidates sorted by name, each taking every `Math.floor(n / 120)`th, the stride (`strideOf` in `src/corpus.ts`). The first pass starts at the first candidate; it is the pick the set began with, and its files are as they were. The second starts a third of the stride later and the third two thirds of it later, each taken to the whole candidate below (`passOffsets`), so no two passes take the same file and each is spread as evenly over the names as the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through" and "Files left out after a look at the drawings". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records under `govdocs1` the stride, each pass with its offset, how many files it picked, whether those files have been read, how many of them were left out and their names; how many files the rule picked in all, how many were added by hand and the names of any of those left out (`removedByHand`), how many were removed in all and how many are pending (see "Files not yet read"). Each file of the second or third pass has `pass`, 1 or 2.
+GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then makes three passes over the candidates sorted by name, each taking every `Math.floor(n / 120)`th, the stride (`strideOf` in `src/corpus.ts`). The first pass starts at the first candidate; it is the pick the set began with, and its files are as they were. The second starts a third of the stride later and the third two thirds of it later, each taken to the whole candidate below (`passOffsets`), so no two passes take the same file and each is spread as evenly over the names as the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through" and "Files left out after a look at the drawings". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records under `govdocs1` the stride, each pass with its offset, how many files it picked, whether those files have been read, how many of them were left out and their names; how many files the rule picked in all, how many were added by hand and the names of any of those left out (`removedByHand`), how many were removed in all and how many are pending. A pending file is one whose pages have not been read yet: `outsideFiles()` in `src/corpus.ts` leaves it out, so no drawing for the results, no score and no export takes it, and `export` refuses to run while any file is pending. Each file of the second or third pass has `pass`, 1 or 2.
 
 The run on 8 December 2026 read subsets `000`, `001`, `002` and `003` and made the first pass. The run on 9 December 2026 read the same four subsets, found the same 726 candidates and added the second and third passes, every 6th candidate from the 3rd and from the 5th; the first pass came out file for file as before. The second pass would also take `001955`, which was added by hand before that pass existed and read with the first pass's files. It stays added by hand, as it was, and the second pass counts 120 files (`placeByHand`). The removals were applied later to the `corpus.json` it wrote, with `node scripts/list.ts --removals-only`, which reads that file and downloads nothing. It applies the removals not yet applied and checks the names: every file `corpus.json` records as removed must still be named in `REMOVALS`, and every name there must be a file it lists or one it records as removed. They come after the pick, so the result is the list a full run of `list.ts` gives.
 
-|                               | Files |
-| ----------------------------- | ----- |
-| PDFs in the four subsets      | 1,004 |
-| Removed: over 2,000,000 bytes | 100   |
-| Removed: host not federal     | 115   |
-| Removed: encrypted            | 31    |
-| Removed: no pages             | 0     |
-| Removed: copyright notice     | 32    |
-| Candidates                    | 726   |
-| First pass, from the 1st      | 121   |
-| Added by hand                 | 1     |
-| Left out after a read-through | 48    |
-| Left out after the drawings   | 21    |
-| In the set and read           | 53    |
-| Second pass, from the 3rd     | 120   |
-| Third pass, from the 5th      | 121   |
-| Pending, not yet read         | 241   |
+|                                | Files |
+| ------------------------------ | ----- |
+| PDFs in the four subsets       | 1,004 |
+| Removed: over 2,000,000 bytes  | 100   |
+| Removed: host not federal      | 115   |
+| Removed: encrypted             | 31    |
+| Removed: no pages              | 0     |
+| Removed: copyright notice      | 32    |
+| Candidates                     | 726   |
+| First pass, from the 1st       | 121   |
+| Added by hand                  | 1     |
+| Left out after a read-through  | 48    |
+| Left out after the drawings    | 21    |
+| Kept from the first pass       | 53    |
+| Second pass, from the 3rd      | 120   |
+| Third pass, from the 5th       | 121   |
+| Left out of the further passes | 159   |
+| In the set                     | 135   |
 
 One file of the set has a scanned page, one whose only image is at least a million pixels by `pdfimages -list` over the first three pages: `000444`. Four more chosen files had one: `000357` and `001107`, left out after the read-through, and `001081` and `003010`, left out after the look at the drawings.
 
@@ -235,10 +236,192 @@ Each removed file, by its GovDocs1 number:
 
 A notice in the Federal Register ends with a block headed "For further information contact", which names an official of the agency with an office telephone number and often an email address. Every notice carries one. It is the contact point the agency publishes for the public to use about that notice, printed in the official journal for that purpose, so a drawing of it spreads nothing the government did not set out to publish. Six files of the set are Federal Register notices whose only finding was that block, and they stay: `001030`, `001363`, `002372`, `002450`, `003830` and `003855`. The exception covers that block in a Federal Register notice and nothing else. A press contact on a news release or a named officer on a job announcement is left out, as above.
 
-## Files not yet read
+## Files of the further passes
 
-The 241 files of the second and third passes have `pending: true` in `corpus.json`. Their pages have not been read for whether they are fit to publish, as the first pass's were in the two read-throughs above, so nothing of them may reach the results or the site. `outsideFiles()` in `src/corpus.ts` leaves pending files out, so the browser drawing, the Poppler and Ghostscript drawing, the Quartz drawing and `score` never take them, and `export` refuses to run while any file is pending.
+The 241 files of the second and third passes were held out of every run as pending while they were read. They were downloaded with `pnpm fetch` and passed the same host rule, notice check and SHA-1 check as every candidate, and `pnpm draw:pending` drew their first three pages with Poppler alone. They were read before any other renderer drew them and before anything about them was scored. So no removal can depend on how a renderer drew a page. For each file the reading covered its original address, its document properties from `pdfinfo` (title, author, creator and producer), the text of its first three pages from `pdftotext`, and the Poppler drawing of each of those pages at 2 pixels per point, looked at as a picture and enlarged where the print was small. Text and pictures were read together, so the standard of both earlier read-throughs applied at once. A file was left out when its properties or any of its first three pages show:
 
-They were downloaded with `pnpm fetch` from the same archives, and passed the same host rule, notice check and SHA-1 check as every candidate. `pnpm draw:pending` drew the first three pages of each with Poppler alone, into the same folders and names a full run uses, and read each file's group with `pdffonts` and `qpdf`, writing a summary to `.out/pending.json`. On 9 December 2026 all 241 downloaded, none was encrypted, and Poppler opened and drew every one: 653 pages among their first three. By group, 71 files (188 pages) are `comparable`, 121 (328 pages) `standard-fonts`, 48 (134 pages) `other-fonts` and 1 (3 pages) `no-appearance`. No other renderer drew them and nothing was scored. The removals among them have to be settled before any result exists for them, so that no removal can depend on how a renderer drew a page; the read-throughs above followed the same order for the first pass.
+- a private individual in a personal capacity, such as a party to a case or a member of the public, or that person's address, telephone number or other identifier;
+- a named member of staff or other contact with a direct telephone number or email address, or a photograph of a person who can be recognised, other than a senior public official in that role;
+- material by a third party, such as a company's logo or products, a reprinted article, or a photograph or map credited to an outside source;
+- signs that the document is not a work of the federal government, such as authors at a university, company or contractor, a conference paper, a filing by an outside party, or a document of another government;
+- a restrictive marking;
+- content unsuitable to show out of context.
 
-Once every pending file's text and Poppler drawings have been read, each file found unfit goes into `REMOVALS` in `scripts/list.ts` with its category, and both later passes in `PASSES` there are marked `read: true`. `node scripts/list.ts --removals-only` then writes `corpus.json` without the removed files and with the flag cleared on the rest, downloading nothing, and this file gains a section listing the removals. The drawings of the removed files are deleted from `.out/` and `.corpus/`.
+A file whose reading could not settle it was left out as well, without a ruling on each. The Federal Register exception above applied to these passes too: six files kept from them are Federal Register pages whose contact block was the only finding, `000196`, `001367`, `001940`, `003073`, `003300` and `003821`. The maintainer approved the list. Where a file showed more than one of these, it is listed under the first that applies, in the order of the list above.
+
+Of the 241, 82 stay and 159 are left out: 79 of the second pass's 120 and 80 of the third pass's 121.
+
+| Category                                | Second pass | Third pass | Both |
+| --------------------------------------- | ----------- | ---------- | ---- |
+| Names private individuals               | 27          | 21         | 48   |
+| Names staff with direct contact details | 19          | 19         | 38   |
+| Shows photographs of people             | 4           | 2          | 6    |
+| Third-party material                    | 6           | 7          | 13   |
+| Not a federal work                      | 12          | 17         | 29   |
+| Carries a restrictive marking           | 0           | 1          | 1    |
+| Could not be confirmed fit to publish   | 11          | 13         | 24   |
+| Left out, in all                        | 79          | 80         | 159  |
+
+Each removed file, by its GovDocs1 number:
+
+| File     | Pass   | Category                                |
+| -------- | ------ | --------------------------------------- |
+| `000011` | second | Names private individuals               |
+| `000013` | third  | Could not be confirmed fit to publish   |
+| `000020` | second | Names private individuals               |
+| `000135` | second | Names staff with direct contact details |
+| `000140` | third  | Names staff with direct contact details |
+| `000147` | second | Names private individuals               |
+| `000150` | third  | Third-party material                    |
+| `000166` | third  | Not a federal work                      |
+| `000272` | second | Names staff with direct contact details |
+| `000324` | third  | Names staff with direct contact details |
+| `000336` | second | Names private individuals               |
+| `000338` | third  | Names staff with direct contact details |
+| `000345` | second | Names private individuals               |
+| `000347` | third  | Names staff with direct contact details |
+| `000353` | second | Names private individuals               |
+| `000360` | second | Names staff with direct contact details |
+| `000362` | third  | Names private individuals               |
+| `000368` | third  | Names private individuals               |
+| `000562` | second | Names private individuals               |
+| `000568` | third  | Names private individuals               |
+| `000574` | second | Names private individuals               |
+| `000578` | third  | Names private individuals               |
+| `000586` | third  | Names private individuals               |
+| `000590` | second | Not a federal work                      |
+| `000592` | third  | Names private individuals               |
+| `000605` | second | Names private individuals               |
+| `000610` | third  | Names private individuals               |
+| `000632` | third  | Names private individuals               |
+| `000742` | second | Names private individuals               |
+| `000746` | third  | Not a federal work                      |
+| `000751` | second | Names staff with direct contact details |
+| `000753` | third  | Names staff with direct contact details |
+| `000770` | second | Names private individuals               |
+| `000813` | third  | Not a federal work                      |
+| `000834` | third  | Names private individuals               |
+| `000853` | second | Names staff with direct contact details |
+| `000878` | third  | Could not be confirmed fit to publish   |
+| `000899` | second | Not a federal work                      |
+| `000904` | third  | Names staff with direct contact details |
+| `000955` | second | Not a federal work                      |
+| `001024` | third  | Not a federal work                      |
+| `001032` | second | Names staff with direct contact details |
+| `001059` | third  | Names staff with direct contact details |
+| `001064` | second | Third-party material                    |
+| `001067` | third  | Third-party material                    |
+| `001071` | second | Could not be confirmed fit to publish   |
+| `001092` | second | Names private individuals               |
+| `001097` | third  | Could not be confirmed fit to publish   |
+| `001132` | third  | Names staff with direct contact details |
+| `001148` | second | Names private individuals               |
+| `001150` | third  | Not a federal work                      |
+| `001270` | second | Third-party material                    |
+| `001273` | third  | Not a federal work                      |
+| `001284` | second | Not a federal work                      |
+| `001294` | third  | Names staff with direct contact details |
+| `001300` | second | Names private individuals               |
+| `001341` | second | Names private individuals               |
+| `001374` | second | Shows photographs of people             |
+| `001376` | third  | Could not be confirmed fit to publish   |
+| `001388` | second | Shows photographs of people             |
+| `001406` | third  | Not a federal work                      |
+| `001481` | second | Could not be confirmed fit to publish   |
+| `001490` | second | Names private individuals               |
+| `001512` | second | Names staff with direct contact details |
+| `001528` | third  | Not a federal work                      |
+| `001650` | second | Names staff with direct contact details |
+| `001657` | third  | Not a federal work                      |
+| `001664` | third  | Not a federal work                      |
+| `001673` | second | Could not be confirmed fit to publish   |
+| `001676` | third  | Could not be confirmed fit to publish   |
+| `001680` | second | Third-party material                    |
+| `001785` | third  | Could not be confirmed fit to publish   |
+| `001815` | third  | Names private individuals               |
+| `001882` | second | Not a federal work                      |
+| `001930` | second | Could not be confirmed fit to publish   |
+| `001964` | second | Not a federal work                      |
+| `001977` | third  | Third-party material                    |
+| `001987` | second | Not a federal work                      |
+| `002096` | third  | Names private individuals               |
+| `002169` | second | Names private individuals               |
+| `002171` | third  | Carries a restrictive marking           |
+| `002175` | second | Names private individuals               |
+| `002179` | third  | Names private individuals               |
+| `002185` | second | Names staff with direct contact details |
+| `002203` | third  | Names private individuals               |
+| `002209` | second | Names private individuals               |
+| `002211` | third  | Names private individuals               |
+| `002314` | second | Names staff with direct contact details |
+| `002317` | third  | Names private individuals               |
+| `002332` | second | Names staff with direct contact details |
+| `002356` | third  | Names staff with direct contact details |
+| `002384` | third  | Not a federal work                      |
+| `002453` | second | Could not be confirmed fit to publish   |
+| `002456` | third  | Could not be confirmed fit to publish   |
+| `002463` | second | Could not be confirmed fit to publish   |
+| `002465` | third  | Could not be confirmed fit to publish   |
+| `002471` | second | Not a federal work                      |
+| `002476` | third  | Not a federal work                      |
+| `002483` | second | Could not be confirmed fit to publish   |
+| `002487` | third  | Names staff with direct contact details |
+| `002491` | second | Shows photographs of people             |
+| `002577` | third  | Not a federal work                      |
+| `002665` | second | Names staff with direct contact details |
+| `002678` | third  | Not a federal work                      |
+| `002693` | second | Third-party material                    |
+| `002698` | third  | Could not be confirmed fit to publish   |
+| `002707` | second | Third-party material                    |
+| `002710` | third  | Third-party material                    |
+| `002717` | second | Names staff with direct contact details |
+| `002732` | second | Not a federal work                      |
+| `002738` | third  | Names staff with direct contact details |
+| `002843` | second | Names private individuals               |
+| `002860` | third  | Third-party material                    |
+| `002918` | third  | Could not be confirmed fit to publish   |
+| `002959` | third  | Not a federal work                      |
+| `002988` | second | Names private individuals               |
+| `003045` | second | Could not be confirmed fit to publish   |
+| `003052` | second | Not a federal work                      |
+| `003054` | third  | Could not be confirmed fit to publish   |
+| `003065` | second | Names staff with direct contact details |
+| `003068` | third  | Shows photographs of people             |
+| `003114` | second | Names private individuals               |
+| `003158` | third  | Not a federal work                      |
+| `003178` | third  | Names private individuals               |
+| `003183` | second | Not a federal work                      |
+| `003192` | second | Names private individuals               |
+| `003194` | third  | Not a federal work                      |
+| `003207` | second | Names staff with direct contact details |
+| `003397` | third  | Names staff with direct contact details |
+| `003403` | second | Names staff with direct contact details |
+| `003406` | third  | Names staff with direct contact details |
+| `003413` | second | Names staff with direct contact details |
+| `003417` | third  | Could not be confirmed fit to publish   |
+| `003424` | second | Third-party material                    |
+| `003428` | third  | Names private individuals               |
+| `003439` | second | Names staff with direct contact details |
+| `003648` | third  | Names staff with direct contact details |
+| `003674` | third  | Names private individuals               |
+| `003680` | second | Could not be confirmed fit to publish   |
+| `003682` | third  | Names private individuals               |
+| `003689` | second | Names private individuals               |
+| `003695` | second | Could not be confirmed fit to publish   |
+| `003699` | third  | Third-party material                    |
+| `003827` | third  | Names staff with direct contact details |
+| `003834` | third  | Names staff with direct contact details |
+| `003853` | third  | Names staff with direct contact details |
+| `003858` | second | Could not be confirmed fit to publish   |
+| `003860` | third  | Names private individuals               |
+| `003864` | second | Names private individuals               |
+| `003866` | third  | Third-party material                    |
+| `003897` | second | Names staff with direct contact details |
+| `003941` | third  | Could not be confirmed fit to publish   |
+| `003947` | second | Names private individuals               |
+| `003950` | third  | Names private individuals               |
+| `003954` | second | Names private individuals               |
+| `003957` | third  | Shows photographs of people             |
+| `003962` | second | Shows photographs of people             |
+| `003971` | second | Not a federal work                      |
+| `003978` | third  | Names staff with direct contact details |
