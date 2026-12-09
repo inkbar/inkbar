@@ -66,9 +66,9 @@ The host rule and the notice check do not catch every file that is not a federal
 
 ## The selection
 
-GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then takes `pick(candidates, 120)`: the candidates sorted by name, every `Math.floor(n / 120)`th starting at the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through" and "Files left out after a look at the drawings". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records how many files the rule picked, how many were added by hand and how many were removed, under `govdocs1`.
+GovDocs1 comes in numbered archives of about 1,000 files each. The list script (`node scripts/list.ts`) reads them from `000` upward, keeps the candidates, and stops once there are at least 600. It then makes three passes over the candidates sorted by name, each taking every `Math.floor(n / 120)`th, the stride (`strideOf` in `src/corpus.ts`). The first pass starts at the first candidate; it is the pick the set began with, and its files are as they were. The second starts a third of the stride later and the third two thirds of it later, each rounded down (`passOffsets`), so no two passes take the same file and each is spread as evenly over the names as the first. It adds the files listed under "Files added by hand", then leaves out the files `REMOVALS` in the script names, listed under "Files left out after a read-through" and "Files left out after a look at the drawings". The removals come last, so the pick does not shift: the set is the rule's selection and the additions, less the removals. `corpus.json` records under `govdocs1` the stride, each pass with its offset, how many files it picked and whether those files have been read, how many files the rule picked in all, how many were added by hand, how many were removed and how many are pending (see "Files not yet read"). Each file of the second or third pass has `pass`, 1 or 2.
 
-The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`. The removals were applied later to the `corpus.json` it wrote, with `node scripts/list.ts --removals-only`, which reads that file and downloads nothing. It applies the removals not yet applied and checks that the files the file no longer lists are the ones removed before. They come after the pick, so the result is the list a full run of `list.ts` gives.
+The run on 8 December 2026 read subsets `000`, `001`, `002` and `003` and made the first pass. The run on 9 December 2026 read the same four subsets, found the same 726 candidates and added the second and third passes, every 6th candidate from the 3rd and from the 5th; the first pass came out file for file as before. The second pass would also take `001955`, which was added by hand before that pass existed and read with the first pass's files. It stays added by hand, as it was, and the second pass counts 120 files (`placeByHand`). The removals were applied later to the `corpus.json` it wrote, with `node scripts/list.ts --removals-only`, which reads that file and downloads nothing. It applies the removals not yet applied and checks that the files the file no longer lists are the ones removed before. They come after the pick, so the result is the list a full run of `list.ts` gives.
 
 |                               | Files |
 | ----------------------------- | ----- |
@@ -79,11 +79,14 @@ The run on 8 December 2026 read subsets `000`, `001`, `002` and `003`. The remov
 | Removed: no pages             | 0     |
 | Removed: copyright notice     | 32    |
 | Candidates                    | 726   |
-| Chosen by `pick`, every 6th   | 121   |
+| First pass, from the 1st      | 121   |
 | Added by hand                 | 1     |
 | Left out after a read-through | 48    |
 | Left out after the drawings   | 21    |
-| In the set                    | 53    |
+| In the set and read           | 53    |
+| Second pass, from the 3rd     | 120   |
+| Third pass, from the 5th      | 121   |
+| Pending, not yet read         | 241   |
 
 One file of the set has a scanned page, one whose only image is at least a million pixels by `pdfimages -list` over the first three pages: `000444`. Four more chosen files had one: `000357` and `001107`, left out after the read-through, and `001081` and `003010`, left out after the look at the drawings.
 
@@ -93,7 +96,7 @@ Each file's `licence` reads `US federal government work, public domain in the US
 
 ## Files added by hand
 
-None of the chosen files has CJK text. One candidate has Chinese text drawn with embedded CID fonts, and we add it by hand:
+None of the files the first pass chose has CJK text. One candidate has Chinese text drawn with embedded CID fonts, and we add it by hand:
 
 - `001955`, from http://catdir.loc.gov/catdir/pinyin/romx111.pdf, a Library of Congress romanization guide. Its first three pages use the embedded fonts PMingLiU and SimSun.
 
@@ -231,3 +234,11 @@ Each removed file, by its GovDocs1 number:
 ### The Federal Register exception
 
 A notice in the Federal Register ends with a block headed "For further information contact", which names an official of the agency with an office telephone number and often an email address. Every notice carries one. It is the contact point the agency publishes for the public to use about that notice, printed in the official journal for that purpose, so a drawing of it spreads nothing the government did not set out to publish. Six files of the set are Federal Register notices whose only finding was that block, and they stay: `001030`, `001363`, `002372`, `002450`, `003830` and `003855`. The exception covers that block in a Federal Register notice and nothing else. A press contact on a news release or a named officer on a job announcement is left out, as above.
+
+## Files not yet read
+
+The 241 files of the second and third passes have `pending: true` in `corpus.json`. Their pages have not been read for whether they are fit to publish, as the first pass's were in the two read-throughs above, so nothing of them may reach the results or the site. `outsideFiles()` in `src/corpus.ts` leaves pending files out, so the browser drawing, the Poppler and Ghostscript drawing, the Quartz drawing and `score` never take them, and `export` refuses to run while any file is pending.
+
+They were downloaded with `pnpm fetch` from the same archives, and passed the same host rule, notice check and SHA-1 check as every candidate. `pnpm draw:pending` drew the first three pages of each with Poppler alone, into the same folders and names a full run uses, and read each file's group with `pdffonts` and `qpdf`, writing a summary to `.out/pending.json`. On 9 December 2026 all 241 downloaded, none was encrypted, and Poppler opened and drew every one: 653 pages among their first three. By group, 71 files (188 pages) are `comparable`, 121 (328 pages) `standard-fonts`, 48 (134 pages) `other-fonts` and 1 (3 pages) `no-appearance`. No other renderer drew them and nothing was scored. The removals among them have to be settled before any result exists for them, so that no removal can depend on how a renderer drew a page; the read-throughs above followed the same order for the first pass.
+
+Once every pending file's text and Poppler drawings have been read, each file found unfit goes into `REMOVALS` in `scripts/list.ts` with its category, and both later passes in `PASSES` there are marked `read: true`. `node scripts/list.ts --removals-only` then writes `corpus.json` without the removed files and with the flag cleared on the rest, downloading nothing, and this file gains a section listing the removals. The drawings of the removed files are deleted from `.out/` and `.corpus/`.
