@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/inkbar/inkbar/compare/v0.20.0...v0.21.0) (2026-12-09)
+
+
+### Features
+
+* **core:** warn when a page's links or the outline could not be read in full ([#583](https://github.com/inkbar/inkbar/issues/583)) ([ff35016](https://github.com/inkbar/inkbar/commit/ff35016965decd0e48135097650c6b026f50d9a2))
+
+
+### Bug Fixes
+
+* **engine:** choose a save's mode from the form's report, never loading a form it refuses ([#582](https://github.com/inkbar/inkbar/issues/582)) ([9ac2f50](https://github.com/inkbar/inkbar/commit/9ac2f508df17c0ca64d9d12535314684fccc987d))
+* **engine:** draw a Type 3 glyph made from an image at its fill opacity once ([#586](https://github.com/inkbar/inkbar/issues/586)) ([e936e66](https://github.com/inkbar/inkbar/commit/e936e66bbde4a730da97e9954b8e11ca491500d1))
+
 ## [0.20.0](https://github.com/inkbar/inkbar/compare/v0.19.0...v0.20.0) (2026-12-07)
 
 
