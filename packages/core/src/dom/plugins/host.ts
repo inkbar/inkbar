@@ -256,7 +256,8 @@ const labelsOf = (target: MarkTarget) => target.actions.map((a) => resolveLabel(
 /**
  * Whether `next` shows the same as the published `was`: the same record and element, equal
  * boxes, and actions with the same keys whose labels read now as they did then (a label function
- * may read new words).
+ * may read new words). An equal list is not published again, so the host keeps the earlier
+ * actions' `run` closures, which act the same: card specs are built from the record.
  */
 function sameTarget(next: MarkTarget, was: MarkTarget): boolean {
   const labels = publishedLabels.get(was) ?? []
