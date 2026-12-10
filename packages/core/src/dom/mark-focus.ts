@@ -15,11 +15,17 @@
  * The browser's own Tab follows the DOM, where each page's links and fields come before its
  * marks, so the controller steers two hops itself: Tab from outside onto anything in the viewer
  * but the entry goes on to the entry, and Tab from a mark goes to the first field or link (else
- * out of the viewer), Shift+Tab out of the viewer.
+ * out of the viewer), Shift+Tab out of the viewer. Shift+Tab from outside onto a mark goes on to
+ * the last field or link, if any, where it went before marks were one stop.
  *
  * ArrowDown and ArrowUp on a mark go to the next and previous mark in reading order, across
  * annotations and plugin marks and across pages, without wrapping at the ends. A mark on a page
  * that isn't mounted is scrolled to and focused once it mounts.
+ *
+ * Focus stays in the viewer when the focused mark goes. Removed from a page still mounted (a
+ * Delete, or a plugin removing its record), focus goes to the next mark in reading order on the
+ * pages in view, else the previous one, else the scroll area; gone with its page (the view
+ * moved), to the new entry, else the scroll area. Neither scrolls the view.
  */
 import {
   compareMarks,
@@ -94,8 +100,10 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     Number(mark.closest<HTMLElement>('[data-page]')?.dataset.page)
 
   function restoreContainer(): void {
-    if (original === null) el.removeAttribute('tabindex')
-    else if (el.getAttribute('tabindex') !== original)
+    // A container focused by a handoff keeps the index that let it take focus.
+    if (original === null) {
+      if (focused() !== el) el.removeAttribute('tabindex')
+    } else if (el.getAttribute('tabindex') !== original)
       el.setAttribute('tabindex', original)
   }
 
@@ -112,26 +120,30 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     return reg && { ...ref, page, rect: reg.rect(record) }
   }
 
+  /**
+   * The marks mounted on the pages in view, in reading order, placed as `listMarks` places
+   * them: this runs on every change to the scroll area, so it never reads the whole document.
+   */
+  function marksInView(): { ref: MarkRef; mark: HTMLElement }[] {
+    const inView = new Set(viewport.visible.get())
+    const shown: { ref: MarkRef; mark: HTMLElement }[] = []
+    for (const mark of el.querySelectorAll<HTMLElement>(MARK_SELECTOR)) {
+      const page = pageOf(mark)
+      if (!inView.has(page)) continue
+      const ref = mountedRef(mark, page)
+      if (ref) shown.push({ ref, mark })
+    }
+    return shown.sort((a, b) => compareMarks(a.ref, b.ref))
+  }
+
   /** The entry by the rules above, among the marks mounted now. */
   function choose(): HTMLElement | undefined {
     const active = focused()
     if (isMark(active)) return active
     const inView = new Set(viewport.visible.get())
     if (last && last.isConnected && isMark(last) && inView.has(pageOf(last))) return last
-    // Only the marks mounted on the pages in view, placed as `listMarks` places them: this
-    // runs on every change to the scroll area, so it never reads the whole document.
-    const mounted = new Map<string, HTMLElement>()
-    const shown: MarkRef[] = []
-    for (const mark of el.querySelectorAll<HTMLElement>(MARK_SELECTOR)) {
-      const page = pageOf(mark)
-      if (!inView.has(page)) continue
-      const ref = mountedRef(mark, page)
-      if (!ref) continue
-      mounted.set(keyOf(ref), mark)
-      shown.push(ref)
-    }
+    const shown = marksInView()
     if (shown.length === 0) return undefined
-    shown.sort(compareMarks)
     const selected = new Set(
       store.selection.get().map((id) => keyOf({ kind: 'annotation', id }))
     )
@@ -139,8 +151,60 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       const id = plugins!.selection(key).selected.get()
       if (id !== null) selected.add(keyOf({ kind: 'record', key, id }))
     }
-    const pick = shown.find((ref) => selected.has(keyOf(ref))) ?? shown[0]
-    return pick && mounted.get(keyOf(pick))
+    return (shown.find(({ ref }) => selected.has(keyOf(ref))) ?? shown[0])?.mark
+  }
+
+  /** The mark that has focus and its ref, kept up to date until focus moves elsewhere. */
+  let held: { mark: HTMLElement; ref: MarkRef } | undefined
+  const hold = (mark: HTMLElement): void => {
+    const ref = mountedRef(mark, pageOf(mark))
+    held = ref ? { mark, ref } : undefined
+  }
+
+  /**
+   * Focuses `mark` without scrolling. A mark mounted this turn has no `tabindex` yet, until the
+   * queued apply, and an annotation element without one cannot take focus from script.
+   */
+  function focusMark(mark: HTMLElement): void {
+    if (!mark.hasAttribute('tabindex')) mark.setAttribute('tabindex', '-1')
+    mark.focus({ preventScroll: true })
+  }
+
+  /** Focuses the scroll area, which takes focus from script even with no `tabindex` of its own. */
+  function focusContainer(): void {
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1
+    el.focus({ preventScroll: true })
+  }
+
+  /**
+   * When the focused mark has left the DOM and taken focus with it, focus goes on as the header
+   * says. Not while an arrow key waits for its mark: moving the view to that mark often unmounts
+   * this one's page, and the arrow key places focus itself.
+   */
+  function handOff(): void {
+    if (!held || held.mark.isConnected || mountWait || !roving()) return
+    const { ref } = held
+    held = undefined
+    const active = el.ownerDocument.activeElement
+    if (active && active !== el.ownerDocument.body) return
+    let to: HTMLElement | undefined
+    if (viewport.hostFor(ref.page)) {
+      // A page drawn again puts the same mark back: keep focus on it.
+      to = elementOf(el, ref)
+      if (!to) {
+        const shown = marksInView()
+        to =
+          shown.find((m) => compareMarks(m.ref, ref) > 0)?.mark ??
+          shown.filter((m) => compareMarks(m.ref, ref) < 0).at(-1)?.mark
+      }
+    } else to = choose()
+    if (to) focusMark(to)
+    if (!to || focused() !== to) focusContainer()
+  }
+
+  const onMutation = (): void => {
+    handOff()
+    schedule()
   }
 
   /** Gives the entry `tabIndex` 0 and every other mark -1. */
@@ -165,7 +229,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   }
 
   const Observer = el.ownerDocument.defaultView?.MutationObserver
-  const observer = Observer && new Observer(schedule)
+  const observer = Observer && new Observer(onMutation)
 
   /** Takes the indexes over: `'roving'` began. */
   function own(): void {
@@ -182,6 +246,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     owning = false
     queued = false
     entry = undefined
+    held = undefined
     cancelWait()
     observer?.disconnect()
     for (const mark of el.querySelectorAll(PLUGIN_MARKS)) mark.removeAttribute('tabindex')
@@ -190,14 +255,19 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
 
   /** The arrow key's wait for a mark to mount, if one is pending. */
   let mountWait: (() => void) | undefined
-  const cancelWait = (): void => mountWait?.()
+  /** Ends a pending wait; focus lost meanwhile is handed on as usual. */
+  const cancelWait = (): void => {
+    if (!mountWait) return
+    mountWait()
+    handOff()
+  }
 
   /** Scrolls to `ref` and focuses its mark once it mounts, within `MOUNT_WAIT_MS`. */
   function awaitMark(ref: MarkRef): void {
     viewport.scrollToRect(ref.page, ref.rect)
     const now = elementOf(el, ref)
     if (now) {
-      now.focus({ preventScroll: true })
+      focusMark(now)
       return
     }
     const done = (): void => {
@@ -211,10 +281,10 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
         const mark = elementOf(el, ref)
         if (!mark) return
         done()
-        mark.focus({ preventScroll: true })
+        focusMark(mark)
       })
     watcher?.observe(el, { childList: true, subtree: true })
-    const timer = setTimeout(done, MOUNT_WAIT_MS)
+    const timer = setTimeout(cancelWait, MOUNT_WAIT_MS)
     mountWait = done
   }
 
@@ -247,7 +317,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       const mark = elementOf(el, ref)
       if (mark) {
         viewport.scrollToRect(ref.page, ref.rect)
-        mark.focus({ preventScroll: true })
+        focusMark(mark)
         return
       }
       if (viewport.hostFor(ref.page)) continue
@@ -260,12 +330,18 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
    * The Tab key pressed now, and whether with Shift: set on its keydown, wherever focus is, and
    * cleared once the browser has moved focus for it, as the engine's own tracking does.
    */
-  let tabbing: { back: boolean } | undefined
-  /** Any key also ends a pending arrow key's wait: the user has moved on. */
+  let tabbing: { back: boolean; top: number; left: number } | undefined
+  /**
+   * Any key also ends a pending arrow key's wait: the user has moved on. And a key on a mark
+   * brings its ref up to date first, so a mark moved by the arrow keys and then deleted hands
+   * focus on from where it now is.
+   */
   const onTabKey = (e: KeyboardEvent): void => {
     cancelWait()
+    if (held && e.target === held.mark) hold(held.mark)
     if (e.key !== 'Tab') return
-    const press = { back: e.shiftKey }
+    // Where the view was: the browser scrolls to the stop it Tabs onto, which the steer undoes.
+    const press = { back: e.shiftKey, top: el.scrollTop, left: el.scrollLeft }
     tabbing = press
     setTimeout(() => {
       if (tabbing === press) tabbing = undefined
@@ -286,24 +362,40 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     to.focus()
   }
 
-  /** A focus change anywhere ends a pending arrow key's wait. */
-  const onAnyFocus = (): void => cancelWait()
+  /** A focus change anywhere ends a pending arrow key's wait, and focus on a mark is held. */
+  const onAnyFocus = (e: FocusEvent): void => {
+    cancelWait()
+    if (isMark(e.target) && roving()) hold(e.target)
+    else held = undefined
+  }
 
   const onFocusIn = (e: FocusEvent): void => {
     if (!roving()) return
     const target = e.target
     const from = e.relatedTarget
-    // Tab from before the viewer lands on its first stop in DOM order: go on to the entry.
+    const outside = !(from instanceof Node && el.contains(from))
+    // Tab from before the viewer lands on its first stop in DOM order: go on to the entry, with
+    // the view put back where the browser's scroll to that stop took it from.
     if (
       tabbing &&
       !tabbing.back &&
+      outside &&
       entry &&
       target !== entry &&
-      entry.isConnected &&
-      !(from instanceof Node && el.contains(from))
+      entry.isConnected
     ) {
-      entry.focus()
+      el.scrollTo({ top: tabbing.top, left: tabbing.left, behavior: 'instant' })
+      entry.focus({ preventScroll: true })
       return
+    }
+    // Shift+Tab from after the viewer lands on its last stop in DOM order, which the marks
+    // follow: go on to the last field or link, as the scroll area's Shift+Tab does today.
+    if (tabbing?.back && outside && isMark(target)) {
+      const to = opts.fieldStops().at(-1)
+      if (to) {
+        to.focus()
+        return
+      }
     }
     if (isMark(target)) last = target
     schedule()
@@ -336,7 +428,8 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   if (opts.mode.get() === 'roving') own()
 
   return {
-    entry: () => (roving() ? entry : undefined),
+    // Between a change to the marks and the turn that chooses again, the entry may be gone.
+    entry: () => (roving() && entry?.isConnected ? entry : undefined),
     destroy() {
       if (destroyed) return
       if (owning) release()
