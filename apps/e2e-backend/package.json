@@ -1,0 +1,26 @@
+{
+  "name": "@inkbar/e2e-backend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "backend": "node backend.ts",
+    "build": "echo skip",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src e2e backend.ts ports.ts",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@inkbar/core": "workspace:*",
+    "@inkbar/theme": "workspace:*"
+  },
+  "devDependencies": {
+    "@inkbar/e2e-shared": "workspace:*",
+    "@inkbar/fixtures": "workspace:*",
+    "@inkbar/fonts": "^1.0.0",
+    "@playwright/test": "1.62.1",
+    "@types/node": "^24",
+    "vite": "^8.3.4"
+  }
+}

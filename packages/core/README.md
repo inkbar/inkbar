@@ -1070,6 +1070,20 @@ import Editor from '../components/Editor.svelte'
 
 The plugin copies the files into the client output, which is `dist/` for a static site and `dist/client/` with a server adapter, and the URLs follow Astro's `base`. You don't need an Astro package: Astro runs the plugin unchanged, and a `.astro` wrapper couldn't take your handlers.
 
+### Behind a backend
+
+If a backend such as Laravel, Rails or Django sends the page and Vite serves only your scripts, the page and the dev server sit on two origins. Set Vite's [`server.origin`](https://vite.dev/config/server-options#server-origin) to the dev server's address, and in development the plugin gives the files' URLs on that origin:
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  plugins: [inkbar()],
+  server: { origin: 'http://localhost:5173' },
+})
+```
+
+laravel-vite-plugin sets `server.origin` for you. The browser then fetches the files from another origin than the page's, so Vite's [`server.cors`](https://vite.dev/config/server-options#server-cors) must allow the page's origin. Vite's default allows pages on `localhost` and `127.0.0.1`. laravel-vite-plugin also allows your `APP_URL` and `*.test` hosts, unless you set `server.origin` yourself; then set `server.cors` too. Builds ignore `server.origin`: the plugin copies the files into your `outDir` and your backend serves them.
+
 ### Without Vite
 
 Copy these files to a path your server exposes. Take each from the package `@inkbar/core` depends on, at the version it installs; a package manager that does not hoist dependencies, such as pnpm, keeps those packages beside `@inkbar/core` rather than at the top of `node_modules`.
