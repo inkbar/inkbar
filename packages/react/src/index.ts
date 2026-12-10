@@ -25,6 +25,7 @@ export type {
   AnnotationSlotProps,
   AnnotationState,
   MarkSlotProps,
+  DraftSlotProps,
   ThreadPopoverSlotProps,
 } from '@inkbar/core/dom'
 export type {

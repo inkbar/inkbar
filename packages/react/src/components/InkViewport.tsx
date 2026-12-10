@@ -21,6 +21,7 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 
 import { cx } from '../class-names'
 import { useInkContext } from '../context'
@@ -34,10 +35,12 @@ import { InkPage } from './InkPage'
 import { InkPasswordDialog } from './InkPasswordDialog'
 import { InkSignFieldPopover } from './InkSignFieldPopover'
 
-import type { InkDocument, InkError } from '@inkbar/core'
+import type { InkDocument, InkError, Readable } from '@inkbar/core'
 import type {
   AnnotationSlotProps,
   MarkSlotProps,
+  DraftSlotProps,
+  DraftState,
   PasswordPromptState,
   LayoutMode,
   PageMount,
@@ -74,6 +77,11 @@ export interface InkViewportProps extends ComponentPropsWithoutRef<'div'> {
   customMarks?: readonly string[] | undefined
   /** Renders each mark of the records keys in `customMarks`, inside the container core draws. */
   renderMark?: ((props: MarkSlotProps) => ReactNode) | undefined
+  /**
+   * Rendered inside the box an area redaction or text box draws while it is dragged out.
+   * `rect` is in CSS pixels relative to the page. It takes no pointer events.
+   */
+  renderDraft?: ((props: DraftSlotProps) => ReactNode) | undefined
   /** Shown inside a page that failed to render. The rest of the document stays usable. */
   renderPageError?: ((props: { error: InkError; page: number }) => ReactNode) | undefined
 }
@@ -120,6 +128,7 @@ export function InkViewport({
   renderAnnotation,
   customMarks,
   renderMark,
+  renderDraft,
   renderPageError,
   className,
   ...rest
@@ -129,6 +138,7 @@ export function InkViewport({
   const messageStore = useMessageStore()
   const scroll = useRef<HTMLDivElement>(null)
   const custom = !!renderAnnotation
+  const customDrafts = !!renderDraft
   const latest = useLatest({
     ctx,
     messageStore,
@@ -138,9 +148,13 @@ export function InkViewport({
     buffer,
     pinchZoom,
     custom,
+    customDrafts,
   })
 
   const engine = useRef<ViewerEngine | null>(null)
+  /** The engine's live draft, for `renderDraft`; it lasts across rebuilds. */
+  const [draftSource, setDraftSource] = useState<Readable<DraftState | null> | null>(null)
+  const draft = useReadable(draftSource, null)
   /** Page hosts, mounts and errors the engine reported; InkPage renders portals for them. */
   const [pages, setPages] = useState<MountedPage[]>([])
   /**
@@ -155,6 +169,7 @@ export function InkViewport({
     buffer: number
     pinchZoom: boolean
     custom: boolean
+    customDrafts: boolean
   } | null>(null)
   /** The zoom and page last reported to the host. */
   const lastReportedZoom = useRef<ZoomValue | undefined>(undefined)
@@ -194,6 +209,7 @@ export function InkViewport({
       buffer: b,
       pinchZoom: pz,
       custom: cu,
+      customDrafts: cd,
       messageStore: words,
     } = latest.current
     const doc = c.document
@@ -204,7 +220,7 @@ export function InkViewport({
     let first = true
     let stops: (() => void)[] = []
     buildCount.current += 1
-    builtWith.current = { gap: g, buffer: b, pinchZoom: pz, custom: cu }
+    builtWith.current = { gap: g, buffer: b, pinchZoom: pz, custom: cu, customDrafts: cd }
     // The tools this viewer registers, from the same inputs; a later `tools` waits for a rebuild.
     c.setOpenedToolIds(toolIdsOf(c.hostTools, c.pluginHost))
     // Opened on redacted bytes: the view of the document it replaced. It is handed over once, so
@@ -239,6 +255,7 @@ export function InkViewport({
       fonts: [...c.fonts],
       signatureLibrary: () => latest.current.ctx.signatures,
       customAnnotations: cu,
+      customDrafts: cd,
       // The root's message state, shared: a new `messages` or `locale` relabels in place.
       _messageState: words,
       ...(c.formHighlight === undefined ? {} : { formHighlight: c.formHighlight }),
@@ -298,7 +315,9 @@ export function InkViewport({
     engine.current = e
     // The engine exists from here; its navigation lasts for its life, across rebuilds.
     c.setNavigation(e.navigation)
+    setDraftSource(e.draft)
     return () => {
+      setDraftSource(null)
       for (const stop of stops) stop()
       e.destroy()
       engine.current = null
@@ -338,13 +357,20 @@ export function InkViewport({
       built.gap === gap &&
       built.buffer === buffer &&
       built.pinchZoom === pinchZoom &&
-      built.custom === custom
+      built.custom === custom &&
+      built.customDrafts === customDrafts
     )
       return
     buildCount.current += 1
-    builtWith.current = { gap, buffer, pinchZoom, custom }
-    engine.current.rebuild({ gap, buffer, pinchZoom, customAnnotations: custom })
-  }, [gap, buffer, pinchZoom, custom])
+    builtWith.current = { gap, buffer, pinchZoom, custom, customDrafts }
+    engine.current.rebuild({
+      gap,
+      buffer,
+      pinchZoom,
+      customAnnotations: custom,
+      customDrafts,
+    })
+  }, [gap, buffer, pinchZoom, custom, customDrafts])
 
   useEffect(() => {
     const vp = engine.current?.viewport
@@ -543,6 +569,9 @@ export function InkViewport({
           renderPageError={renderPageError}
         />
       ))}
+      {draft && renderDraft
+        ? createPortal(renderDraft({ tool: draft.tool, rect: draft.rect }), draft.element)
+        : null}
       <InkSignFieldPopover
         key={documentKey(ctx.document)}
         request={signRequest}
