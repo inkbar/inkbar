@@ -41,6 +41,7 @@
  * new entry, else the scroll area, so the next arrow key does not pull the view back. An inline
  * action that removes a host-rendered mark with focus in it is handed on the same way.
  */
+import { HOST_WIDGETS } from './host-widgets'
 import {
   compareMarks,
   elementOf,
@@ -103,27 +104,6 @@ const FOCUSABLE = [
   'summary',
   '[tabindex]',
   '[contenteditable]',
-].join(', ')
-
-/** Controls in a host-rendered mark whose arrow keys are their own. */
-const OWN_ARROWS = [
-  'input',
-  'textarea',
-  'select',
-  '[contenteditable]',
-  '[data-ink-editor]',
-  ...[
-    'textbox',
-    'listbox',
-    'combobox',
-    'slider',
-    'spinbutton',
-    'radiogroup',
-    'menu',
-    'grid',
-    'tree',
-    'tablist',
-  ].map((role) => `[role="${role}"]`),
 ].join(', ')
 
 /** The element a key went to, from the document too, through any shadow root. */
@@ -418,7 +398,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     const target = markOf(from)
     if (!roving() || !target) return
     if (from.closest('[contenteditable], [data-ink-editor]')) return
-    const own = target.hasAttribute('data-custom') && from.closest(OWN_ARROWS)
+    const own = target.hasAttribute('data-custom') && from.closest(HOST_WIDGETS)
     if (own && target.contains(own)) return
     e.preventDefault()
     const here = mountedRef(target, pageOf(target))

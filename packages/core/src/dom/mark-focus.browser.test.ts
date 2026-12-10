@@ -1049,6 +1049,33 @@ describe('markFocus roving with host-rendered marks', () => {
     }
   })
 
+  it('view keys in a widget in a host-rendered mark are left to it', async () => {
+    const { inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    const list = document.createElement('div')
+    list.setAttribute('role', 'listbox')
+    list.tabIndex = 0
+    const option = document.createElement('div')
+    option.setAttribute('role', 'option')
+    option.tabIndex = -1
+    option.textContent = 'one'
+    list.append(option)
+    mark.append(list)
+    const handled: string[] = []
+    const onKey = (e: KeyboardEvent) => void (e.defaultPrevented && handled.push(e.key))
+    window.addEventListener('keydown', onKey)
+    cleanup.push(() => window.removeEventListener('keydown', onKey))
+    option.focus()
+    await userEvent.keyboard('{PageDown}{End}{Home}{PageUp}')
+    await settle()
+    expect(handled).toEqual([])
+    expect(document.activeElement).toBe(option)
+    // A plain control in the mark still passes them to the viewer.
+    inner(mark)[0]!.focus()
+    await userEvent.keyboard('{End}')
+    expect(handled).toEqual(['End'])
+  })
+
   it('Tab from the last shown control of a host-rendered mark is steered', async () => {
     const { engine, inner, recordFirst } = await customSetup({
       fixture: 'links',
