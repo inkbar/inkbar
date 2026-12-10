@@ -197,6 +197,28 @@ A root note with no text and no replies is removed when its popover closes, or w
 
 The highlight tool leaves `contents` free for the comment. `await doc.text(page)` returns the page's text content; match the markup's `quads` against its `items` to get the marked text. `InkHighlightMenu` is a split button for the tool: it picks the markup kind and its colour.
 
+## Text selection
+
+`useTextSelection()` returns `{ selection, markAs, clear }`. `selection` is the text selected in the pages, or `null`. It is a getter, so read `text.selection` in your template or an effect and it tracks. It changes once the selection settles: when the reader releases the mouse button, after each keyboard change, and on touch once the selection handles stop moving. It is `null` while nothing is selected, while a tool other than `select-text` is active, while Inkbar applies redactions, and while no document is ready. A value has `pages` (one entry per page, each with `page`, `quads` in PDF points and `text`), `text` (every page's text, joined with line breaks), `rect` and `touch` (true for a selection made by touch or pen).
+
+`markAs(type, overrides)` marks the selection as `'redact'` or a markup kind (`'highlight'`, `'underline'`, `'strikeout'` or `'squiggly'`). It adds one annotation per page in one undo step, styled as the tool would style it, with `overrides` such as `{ color }` on top. A redaction also takes its own fields, such as `{ interiorColor, overlayText }`. Then it clears the selection, selects the new annotations and returns their ids. With nothing selected it returns `[]`. With `bind:annotations`, the marks reach you through the binding like any other add. `clear()` clears the selection.
+
+`InkSelectionMenu` is a toolbar for your own buttons that shows next to the selection while there is one. Its `children` snippet receives `{ selection, markAs, clear }`:
+
+```svelte
+<InkRoot {src} {assets}>
+  <InkViewport />
+  <InkSelectionMenu>
+    {#snippet children({ markAs })}
+      <button type="button" onclick={() => markAs('redact')}>Redact</button>
+      <button type="button" onclick={() => markAs('highlight')}>Highlight</button>
+    {/snippet}
+  </InkSelectionMenu>
+</InkRoot>
+```
+
+The menu shows only under the `select-text` tool: the highlight and redaction tools mark a selection as soon as you make it. It sits above the selection, or below a touch selection to stay clear of the system's own menu, and follows the selection as the pages scroll and zoom. It does not take focus when it shows. Pressing it keeps the selection, so a button's click still marks what the reader selected. Tab from the pages moves to its first button, Shift+Tab from there goes back, the arrow keys move between its buttons, and Escape clears the selection. A press anywhere else clears the selection too, which closes the menu. The panel is a `role="toolbar"` element portalled to `<body>` and marked `data-ink-selection-menu`, which the theme styles. Its `aria-label` is "Text selection actions" (`selection.menu` in `messages`); other props such as `class` and `aria-label` go to the panel. Inkbar positions the panel, so leave `top` and `left` out of its `style`. Put buttons and other controls in it. A text field won't work there: focusing it clears the selection.
+
 ## Style menus
 
 `InkColorMenu` (`property="border"`, `"fill"` or `"text"`), `InkLineStyleMenu` (weight, dashes, arrowheads) and `InkTextStyleMenu` (font, size, colour, bold, italic, underline, alignment) edit the selection, or the active tool's style when nothing is selected. A menu disables when nothing supports its properties. `InkShapeMenu` is a split button for the `shape` tool and renders nothing unless `shapeTool` is in `tools`. `fonts` on `InkRoot` sets the families the text style menu offers.
@@ -342,7 +364,7 @@ The [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/
 
 ## Redaction
 
-`InkApplyRedactions` removes the content under every redaction mark of the session. It is disabled while no document is ready and while there is no mark. It shows "Applying redactions…" while it works, keeps focus with `aria-busy` and `aria-disabled`, and a press then does nothing. The document takes no input while redactions are being applied, until the redacted file has replaced it or the apply has failed: the pages, comment threads, plugin commands and cards, undo and redo, and Download and Print are off. Meanwhile a visually hidden polite live region beside the pages says "Applying redactions…" for screen readers.
+`InkApplyRedactions` removes the content under every redaction mark of the session. It is disabled while no document is ready and while there is no mark. It shows "Applying redactions…" while it works, keeps focus with `aria-busy` and `aria-disabled`, and a press then does nothing. The document takes no input while Inkbar applies redactions, until the redacted file has replaced it or the apply has failed: the pages, comment threads, plugin commands and cards, undo and redo, and Download and Print are off. Meanwhile a visually hidden polite live region beside the pages says "Applying redactions…" for screen readers.
 
 ```svelte
 <InkRoot src={url} {assets} onRedacted={store}>
@@ -368,7 +390,7 @@ Inkbar does not clean hidden layers or find copies of content hidden elsewhere i
 
 ## Custom rendering
 
-Slots are snippets. `InkViewport` takes `loading`, `empty`, `error`, `locked`, `annotation`, `mark`, `draft` and `pageError`. Use the `draft` snippet to draw the box you drag out for an area redaction or a text box with your own component. It receives `{ tool, rect }`, where `rect` is in CSS pixels relative to the page. The box takes no pointer events. `InkThreadPopover` takes `children` as a snippet that receives the popover's props. `InkToolButton` takes `children` as a snippet of `{ active, label }`, `InkCommand` one of `{ label, busy }`, and `InkApplyRedactions` one of `{ label, busy, disabled }`. `InkThumbnails` and `InkOutline` take `item`, and `InkRecordList` takes `empty`. The props each receives are typed as `AnnotationSlotProps`, `MarkSlotProps`, `DraftSlotProps` and `ThreadPopoverSlotProps`, the same types the Vue and React packages export.
+Slots are snippets. `InkViewport` takes `loading`, `empty`, `error`, `locked`, `annotation`, `mark`, `draft` and `pageError`. Use the `draft` snippet to draw the box you drag out for an area redaction or a text box with your own component. It receives `{ tool, rect }`, where `rect` is in CSS pixels relative to the page. The box takes no pointer events. `InkThreadPopover` takes `children` as a snippet that receives the popover's props. `InkSelectionMenu` takes `children` as a snippet of `SelectionMenuSlotProps`. `InkToolButton` takes `children` as a snippet of `{ active, label }`, `InkCommand` one of `{ label, busy }`, and `InkApplyRedactions` one of `{ label, busy, disabled }`. `InkThumbnails` and `InkOutline` take `item`, and `InkRecordList` takes `empty`. The props each receives are typed as `AnnotationSlotProps`, `MarkSlotProps`, `DraftSlotProps` and `ThreadPopoverSlotProps`, the same types the Vue and React packages export.
 
 `InkDownloadButton` and `InkPrintButton` download and print the open PDF; `filename` names the download (the opened `File`'s name, else the URL's last segment, else `document.pdf`). Printing loads the file into a hidden frame and opens the browser's print dialog for it; on iOS the PDF opens in a new tab instead. They give the file with this session's changes written into it (see [Saving](#saving)).
 
@@ -500,7 +522,7 @@ Components carry state on data attributes, for example `[data-annotation][data-s
 
 ## Hooks
 
-`useDocument`, `useAnnotations`, `useTool`, `useSelection`, `useZoom`, `usePage`, `useHistory`, `useEmbedded`, `useCommand`, `useForm`, `useSearch`, `useToolStyle`, `useToolOptions`, `useRecords`, `useRecordSelection` and `useRedaction` read the state of the nearest `InkRoot`. Call them during component initialisation, as you would `getContext`. Each returns an object whose reactive members are getters: read `useZoom().zoom` in your template or an effect and it tracks; destructure it (`const { zoom } = useZoom()`) and you copy the value once. Keep the object and read through it. `useToolOptions('shape')` reads and sets a tool's options, such as the shape kind, which last as long as `InkRoot`. The tool style that `useToolStyle` reads and sets (colours, line style, text style) belongs to the document: opening another one starts again from the theme's defaults.
+`useDocument`, `useAnnotations`, `useTool`, `useSelection`, `useTextSelection`, `useZoom`, `usePage`, `useHistory`, `useEmbedded`, `useCommand`, `useForm`, `useSearch`, `useToolStyle`, `useToolOptions`, `useRecords`, `useRecordSelection` and `useRedaction` read the state of the nearest `InkRoot`. Call them during component initialisation, as you would `getContext`. Each returns an object whose reactive members are getters: read `useZoom().zoom` in your template or an effect and it tracks; destructure it (`const { zoom } = useZoom()`) and you copy the value once. Keep the object and read through it. `useToolOptions('shape')` reads and sets a tool's options, such as the shape kind, which last as long as `InkRoot`. The tool style that `useToolStyle` reads and sets (colours, line style, text style) belongs to the document: opening another one starts again from the theme's defaults.
 
 ## Licence
 

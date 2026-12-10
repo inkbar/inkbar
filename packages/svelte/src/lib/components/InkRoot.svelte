@@ -236,6 +236,7 @@
     RedactionView,
     SearchController,
     ToolController,
+    ViewerEngine,
     Viewport,
   } from '@inkbar/core/dom'
 
@@ -367,6 +368,7 @@
   let viewport = $state.raw<Viewport | null>(null)
   let tools = $state.raw<ToolController | null>(null)
   let navigation = $state.raw<Navigation | null>(null)
+  let engine = $state.raw<ViewerEngine | null>(null)
 
   const documentStatus = useReadable<InkStatus>(() => document?.status, IDLE)
   const status = $derived(override ?? documentStatus.current)
@@ -1044,6 +1046,12 @@
     },
     setNavigation(n) {
       navigation = n
+    },
+    get engine() {
+      return engine
+    },
+    setEngine(e) {
+      engine = e
     },
     get tools() {
       return tools

@@ -66,6 +66,8 @@ describe('@inkbar/svelte on the server', () => {
         'InkPrevPage',
         'InkNextPage',
         'InkThreadPopover',
+        'InkSelectionMenu',
+        'useTextSelection',
         'useInkContext',
         'useReadable',
         'useDocument',
@@ -126,6 +128,8 @@ describe('@inkbar/svelte on the server', () => {
     // The search button renders (disabled); the find bar waits for the viewport to mount.
     expect(body).toContain('data-ink-search-button')
     expect(body).not.toContain('data-ink-find-bar')
+    // No selection on the server, so no selection menu.
+    expect(body).not.toContain('data-ink-selection-menu')
     expect(body).toMatch(/<output data-testid="form" data-fields="0" data-values="\{}"/)
     expect(body).not.toContain('data-ink-form-alert')
     expect(body).not.toContain('data-ink-sign-field-menu')

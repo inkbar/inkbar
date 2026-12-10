@@ -177,6 +177,7 @@
     ctx.setOpenedToolIds(null)
     ctx.setViewport(null, null)
     ctx.setNavigation(null)
+    ctx.setEngine(null)
     if (pages.length > 0) pages = []
     // Their fields and the document they came from are gone.
     signRequest = null
@@ -301,6 +302,7 @@
     })
     // The engine exists from here; its navigation lasts for its life, across rebuilds.
     ctx.setNavigation(engine.navigation)
+    ctx.setEngine(engine)
     draftSource = engine.draft
   }
 
