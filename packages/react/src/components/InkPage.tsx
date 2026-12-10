@@ -8,18 +8,29 @@
  * first), and core notifies subscribers in order, so the elements already exist when the list
  * arrives here.
  *
+ * With `renderMark`, it also portals the host's content into each host-rendered plugin mark on
+ * the page. Core draws those containers and publishes them per page after each layer draw, so
+ * they too exist when the list arrives.
+ *
  * The engine tracks page errors and sets `data-state="error"` on the host; this component
  * portals the page-error slot into it while `error` is set.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useInkContext } from '../context'
+import { useReadable } from '../use-readable'
 
 import { InkAnnotation } from './InkAnnotation'
+import { InkMark } from './InkMark'
 
 import type { Annotation, InkError } from '@inkbar/core'
-import type { AnnotationSlotProps, PageMount } from '@inkbar/core/dom'
+import type {
+  AnnotationSlotProps,
+  MarkSlotProps,
+  MarkTarget,
+  PageMount,
+} from '@inkbar/core/dom'
 
 export interface InkPageProps {
   page: number
@@ -31,8 +42,12 @@ export interface InkPageProps {
   /** Fixed for the life of the mount: the engine rebuilds when it changes. */
   customAnnotations?: boolean
   renderAnnotation?: ((props: AnnotationSlotProps) => ReactNode) | undefined
+  /** Renders the page's host-rendered plugin marks; the viewport's `renderMark`. */
+  renderMark?: ((props: MarkSlotProps) => ReactNode) | undefined
   renderPageError?: ((props: { error: InkError; page: number }) => ReactNode) | undefined
 }
+
+const NO_TARGETS: readonly MarkTarget[] = []
 
 interface Target {
   annotation: Annotation
@@ -53,10 +68,17 @@ export function InkPage({
   error,
   customAnnotations = false,
   renderAnnotation,
+  renderMark,
   renderPageError,
 }: InkPageProps) {
-  const { document: doc, messages } = useInkContext('InkPage')
+  const { document: doc, messages, pluginHost } = useInkContext('InkPage')
   const [targets, setTargets] = useState<Target[]>([])
+  const customMarks = !!renderMark
+  const markList = useMemo(
+    () => (customMarks && pluginHost ? pluginHost.markTargets(page) : null),
+    [customMarks, pluginHost, page]
+  )
+  const markTargets = useReadable(markList, NO_TARGETS)
 
   useEffect(() => {
     if (!doc || !customAnnotations) return
@@ -101,6 +123,15 @@ export function InkPage({
               </InkAnnotation>,
               t.el,
               t.annotation.id
+            )
+          )
+        : null}
+      {renderMark
+        ? markTargets.map((t) =>
+            createPortal(
+              <InkMark target={t}>{renderMark}</InkMark>,
+              t.element,
+              `${t.key}:${t.record.id}`
             )
           )
         : null}

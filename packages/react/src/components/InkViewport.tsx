@@ -37,6 +37,7 @@ import { InkSignFieldPopover } from './InkSignFieldPopover'
 import type { InkDocument, InkError } from '@inkbar/core'
 import type {
   AnnotationSlotProps,
+  MarkSlotProps,
   PasswordPromptState,
   LayoutMode,
   PageMount,
@@ -66,6 +67,13 @@ export interface InkViewportProps extends ComponentPropsWithoutRef<'div'> {
   locked?:
     ReactNode | ((props: { incorrect: boolean; promptPassword: () => void }) => ReactNode)
   renderAnnotation?: ((props: AnnotationSlotProps) => ReactNode) | undefined
+  /**
+   * Records keys (`<plugin>.<records>`) whose marks `renderMark` renders. Without `renderMark`,
+   * the marks keep their default look.
+   */
+  customMarks?: readonly string[] | undefined
+  /** Renders each mark of the records keys in `customMarks`, inside the container core draws. */
+  renderMark?: ((props: MarkSlotProps) => ReactNode) | undefined
   /** Shown inside a page that failed to render. The rest of the document stays usable. */
   renderPageError?: ((props: { error: InkError; page: number }) => ReactNode) | undefined
 }
@@ -110,6 +118,8 @@ export function InkViewport({
   error,
   locked,
   renderAnnotation,
+  customMarks,
+  renderMark,
   renderPageError,
   className,
   ...rest
@@ -162,6 +172,17 @@ export function InkViewport({
       ),
     [onFileMessage]
   )
+
+  // Which records keys `renderMark` renders: none without it. The plugin host redraws the
+  // affected marks; the engine is not rebuilt. Declared before the build, so a first build
+  // already draws containers. A change sets the new keys over the old ones, so marks whose key
+  // stays are not drawn as buttons in between; unmount (or a new host) clears them.
+  const { pluginHost } = ctx
+  const markKeys = renderMark ? (customMarks ?? []).join('\n') : ''
+  useEffect(() => {
+    pluginHost?.setCustomMarks(markKeys ? markKeys.split('\n') : [])
+  }, [pluginHost, markKeys])
+  useEffect(() => () => pluginHost?.setCustomMarks([]), [pluginHost])
 
   // Build for a new document or status; tear down on the next change and on unmount.
   useEffect(() => {
@@ -518,6 +539,7 @@ export function InkViewport({
           error={p.error}
           customAnnotations={p.custom}
           renderAnnotation={renderAnnotation}
+          renderMark={renderMark}
           renderPageError={renderPageError}
         />
       ))}
