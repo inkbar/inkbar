@@ -44,6 +44,7 @@ import {
   createToolController,
   DEFAULT_FREETEXT_WIDTH,
   noteTool,
+  redactAreaTool,
   selectTool,
   trackToolStyle,
   withHostTools,
@@ -5628,6 +5629,147 @@ describe('one-shot tools', () => {
     await userEvent.keyboard('!{Escape}')
     expect(doc.annotations.get(box!.id)).toMatchObject({ contents: 'Hi!' })
     expect(tools.active.get()).toBe('select-text')
+  })
+})
+
+describe('sticky area redaction', () => {
+  const sticky = () => setup('text-simple', { tools: [redactAreaTool({ sticky: true })] })
+
+  /** Drags a box on page 0 from `(x0, y0)` to `(x, y)`, CSS px in its host. */
+  function box(
+    container: HTMLElement,
+    viewport: Viewport,
+    x0: number,
+    y0: number,
+    x: number,
+    y: number
+  ): void {
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + x0, h.top + y0)
+    pointer(container, 'pointermove', h.left + x, h.top + y)
+    pointer(container, 'pointerup', h.left + x, h.top + y)
+  }
+
+  it('is one-shot by default and sticky with the option', () => {
+    expect(redactAreaTool().kind).toBe('one-shot')
+    expect(redactAreaTool({}).kind).toBe('one-shot')
+    expect(redactAreaTool({ sticky: false }).kind).toBe('one-shot')
+    expect(redactAreaTool({ sticky: true }).kind).toBe('sticky')
+  })
+
+  it('draws several boxes in a row and stays active throughout', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    const seen: string[] = []
+    const stop = tools.active.subscribe((id) => seen.push(id))
+    box(container, viewport, 100, 100, 160, 140)
+    box(container, viewport, 200, 300, 260, 340)
+    box(container, viewport, 100, 500, 150, 530)
+    stop()
+    const made = doc.annotations.list.get()
+    expect(made.map((a) => a.type)).toEqual(['redact', 'redact', 'redact'])
+    expect(doc.annotations.selection.get()).toEqual([made[2]!.id])
+    // No switch away is ever reported.
+    expect(seen).toEqual([])
+    expect(tools.active.get()).toBe('redact-area')
+    expect(container.dataset.inkMade).toBeUndefined()
+  })
+
+  it('makes each box its own undo step', async () => {
+    const { doc, container, viewport, tools, history } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 160, 140)
+    box(container, viewport, 200, 300, 260, 340)
+    const [first] = doc.annotations.list.get()
+    history.undo()
+    expect(doc.annotations.list.get().map((a) => a.id)).toEqual([first!.id])
+    history.undo()
+    expect(doc.annotations.list.get()).toEqual([])
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a press inside an existing box draws a new one and leaves the old one in place', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 200, 200)
+    const [first] = doc.annotations.list.get()
+    const el = container.querySelector(`[data-annotation="${first!.id}"]`)!
+    const r = el.getBoundingClientRect()
+    pointer(el, 'pointerdown', r.left + 50, r.top + 50)
+    pointer(container, 'pointermove', r.left + 150, r.top + 150)
+    pointer(container, 'pointerup', r.left + 150, r.top + 150)
+    const list = doc.annotations.list.get()
+    expect(list).toHaveLength(2)
+    expect(doc.annotations.get(first!.id)!.rect).toEqual(first!.rect)
+    expect(doc.annotations.selection.get()).toEqual([list[1]!.id])
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a click on empty page makes nothing and keeps the tool on', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 160, 140)
+    box(container, viewport, 400, 500, 400, 500)
+    expect(doc.annotations.list.get()).toHaveLength(1)
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a click with a text selection makes a text redaction and keeps the tool on', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    const span = [
+      ...viewport.hostFor(0)!.querySelectorAll('[data-ink-text-layer] span'),
+    ].find((s) => s.textContent?.includes('QQ123456C'))!
+    const range = document.createRange()
+    range.selectNodeContents(span)
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    const r = span.getBoundingClientRect()
+    pointer(container, 'pointerdown', r.right, r.bottom)
+    pointer(container, 'pointerup', r.right, r.bottom)
+    const [red] = doc.annotations.list.get()
+    expect(red?.type === 'redact' && red.quads).toHaveLength(1)
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('Escape switches to select-text and clears the selection', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 160, 140)
+    container.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    )
+    expect(tools.active.get()).toBe('select-text')
+    expect(doc.annotations.selection.get()).toEqual([])
+    expect(doc.annotations.list.get()).toHaveLength(1)
+  })
+
+  it('Escape mid-drag drops the box and the release makes nothing', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(container, 'pointermove', h.left + 160, h.top + 140)
+    container.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    )
+    expect(container.querySelector('[data-ink-draft]')).toBeNull()
+    pointer(container, 'pointerup', h.left + 160, h.top + 140)
+    expect(doc.annotations.list.get()).toEqual([])
+    expect(tools.active.get()).toBe('select-text')
+  })
+
+  it('keeps one-finger touch claimed after each box', async () => {
+    const { container, viewport, tools } = await sticky()
+    const pages = container.querySelector<HTMLElement>(':scope > [data-ink-pages]')!
+    tools.set('redact-area')
+    expect(pages.style.touchAction).toBe('pinch-zoom')
+    box(container, viewport, 100, 100, 160, 140)
+    expect(pages.style.touchAction).toBe('pinch-zoom')
+    box(container, viewport, 200, 300, 260, 340)
+    expect(pages.style.touchAction).toBe('pinch-zoom')
+    tools.set('select-text')
+    expect(pages.style.touchAction).toBe('')
   })
 })
 

@@ -49,6 +49,7 @@ export {
   sketchTool,
 }
 export type { SignatureOptions } from './signature'
+export type { RedactAreaToolOptions } from './redact-area'
 export {
   DEFAULT_HIGHLIGHT_OPTIONS,
   MARKUP_KINDS,
