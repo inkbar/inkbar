@@ -84,6 +84,7 @@ import type {
   ToolController,
   ToolId,
   ToolStyle,
+  ViewerEngine,
   Viewport,
   ZoomValue,
 } from '@inkbar/core/dom'
@@ -293,6 +294,7 @@ const selection = useReadable<readonly string[]>(
 const viewport = shallowRef<Viewport | null>(null)
 const toolController = shallowRef<ToolController | null>(null)
 const navigation = shallowRef<Navigation | null>(null)
+const engine = shallowRef<ViewerEngine | null>(null)
 const internalTool = ref<ToolId>(props.tool ?? 'select-text')
 const activated = ref<string | null>(null)
 
@@ -906,6 +908,7 @@ provideInkContext({
   viewport,
   tools: toolController,
   navigation,
+  engine,
   tool: internalTool,
   setTool,
   hostTools: computed(() => props.tools),
