@@ -20,6 +20,7 @@ import {
 } from '../model/signatures'
 import { createMemoryStorage, type InkStorage } from '../model/storage'
 
+import { editingPaused } from './editing-paused'
 import { createEngineNotice } from './engine-notice'
 import { hasControl, type SignFieldRequest } from './form-layer'
 import { pageStopOrder } from './form-order'
@@ -35,6 +36,7 @@ import { createPluginLayers } from './plugins/layer'
 import { redactionBusy } from './redaction-actions'
 import { createSearchHighlights } from './search/highlights'
 import { getSelectionQuads } from './selection'
+import { trackTextSelection, type TextSelection } from './text-selection'
 import {
   createToolController,
   createToolOptions,
@@ -46,6 +48,11 @@ import {
   type ToolId,
   type ToolOptions,
 } from './tools'
+import {
+  markSelection as markPages,
+  type SelectionMarkOverrides,
+  type SelectionMarkType,
+} from './tools/mark-selection'
 import { FONT_FAMILIES, SIGNATURE_FONTS } from './ui'
 import { createViewport, type Viewport, type ZoomValue } from './viewport'
 import { attachViewportKeys, VIEWPORT_KEYS } from './viewport-keys'
@@ -285,6 +292,28 @@ export interface ViewerEngine {
   setMessages(messages: InkMessagesInput | undefined): void
   /** Replaces the `locale` option, in place as `setMessages` does. */
   setLocale(locale: string | undefined): void
+  /**
+   * The text selected in this viewer's pages, once it settles: on release of a press, on each
+   * keyboard change, and after a touch selection goes quiet. Null while nothing is selected
+   * here, while the active tool is not `select-text`, while editing is paused
+   * (`editingPaused`), and once the engine is destroyed. One readable for the engine's life,
+   * across rebuilds.
+   */
+  readonly textSelection: Readable<TextSelection | null>
+  /**
+   * Marks the last published `textSelection` as `type`, one annotation per page, styled as the
+   * tools style them with `overrides` over that, in one undo step. Then it clears the text
+   * selection and selects the marks. Returns their ids (in controlled mode, the proposed ones),
+   * or `[]` when nothing is selected, the active tool is not `select-text` or editing is paused.
+   * It works from the snapshot, so a press that collapsed the selection first still marks what
+   * was shown.
+   */
+  markSelection<T extends SelectionMarkType>(
+    type: T,
+    overrides?: SelectionMarkOverrides<T>
+  ): string[]
+  /** Removes the text selection from this viewer's pages and publishes null. */
+  clearTextSelection(): void
   destroy(): void
 }
 
@@ -422,6 +451,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   let tools: ToolController
   let stopKeys: () => void = () => undefined
   let stopActive: () => void = () => undefined
+  let stopSelectionTool: () => void = () => undefined
   let stopFormTools: () => void = () => undefined
   let stopPageEvents: () => void = () => undefined
   let marks: MarkFocusController | undefined
@@ -464,6 +494,45 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   const signatures = (): SignatureLibrary =>
     typeof host === 'function' ? host() : (host ?? (own as SignatureLibrary))
   void signatures().refresh()
+
+  const paused = editingPaused(doc)
+  /** Whether the text selection is published and can be marked: select-text, not paused. */
+  const selectionEnabled = (): boolean =>
+    !destroyed &&
+    (tools as ToolController | undefined)?.active.get() === 'select-text' &&
+    !paused.get()
+  /**
+   * The text selection follows the scroll element for the engine's life; pages count only while
+   * mounted, read through the current viewport.
+   */
+  const textTracker = trackTextSelection({
+    root: el,
+    pageFor: (pageHost) => {
+      const page = Number(pageHost.dataset.page)
+      if (destroyed || !pages.has(page)) return undefined
+      return { page, transform: viewport.transformFor(page) }
+    },
+    enabled: selectionEnabled,
+  })
+  /** What callers see: the tracker's value, and null once the engine is gone. */
+  const textSelection = writable<TextSelection | null>(null)
+  const stopTextSelection = textTracker.state.subscribe((value) =>
+    textSelection.set(destroyed ? null : value)
+  )
+  const stopSelectionPaused = paused.subscribe(() => textTracker.refresh())
+  /**
+   * Escape in the viewer clears a text selection. Heard on the window, so the viewer's own
+   * Escape handlers, a popover's on the document included, run first: one that took the key
+   * prevents its default, and the selection stays.
+   */
+  const onSelectionEscape = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+    if (!textSelection.get() || !e.composedPath().includes(el)) return
+    e.preventDefault()
+    textTracker.clear()
+  }
+  const win = el.ownerDocument.defaultView
+  win?.addEventListener('keydown', onSelectionEscape)
 
   function mountPage(page: number, host: HTMLElement, transform: PageTransform): void {
     /** Layers that failed and have not rendered since; the error clears when this empties. */
@@ -778,6 +847,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     const mount = pages.get(page)
     if (!mount) return
     pages.delete(page)
+    // The selection loses that page's part.
+    textTracker.refresh()
     opts.onPageUnmount?.(page)
     mount.destroy()
   }
@@ -949,6 +1020,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     }
     stopFormTools = tc.active.subscribe(refreshForms)
     refreshForms()
+    stopSelectionTool = tc.active.subscribe(() => textTracker.refresh())
+    textTracker.refresh()
     stopKeys = attachViewportKeys(el, {
       viewport: vp,
       pageCount: () => doc.pages.length,
@@ -971,6 +1044,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     stopKeys()
     stopActive()
     stopFormTools()
+    stopSelectionTool()
     stopPageEvents()
     tools.destroy()
     // A draft goes with its build, whether or not its tool said so.
@@ -1044,6 +1118,26 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     setLocale(next) {
       if (!destroyed) messages.setLocale(next)
     },
+    textSelection: readonly(textSelection),
+    markSelection(type, overrides) {
+      const snapshot = textSelection.get()
+      if (!snapshot || !selectionEnabled()) return []
+      const ids = markPages(
+        {
+          store: doc.annotations,
+          toolStyle,
+          history: opts.toolHistory ?? doc.history,
+        },
+        snapshot.pages,
+        type,
+        overrides
+      )
+      textTracker.clear()
+      return ids
+    },
+    clearTextSelection() {
+      if (!destroyed) textTracker.clear()
+    },
     destroy() {
       if (destroyed) return
       destroyed = true
@@ -1057,6 +1151,11 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       el.removeEventListener('pointerdown', onStoppedPress, { capture: true })
       el.removeEventListener('keydown', onStoppedKey, { capture: true })
       teardown()
+      textTracker.destroy()
+      stopTextSelection()
+      stopSelectionPaused()
+      win?.removeEventListener('keydown', onSelectionEscape)
+      textSelection.set(null)
       openPageEvents(undefined)
       layers?.destroy()
       highlights?.destroy()

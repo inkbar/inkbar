@@ -1,12 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { redactionApplying } from '../model/redaction/busy'
 import {
   createMemorySignatureStore,
   createSignatureLibrary,
   type SignatureLibrary,
 } from '../model/signatures'
 
-import { mountContainer, openFixtureInBrowser, settle, until } from './test-utils'
+import { getSelectionQuads } from './selection'
+import {
+  mountContainer,
+  openFixtureInBrowser,
+  settle,
+  TEXT_LAYER_CSS,
+  until,
+} from './test-utils'
 import {
   createToolOptions,
   drawTool,
@@ -17,6 +25,8 @@ import {
 } from './tools'
 import { mountViewer, type MountViewerOptions, type ViewerEngine } from './viewer-engine'
 
+import type { Annotation } from '../model/annotations/types'
+import type { OpenOptions } from '../model/document'
 import type { InkError } from '../model/errors'
 import type { FixtureName } from '@inkbar/fixtures/urls'
 
@@ -28,9 +38,10 @@ afterEach(() => {
 
 async function setup(
   name: FixtureName = 'text-simple',
-  opts: Partial<MountViewerOptions> = {}
+  opts: Partial<MountViewerOptions> = {},
+  open: Partial<OpenOptions> = {}
 ) {
-  const doc = await openFixtureInBrowser(name)
+  const doc = await openFixtureInBrowser(name, open)
   const container = mountContainer(800, 600)
   container.tabIndex = 0
   const onPageMount = vi.fn()
@@ -546,5 +557,359 @@ describe('mountViewer', () => {
     flag = 'off'
     engine.redecorate()
     expect(els.map((el) => el.dataset.myFlag)).toEqual(els.map(() => 'off'))
+  })
+})
+
+describe('text selection', () => {
+  let style: HTMLStyleElement
+  beforeAll(() => {
+    style = document.createElement('style')
+    style.textContent = TEXT_LAYER_CSS
+    document.head.append(style)
+  })
+  afterAll(() => style.remove())
+  afterEach(() => window.getSelection()?.removeAllRanges())
+
+  /** Waits for `pages` to mount with their text layers. */
+  async function textReady(engine: ViewerEngine, pages = [0, 1]): Promise<void> {
+    await until(() => pages.every((p) => engine.pages.has(p)))
+    await Promise.all(pages.map((p) => engine.pages.get(p)!.textLayer.ready))
+  }
+
+  /** The text layer span on `page` holding `text`. */
+  function span(container: HTMLElement, page: number, text = 'QQ123456C'): HTMLElement {
+    return [
+      ...container.querySelectorAll<HTMLElement>(
+        `.ink-page[data-page="${page}"] [data-ink-text-layer] span`
+      ),
+    ].find((s) => s.textContent?.includes(text))!
+  }
+
+  /** Selects from the number on page 0 to the end of the number on page 1. */
+  function selectAcross(container: HTMLElement): HTMLElement {
+    const first = span(container, 0)
+    const last = span(container, 1)
+    window.getSelection()!.setBaseAndExtent(first, 0, last, last.childNodes.length)
+    return last
+  }
+
+  /** What the tools mark: the selection quads they read. */
+  function toolQuads(engine: ViewerEngine, container: HTMLElement) {
+    return getSelectionQuads(container, (host) => {
+      const page = Number(host.dataset.page)
+      return { page, transform: engine.viewport.transformFor(page) }
+    })
+  }
+
+  function release(container: HTMLElement, at: HTMLElement): void {
+    const r = at.getBoundingClientRect()
+    for (const type of ['pointerdown', 'pointerup'] as const)
+      container.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: r.right,
+          clientY: r.bottom,
+          button: 0,
+          buttons: type === 'pointerup' ? 0 : 1,
+          pointerId: 1,
+          isPrimary: true,
+        })
+      )
+  }
+
+  /** The fields two marks share: all but their ids and dates. */
+  const fields = (a: Annotation) => {
+    const { id: _id, createdAt: _c, modifiedAt: _m, ...rest } = a
+    return rest
+  }
+
+  const escape = (el: Element): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    el.dispatchEvent(e)
+    return e
+  }
+
+  it('textSelection matches what the tools would mark', async () => {
+    const { container, engine } = await setup()
+    await textReady(engine)
+    expect(engine.textSelection.get()).toBeNull()
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const state = engine.textSelection.get()!
+    expect(state.pages.map((p) => p.page)).toEqual([0, 1])
+    expect(state.pages).toEqual(toolQuads(engine, container))
+  })
+
+  it.each([
+    ['redact', 'redact-area'],
+    ['highlight', 'highlight'],
+  ] as const)("markSelection('%s') equals the %s tool's result", async (type, tool) => {
+    const { doc, container, engine } = await setup('text-simple', {
+      tools: [redactAreaTool(), highlightTool()],
+    })
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const ids = engine.markSelection(type)
+    expect(ids).toHaveLength(2)
+    const marked = doc.annotations.list.get()
+    expect(marked.map((a) => a.id)).toEqual(ids)
+    expect(marked.map((a) => [a.type, a.page])).toEqual([
+      [type, 0],
+      [type, 1],
+    ])
+    expect(doc.annotations.selection.get()).toEqual(ids)
+    expect(window.getSelection()!.rangeCount).toBe(0)
+    expect(engine.textSelection.get()).toBeNull()
+    // One undo removes every page's mark.
+    doc.history.undo()
+    expect(doc.annotations.list.get()).toEqual([])
+
+    engine.tools.set(tool)
+    const last = selectAcross(container)
+    release(container, last)
+    await settle()
+    const made = doc.annotations.list.get()
+    expect(made).toHaveLength(2)
+    expect(made.map(fields)).toEqual(marked.map(fields))
+  })
+
+  it('marks the snapshot after the DOM selection collapsed', async () => {
+    const { doc, container, engine } = await setup()
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const seen = engine.textSelection.get()!
+    // A press on a selection menu's button holds the value while the press collapses the
+    // DOM selection.
+    const menu = document.createElement('div')
+    menu.dataset.inkSelectionMenu = ''
+    const button = document.createElement('button')
+    menu.append(button)
+    document.body.append(menu)
+    cleanup.push(() => menu.remove())
+    button.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0 })
+    )
+    window.getSelection()!.removeAllRanges()
+    await settle()
+    expect(engine.textSelection.get()).toBe(seen)
+    const ids = engine.markSelection('underline')
+    expect(doc.annotations.list.get().map((a) => [a.id, a.type, a.page])).toEqual([
+      [ids[0], 'underline', 0],
+      [ids[1], 'underline', 1],
+    ])
+    expect(
+      doc.annotations.list.get().map((a) => (a as { quads: unknown }).quads)
+    ).toEqual(seen.pages.map((p) => p.quads))
+  })
+
+  it('returns [] with nothing selected', async () => {
+    const { doc, engine } = await setup()
+    await textReady(engine)
+    expect(engine.markSelection('redact')).toEqual([])
+    expect(doc.annotations.list.get()).toEqual([])
+  })
+
+  it('controlled mode proposes the adds', async () => {
+    const proposed: Annotation[][] = []
+    const { doc, container, engine } = await setup(
+      'text-simple',
+      {},
+      {
+        annotations: {
+          mode: 'controlled',
+          initial: [],
+          onChange: (next) => proposed.push(next),
+        },
+      }
+    )
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const ids = engine.markSelection('strikeout', { contents: 'Check' })
+    expect(ids).toHaveLength(2)
+    const last = proposed.at(-1)!
+    expect(last.map((a) => [a.id, a.type, a.page, a.contents])).toEqual([
+      [ids[0], 'strikeout', 0, 'Check'],
+      [ids[1], 'strikeout', 1, 'Check'],
+    ])
+    // Nothing shows until the host pushes the list back.
+    expect(doc.annotations.list.get()).toEqual([])
+  })
+
+  it('is null under the highlight tool and while editing is paused', async () => {
+    const { doc, container, engine } = await setup('text-simple', {
+      tools: [highlightTool()],
+    })
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    engine.tools.set('highlight')
+    expect(engine.textSelection.get()).toBeNull()
+    expect(engine.markSelection('highlight')).toEqual([])
+    selectAcross(container)
+    engine.tools.set('select-text')
+    expect(engine.textSelection.get()).not.toBeNull()
+
+    const busy = redactionApplying(doc.annotations)
+    busy.set(true)
+    cleanup.unshift(() => busy.set(false))
+    expect(engine.textSelection.get()).toBeNull()
+    busy.set(false)
+    expect(engine.textSelection.get()).not.toBeNull()
+  })
+
+  it('a held selection goes null and marks nothing once editing pauses', async () => {
+    const { doc, container, engine } = await setup()
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const menu = document.createElement('div')
+    menu.dataset.inkSelectionMenu = ''
+    const button = document.createElement('button')
+    menu.append(button)
+    document.body.append(menu)
+    cleanup.push(() => menu.remove())
+    button.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0 })
+    )
+    const busy = redactionApplying(doc.annotations)
+    busy.set(true)
+    cleanup.unshift(() => busy.set(false))
+    expect(engine.textSelection.get()).toBeNull()
+    expect(engine.markSelection('redact')).toEqual([])
+    expect(doc.annotations.list.get()).toEqual([])
+  })
+
+  it('a held selection goes null and marks nothing after a tool switch', async () => {
+    const { doc, container, engine } = await setup('text-simple', {
+      tools: [highlightTool()],
+    })
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const menu = document.createElement('div')
+    menu.dataset.inkSelectionMenu = ''
+    document.body.append(menu)
+    cleanup.push(() => menu.remove())
+    menu.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, button: 0 })
+    )
+    engine.tools.set('highlight')
+    expect(engine.textSelection.get()).toBeNull()
+    expect(engine.markSelection('underline')).toEqual([])
+    expect(doc.annotations.list.get()).toEqual([])
+  })
+
+  it('marks in one toolHistory batch when one is given', async () => {
+    const batch = vi.fn((fn: () => void) => fn())
+    const { doc, container, engine } = await setup('text-simple', {
+      toolHistory: { batch },
+    })
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    batch.mockClear()
+    const ids = engine.markSelection('highlight')
+    expect(ids).toHaveLength(2)
+    expect(batch).toHaveBeenCalledOnce()
+    expect(doc.annotations.list.get().map((a) => a.id)).toEqual(ids)
+  })
+
+  it('sets the type-specific overrides', async () => {
+    const { doc, container, engine } = await setup()
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    const ids = engine.markSelection('redact', {
+      interiorColor: '#123456',
+      overlayText: 'Withheld',
+    })
+    expect(
+      doc.annotations.list
+        .get()
+        .map((a) => [a.id, a.type === 'redact' && a.interiorColor])
+    ).toEqual(ids.map((id) => [id, '#123456']))
+    expect(
+      doc.annotations.list.get().map((a) => a.type === 'redact' && a.overlayText)
+    ).toEqual(['Withheld', 'Withheld'])
+    // `pnpm typecheck` covers this call: a highlight has no fill colour.
+    // @ts-expect-error `interiorColor` belongs to a redaction, not a highlight.
+    expect(engine.markSelection('highlight', { interiorColor: '#123456' })).toEqual([])
+  })
+
+  it('Escape clears the selection', async () => {
+    const { container, engine } = await setup()
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    // An Escape something in the viewer handled, even from the document, is left alone.
+    const consume = (e: KeyboardEvent) => e.preventDefault()
+    document.addEventListener('keydown', consume)
+    escape(container)
+    document.removeEventListener('keydown', consume)
+    expect(engine.textSelection.get()).not.toBeNull()
+    expect(window.getSelection()!.isCollapsed).toBe(false)
+
+    const e = escape(span(container, 0))
+    expect(e.defaultPrevented).toBe(true)
+    expect(engine.textSelection.get()).toBeNull()
+    expect(window.getSelection()!.rangeCount).toBe(0)
+    // With nothing selected, Escape is not taken.
+    expect(escape(container).defaultPrevented).toBe(false)
+  })
+
+  it('unmounting a selected page shrinks the state', async () => {
+    const { container, engine } = await setup('text-simple', { zoom: 1, buffer: 0 })
+    const boxes = () => engine.viewport.layout.get().boxes
+    // The bottom of page 0 and the top of page 1 in view, so both mount.
+    container.scrollTop = boxes()[1]!.top - 300
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => engine.textSelection.get()?.pages.length === 2)
+    container.scrollTop = boxes()[1]!.top + 100
+    await until(() => !engine.pages.has(0))
+    await until(() => engine.textSelection.get()?.pages.length !== 2)
+    expect(engine.textSelection.get()?.pages.map((p) => p.page) ?? []).not.toContain(0)
+  })
+
+  it('two viewers keep separate selections', async () => {
+    const a = await setup()
+    const b = await setup()
+    await textReady(a.engine)
+    await textReady(b.engine)
+    selectAcross(a.container)
+    await until(() => a.engine.textSelection.get() !== null)
+    expect(b.engine.textSelection.get()).toBeNull()
+    expect(b.engine.markSelection('redact')).toEqual([])
+    selectAcross(b.container)
+    await until(() => b.engine.textSelection.get() !== null)
+    await until(() => a.engine.textSelection.get() === null)
+    // Clearing one viewer's selection leaves the other's ranges alone.
+    a.engine.clearTextSelection()
+    expect(window.getSelection()!.isCollapsed).toBe(false)
+    expect(b.engine.textSelection.get()).not.toBeNull()
+  })
+
+  it('keeps one readable across a rebuild and is null after destroy', async () => {
+    const { container, engine } = await setup()
+    await textReady(engine)
+    const readable = engine.textSelection
+    selectAcross(container)
+    await until(() => engine.textSelection.get() !== null)
+    engine.rebuild({ gap: 24 })
+    expect(engine.textSelection).toBe(readable)
+    expect(readable.get()).toBeNull()
+    await textReady(engine)
+    selectAcross(container)
+    await until(() => readable.get() !== null)
+    engine.destroy()
+    expect(readable.get()).toBeNull()
+    expect(engine.markSelection('redact')).toEqual([])
   })
 })

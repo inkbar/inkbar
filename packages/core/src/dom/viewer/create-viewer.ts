@@ -71,7 +71,9 @@ import type { DocumentSource } from '../../model/source'
 import type { MarkFocus } from '../mark-focus'
 import type { Navigation } from '../navigation'
 import type { Command, InkPlugin } from '../plugins/define'
+import type { TextSelection } from '../text-selection'
 import type { Tool, ToolController } from '../tools'
+import type { SelectionMarkOverrides, SelectionMarkType } from '../tools/mark-selection'
 import type { Viewport } from '../viewport'
 
 /**
@@ -194,6 +196,24 @@ export interface Viewer {
    * thread popover, and none opens meanwhile.
    */
   setActivated(id: string | null): void
+  /**
+   * The text selected in the pages, once it settles (`ViewerEngine.textSelection`). `null`
+   * while nothing is selected, while the active tool is not `select-text`, while editing is
+   * paused (`editingPaused`) and while no document is ready. One readable for the viewer's
+   * life, across documents and engine rebuilds.
+   */
+  readonly textSelection: Readable<TextSelection | null>
+  /**
+   * Marks the selection as `type`, one annotation per page, in one undo step, and selects the
+   * marks (`ViewerEngine.markSelection`). Returns their ids, or `[]` whenever `textSelection`
+   * is `null`.
+   */
+  markSelection<T extends SelectionMarkType>(
+    type: T,
+    overrides?: SelectionMarkOverrides<T>
+  ): string[]
+  /** Removes the text selection from the pages. Does nothing while no document is ready. */
+  clearTextSelection(): void
   /**
    * Turns the form field tint on or off (the `formHighlight` option) for the open document,
    * in place, and for the documents opened after it.
@@ -380,6 +400,8 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
   const canGoForward = writable(false)
   /** The activated annotation: the note thread opens from it. */
   const activated = writable<string | null>(null)
+  /** The open engine's text selection, for the viewer's life. */
+  const textSelection = writable<TextSelection | null>(null)
   let formHighlight = initialHighlight ?? true
   let markFocus = initialMarkFocus ?? 'tab'
 
@@ -693,6 +715,8 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
       },
     })
     engine.set(mounted)
+    const stopTextSelection = mounted.textSelection.subscribe(textSelection.set)
+    textSelection.set(mounted.textSelection.get())
     const nav = mounted.navigation
     const stopNav = [
       nav.canGoBack.subscribe(canGoBack.set),
@@ -714,6 +738,8 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
       stopPaused()
       threads?.destroy()
       activated.set(null)
+      stopTextSelection()
+      textSelection.set(null)
       engine.set(null)
       mounted.destroy()
       viewport.set(null)
@@ -960,6 +986,10 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
       if (id === null || (!paused() && current.get()?.annotations.get(id)))
         activated.set(id)
     },
+    textSelection: readonly(textSelection),
+    markSelection: (type, overrides) =>
+      engine.get()?.markSelection(type, overrides) ?? [],
+    clearTextSelection: () => engine.get()?.clearTextSelection(),
     setFormHighlight(on) {
       formHighlight = on
       engine.get()?.setFormHighlight(on)
