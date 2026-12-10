@@ -255,6 +255,9 @@ export const fr: InkMessages = {
     save: 'Enregistrer',
     cancel: 'Annuler',
   },
+  selection: {
+    menu: 'Actions sur la sélection de texte',
+  },
   fileAnnotationLocked: {
     unsupported:
       'Créée dans un autre programme avec des fonctions qu’Inkbar ne peut pas modifier.',

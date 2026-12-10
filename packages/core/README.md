@@ -365,7 +365,7 @@ bar.append(createToolButton(viewer, 'redact-area'), createApplyRedactionsButton(
 viewer.element.prepend(bar)
 ```
 
-The button shows "Apply redactions" as text. It is disabled while no document is ready and while there is no mark. While the marks are applied it says "Applying redactions…", keeps focus with `aria-busy` and `aria-disabled`, and a press does nothing. The document takes no input while redactions are being applied, until the redacted file has replaced it or the apply has failed: the pages take no presses or keys and do not scroll, Undo and Redo are disabled and their keys do nothing, an open comment thread or signature menu closes and no thread opens, the style menus change no annotation, plugin commands are disabled, plugin list actions do nothing, an open plugin card closes and none opens, and Download and Print are disabled. Meanwhile a polite live region beside the pages (`[data-ink-redaction-status]`, visually hidden with `.ink-visually-hidden`) says "Applying redactions…" for screen readers.
+The button shows "Apply redactions" as text. It is disabled while no document is ready and while there is no mark. While the marks are applied it says "Applying redactions…", keeps focus with `aria-busy` and `aria-disabled`, and a press does nothing. The document takes no input while Inkbar applies redactions, until the redacted file has replaced it or the apply has failed: the pages take no presses or keys and do not scroll, Undo and Redo are disabled and their keys do nothing, an open comment thread or signature menu closes and no thread opens, the style menus change no annotation, plugin commands are disabled, plugin list actions do nothing, an open plugin card closes and none opens, and Download and Print are disabled. Meanwhile a polite live region beside the pages (`[data-ink-redaction-status]`, visually hidden with `.ink-visually-hidden`) says "Applying redactions…" for screen readers.
 
 A press, or `viewer.applyRedactions()`, asks first with the built-in "Apply redactions?" dialog. It says how many marks on how many pages will have the content under them removed, and that this cannot be undone. It adds a line when the marks overlap other annotations, which go too, and when the file is signed, since its signature will stop verifying. Focus starts on Cancel. When the document closes or another opens, the dialog closes and nothing is applied. To ask your own way, pass `redactionConfirm: (preview) => Promise<boolean>` to `createViewer`: it gets `doc.redactionPreview()`, and resolving true applies. `redactionConfirm: false` applies without asking.
 
@@ -693,6 +693,31 @@ The payload is `{ page, point, pointerType }`. `page` is a zero-based index, `po
 A press is a pointer going down and up on a page without moving more than a few pixels. A mouse click is a press. A touch or pen held still for about half a second is a long press instead: it fires while the finger is still down, and the release reports nothing more. A mouse never long-presses. A touch that becomes part of a pinch before a long press fires is neither, and so is one that starts a scroll.
 
 Both fire only under the text and rectangle select tools; any other tool owns every press. They stay silent when something else took the press: an annotation, a resize handle, a link, a form field, a plugin mark or a text editor. A press that commits an open text editor or closes a popover reports nothing either. Inkbar leaves the browser's own long-press behaviour alone, so text selection and context menus still work.
+
+## Text selection
+
+`viewer.textSelection` is a readable of the text selected in the pages, or `null`. It changes once the selection settles: when the reader releases the mouse button, after each keyboard change, and on touch once the selection handles stop moving. It is `null` while nothing is selected, while a tool other than `select-text` is active, while Inkbar applies redactions, and while no document is ready. A value has `pages` (one entry per page, each with `page`, `quads` in PDF points and `text`), `text` (every page's text, joined with line breaks), `rect` (the selection's box in window pixels when it settled, stale after a scroll or zoom) and `touch` (true for a selection made by touch or pen).
+
+`viewer.markSelection(type, overrides)` marks the selection as `'redact'` or a markup kind (`'highlight'`, `'underline'`, `'strikeout'` or `'squiggly'`). It adds one annotation per page in one undo step, styled as the tool would style it, with `overrides` such as `{ color }` on top. A redaction also takes its own fields, such as `{ interiorColor, overlayText }`. Then it clears the selection, selects the new annotations and returns their ids. With nothing selected it returns `[]`. `viewer.clearTextSelection()` clears the selection.
+
+`createSelectionMenu(viewer)` makes a toolbar that shows next to the selection while there is one. Fill its `panel` with your own buttons:
+
+```ts
+import { createSelectionMenu } from '@inkbar/core/dom'
+
+const menu = createSelectionMenu(viewer)
+const highlight = document.createElement('button')
+highlight.textContent = 'Highlight'
+highlight.onclick = () => viewer.markSelection('highlight')
+const copy = document.createElement('button')
+copy.textContent = 'Copy'
+copy.onclick = () => navigator.clipboard.writeText(viewer.textSelection.get()?.text ?? '')
+menu.panel.append(highlight, copy)
+```
+
+The menu sits above the selection, or below a touch selection to stay clear of the system's own menu, and follows the selection as the pages scroll and zoom. It does not take focus when it shows. Pressing it keeps the selection, so a button's click still marks what the reader selected. Tab from the pages moves to its first button, Shift+Tab from there goes back, the arrow keys move between its buttons, and Escape clears the selection. Its `aria-label` is "Text selection actions" (`selection.menu` in `messages`); pass `attrs` to give it your own label, a class or `data-*` attributes. Destroying the viewer removes it, and so does `menu.destroy()`.
+
+For a menu of your own, `bindSelectionMenu(root, panel, { onEscape })` gives a panel the same press and keyboard behaviour, and `observeSelectionAnchor(root, callback)` reports the invisible `[data-ink-selection-anchor]` element on the selection's last page, to place the panel against.
 
 ## Search
 

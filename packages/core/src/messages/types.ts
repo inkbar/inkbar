@@ -241,6 +241,10 @@ export interface InkMessages {
     save: string
     cancel: string
   }
+  selection: {
+    /** The name of the toolbar of actions that shows by selected text. */
+    menu: string
+  }
   /**
    * Why one of the file's own annotations cannot be changed, in one sentence, shown where it is
    * selected and in its thread.

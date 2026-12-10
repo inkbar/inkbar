@@ -4,14 +4,17 @@
  * plugin's own, such as a mark in a plugin layer.
  */
 import { observeAnnotationElement } from '../annotation-element'
-import { shouldKeepOpenOnAnnotation, type FocusReturn } from '../popover-focus'
+import {
+  shouldKeepOpenOnAnnotation,
+  tabbablesIn,
+  type FocusReturn,
+} from '../popover-focus'
 
 import { h } from './dom'
 
 /** Space between the anchor and the panel, and between the panel and the window edge. */
 const GAP = 6
 const MARGIN = 8
-const TABBABLE = 'button, input, select, textarea, a[href], [tabindex]'
 
 /** Options for `createPopover`. */
 export interface PopoverOptions {
@@ -58,10 +61,15 @@ export interface Popover {
 }
 
 /**
- * Positions `panel` (fixed) below the `anchor` rectangle, or above it when only that fits,
- * kept inside the window. For panels anchored to something other than an annotation.
+ * Positions `panel` (fixed) on the `prefer` side of the `anchor` rectangle (below unless told
+ * otherwise), or on the other side when only that fits, kept inside the window. For panels
+ * anchored to something other than an annotation.
  */
-export function placePanel(panel: HTMLElement, anchor: DOMRect): void {
+export function placePanel(
+  panel: HTMLElement,
+  anchor: DOMRect,
+  prefer: 'below' | 'above' = 'below'
+): void {
   const { innerWidth: vw, innerHeight: vh } = window
   // Fixed at the corner before measuring: a panel still in the flow is as wide as the body,
   // and one left where it was is squeezed by the window edge.
@@ -70,9 +78,13 @@ export function placePanel(panel: HTMLElement, anchor: DOMRect): void {
   panel.style.top = '0px'
   const w = panel.offsetWidth
   const ht = panel.offsetHeight
-  let top = anchor.bottom + GAP
-  if (top + ht > vh - MARGIN && anchor.top - GAP - ht >= MARGIN)
-    top = anchor.top - GAP - ht
+  const below = anchor.bottom + GAP
+  const above = anchor.top - GAP - ht
+  const belowFits = below + ht <= vh - MARGIN
+  const aboveFits = above >= MARGIN
+  let top: number
+  if (prefer === 'above') top = !aboveFits && belowFits ? below : above
+  else top = !belowFits && aboveFits ? above : below
   top = Math.max(MARGIN, Math.min(top, vh - ht - MARGIN))
   const left = Math.max(MARGIN, Math.min(anchor.left, vw - w - MARGIN))
   panel.style.left = `${left}px`
@@ -185,9 +197,7 @@ export function createPopover(opts: PopoverOptions): Popover {
   // Focus loops inside the panel.
   const onTab = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return
-    const tabbable = [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter(
-      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0
-    )
+    const tabbable = tabbablesIn(panel)
     const first = tabbable[0]
     const last = tabbable.at(-1)
     if (!first || !last) return

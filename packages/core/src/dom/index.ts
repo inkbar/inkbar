@@ -253,6 +253,7 @@ export {
 } from './menu-keys'
 export { annotationElementFor, observeAnnotationElement } from './annotation-element'
 export { observeSelectionAnchor } from './selection-anchor'
+export { bindSelectionMenu } from './selection-menu'
 export {
   createFocusReturn,
   shouldKeepOpenOnAnnotation,
@@ -261,6 +262,8 @@ export {
 export type { FocusReturn, FocusReturnOptions } from './popover-focus'
 export { createPopover, placePanel } from './viewer/popover'
 export type { Popover, PopoverOptions } from './viewer/popover'
+export { createSelectionMenu } from './viewer/selection-menu'
+export type { SelectionMenu, SelectionMenuOptions } from './viewer/selection-menu'
 export { createMessageState } from './messages-state'
 export type { MessageState, MessageStore } from './messages-state'
 export { mountViewer } from './viewer-engine'

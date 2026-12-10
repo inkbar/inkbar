@@ -16,6 +16,15 @@ export function shouldKeepOpenOnAnnotation(target: EventTarget | null): boolean 
   return target === annotation || !annotation.hasAttribute('data-custom')
 }
 
+const TABBABLE = 'button, input, select, textarea, a[href], [tabindex]'
+
+/** The elements in `panel` that Tab stops at, in document order: enabled, tabindex 0 or more. */
+export function tabbablesIn(panel: ParentNode): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0
+  )
+}
+
 export interface FocusReturnOptions {
   root: () => HTMLElement | null
   /** The activated annotation id when the popover closes. */
