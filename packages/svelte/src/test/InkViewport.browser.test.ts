@@ -295,6 +295,106 @@ describe('InkViewport', () => {
     expect(count('[data-annotation][data-custom] > div[hidden]')()).toBe(0)
   })
 
+  /** Presses on the first page at (40, 40) and moves to (100, 90); returns more and release. */
+  async function dragOnPage() {
+    const host = await q('.ink-page')
+    const box = host.getBoundingClientRect()
+    const opts = (x: number, y: number, buttons = 1) => ({
+      bubbles: true,
+      cancelable: true,
+      clientX: box.x + x,
+      clientY: box.y + y,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      buttons,
+    })
+    host.dispatchEvent(new PointerEvent('pointerdown', opts(40, 40)))
+    host.dispatchEvent(new PointerEvent('pointermove', opts(100, 90)))
+    return {
+      box,
+      more: () => host.dispatchEvent(new PointerEvent('pointermove', opts(160, 120))),
+      release: () => host.dispatchEvent(new PointerEvent('pointerup', opts(160, 120, 0))),
+    }
+  }
+
+  for (const tool of ['redact-area', 'freetext'] as const) {
+    // React: 'renderDraft renders inside the live <tool> draft'
+    it(`renders the draft snippet inside the live ${tool} draft`, async () => {
+      await render(ViewportHarness, {
+        src: fixtureUrl('text-simple'),
+        assets,
+        zoom: 1,
+        tool,
+        drawingTools: true,
+        customDraft: true,
+      })
+      const drag = await dragOnPage()
+      const CUSTOM = '.ink-draft[data-custom] > .my-draft'
+      await q(CUSTOM)
+      await expect.poll(attr(CUSTOM, 'data-tool')).toBe(tool)
+      await expect.poll(attr(CUSTOM, 'data-width')).toBe('60')
+      drag.more()
+      await expect.poll(attr(CUSTOM, 'data-width')).toBe('120')
+      // The draft takes no pointer events, the host's content included.
+      const hit = document.elementFromPoint(drag.box.x + 100, drag.box.y + 80)
+      expect(hit?.closest('.ink-draft')).toBeNull()
+      drag.release()
+      await expect.poll(count('.my-draft')).toBe(0)
+      await expect.poll(count('.ink-draft')).toBe(0)
+      if (tool === 'freetext') await userEvent.keyboard('{Escape}')
+    })
+  }
+
+  // React: 'Escape mid-drag removes the renderDraft content'
+  it('Escape mid-drag removes the draft snippet content', async () => {
+    await render(ViewportHarness, {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+      customDraft: true,
+    })
+    const drag = await dragOnPage()
+    await q('.my-draft')
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(count('.my-draft')).toBe(0)
+    drag.release()
+    await expect.poll(count('[data-annotation][data-type="redact"]')).toBe(0)
+  })
+
+  // React: 'without renderDraft the default draft is drawn'
+  it('without the draft snippet the default draft is drawn', async () => {
+    await render(ViewportHarness, {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+    })
+    const drag = await dragOnPage()
+    expect(count('.ink-draft:not([data-custom])')()).toBe(1)
+    expect(count('.my-draft')()).toBe(0)
+    drag.release()
+  })
+
+  // React: 'adding renderDraft after mount sends the next drag to it'
+  it('adding the draft snippet after mount sends the next drag to it', async () => {
+    const screen = await render(ViewportHarness, {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+    })
+    await q('.ink-page')
+    await screen.rerender({ customDraft: true })
+    const drag = await dragOnPage()
+    await q('.ink-draft[data-custom] > .my-draft')
+    drag.release()
+  })
+
   // React: 'without the slot, the overlay draws the default visual once'
   it('without the snippet, the overlay draws the default visual once', async () => {
     await render(ViewportHarness, {
