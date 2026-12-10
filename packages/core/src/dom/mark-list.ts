@@ -1,6 +1,7 @@
 /*
  * The marks of a document, mounted or not, in one reading order: the annotations the overlay
- * draws and the buttons the plugin marks API draws from records. The roving Tab stop
+ * draws and the marks the plugin marks API draws from records (buttons, or the containers of
+ * marks the host renders). The roving Tab stop
  * (`mark-focus.ts`) picks its entry from them, and moves between them, by this order.
  */
 import { withoutReplies } from '../model/annotations/threads'
@@ -18,9 +19,12 @@ export type MarkRef =
   | { kind: 'annotation'; id: string; page: number; rect: Rect }
   | { kind: 'record'; key: string; id: string; page: number; rect: Rect }
 
-/** Annotation elements the overlay makes, and buttons the plugin marks API makes. */
+/**
+ * Annotation elements the overlay makes, and the marks the plugin marks API makes: buttons, and
+ * the containers of host-rendered marks.
+ */
 export const MARK_SELECTOR =
-  '.ink-annotation[data-annotation], .ink-plugin-layer > button[data-records][data-record]'
+  '.ink-annotation[data-annotation], .ink-plugin-layer > [data-records][data-record]'
 
 const byRect = readingOrder<MarkRef>((m) => m.rect)
 
@@ -73,7 +77,7 @@ export function elementOf(root: ParentNode, ref: MarkRef): HTMLElement | undefin
   const selector =
     ref.kind === 'annotation'
       ? `.ink-annotation[data-annotation="${id}"]`
-      : `.ink-plugin-layer > button[data-records="${CSS.escape(ref.key)}"][data-record="${id}"]`
+      : `.ink-plugin-layer > [data-records="${CSS.escape(ref.key)}"][data-record="${id}"]`
   return root.querySelector<HTMLElement>(selector) ?? undefined
 }
 

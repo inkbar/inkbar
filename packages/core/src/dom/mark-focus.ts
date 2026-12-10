@@ -23,12 +23,20 @@
  * annotations and plugin marks and across pages, without wrapping at the ends. A mark on a page
  * that isn't mounted is scrolled to and focused once it mounts.
  *
+ * A mark the host renders is a container for the host's content, and focus anywhere in it
+ * counts as focus on the mark. Tab on the container goes to its first tabbable control, if it has
+ * any, and on through them as the browser's Tab does; Tab on the last of them (or on a container
+ * with none) is steered as Tab from a mark is. Shift+Tab within it is the browser's, and from the
+ * container is steered as from a mark. Arrow keys the host's content leaves unhandled (not
+ * `defaultPrevented`) move between marks as from the container.
+ *
  * Focus stays in the viewer when the focused mark goes. Removed from a page still mounted (a
  * Delete, or a plugin removing its record), focus goes to the next mark in reading order among
  * the marks in view, else the previous one, else the scroll area; gone with its page (the view
  * moved), to the new entry, else the scroll area. Neither scrolls the view. A viewport key on a
  * mark (PageDown, Home, a zoom) that leaves it out of sight hands focus on the same way, to the
- * new entry, else the scroll area, so the next arrow key does not pull the view back.
+ * new entry, else the scroll area, so the next arrow key does not pull the view back. An inline
+ * action that removes a host-rendered mark with focus in it is handed on the same way.
  */
 import {
   compareMarks,
@@ -77,6 +85,36 @@ export interface MarkFocusController {
 /** The plugin marks: buttons, so Tab stops by default once their `tabindex` goes. */
 const PLUGIN_MARKS = '.ink-plugin-layer > button[data-records][data-record]'
 
+/** The host-rendered marks: containers, which Tab stops at only with `tabindex` 0. */
+const CUSTOM_MARKS = '.ink-plugin-layer > [data-custom][data-records][data-record]'
+
+/** What can take focus in a host-rendered mark; Tab stops at those with `tabIndex` 0 or more. */
+const FOCUSABLE = [
+  'a[href]',
+  'area[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'iframe',
+  'summary',
+  '[tabindex]',
+  '[contenteditable]',
+].join(', ')
+
+/**
+ * Whether Tab (`back`: Shift+Tab) from `target`, in the host-rendered `mark`, stays among the
+ * mark's controls, for the browser to move: forward from the mark onto its first or from any but
+ * its last, read now; back from any of them.
+ */
+function staysInside(mark: HTMLElement, target: Element, back: boolean): boolean {
+  if (back) return target !== mark
+  const controls = [...mark.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (c) => c.tabIndex >= 0 && !c.matches(':disabled')
+  )
+  return controls.length > 0 && target !== controls.at(-1)
+}
+
 /** A key for a mark's ref, the same for the ref and its element. */
 const keyOf = (ref: { kind: string; id: string; key?: string }): string =>
   ref.kind === 'annotation' ? `a ${ref.id}` : `r ${ref.key} ${ref.id}`
@@ -101,6 +139,16 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   const roving = (): boolean => !destroyed && opts.mode.get() === 'roving'
   const isMark = (e: unknown): e is HTMLElement =>
     e instanceof HTMLElement && el.contains(e) && e.matches(MARK_SELECTOR)
+  /**
+   * The mark `e` is, or the host-rendered mark it is in, if any: focus in a host's content
+   * counts as on its mark. An annotation's own parts (its free text editor) don't.
+   */
+  const markOf = (e: unknown): HTMLElement | undefined => {
+    if (!(e instanceof Element)) return undefined
+    const mark = e.closest(MARK_SELECTOR)
+    if (!isMark(mark)) return undefined
+    return mark === e || mark.hasAttribute('data-custom') ? mark : undefined
+  }
   const focused = (): Element | null => {
     const root = el.getRootNode()
     return root instanceof Document || root instanceof ShadowRoot
@@ -167,8 +215,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
 
   /** The entry by the rules above, among the marks mounted now. */
   function choose(): HTMLElement | undefined {
-    const active = focused()
-    return isMark(active) ? active : pick(marksInView())
+    return markOf(focused()) ?? pick(marksInView())
   }
 
   /** The entry by the rules above but the first, among `shown`. */
@@ -270,8 +317,9 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   }
 
   /**
-   * Gives the indexes back: the plugin marks are buttons again, the container has its own. The
-   * overlay re-applies its annotations' indexes when the mode changes.
+   * Gives the indexes back: the plugin marks are buttons again, host-rendered ones stops of
+   * their own, the container has its own. The overlay re-applies its annotations' indexes when
+   * the mode changes.
    */
   function release(): void {
     owning = false
@@ -281,6 +329,8 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     cancelWait()
     observer?.disconnect()
     for (const mark of el.querySelectorAll(PLUGIN_MARKS)) mark.removeAttribute('tabindex')
+    for (const mark of el.querySelectorAll(CUSTOM_MARKS))
+      mark.setAttribute('tabindex', '0')
     restoreContainer()
   }
 
@@ -320,17 +370,17 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   }
 
   /**
-   * ArrowDown and ArrowUp, no modifiers, on a mark (not in its free text editor): the next or
-   * previous mark in reading order. A mark the list lacks (the overlay may draw one `listMarks`
-   * leaves out) is placed by its own page and rect, and a listed mark with no element on a
-   * mounted page is passed over, so neither strands the user.
+   * ArrowDown and ArrowUp, no modifiers, on a mark or in a host-rendered one (not in an
+   * editor): the next or previous mark in reading order. A mark the list lacks (the overlay may
+   * draw one `listMarks` leaves out) is placed by its own page and rect, and a listed mark with
+   * no element on a mounted page is passed over, so neither strands the user.
    */
   const onArrow = (e: KeyboardEvent): void => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
-    const target = e.target
-    if (!roving() || !isMark(target)) return
-    if (target.closest('[contenteditable], [data-ink-editor]')) return
+    const target = markOf(e.target)
+    if (!roving() || !target) return
+    if ((e.target as Element).closest('[contenteditable], [data-ink-editor]')) return
     e.preventDefault()
     const here = mountedRef(target, pageOf(target))
     if (!here) return
@@ -369,7 +419,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
    */
   const onTabKey = (e: KeyboardEvent): void => {
     cancelWait()
-    if (held && e.target === held.mark) hold(held.mark)
+    if (held && markOf(e.target) === held.mark) hold(held.mark)
     if (e.key !== 'Tab') return
     // Where the view was: the browser scrolls to the stop it Tabs onto, which the steer undoes.
     const press = { back: e.shiftKey, top: el.scrollTop, left: el.scrollLeft }
@@ -379,11 +429,20 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     })
   }
 
-  /** Tab from a mark: on to the first field or link, else out; Shift+Tab out. */
+  /**
+   * Tab from a mark: on to the first field or link, else out; Shift+Tab out. In a host-rendered
+   * mark, the browser's Tab moves among its controls first.
+   */
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented)
       return
-    if (!roving() || !isMark(e.target)) return
+    const mark = markOf(e.target)
+    if (!roving() || !mark) return
+    if (
+      mark.hasAttribute('data-custom') &&
+      staysInside(mark, e.target as Element, e.shiftKey)
+    )
+      return
     const to = e.shiftKey
       ? opts.outside(true)
       : (opts.fieldStops()[0] ?? opts.outside(false))
@@ -412,7 +471,8 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   /** A focus change anywhere ends a pending arrow key's wait, and focus on a mark is held. */
   const onAnyFocus = (e: FocusEvent): void => {
     cancelWait()
-    if (isMark(e.target) && roving()) hold(e.target)
+    const mark = markOf(e.target)
+    if (mark && roving()) hold(mark)
     else held = undefined
   }
 
@@ -422,13 +482,13 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
    * when the mark goes later. Chrome blurs a mark as it is removed, while it is still in the
    * DOM, so the check waits until the end of the turn, when a removed mark is out of it. A mark
    * that has focus again by then was only moved (the overlay puts a page's marks in order again)
-   * and stays held.
+   * and stays held. Focus moving within a host-rendered mark stays on it.
    */
   const onFocusOut = (e: FocusEvent): void => {
     const mark = held?.mark
-    if (mark && e.target === mark)
+    if (mark && markOf(e.target) === mark)
       queueMicrotask(() => {
-        if (held?.mark === mark && mark.isConnected && focused() !== mark)
+        if (held?.mark === mark && mark.isConnected && !mark.contains(focused()))
           held = undefined
       })
     schedule()
@@ -455,14 +515,14 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     }
     // Shift+Tab from after the viewer lands on its last stop in DOM order, which the marks
     // follow: go on to the last field or link, as the scroll area's Shift+Tab does today.
-    if (tabbing?.back && outside && isMark(target)) {
+    if (tabbing?.back && outside && markOf(target)) {
       const to = opts.fieldStops().at(-1)
       if (to) {
         to.focus()
         return
       }
     }
-    if (isMark(target)) last = target
+    last = markOf(target) ?? last
     schedule()
   }
 
