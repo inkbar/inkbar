@@ -13,7 +13,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { fontFiles } from '@inkbar/fonts'
-import { build, createServer, resolveConfig } from 'vite'
+import { build, createBuilder, createServer, resolveConfig } from 'vite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import pkg from '../../package.json' with { type: 'json' }
@@ -140,6 +140,43 @@ describe('inkbar vite plugin', () => {
     const bundle = readFileSync(join(root, 'dist', 'assets', js), 'utf8')
     expect(bundle).toContain(`/app/inkbar/${version}/inkbar-pdfium.wasm`)
     expect(bundle).toContain(`/app/inkbar/${version}/fonts/`)
+  })
+
+  it("copies into the client environment's outDir when the shared config says ssr, as Astro's does", async () => {
+    const root = project()
+    const builder = await createBuilder({
+      root,
+      logLevel: 'silent',
+      plugins: [inkbar()],
+      build: { ssr: true, outDir: 'dist/server' },
+      environments: {
+        client: {
+          consumer: 'client',
+          build: {
+            outDir: 'dist/client',
+            rollupOptions: { input: join(root, 'index.html') },
+          },
+        },
+        ssr: {
+          consumer: 'server',
+          build: {
+            outDir: 'dist/server',
+            rollupOptions: { input: join(root, 'main.ts') },
+          },
+        },
+      },
+      builder: {
+        async buildApp(b) {
+          await b.build(b.environments.ssr!)
+          await b.build(b.environments.client!)
+        },
+      },
+    })
+    await builder.buildApp()
+    expect(
+      existsSync(join(root, 'dist', 'client', 'inkbar', version, 'worker.mjs'))
+    ).toBe(true)
+    expect(existsSync(join(root, 'dist', 'server', 'inkbar'))).toBe(false)
   })
 
   it('names the package and the file when one it ships cannot be found or copied', () => {
