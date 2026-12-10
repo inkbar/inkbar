@@ -18,6 +18,7 @@ import {
 import { createPageRenderer, type PageRenderer } from './page-renderer'
 import { createTextLayer, type TextLayerHandle } from './text-layer'
 
+import type { MarkFocus } from './mark-focus'
 import type { MessageState } from './messages-state'
 import type { FollowOptions } from './navigation'
 import type { PluginLayers } from './plugins/layer'
@@ -60,6 +61,8 @@ export interface PageMountOptions {
   highlights?: SearchHighlights
   /** The words the page's layers label with; English when omitted. */
   messages?: Readable<MessageState>
+  /** Who sets the annotation elements' `tabIndex` (see `OverlayOptions.markFocus`). */
+  markFocus?: Readable<MarkFocus>
   /**
    * Canvas, text layer and form appearance failures, with the layer that failed (cancellations
    * are not reported).
@@ -202,6 +205,7 @@ export function createPageMount(opts: PageMountOptions): PageMount {
       : {}),
     ...(opts.decorate ? { decorate: opts.decorate } : {}),
     ...(opts.messages ? { messages: opts.messages } : {}),
+    ...(opts.markFocus ? { markFocus: opts.markFocus } : {}),
     canvasCopies: canvasCopies(document, renderer),
   })
   const layers = opts.layers?.mount(page, host, transform)
