@@ -650,6 +650,20 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
         return
       }
     }
+    // Past the ends in `'roving'` mode the browser's Tab would follow the DOM, where the marks
+    // come after each page's fields and links: Tab leaves the viewer instead, and Shift+Tab
+    // goes to the marks' one stop.
+    if (markFocus.get() !== 'roving') return
+    const to = back ? marks?.entry() : nextFocusable(el, false)
+    if (to) {
+      e.preventDefault()
+      to.focus()
+    } else if (!back) {
+      // Nothing after the viewer: the browser's Tab leaves the page, as from any last stop,
+      // passing by the marks' stop that may follow this one in the DOM. Blurring instead would
+      // leave the browser's Tab to start from here next time, and land on that stop.
+      marks?.passOver()
+    }
   }
   el.addEventListener('keydown', onPageTab)
 
@@ -912,7 +926,11 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     }
     stopFormTools = tc.active.subscribe(refreshForms)
     refreshForms()
-    stopKeys = attachViewportKeys(el, { viewport: vp, pageCount: () => doc.pages.length })
+    stopKeys = attachViewportKeys(el, {
+      viewport: vp,
+      pageCount: () => doc.pages.length,
+      annotationKeys: () => markFocus.get() === 'roving',
+    })
     // A view resting in a gap lands on the page below it, not on the most visible page.
     // The scroll position resets on teardown, so the guard below must not skip a gap anchor.
     if (state.anchor && !state.anchor.vertical) vp.scrollToPage(state.anchor.page)

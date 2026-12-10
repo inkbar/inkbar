@@ -4,6 +4,12 @@ export interface ViewportKeysOptions {
   viewport: Viewport
   /** Read on every key, so it follows the open document. */
   pageCount: () => number
+  /**
+   * Read on every key: when it returns true, keys from annotation elements reach the viewport
+   * too (`markFocus: 'roving'`, where the marks are where a keyboard user sits). Inputs and
+   * editable content, a free text editor included, stay ignored.
+   */
+  annotationKeys?: () => boolean
 }
 
 /** Factor `+`/`=` zoom in by; `-` zooms out by its inverse. */
@@ -21,15 +27,16 @@ export const VIEWPORT_KEYS: ReadonlySet<string> = new Set([
 ])
 
 /** Keys typed here belong to the element, not the viewport. */
-const IGNORE =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-annotation]'
+const IGNORE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+/** Annotation elements, ignored too unless `annotationKeys` says otherwise. */
+const ANNOTATION = '[data-annotation]'
 
 /**
  * Keyboard shortcuts for a focused viewport container: `+` or `=` and `-` zoom, `Home` and
  * `End` go to the first and last page, `PageDown` and `PageUp` to the next and previous.
- * Events from inputs, editable content and annotation elements, chords with Ctrl, Meta or
- * Alt (browser zoom stays the browser's), and events already handled are left alone. Only
- * handled keys are prevented. Returns a function that removes the listener.
+ * Events from inputs, editable content and (unless `annotationKeys`) annotation elements,
+ * chords with Ctrl, Meta or Alt (browser zoom stays the browser's), and events already handled
+ * are left alone. Only handled keys are prevented. Returns a function that removes the listener.
  */
 export function attachViewportKeys(
   el: HTMLElement,
@@ -38,7 +45,10 @@ export function attachViewportKeys(
   const { viewport } = opts
   const onKeydown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.target instanceof Element && e.target.closest(IGNORE)) return
+    if (e.target instanceof Element) {
+      if (e.target.closest(IGNORE)) return
+      if (e.target.closest(ANNOTATION) && !opts.annotationKeys?.()) return
+    }
     switch (e.key) {
       case '+':
       case '=':

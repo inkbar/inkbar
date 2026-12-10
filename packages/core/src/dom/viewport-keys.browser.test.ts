@@ -106,4 +106,44 @@ describe('attachViewportKeys', () => {
     expect(press(container, '+').defaultPrevented).toBe(false)
     expect(viewport.scale.get()).toBe(1)
   })
+
+  it('annotationKeys lets PageDown through from an annotation', async () => {
+    const { container, viewport, doc, detach } = await setup()
+    detach()
+    const stop = attachViewportKeys(container, {
+      viewport,
+      pageCount: () => doc.pages.length,
+      annotationKeys: () => true,
+    })
+    cleanup.push(stop)
+    const annotation = document.createElement('div')
+    annotation.dataset.annotation = 'a'
+    const editor = document.createElement('div')
+    editor.contentEditable = 'true'
+    annotation.append(editor)
+    const input = document.createElement('input')
+    container.append(annotation, input)
+
+    expect(press(annotation, 'PageDown').defaultPrevented).toBe(true)
+    expect(viewport.currentPage.get()).toBe(1)
+    expect(press(editor, 'PageDown').defaultPrevented).toBe(false)
+    expect(press(input, 'PageDown').defaultPrevented).toBe(false)
+    expect(viewport.currentPage.get()).toBe(1)
+  })
+
+  it('without it, keys from an annotation are ignored', async () => {
+    const { container, viewport, doc, detach } = await setup()
+    detach()
+    const stop = attachViewportKeys(container, {
+      viewport,
+      pageCount: () => doc.pages.length,
+      annotationKeys: () => false,
+    })
+    cleanup.push(stop)
+    const annotation = document.createElement('div')
+    annotation.dataset.annotation = 'a'
+    container.append(annotation)
+    expect(press(annotation, 'PageDown').defaultPrevented).toBe(false)
+    expect(viewport.currentPage.get()).toBe(0)
+  })
 })
