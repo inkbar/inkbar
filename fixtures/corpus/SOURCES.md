@@ -48,12 +48,12 @@ byte offsets and writes nothing else.
 | `bug_1258968.pdf`                    | `pixel/bug_1258968.in (expanded)`                    | mesh-shading, tiling-pattern, soft-mask, icc-colour |
 | `pattern_fill.pdf`                   | `pattern_fill.pdf`                                   | tiling-pattern                                      |
 | `pattern_stroke_uncolored.pdf`       | `pattern_stroke_uncolored.pdf`                       | tiling-pattern                                      |
-| `embedpdf_tiling_patterns.pdf`       | `embedpdf_tiling_patterns.pdf`                       | tiling-pattern                                      |
+| `coloured_tiling_patterns.pdf`       | `embedpdf_tiling_patterns.pdf`                       | tiling-pattern                                      |
 | `alpha_composite.pdf`                | `pixel/alpha_composite.in (expanded)`                | blend-mode                                          |
 | `matte.pdf`                          | `matte.pdf`                                          | soft-mask                                           |
 | `bug_1845.pdf`                       | `pixel/bug_1845.in (expanded)`                       | soft-mask, clip                                     |
 | `type3.pdf`                          | `pixel/type3.in (expanded)`                          | type3-font                                          |
-| `embedpdf_chrome_type3_text.pdf`     | `embedpdf_chrome_type3_text.pdf`                     | type3-font                                          |
+| `chrome_type3_text.pdf`              | `embedpdf_chrome_type3_text.pdf`                     | type3-font                                          |
 | `jpxdecode.pdf`                      | `pixel/jpxdecode.in (expanded)`                      | jpeg2000                                            |
 | `bug_1469.pdf`                       | `pixel/bug_1469.in (expanded)`                       | jpeg2000                                            |
 | `bug_1396264.pdf`                    | `bug_1396264.pdf`                                    | jpeg2000                                            |

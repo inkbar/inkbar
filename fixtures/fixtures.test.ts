@@ -163,7 +163,8 @@ describe('fixtures corpus', () => {
     expect([...names].sort()).toEqual([...FIXTURE_NAMES].sort())
     for (const name of names) {
       const { file } = manifest[name]
-      // A corpus file keeps the name it has upstream, with underscores for hyphens.
+      // A corpus file is named after its fixture, with underscores for hyphens. Most keep the
+      // name they have upstream; corpus/SOURCES.md gives the upstream name of each.
       if (name.startsWith('corpus-'))
         expect(file.replaceAll('_', '-')).toBe(`${name.slice('corpus-'.length)}.pdf`)
       else expect(file).toBe(`${name}.pdf`)

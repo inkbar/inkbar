@@ -1873,8 +1873,8 @@
     "source": "pdfium testing/resources/pattern_stroke_uncolored.pdf",
     "features": ["tiling-pattern"]
   },
-  "corpus-embedpdf-tiling-patterns": {
-    "file": "embedpdf_tiling_patterns.pdf",
+  "corpus-coloured-tiling-patterns": {
+    "file": "coloured_tiling_patterns.pdf",
     "pages": 4,
     "opens": true,
     "describes": "Four pages, each with a coloured tiling pattern",
@@ -1913,8 +1913,8 @@
     "source": "pdfium testing/resources/pixel/type3.in (expanded)",
     "features": ["type3-font"]
   },
-  "corpus-embedpdf-chrome-type3-text": {
-    "file": "embedpdf_chrome_type3_text.pdf",
+  "corpus-chrome-type3-text": {
+    "file": "chrome_type3_text.pdf",
     "pages": 1,
     "opens": true,
     "describes": "Text in Type 3 fonts as Chrome writes them when printing",
