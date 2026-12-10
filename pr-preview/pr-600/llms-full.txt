@@ -1,6 +1,6 @@
 # Inkbar sandbox
 
-> The Inkbar sandbox runs Inkbar, an open-source PDF viewer and editor for the browser (MIT licence), in twelve scenarios on sample documents. Each scenario is written in React, Vue, Svelte and plain TypeScript, and links to its source, the sandbox files it imports and the docs guide it demonstrates.
+> The Inkbar sandbox runs Inkbar, an open-source PDF viewer and editor for the browser (MIT licence), in thirteen scenarios on sample documents. Each scenario is written in React, Vue, Svelte and plain TypeScript, and links to its source, the sandbox files it imports and the docs guide it demonstrates.
 
 - The sandbox is a live demo of Inkbar at https://sandbox.inkbar.dev/pr-preview/pr-600/. Its viewers need JavaScript to run. The files linked here do not.
 - Every scenario runs in four frameworks, named in its address as `react`, `vue`, `svelte` and `vanilla`. `vanilla` is plain TypeScript with `@inkbar/core`.
@@ -7517,6 +7517,559 @@ The files above import `src/frameworks/types.ts`, `src/shared/file-up.ts`, `src/
 - `src/shared/strings/types.ts` imports only types from `src/scenarios/registry.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/registry.ts)), which is not included here.
 - `src/shared/strings/types.ts` imports only types from `src/shell/frameworks.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/shell/frameworks.ts)), which is not included here.
 
+## Select text and mark it
+
+Select text with the Select text tool. A menu with your own buttons appears next to the selection. Highlight and Redact mark it in one undo step.
+
+A scenario in the [Inkbar sandbox](https://sandbox.inkbar.dev/pr-preview/pr-600/index.md).
+
+- Guide: [Text selection](https://inkbar.dev/docs/guides/text-selection/) ([Markdown](https://inkbar.dev/docs/guides/text-selection.md))
+- Open it in the sandbox: [React](https://sandbox.inkbar.dev/pr-preview/pr-600/#/react/text-selection), [Vue](https://sandbox.inkbar.dev/pr-preview/pr-600/#/vue/text-selection), [Svelte](https://sandbox.inkbar.dev/pr-preview/pr-600/#/svelte/text-selection), [TypeScript](https://sandbox.inkbar.dev/pr-preview/pr-600/#/vanilla/text-selection)
+- Sample document: [letter.pdf](https://sandbox.inkbar.dev/pr-preview/pr-600/documents/letter.pdf)
+
+Every scenario imports `virtual:inkbar-assets`, which Inkbar's Vite plugin (`inkbar()` from `@inkbar/core/vite`) provides. It exports `assets`: the URLs of the PDF engine and its worker, the fallback fonts and the files that run a form's scripts. The [Quickstart](https://inkbar.dev/docs/quickstart/) ([Markdown](https://inkbar.dev/docs/quickstart.md)) shows how to add the plugin.
+
+### React
+
+Install: `pnpm add @inkbar/react @inkbar/core @inkbar/theme @inkbar/icons`
+
+#### src/scenarios/text-selection/react.tsx
+
+Path in the repository: `apps/sandbox/src/scenarios/text-selection/react.tsx` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/react.tsx))
+
+```tsx
+/*
+ * A menu of your own for selected text. InkSelectionMenu shows next to the selection while the
+ * Select text tool is active; its children function gets markAs, which marks the selection in
+ * one undo step.
+ */
+import {
+  InkDownloadButton,
+  InkIcon,
+  InkNextPage,
+  InkPageCount,
+  InkPageInput,
+  InkPrevPage,
+  InkPrintButton,
+  InkRedo,
+  InkRoot,
+  InkSelectionMenu,
+  InkToolbar,
+  InkToolbarButton,
+  InkToolButton,
+  InkUndo,
+  InkViewport,
+  InkZoomIn,
+  InkZoomOut,
+  InkZoomSelect,
+} from '@inkbar/react'
+import '@inkbar/theme/theme.css'
+import { assets } from 'virtual:inkbar-assets'
+
+import { FileUp } from '../../shared/file-up'
+import { storage } from '../../shared/signatures'
+
+import type { ScenarioProps } from '../../frameworks/types'
+import type { InkDocument, InkError } from '@inkbar/core'
+
+export default function TextSelection({
+  source,
+  messages,
+  locale,
+  labels,
+  log,
+  onDocument,
+  openFile,
+}: ScenarioProps) {
+  function onReady(doc: InkDocument) {
+    log('onReady', { pages: doc.pages.length })
+    onDocument(doc)
+  }
+
+  function onError(error: InkError) {
+    log('onError', { code: error.code })
+  }
+
+  return (
+    <InkRoot
+      src={source}
+      messages={messages}
+      locale={locale}
+      assets={assets}
+      storage={storage}
+      onReady={onReady}
+      onError={onError}
+      className="scenario-root"
+    >
+      <InkToolbar className="scenario-toolbar">
+        <div className="scenario-group" role="group" aria-label={labels.tools}>
+          <InkToolButton tool="select-text" />
+          <InkToolButton tool="select" />
+        </div>
+        <div className="scenario-group" role="group" aria-label={labels.history}>
+          <InkUndo />
+          <InkRedo />
+        </div>
+        <div
+          className="scenario-group scenario-file"
+          role="group"
+          aria-label={labels.file}
+        >
+          <InkToolbarButton
+            aria-label={labels.openPdf}
+            title={labels.openPdf}
+            onClick={openFile}
+          >
+            <InkIcon icon={FileUp} />
+            {labels.open}
+          </InkToolbarButton>
+          <InkDownloadButton />
+          <InkPrintButton />
+        </div>
+      </InkToolbar>
+      <div className="scenario-body">
+        <InkViewport />
+        <InkSelectionMenu>
+          {({ markAs }) => (
+            <>
+              <button type="button" onClick={() => markAs('highlight')}>
+                {labels.highlight}
+              </button>
+              <button type="button" onClick={() => markAs('redact')}>
+                {labels.redact}
+              </button>
+            </>
+          )}
+        </InkSelectionMenu>
+      </div>
+      <InkToolbar label={labels.pageAndZoom} className="scenario-status-bar">
+        <div className="scenario-group" role="group" aria-label={labels.page}>
+          <InkPrevPage />
+          <InkPageInput />
+          <InkPageCount />
+          <InkNextPage />
+        </div>
+        <div
+          className="scenario-group scenario-zoom"
+          role="group"
+          aria-label={labels.zoom}
+        >
+          <InkZoomOut />
+          <InkZoomSelect />
+          <InkZoomIn />
+        </div>
+      </InkToolbar>
+    </InkRoot>
+  )
+}
+```
+
+### Vue
+
+Install: `pnpm add @inkbar/vue @inkbar/core @inkbar/theme @inkbar/icons`
+
+#### src/scenarios/text-selection/vue.vue
+
+Path in the repository: `apps/sandbox/src/scenarios/text-selection/vue.vue` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/vue.vue))
+
+```vue
+<script setup lang="ts">
+/*
+ * A menu of your own for selected text. InkSelectionMenu shows next to the selection while the
+ * Select text tool is active; its slot gets markAs, which marks the selection in one undo step.
+ */
+import {
+  InkDownloadButton,
+  InkIcon,
+  InkNextPage,
+  InkPageCount,
+  InkPageInput,
+  InkPrevPage,
+  InkPrintButton,
+  InkRedo,
+  InkRoot,
+  InkSelectionMenu,
+  InkToolbar,
+  InkToolbarButton,
+  InkToolButton,
+  InkUndo,
+  InkViewport,
+  InkZoomIn,
+  InkZoomOut,
+  InkZoomSelect,
+} from '@inkbar/vue'
+import '@inkbar/theme/theme.css'
+import { assets } from 'virtual:inkbar-assets'
+
+import { FileUp } from '../../shared/file-up'
+import { storage } from '../../shared/signatures'
+
+import type { ScenarioProps } from '../../frameworks/types'
+import type { InkDocument, InkError } from '@inkbar/core'
+
+const { source, messages, locale, labels, log, onDocument, openFile } =
+  defineProps<ScenarioProps>()
+
+function onReady(doc: InkDocument): void {
+  log('@ready', { pages: doc.pages.length })
+  onDocument(doc)
+}
+
+function onError(error: InkError): void {
+  log('@error', { code: error.code })
+}
+</script>
+
+<template>
+  <InkRoot
+    :src="source"
+    :messages="messages"
+    :locale="locale"
+    :assets="assets"
+    :storage="storage"
+    class="scenario-root"
+    @ready="onReady"
+    @error="onError"
+  >
+    <InkToolbar class="scenario-toolbar">
+      <div class="scenario-group" role="group" :aria-label="labels.tools">
+        <InkToolButton tool="select-text" />
+        <InkToolButton tool="select" />
+      </div>
+      <div class="scenario-group" role="group" :aria-label="labels.history">
+        <InkUndo />
+        <InkRedo />
+      </div>
+      <div class="scenario-group scenario-file" role="group" :aria-label="labels.file">
+        <InkToolbarButton
+          :aria-label="labels.openPdf"
+          :title="labels.openPdf"
+          @click="openFile"
+        >
+          <InkIcon :icon="FileUp" />
+          {{ labels.open }}
+        </InkToolbarButton>
+        <InkDownloadButton />
+        <InkPrintButton />
+      </div>
+    </InkToolbar>
+    <div class="scenario-body">
+      <InkViewport />
+      <InkSelectionMenu v-slot="{ markAs }">
+        <button type="button" @click="markAs('highlight')">{{ labels.highlight }}</button>
+        <button type="button" @click="markAs('redact')">{{ labels.redact }}</button>
+      </InkSelectionMenu>
+    </div>
+    <InkToolbar :label="labels.pageAndZoom" class="scenario-status-bar">
+      <div class="scenario-group" role="group" :aria-label="labels.page">
+        <InkPrevPage />
+        <InkPageInput />
+        <InkPageCount />
+        <InkNextPage />
+      </div>
+      <div class="scenario-group scenario-zoom" role="group" :aria-label="labels.zoom">
+        <InkZoomOut />
+        <InkZoomSelect />
+        <InkZoomIn />
+      </div>
+    </InkToolbar>
+  </InkRoot>
+</template>
+```
+
+### Svelte
+
+Install: `pnpm add @inkbar/svelte @inkbar/core @inkbar/theme @inkbar/icons`
+
+#### src/scenarios/text-selection/svelte.svelte
+
+Path in the repository: `apps/sandbox/src/scenarios/text-selection/svelte.svelte` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/svelte.svelte))
+
+```svelte
+<script lang="ts">
+  /*
+   * A menu of your own for selected text. InkSelectionMenu shows next to the selection while the
+   * Select text tool is active; its children snippet gets markAs, which marks the selection in
+   * one undo step.
+   */
+  import {
+    InkDownloadButton,
+    InkIcon,
+    InkNextPage,
+    InkPageCount,
+    InkPageInput,
+    InkPrevPage,
+    InkPrintButton,
+    InkRedo,
+    InkRoot,
+    InkSelectionMenu,
+    InkToolbar,
+    InkToolbarButton,
+    InkToolButton,
+    InkUndo,
+    InkViewport,
+    InkZoomIn,
+    InkZoomOut,
+    InkZoomSelect,
+  } from '@inkbar/svelte'
+  import '@inkbar/theme/theme.css'
+  import { assets } from 'virtual:inkbar-assets'
+
+  import { FileUp } from '../../shared/file-up'
+  import { storage } from '../../shared/signatures'
+
+  import type { ScenarioProps } from '../../frameworks/types'
+  import type { InkDocument, InkError } from '@inkbar/core'
+
+  let { source, messages, locale, labels, log, onDocument, openFile }: ScenarioProps =
+    $props()
+
+  function onReady(doc: InkDocument): void {
+    log('onReady', { pages: doc.pages.length })
+    onDocument(doc)
+  }
+
+  function onError(error: InkError): void {
+    log('onError', { code: error.code })
+  }
+</script>
+
+<InkRoot
+  src={source}
+  {messages}
+  {locale}
+  {assets}
+  {storage}
+  {onReady}
+  {onError}
+  class="scenario-root"
+>
+  <InkToolbar class="scenario-toolbar">
+    <div class="scenario-group" role="group" aria-label={labels.tools}>
+      <InkToolButton tool="select-text" />
+      <InkToolButton tool="select" />
+    </div>
+    <div class="scenario-group" role="group" aria-label={labels.history}>
+      <InkUndo />
+      <InkRedo />
+    </div>
+    <div class="scenario-group scenario-file" role="group" aria-label={labels.file}>
+      <InkToolbarButton
+        aria-label={labels.openPdf}
+        title={labels.openPdf}
+        onclick={openFile}
+      >
+        <InkIcon icon={FileUp} />
+        {labels.open}
+      </InkToolbarButton>
+      <InkDownloadButton />
+      <InkPrintButton />
+    </div>
+  </InkToolbar>
+  <div class="scenario-body">
+    <InkViewport />
+    <InkSelectionMenu>
+      {#snippet children({ markAs })}
+        <button type="button" onclick={() => markAs('highlight')}
+          >{labels.highlight}</button
+        >
+        <button type="button" onclick={() => markAs('redact')}>{labels.redact}</button>
+      {/snippet}
+    </InkSelectionMenu>
+  </div>
+  <InkToolbar label={labels.pageAndZoom} class="scenario-status-bar">
+    <div class="scenario-group" role="group" aria-label={labels.page}>
+      <InkPrevPage />
+      <InkPageInput />
+      <InkPageCount />
+      <InkNextPage />
+    </div>
+    <div class="scenario-group scenario-zoom" role="group" aria-label={labels.zoom}>
+      <InkZoomOut />
+      <InkZoomSelect />
+      <InkZoomIn />
+    </div>
+  </InkToolbar>
+</InkRoot>
+```
+
+### TypeScript
+
+Install: `pnpm add @inkbar/core @inkbar/theme @inkbar/icons`
+
+#### src/scenarios/text-selection/vanilla.ts
+
+Path in the repository: `apps/sandbox/src/scenarios/text-selection/vanilla.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/vanilla.ts))
+
+```ts
+/*
+ * A menu of your own for selected text. createSelectionMenu shows a panel next to the selection
+ * while the Select text tool is active; fill its panel with buttons. viewer.markSelection marks
+ * what is selected in one undo step, then clears the selection.
+ */
+import {
+  createDownloadButton,
+  createIcon,
+  createNextPage,
+  createPageCount,
+  createPageInput,
+  createPrevPage,
+  createPrintButton,
+  createRedo,
+  createSelectionMenu,
+  createUndo,
+  createToolbar,
+  createToolButton,
+  createViewer,
+  createZoomIn,
+  createZoomOut,
+  createZoomSelect,
+} from '@inkbar/core/dom'
+import '@inkbar/theme/theme.css'
+import { assets } from 'virtual:inkbar-assets'
+
+import { FileUp } from '../../shared/file-up'
+import { storage } from '../../shared/signatures'
+
+import type { ScenarioProps } from '../../frameworks/types'
+import type { ScenarioLabels } from '../../shared/strings/types'
+import type { DocumentSource, InkMessagesInput } from '@inkbar/core'
+
+export function mount(
+  el: HTMLElement,
+  { source, messages, locale, labels, log, onDocument, openFile }: ScenarioProps
+) {
+  /** The groups this file names itself, each with its name in a set of labels. */
+  const groups: [HTMLElement, (words: ScenarioLabels) => string][] = []
+  function group(
+    label: (words: ScenarioLabels) => string,
+    className: string,
+    ...controls: HTMLElement[]
+  ): HTMLElement {
+    const g = document.createElement('div')
+    g.className = className
+    g.setAttribute('role', 'group')
+    g.append(...controls)
+    groups.push([g, label])
+    return g
+  }
+
+  const viewer = createViewer(el, {
+    storage,
+    source,
+    ...(messages ? { messages } : {}),
+    ...(locale ? { locale } : {}),
+    assets,
+    onReady: (doc) => {
+      log('onReady', { pages: doc.pages.length })
+      onDocument(doc)
+    },
+    onError: (error) => log('onError', { code: error.code }),
+  })
+  viewer.element.classList.add('scenario-root')
+
+  // The menu shows next to a selection and goes when it clears.
+  const menu = createSelectionMenu(viewer)
+  const highlight = document.createElement('button')
+  highlight.type = 'button'
+  highlight.addEventListener('click', () => {
+    viewer.markSelection('highlight')
+  })
+  const redact = document.createElement('button')
+  redact.type = 'button'
+  redact.addEventListener('click', () => {
+    viewer.markSelection('redact')
+  })
+  menu.panel.append(highlight, redact)
+
+  const tools = createToolbar({ messages: viewer.messages })
+  tools.classList.add('scenario-toolbar')
+  tools.append(
+    group(
+      (w) => w.tools,
+      'scenario-group',
+      createToolButton(viewer, 'select-text'),
+      createToolButton(viewer, 'select')
+    ),
+    group((w) => w.history, 'scenario-group', createUndo(viewer), createRedo(viewer))
+  )
+
+  const status = createToolbar({ label: labels.pageAndZoom })
+  status.classList.add('scenario-status-bar')
+  status.append(
+    group(
+      (w) => w.page,
+      'scenario-group',
+      createPrevPage(viewer),
+      createPageInput(viewer),
+      createPageCount(viewer),
+      createNextPage(viewer)
+    ),
+    group(
+      (w) => w.zoom,
+      'scenario-group scenario-zoom',
+      createZoomOut(viewer),
+      createZoomSelect(viewer),
+      createZoomIn(viewer)
+    )
+  )
+
+  // Your own button joins the toolbar like the built-in ones: arrow keys reach it.
+  const openButton = document.createElement('button')
+  openButton.type = 'button'
+  const openText = document.createTextNode('')
+  openButton.append(createIcon(FileUp), openText)
+  openButton.addEventListener('click', openFile)
+  tools.append(
+    group(
+      (w) => w.file,
+      'scenario-group scenario-file',
+      openButton,
+      createDownloadButton(viewer),
+      createPrintButton(viewer)
+    )
+  )
+
+  viewer.element.prepend(tools)
+  viewer.element.append(status)
+
+  /** Writes the words this file supplies itself; a change of language writes them again. */
+  function showLabels(words: ScenarioLabels): void {
+    for (const [g, label] of groups) g.setAttribute('aria-label', label(words))
+    status.setAttribute('aria-label', words.pageAndZoom)
+    highlight.textContent = words.highlight
+    redact.textContent = words.redact
+    openButton.setAttribute('aria-label', words.openPdf)
+    openButton.title = words.openPdf
+    openText.data = words.open
+  }
+  showLabels(labels)
+
+  return {
+    open: (next: DocumentSource) => viewer.open(next),
+    setLanguage(
+      m: InkMessagesInput | undefined,
+      l: string | undefined,
+      words: ScenarioLabels
+    ) {
+      showLabels(words)
+      viewer.setMessages(m)
+      viewer.setLocale(l)
+    },
+    destroy: () => viewer.destroy(),
+  }
+}
+```
+
+### Files the scenario imports from the sandbox
+
+The files above import `src/frameworks/types.ts`, `src/shared/file-up.ts`, `src/shared/signatures.ts`, `src/shared/strings/types.ts` from the sandbox's `src/`. Each is shown once, under “Sandbox files the scenarios import” at the end of this file.
+
+- `src/frameworks/types.ts` imports only types from `src/scenarios/registry.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/registry.ts)), which is not included here.
+- `src/shared/strings/types.ts` imports only types from `src/plugin/suggestions.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/plugin/suggestions.ts)), which is not included here.
+- `src/shared/strings/types.ts` imports only types from `src/scenarios/registry.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/registry.ts)), which is not included here.
+- `src/shared/strings/types.ts` imports only types from `src/shell/frameworks.ts` ([on GitHub](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/shell/frameworks.ts)), which is not included here.
+
 ## Press and long press
 
 A plugin hears presses and long presses on the page. On a phone or tablet, pinch to zoom the document.
@@ -8338,6 +8891,9 @@ export interface ScenarioLabels {
   nothingAccepted: string
   /** Where an accepted suggestion is: its text and page. */
   acceptedAt: MessageFn<{ text: string; page: number }>
+  /** The text selection scenario's two menu buttons. */
+  highlight: string
+  redact: string
   /** The words of the Suggest redactions plugin. */
   plugin: SuggestionsText
 }
