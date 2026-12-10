@@ -632,6 +632,9 @@ export interface ScenarioLabels {
   nothingAccepted: string
   /** Where an accepted suggestion is: its text and page. */
   acceptedAt: MessageFn<{ text: string; page: number }>
+  /** The text selection scenario's two menu buttons. */
+  highlight: string
+  redact: string
   /** The words of the Suggest redactions plugin. */
   plugin: SuggestionsText
 }

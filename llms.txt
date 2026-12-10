@@ -1,6 +1,6 @@
 # Inkbar sandbox
 
-> The Inkbar sandbox runs Inkbar, an open-source PDF viewer and editor for the browser (MIT licence), in twelve scenarios on sample documents. Each scenario is written in React, Vue, Svelte and plain TypeScript, and links to its source, the sandbox files it imports and the docs guide it demonstrates.
+> The Inkbar sandbox runs Inkbar, an open-source PDF viewer and editor for the browser (MIT licence), in thirteen scenarios on sample documents. Each scenario is written in React, Vue, Svelte and plain TypeScript, and links to its source, the sandbox files it imports and the docs guide it demonstrates.
 
 - The sandbox is a live demo of Inkbar at https://sandbox.inkbar.dev/. Its viewers need JavaScript to run. The files linked here do not.
 - Every scenario runs in four frameworks, named in its address as `react`, `vue`, `svelte` and `vanilla`. `vanilla` is plain TypeScript with `@inkbar/core`.
@@ -21,6 +21,7 @@
 - [Sidebars](https://sandbox.inkbar.dev/scenarios/sidebars.md): Thumbnails, search and a panel of your own in a rail, tabs or a stack, on either side.
 - [Outline and links](https://sandbox.inkbar.dev/scenarios/outline.md): Jump around a long document from its outline, its table of contents, its index and its cross-references.
 - [Open a locked file](https://sandbox.inkbar.dev/scenarios/locked.md): A password-protected PDF. Inkbar asks for the password before it opens. The password is “inkbar”.
+- [Select text and mark it](https://sandbox.inkbar.dev/scenarios/text-selection.md): Select text with the Select text tool. A menu with your own buttons appears next to the selection. Highlight and Redact mark it in one undo step.
 - [Press and long press](https://sandbox.inkbar.dev/scenarios/events.md): A plugin hears presses and long presses on the page. On a phone or tablet, pinch to zoom the document.
 
 ## Inkbar

@@ -1,6 +1,6 @@
 # Inkbar sandbox
 
-Inkbar is an open-source PDF viewer and editor for the browser, free under the MIT licence, with bindings for React, Vue and Svelte and a TypeScript API. The Inkbar sandbox runs it on sample documents in twelve scenarios, from form filling to a plugin that suggests redactions, and shows the source of each in React, Vue, Svelte and TypeScript.
+Inkbar is an open-source PDF viewer and editor for the browser, free under the MIT licence, with bindings for React, Vue and Svelte and a TypeScript API. The Inkbar sandbox runs it on sample documents in thirteen scenarios, from form filling to a plugin that suggests redactions, and shows the source of each in React, Vue, Svelte and TypeScript.
 
 The viewers on this page need JavaScript to run.
 
@@ -104,6 +104,15 @@ A password-protected PDF. Inkbar asks for the password before it opens. The pass
 - Guide: [Locked files](https://inkbar.dev/docs/guides/locked-files/)
 - Code on GitHub: [React](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/locked/react.tsx), [Vue](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/locked/vue.vue), [Svelte](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/locked/svelte.svelte), [TypeScript](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/locked/vanilla.ts)
 - [All the code as Markdown](https://sandbox.inkbar.dev/scenarios/locked.md)
+
+### Select text and mark it
+
+Select text with the Select text tool. A menu with your own buttons appears next to the selection. Highlight and Redact mark it in one undo step.
+
+- [Open it in the sandbox](https://sandbox.inkbar.dev/#/react/text-selection)
+- Guide: [Text selection](https://inkbar.dev/docs/guides/text-selection/)
+- Code on GitHub: [React](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/react.tsx), [Vue](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/vue.vue), [Svelte](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/svelte.svelte), [TypeScript](https://github.com/inkbar/inkbar/blob/main/apps/sandbox/src/scenarios/text-selection/vanilla.ts)
+- [All the code as Markdown](https://sandbox.inkbar.dev/scenarios/text-selection.md)
 
 ### Press and long press
 
