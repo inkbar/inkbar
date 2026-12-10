@@ -6,6 +6,8 @@
   "scripts": {
     "fetch": "node scripts/fetch.ts",
     "list": "node scripts/list.ts",
+    "draw:cli": "node scripts/draw-cli.ts",
+    "draw:quartz": "node scripts/draw-quartz.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src scripts",
     "test": "vitest run --project node",

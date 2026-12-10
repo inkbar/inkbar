@@ -1,7 +1,6 @@
 // Draws the first pages of every file of both sets with Inkbar and with PDF.js, and writes the
 // pictures, each file's page sizes and what could not be drawn under .out/<set>/<file>/.
-import manifestJson from '@inkbar/fixtures/manifest.json'
-import { FIXTURE_NAMES, fixtureUrl, type FixtureName } from '@inkbar/fixtures/urls'
+import { fixtureUrl } from '@inkbar/fixtures/urls'
 import { describe, expect, inject, it } from 'vitest'
 import { commands } from 'vitest/browser'
 
@@ -16,9 +15,9 @@ import {
 } from './draw-file'
 import { drawInkbar, openInkbar, type OpenFile } from './draw-inkbar'
 import { drawPdfjs, openPdfjs, PDFJS_ASSET_FOLDERS, PDFJS_BASE } from './draw-pdfjs'
+import { openingFixtures } from './sets'
 
 import type { SetName } from './types'
-import type { FixtureMeta } from '@inkbar/fixtures'
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -27,8 +26,6 @@ declare module 'vitest' {
   }
 }
 
-const manifest = manifestJson as unknown as Record<FixtureName, FixtureMeta>
-
 /** Every file of a set, with the URL the test server serves it at. */
 const SETS: {
   set: SetName
@@ -36,11 +33,10 @@ const SETS: {
 }[] = [
   {
     set: 'fixtures',
-    // Inkbar's opening fixtures: every fixture the manifest says opens.
-    files: FIXTURE_NAMES.filter((name) => manifest[name].opens).map((name) => ({
+    files: openingFixtures().map(({ name, password }) => ({
       name,
       url: fixtureUrl(name),
-      ...(manifest[name].password !== undefined && { password: manifest[name].password }),
+      ...(password !== undefined && { password }),
     })),
   },
   {
