@@ -122,7 +122,14 @@ describe('@inkbar/react on the server', () => {
     const html = renderToString(
       createElement(
         entry.InkRoot,
-        { src: '/doc.pdf', assets, plugins: [plugin], fields: {}, formHighlight: false },
+        {
+          src: '/doc.pdf',
+          assets,
+          plugins: [plugin],
+          fields: {},
+          formHighlight: false,
+          markFocus: 'roving',
+        },
         createElement('p', null, 'slot'),
         createElement(
           entry.InkToolbar,
