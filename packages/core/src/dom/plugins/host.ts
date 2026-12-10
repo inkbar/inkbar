@@ -115,6 +115,18 @@ export interface PluginHost extends LayerSource {
    * same object on each call.
    */
   selection(key: string): RecordSelection
+  /**
+   * Records keys whose marks the host renders; the viewport sets them.
+   *
+   * @internal For bindings, which render those marks with the host app's components.
+   */
+  readonly customMarks: Readable<ReadonlySet<string>>
+  /**
+   * Makes `keys` the records keys whose marks the host renders, in place of any set before.
+   *
+   * @internal For bindings, whose viewport takes the keys.
+   */
+  setCustomMarks(keys: readonly string[]): void
   readonly commands: ReadonlyMap<string, Command>
   command(id: string): Command | undefined
   readonly tools: readonly Tool[]
@@ -163,7 +175,14 @@ interface HostInternals {
   selection(key: string): RecordSelection
   /** The viewer's words, for what a plugin shows. */
   messages: Readable<MessageState>
+  /** Records keys whose marks the host renders. */
+  customMarks: Readable<ReadonlySet<string>>
 }
+
+/** No records key is host-rendered. */
+const NO_CUSTOM_MARKS: Readable<ReadonlySet<string>> = readonly(
+  writable<ReadonlySet<string>>(new Set())
+)
 
 const internals = new WeakMap<PluginContext, HostInternals>()
 
@@ -182,6 +201,7 @@ export function hostInternalsOf(ctx: PluginContext): HostInternals {
     found = {
       marks,
       messages: ENGLISH,
+      customMarks: NO_CUSTOM_MARKS,
       selection(key) {
         let selection = selections.get(key)
         if (!selection) {
@@ -286,6 +306,7 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
   const pressListeners = new Set<PressListener>()
   const marks = createMarksRegistry()
   const selections = new Map<string, HostRecordSelection>()
+  const customMarks = writable<ReadonlySet<string>>(new Set())
   let opened: Opened | null = null
   let destroyed = false
 
@@ -406,6 +427,7 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
       marks,
       selection: (key) => selectionFor(key),
       messages: opts.messages ?? ENGLISH,
+      customMarks: readonly(customMarks),
     })
     return ctx
   }
@@ -525,6 +547,13 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
     records: ((key: string) => recordsFor(key)) as PluginHost['records'],
     marks,
     selection: selectionFor,
+    customMarks: readonly(customMarks),
+    setCustomMarks(keys) {
+      const next = new Set(keys)
+      const now = customMarks.get()
+      if (next.size === now.size && [...next].every((key) => now.has(key))) return
+      customMarks.set(next)
+    },
     commands: registry.commands,
     command: (id) => registry.commands.get(id),
     tools,

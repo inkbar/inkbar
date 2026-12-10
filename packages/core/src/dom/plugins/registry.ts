@@ -28,6 +28,8 @@ export interface MarksRegistration<T extends RecordBase & { page: number } = any
   where(record: T): boolean
   label(record: T): string
   rect(record: T): Rect
+  /** One rect per line in user space, for marks the host renders; `[rect]` when absent. */
+  rects?(record: T): Rect[]
   card?(record: T): CardSpec
   className?: string
   style?: MarksOptions<T>['style']

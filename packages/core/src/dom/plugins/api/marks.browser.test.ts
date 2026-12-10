@@ -44,8 +44,14 @@ async function setup(
   {
     fixture = 'text-simple',
     scrollToFirst = false,
+    notes,
     ...viewer
-  }: Partial<MountViewerOptions> & { fixture?: FixtureName; scrollToFirst?: boolean } = {}
+  }: Partial<MountViewerOptions> & {
+    fixture?: FixtureName
+    scrollToFirst?: boolean
+    /** Records under a second key, `sandbox.notes`, drawn with default marks. */
+    notes?: Finding[]
+  } = {}
 ) {
   const doc = await openFixtureInBrowser(fixture)
   const container = mountContainer(800, 600)
@@ -60,6 +66,10 @@ async function setup(
       ...opts,
     })
     if (scrollToFirst) handle.scrollToFirst()
+    if (notes) {
+      const second = plugin.records<Finding>('notes', { initial: () => notes })
+      plugin.marks(second, { rect: (f) => f.rect, label: (f) => f.reason })
+    }
   })
   /** Set once the viewer mounts, for `ctx.scrollTo`. */
   const view: { viewport?: Viewport } = {}
@@ -350,6 +360,206 @@ describe('plugin.marks', () => {
       expect(selection.selected.get()).toBeNull()
       findings.update('a', { open: true })
       expect(markFor('a')!.hasAttribute('data-selected')).toBe(false)
+    })
+  })
+
+  describe('host-rendered marks', () => {
+    /** `setup` with `sandbox.findings` rendered by the host. */
+    async function custom(...args: Parameters<typeof setup>) {
+      const view = await setup(...args)
+      view.plugins.setCustomMarks(['sandbox.findings'])
+      const containerFor = (id: string) =>
+        view.container.querySelector<HTMLElement>(
+          `.ink-plugin-layer > [data-record="${id}"]`
+        )
+      return { ...view, containerFor }
+    }
+
+    /** Appends `tag` to `parent`, standing in for the host's content. */
+    const append = <K extends keyof HTMLElementTagNameMap>(
+      parent: HTMLElement,
+      tag: K
+    ) => {
+      const child = document.createElement(tag)
+      child.textContent = 'Host'
+      parent.append(child)
+      return child
+    }
+
+    it('a custom key draws a focusable group, not a button', async () => {
+      const { engine, containerFor } = await custom([finding('a', 0)])
+      const mark = containerFor('a')!
+      expect(mark.tagName).toBe('DIV')
+      expect(mark.getAttribute('role')).toBe('group')
+      expect(mark.getAttribute('aria-label')).toBe('Reason a')
+      expect(mark.tabIndex).toBe(0)
+      expect(mark.hasAttribute('data-custom')).toBe(true)
+      expect(mark.dataset.records).toBe('sandbox.findings')
+      expect(mark.dataset.plugin).toBe('sandbox')
+      expect(mark.hasAttribute('aria-haspopup')).toBe(false)
+      expect(mark.children).toHaveLength(0)
+      const css = engine.viewport.transformFor(0).toCssRect(finding('a', 0).rect)
+      expect(mark.style.left).toBe(`${css.left}px`)
+      expect(mark.style.top).toBe(`${css.top}px`)
+      expect(mark.style.width).toBe(`${css.width}px`)
+      expect(mark.style.height).toBe(`${css.height}px`)
+    })
+
+    it('other keys keep their buttons', async () => {
+      const { container, containerFor } = await custom(
+        [finding('a', 0)],
+        {},
+        {
+          notes: [finding('n', 0, 200)],
+        }
+      )
+      expect(containerFor('a')!.tagName).toBe('DIV')
+      const note = container.querySelector<HTMLElement>('[data-records="sandbox.notes"]')
+      expect(note!.tagName).toBe('BUTTON')
+    })
+
+    it('a click in host content selects and opens no card', async () => {
+      const { container, plugins, containerFor } = await custom([finding('a', 0)], {
+        card: (f) => ({ title: f.reason, actions: { Accept() {} } }),
+      })
+      container.setAttribute('data-ink-root', '')
+      const mark = containerFor('a')!
+      await userEvent.click(append(mark, 'span'))
+      expect(plugins.selection('sandbox.findings').selected.get()).toBe('a')
+      expect(mark.hasAttribute('data-selected')).toBe(true)
+      const card = document.querySelector<HTMLElement>('.ink-card')
+      expect(card === null || !card.checkVisibility()).toBe(true)
+    })
+
+    it('onActivate skips clicks from controls inside', async () => {
+      const onActivate = vi.fn()
+      const { plugins, findings, containerFor } = await custom([finding('a', 0)], {
+        onActivate,
+      })
+      const mark = containerFor('a')!
+      const button = append(mark, 'button')
+      const span = append(mark, 'span')
+      await userEvent.click(button)
+      expect(onActivate).not.toHaveBeenCalled()
+      expect(plugins.selection('sandbox.findings').selected.get()).toBe('a')
+
+      await userEvent.click(span)
+      expect(onActivate).toHaveBeenCalledTimes(1)
+      expect(onActivate).toHaveBeenLastCalledWith(findings.find('a'), mark)
+
+      mark.focus()
+      await userEvent.keyboard('{Enter}')
+      expect(onActivate).toHaveBeenCalledTimes(2)
+      expect(onActivate).toHaveBeenLastCalledWith(findings.find('a'), mark)
+    })
+
+    it('a press in the gap reaches the page', async () => {
+      const tall = {
+        ...finding('a', 0),
+        rect: { x: 100, y: 400, width: 144, height: 120 },
+      }
+      const { engine, containerFor } = await custom([tall])
+      const mark = containerFor('a')!
+      const line = append(mark, 'span')
+      line.style.display = 'block'
+      line.style.height = '33%'
+      const box = mark.getBoundingClientRect()
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height * 0.75
+      )
+      expect(hit).not.toBeNull()
+      expect(mark.contains(hit)).toBe(false)
+      expect(hit!.closest('.ink-plugin-layer')).toBeNull()
+      expect(engine.viewport.hostFor(0)!.contains(hit)).toBe(true)
+      // The host's content takes presses.
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + 4)
+      expect(top).toBe(line)
+    })
+
+    it('presses from host content bubble on and no tool acts', async () => {
+      const { doc, engine, container, plugins, containerFor } = await custom([
+        finding('a', 0),
+      ])
+      const heard: string[] = []
+      for (const type of ['pointerdown', 'click'])
+        container.addEventListener(type, (e) => heard.push(e.type))
+      const content = append(containerFor('a')!, 'span')
+
+      // The select tool, with an annotation selected away from the mark.
+      const note = doc.annotations.add({
+        type: 'redact',
+        page: 0,
+        rect: { x: 300, y: 650, width: 50, height: 30 },
+      })
+      doc.annotations.select([note.id])
+      await settle()
+      engine.tools.set('select')
+      await userEvent.click(content)
+      expect(heard).toEqual(['pointerdown', 'click'])
+      // The mark's own rule: its record is selected. The annotation selection is untouched.
+      expect(plugins.selection('sandbox.findings').selected.get()).toBe('a')
+      expect(doc.annotations.selection.get()).toEqual([note.id])
+
+      // A drawing tool: a press-drag that starts on the content draws nothing.
+      engine.tools.set('redact-area')
+      const before = doc.annotations.list.get().length
+      const box = content.getBoundingClientRect()
+      const at = (type: string, dx: number, dy: number) =>
+        content.dispatchEvent(
+          new PointerEvent(type, {
+            clientX: box.left + dx,
+            clientY: box.top + dy,
+            bubbles: true,
+            pointerId: 1,
+            isPrimary: true,
+            button: 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+            pointerType: 'mouse',
+          })
+        )
+      at('pointerdown', 2, 2)
+      at('pointermove', 80, 60)
+      at('pointerup', 80, 60)
+      await settle()
+      expect(container.querySelector('[data-ink-draft]')).toBeNull()
+      expect(doc.annotations.list.get()).toHaveLength(before)
+    })
+
+    it('redraws keep host children', async () => {
+      const { engine, containerFor } = await custom([finding('a', 0)])
+      const mark = containerFor('a')!
+      const child = append(mark, 'span')
+      const before = mark.getBoundingClientRect()
+      engine.viewport.setZoom(2)
+      await until(() => mark.getBoundingClientRect().width > before.width * 1.5)
+      await settle()
+      expect(containerFor('a')).toBe(mark)
+      expect(child.parentElement).toBe(mark)
+    })
+
+    it('switching a key back to default replaces the mark and keeps focus on it', async () => {
+      const { plugins, containerFor } = await custom([finding('a', 0)])
+      containerFor('a')!.focus()
+      plugins.setCustomMarks([])
+      await settle()
+      const mark = containerFor('a')!
+      expect(mark.tagName).toBe('BUTTON')
+      expect(document.activeElement).toBe(mark)
+    })
+
+    it('customMarks changes redraw without a rebuild', async () => {
+      const { engine, plugins } = await setup([finding('a', 0)])
+      const page = engine.pages.get(0)
+      await until(() => engine.viewport.hostFor(0)!.querySelector('canvas') !== null)
+      const canvas = engine.viewport.hostFor(0)!.querySelector('canvas')
+      plugins.setCustomMarks(['sandbox.findings'])
+      await settle()
+      expect(
+        engine.viewport.hostFor(0)!.querySelector('[data-record="a"]')!.tagName
+      ).toBe('DIV')
+      expect(engine.viewport.hostFor(0)!.querySelector('canvas')).toBe(canvas)
+      expect(engine.pages.get(0)).toBe(page)
     })
   })
 

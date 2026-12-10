@@ -96,7 +96,13 @@ function guard(fn: () => void): void {
   }
 }
 
-const CHILD_RULE = ':where(.ink-plugin-layer > *) { pointer-events: auto; }'
+/**
+ * A layer's children take presses, though the layer lets them through. A mark the host renders
+ * lets them through too, and its children (the host's content) take them.
+ */
+const CHILD_RULE =
+  ':where(.ink-plugin-layer > *) { pointer-events: auto; } ' +
+  ':where(.ink-plugin-layer > [data-custom] > *) { pointer-events: auto; }'
 /** One sheet per window: a constructed sheet can only be adopted in its own window. */
 const childSheets = new WeakMap<object, CSSStyleSheet>()
 
