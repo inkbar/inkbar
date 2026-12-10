@@ -532,9 +532,27 @@ importers:
 
   comparison:
     devDependencies:
+      '@inkbar/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@inkbar/fixtures':
+        specifier: workspace:*
+        version: link:../fixtures
+      '@inkbar/fonts':
+        specifier: ^1.0.0
+        version: 1.0.0
+      '@vitest/browser-playwright':
+        specifier: ^5.0.4
+        version: 5.0.4(playwright@1.62.1)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.0.4)
       fast-png:
         specifier: ^8.0.0
         version: 8.0.0
+      pdfjs-dist:
+        specifier: 6.4.299
+        version: 6.4.299
+      playwright:
+        specifier: 1.62.1
+        version: 1.62.1
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
