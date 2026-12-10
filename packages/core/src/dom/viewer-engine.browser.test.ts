@@ -11,6 +11,7 @@ import {
   createToolOptions,
   drawTool,
   highlightTool,
+  redactAreaTool,
   shapeTool,
   signatureTool,
 } from './tools'
@@ -63,6 +64,36 @@ async function setup(
     onBuild,
     onActivate,
   }
+}
+
+const press = (
+  el: HTMLElement,
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  x: number,
+  y: number
+): void => {
+  el.dispatchEvent(
+    new PointerEvent(type, {
+      clientX: x,
+      clientY: y,
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      isPrimary: true,
+    })
+  )
+}
+
+/** Presses on page 0 with redact-area and drags; returns the release. */
+async function startDraft(container: HTMLElement, engine: ViewerEngine) {
+  await until(() => engine.viewport.hostFor(0) !== undefined)
+  engine.tools.set('redact-area')
+  const h = engine.viewport.hostFor(0)!.getBoundingClientRect()
+  press(container, 'pointerdown', h.left + 40, h.top + 40)
+  press(container, 'pointermove', h.left + 90, h.top + 80)
+  return () => press(container, 'pointerup', h.left + 90, h.top + 80)
 }
 
 const key = (el: HTMLElement, k: string): void => {
@@ -441,6 +472,66 @@ describe('mountViewer', () => {
     engine.rebuild({ customAnnotations: false })
     await until(() => container.querySelector('[data-annotation]') !== null)
     expect(container.querySelector('[data-annotation][data-custom]')).toBeNull()
+  })
+
+  it('customDrafts publishes the live draft and clears it on release', async () => {
+    const { container, engine } = await setup('text-simple', {
+      customDrafts: true,
+      tools: [redactAreaTool()],
+    })
+    expect(engine.draft.get()).toBeNull()
+    const release = await startDraft(container, engine)
+    const d = engine.draft.get()
+    expect(d).toMatchObject({
+      page: 0,
+      tool: 'redact-area',
+      rect: { left: 40, top: 40, width: 50, height: 40 },
+    })
+    expect(d!.element.hasAttribute('data-custom')).toBe(true)
+    expect(d!.element.isConnected).toBe(true)
+    release()
+    expect(engine.draft.get()).toBeNull()
+  })
+
+  it('without customDrafts the draft is never published', async () => {
+    const { container, engine } = await setup('text-simple', {
+      tools: [redactAreaTool()],
+    })
+    const seen: unknown[] = []
+    engine.draft.subscribe((d) => seen.push(d))
+    const release = await startDraft(container, engine)
+    expect(container.querySelector('[data-ink-draft]:not([data-custom])')).not.toBeNull()
+    release()
+    expect(seen).toEqual([])
+    expect(engine.draft.get()).toBeNull()
+  })
+
+  it('a rebuild mid-drag clears the published draft', async () => {
+    const { container, engine } = await setup('text-simple', {
+      customDrafts: true,
+      tools: [redactAreaTool()],
+    })
+    await startDraft(container, engine)
+    expect(engine.draft.get()).not.toBeNull()
+    engine.rebuild({ customDrafts: true })
+    expect(engine.draft.get()).toBeNull()
+    expect(container.querySelector('[data-ink-draft]')).toBeNull()
+  })
+
+  it('rebuild turns host drafts on and off', async () => {
+    const { container, engine } = await setup('text-simple', {
+      tools: [redactAreaTool()],
+    })
+    engine.rebuild({ customDrafts: true })
+    let release = await startDraft(container, engine)
+    expect(engine.draft.get()).not.toBeNull()
+    release()
+    engine.rebuild({ customDrafts: false })
+    release = await startDraft(container, engine)
+    expect(engine.draft.get()).toBeNull()
+    expect(container.querySelector('[data-ink-draft][data-custom]')).toBeNull()
+    expect(container.querySelector('[data-ink-draft]')).not.toBeNull()
+    release()
   })
 
   it('re-applies decorations on redecorate when only their output changed', async () => {
