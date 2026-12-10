@@ -420,18 +420,18 @@ The mark's container ignores presses, and only your top-level elements take them
 
 The snippet receives `MarkSlotProps`:
 
-| Prop                       | What it holds                                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `key`, `plugin`, `records` | The records key, `<plugin>.<records>`, and its two parts.                                                                |
-| `record`                   | The record.                                                                                                              |
-| `rects`                    | One box per line, in CSS pixels relative to the mark (its top-left is 0,0). From the plugin's `rects`, else `[rect]`.    |
-| `box`                      | The mark's own box, in CSS pixels relative to the page.                                                                  |
-| `state`                    | `'selected'` while the record is selected, else `'idle'`.                                                                |
-| `focused`                  | True while focus is on the mark or inside it.                                                                            |
-| `tabbable`                 | Whether your controls belong in the Tab order. Set `tabindex={-1}` on them while it is false.                            |
-| `paused`                   | True while the document takes no edits. Actions do nothing then.                                                         |
-| `select()`                 | Selects the record.                                                                                                      |
-| `actions`                  | The card's actions, in order: `{ key, label, run }`. `label` is in the viewer's language. Each `run()` is one undo step. |
+| Prop                       | What it holds                                                                                                                                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`, `plugin`, `records` | The records key, `<plugin>.<records>`, and its two parts.                                                                                                                                                                                      |
+| `record`                   | The record.                                                                                                                                                                                                                                    |
+| `rects`                    | One box per line, in CSS pixels relative to the mark (its top-left is 0,0). From the plugin's `rects`, else `[rect]`.                                                                                                                          |
+| `box`                      | The mark's own box, in CSS pixels relative to the page.                                                                                                                                                                                        |
+| `state`                    | `'selected'` while the record is selected, else `'idle'`.                                                                                                                                                                                      |
+| `focused`                  | True while focus is on the mark or inside it.                                                                                                                                                                                                  |
+| `tabbable`                 | Whether your controls belong in the Tab order. Set `tabindex={-1}` on them while it is false.                                                                                                                                                  |
+| `paused`                   | True while the document takes no edits. Actions do nothing then.                                                                                                                                                                               |
+| `select()`                 | Selects the record.                                                                                                                                                                                                                            |
+| `actions`                  | The card's actions, in order: `{ key, label, run }`. `key` is the action's name when the card's `actions` is an object, and its index (`"0"`, `"1"`…) when it is an array. `label` is in the viewer's language. Each `run()` is one undo step. |
 
 ## Keyboard
 
@@ -454,7 +454,7 @@ On a focused annotation:
 
 The full table, with the zoom and page keys, is in the [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/core#tools-and-keyboard).
 
-Set `markFocus="roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` snippet is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. If your `onkeydown` calls `preventDefault()` on an arrow key, focus stays on your control. Arrow keys in a native field (`input`, `textarea`, `select`) or an ARIA widget (textbox, listbox, combobox, slider, spinbutton, radiogroup, menu, grid, tree, tablist) inside a mark stay with that control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
+Set `markFocus="roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` snippet is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. If your `onkeydown` calls `preventDefault()` on an arrow key, focus stays on your control. A handler that calls `stopPropagation()` on a key also stops the viewer from moving focus for it. Arrow keys and the viewer's keys (`Home`, `End`, `PageUp`, `PageDown`, `+`, `=` and `-`) in a native field (`input`, `textarea`, `select`) or an ARIA widget (textbox, listbox, combobox, slider, spinbutton, radiogroup, menu, grid, tree, tablist) inside a mark stay with that control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
 
 ## Translations
 
