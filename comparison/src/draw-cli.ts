@@ -53,7 +53,9 @@ function commandFor(
   if (password !== undefined) args.push(`-sPDFPassword=${password}`)
   // Ghostscript reads `%` in an output name as a page number format.
   if (part.includes('%')) throw new Error(`cannot write to ${part}`)
-  return { args: [...args, `-sOutputFile=${part}`, pdf], writes: part }
+  // Ubuntu confines gs with AppArmor to files whose names end in a type it knows, such as .png.
+  const writes = `${part}.png`
+  return { args: [...args, `-sOutputFile=${writes}`, pdf], writes }
 }
 
 /** The first line of a tool's stderr that reports an error, or its last line, shortened. */

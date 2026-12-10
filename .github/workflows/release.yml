@@ -48,6 +48,7 @@ jobs:
           done
       - uses: ./.github/actions/setup-qpdf
       - uses: ./.github/actions/setup-poppler
+      - uses: ./.github/actions/setup-ghostscript
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @inkbar/core exec playwright install chromium
       - run: pnpm build
