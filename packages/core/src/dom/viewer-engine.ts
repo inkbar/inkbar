@@ -41,6 +41,7 @@ import {
   trackToolStyle,
   withHostTools,
   type Tool,
+  type DraftState,
   type ToolController,
   type ToolId,
   type ToolOptions,
@@ -164,6 +165,11 @@ export interface MountViewerOptions {
   /** Annotation content is rendered by the host (custom slots). Changing it needs `rebuild`. */
   customAnnotations?: boolean
   /**
+   * The area-redaction and text-box drafts are rendered by the host (the draft slot): their
+   * element is left empty and published as `draft`. Changing it needs `rebuild`.
+   */
+  customDrafts?: boolean
+  /**
    * The app's own data attributes, classes and description for each annotation element, to
    * style or find its marks: `{ data: { 'my-flag': 'on' } }` writes `data-my-flag="on"`.
    * Decorations re-apply whenever the annotations change; when the function's output changes
@@ -246,6 +252,7 @@ export interface ViewerEngine {
     buffer?: number
     pinchZoom?: boolean
     customAnnotations?: boolean
+    customDrafts?: boolean
   }): void
   /**
    * Runs `decorateAnnotation` (or the plugins' `decorate`) again for every mounted annotation
@@ -265,6 +272,11 @@ export interface ViewerEngine {
    * subscribers re-run even when nothing differs.
    */
   readonly messages: Readable<MessageState>
+  /**
+   * The live area-redaction or text-box draft while one is dragged out, for the host to render
+   * into its element; always `null` without `customDrafts`. It lasts across rebuilds.
+   */
+  readonly draft: Readable<DraftState | null>
   /**
    * Replaces the `messages` option: English with `messages` over it. The mounted pages relabel
    * in place; nothing renders again and nothing loses focus. Calling it with the same object
@@ -400,6 +412,12 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   let buffer = opts.buffer
   let pinchZoom = opts.pinchZoom
   let custom = opts.customAnnotations ?? false
+  let customDrafts = opts.customDrafts ?? false
+  const draft = writable<DraftState | null>(null)
+  const draftReporter = {
+    show: (d: DraftState) => draft.set(d),
+    hide: () => draft.set(null),
+  }
   let viewport: Viewport
   let tools: ToolController
   let stopKeys: () => void = () => undefined
@@ -899,6 +917,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
         clearSelection: () =>
           el.ownerDocument.defaultView?.getSelection()?.removeAllRanges(),
         onActivate: (id) => opts.onActivate?.(id),
+        ...(customDrafts ? { draft: draftReporter } : {}),
         history: opts.toolHistory ?? doc.history,
         get signatures() {
           return signatures()
@@ -954,6 +973,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     stopFormTools()
     stopPageEvents()
     tools.destroy()
+    // A draft goes with its build, whether or not its tool said so.
+    draft.set(null)
     // The viewport unmounts every page it mounted, which destroys the page mounts.
     viewport.destroy()
     for (const page of [...pages.keys()]) unmountPage(page)
@@ -998,6 +1019,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       if (next.buffer !== undefined) buffer = next.buffer
       if (next.pinchZoom !== undefined) pinchZoom = next.pinchZoom
       if (next.customAnnotations !== undefined) custom = next.customAnnotations
+      if (next.customDrafts !== undefined) customDrafts = next.customDrafts
       build(state)
     },
     redecorate() {
@@ -1015,6 +1037,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       if (!destroyed) markFocus.set(mode)
     },
     messages: readonly(messages),
+    draft: readonly(draft),
     setMessages(next) {
       if (!destroyed) messages.setMessages(next)
     },
