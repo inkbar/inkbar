@@ -152,6 +152,7 @@ export {
 export type {
   HighlightOptions,
   MarkupKind,
+  RedactAreaToolOptions,
   ShapeKind,
   ShapeOptions,
   SignatureOptions,

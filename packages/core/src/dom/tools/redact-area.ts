@@ -15,7 +15,22 @@ import {
 /** Smallest drag, in CSS px on each axis, that draws a box rather than counting as a click. */
 const MIN_CSS = 3
 
-export function redactAreaTool(): Tool {
+export interface RedactAreaToolOptions {
+  /**
+   * Keeps the tool on after each box, so several can be drawn in a row. Each box is its own
+   * undo step and is selected once drawn. A press on an existing annotation draws a new box
+   * over it. Escape, or picking another tool, switches back. Default false: one box, then
+   * `select-text`.
+   */
+  sticky?: boolean
+}
+
+/**
+ * Draws a redaction box by dragging, or turns the text selection into text redactions on a
+ * click or on Enter.
+ */
+export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
+  const sticky = opts.sticky === true
   let ctx: ToolContext | undefined
   let start: PageHit | undefined
   let draft: HTMLElement | undefined
@@ -52,7 +67,7 @@ export function redactAreaTool(): Tool {
   return {
     id: 'redact-area',
     icon: Square,
-    kind: 'one-shot',
+    kind: sticky ? 'sticky' : 'one-shot',
     claimsTouch: true,
     cursor: 'crosshair',
     styleGroup: 'redact',
@@ -65,7 +80,10 @@ export function redactAreaTool(): Tool {
     },
     onPointerDown(e, hit, annotationId) {
       if (!hit) return
-      if (annotationId !== undefined) {
+      if (annotationId !== undefined && sticky) {
+        // Sticky: a press on any annotation draws over it, as the freehand tools do.
+        e.stopPropagation()
+      } else if (annotationId !== undefined) {
         // Text markup would let a drag through to text selection, which the next click here
         // turns into a text redaction. Claim the press instead, as rectangle select does: a
         // drag from markup draws an area, and a click redacts the live selection.
@@ -130,6 +148,14 @@ export function redactAreaTool(): Tool {
       clear()
     },
     onKeyDown(e) {
+      // Sticky: Escape ends the tool, dropping a box in progress. The one-shot tool's Escape is
+      // the controller's.
+      if (sticky && !!ctx && e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault()
+        clear()
+        ctx.done()
+        return
+      }
       // The keyboard path for text marks: select text, then Enter.
       if (!!ctx && isViewportEnter(e, ctx.root) && fromSelection()) e.preventDefault()
     },
