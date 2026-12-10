@@ -5040,3 +5040,41 @@ describe('a document whose engine has stopped', () => {
     expect(download.disabled).toBe(false)
   })
 })
+
+describe('markFocus', () => {
+  const stops = (viewer: Viewer): HTMLElement[] =>
+    [...viewer.element.querySelectorAll<HTMLElement>('.ink-annotation')].filter(
+      (e) => e.tabIndex === 0
+    )
+  const marks = (viewer: Viewer): number =>
+    viewer.element.querySelectorAll('.ink-annotation').length
+
+  it('roving makes the marks one Tab stop', async () => {
+    const { viewer } = make('annotated-shapes', { markFocus: 'roving' })
+    await ready(viewer)
+    await until(() => marks(viewer) > 1)
+    await until(() => stops(viewer).length === 1)
+    expect(stops(viewer)).toHaveLength(1)
+  })
+
+  it('roving carries over to a new document', async () => {
+    const { viewer } = make('annotated-shapes', { markFocus: 'roving' })
+    const first = await ready(viewer)
+    await until(() => stops(viewer).length === 1)
+    viewer.open(fixtureUrl('annotated-notes-threaded'))
+    await until(() => viewer.document.get() !== first.doc)
+    await ready(viewer)
+    await until(() => marks(viewer) > 1)
+    await until(() => stops(viewer).length === 1)
+    expect(stops(viewer)).toHaveLength(1)
+  })
+
+  it('setMarkFocus before a document opens applies when it does', async () => {
+    const { viewer } = make('annotated-shapes')
+    viewer.setMarkFocus('roving')
+    await ready(viewer)
+    await until(() => marks(viewer) > 1)
+    await until(() => stops(viewer).length === 1)
+    expect(stops(viewer)).toHaveLength(1)
+  })
+})
