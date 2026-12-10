@@ -740,33 +740,33 @@ exports[`the engine reader's scripts > gives the scripts, page actions and sandb
 }
 `;
 
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on corpus-chrome-type3-text 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
+exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on corpus-coloured-tiling-patterns 1`] = `
+{
+  "fields": null,
+  "pages": [
+    {},
+    {},
+    {},
+    {},
+  ],
+  "scripts": undefined,
+}
+`;
+
 exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on corpus-dashed-lines 1`] = `
 {
   "fields": null,
   "pages": [
-    {},
-  ],
-  "scripts": undefined,
-}
-`;
-
-exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on corpus-embedpdf-chrome-type3-text 1`] = `
-{
-  "fields": null,
-  "pages": [
-    {},
-  ],
-  "scripts": undefined,
-}
-`;
-
-exports[`the engine reader's scripts > gives the scripts, page actions and sandbox fields it gave before, on corpus-embedpdf-tiling-patterns 1`] = `
-{
-  "fields": null,
-  "pages": [
-    {},
-    {},
-    {},
     {},
   ],
   "scripts": undefined,

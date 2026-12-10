@@ -1873,49 +1873,49 @@ exports[`embedded import across the fixtures > imports every fixture page from t
 ]
 `;
 
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-chrome-type3-text > locks 1`] = `{}`;
+
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-chrome-type3-text 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-coloured-tiling-patterns > locks 1`] = `{}`;
+
+exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-coloured-tiling-patterns 1`] = `
+[
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+  {
+    "annotations": [],
+    "counts": {},
+    "targets": [],
+  },
+]
+`;
+
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-dashed-lines > locks 1`] = `{}`;
 
 exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-dashed-lines 1`] = `
 [
-  {
-    "annotations": [],
-    "counts": {},
-    "targets": [],
-  },
-]
-`;
-
-exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-embedpdf-chrome-type3-text > locks 1`] = `{}`;
-
-exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-embedpdf-chrome-type3-text 1`] = `
-[
-  {
-    "annotations": [],
-    "counts": {},
-    "targets": [],
-  },
-]
-`;
-
-exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-embedpdf-tiling-patterns > locks 1`] = `{}`;
-
-exports[`embedded import across the fixtures > imports every fixture page from the engine reader's data: corpus-embedpdf-tiling-patterns 1`] = `
-[
-  {
-    "annotations": [],
-    "counts": {},
-    "targets": [],
-  },
-  {
-    "annotations": [],
-    "counts": {},
-    "targets": [],
-  },
-  {
-    "annotations": [],
-    "counts": {},
-    "targets": [],
-  },
   {
     "annotations": [],
     "counts": {},

@@ -2018,87 +2018,87 @@ exports[`the file facts the engine gives for every fixture > read corpus-bug-557
 }
 `;
 
+exports[`the file facts the engine gives for every fixture > read corpus-chrome-type3-text 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
+exports[`the file facts the engine gives for every fixture > read corpus-coloured-tiling-patterns 1`] = `
+{
+  "extras": {
+    "destPages": {
+      "map": [],
+    },
+    "lockAll": false,
+    "lockedFields": {
+      "set": [],
+    },
+    "next": {
+      "map": [],
+    },
+    "scriptActions": {
+      "set": [],
+    },
+    "signed": {
+      "set": [],
+    },
+    "submits": {
+      "map": [],
+    },
+    "tabs": {
+      "map": [],
+    },
+    "widgets": {
+      "map": [],
+    },
+  },
+  "freeText": {},
+  "icons": {},
+  "saved": {
+    "marks": [],
+    "places": [],
+    "replies": [],
+  },
+  "savedIds": {},
+}
+`;
+
 exports[`the file facts the engine gives for every fixture > read corpus-dashed-lines 1`] = `
-{
-  "extras": {
-    "destPages": {
-      "map": [],
-    },
-    "lockAll": false,
-    "lockedFields": {
-      "set": [],
-    },
-    "next": {
-      "map": [],
-    },
-    "scriptActions": {
-      "set": [],
-    },
-    "signed": {
-      "set": [],
-    },
-    "submits": {
-      "map": [],
-    },
-    "tabs": {
-      "map": [],
-    },
-    "widgets": {
-      "map": [],
-    },
-  },
-  "freeText": {},
-  "icons": {},
-  "saved": {
-    "marks": [],
-    "places": [],
-    "replies": [],
-  },
-  "savedIds": {},
-}
-`;
-
-exports[`the file facts the engine gives for every fixture > read corpus-embedpdf-chrome-type3-text 1`] = `
-{
-  "extras": {
-    "destPages": {
-      "map": [],
-    },
-    "lockAll": false,
-    "lockedFields": {
-      "set": [],
-    },
-    "next": {
-      "map": [],
-    },
-    "scriptActions": {
-      "set": [],
-    },
-    "signed": {
-      "set": [],
-    },
-    "submits": {
-      "map": [],
-    },
-    "tabs": {
-      "map": [],
-    },
-    "widgets": {
-      "map": [],
-    },
-  },
-  "freeText": {},
-  "icons": {},
-  "saved": {
-    "marks": [],
-    "places": [],
-    "replies": [],
-  },
-  "savedIds": {},
-}
-`;
-
-exports[`the file facts the engine gives for every fixture > read corpus-embedpdf-tiling-patterns 1`] = `
 {
   "extras": {
     "destPages": {

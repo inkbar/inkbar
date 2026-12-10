@@ -2983,7 +2983,7 @@ exports[`the engine reader's file facts, annotations and form > gives the facts,
 }
 `;
 
-exports[`the engine reader's file facts, annotations and form > gives the facts, annotations, fields and tab order it gave before, on corpus-embedpdf-chrome-type3-text 1`] = `
+exports[`the engine reader's file facts, annotations and form > gives the facts, annotations, fields and tab order it gave before, on corpus-chrome-type3-text 1`] = `
 {
   "facts": {
     "encrypted": false,
@@ -2998,7 +2998,7 @@ exports[`the engine reader's file facts, annotations and form > gives the facts,
 }
 `;
 
-exports[`the engine reader's file facts, annotations and form > gives the facts, annotations, fields and tab order it gave before, on corpus-embedpdf-tiling-patterns 1`] = `
+exports[`the engine reader's file facts, annotations and form > gives the facts, annotations, fields and tab order it gave before, on corpus-coloured-tiling-patterns 1`] = `
 {
   "facts": {
     "encrypted": false,
