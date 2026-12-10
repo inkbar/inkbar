@@ -421,6 +421,10 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   const stopRedecorate = plugins?.watchRedecorate(() => {
     for (const mount of pages.values()) mount.overlay.redecorate()
   })
+  /** The plugin host follows the `markFocus` option, for its host-rendered marks' actions. */
+  plugins?.setMarkFocus(markFocus.get())
+  const stopPluginFocus =
+    plugins && markFocus.subscribe((mode) => plugins.setMarkFocus(mode))
   /** Option values outlive rebuilds: every controller shares this registry. */
   const toolOptions = opts.toolOptions ?? createToolOptions()
   /** Without a host style, the engine's own follows the active tool across rebuilds. */
@@ -1034,6 +1038,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       layers?.destroy()
       highlights?.destroy()
       stopRedecorate?.()
+      stopPluginFocus?.()
       el.removeEventListener('keydown', onPageTab)
       el.ownerDocument.removeEventListener('keydown', onTabKey, true)
       el.removeEventListener('focusin', onStopFocus)

@@ -46,17 +46,19 @@ const rects = (x: number) =>
  * squares and five marked `sandbox.findings` records on each of the pages `on` (0 to 3; none
  * with `empty`). The container starts with `tabindex="0"`, as `createViewer`'s scroll area
  * does, and sits in a `data-ink-root` element as that does. With `card`, each record's mark
- * opens a card with one action.
+ * opens a card with one action; with `accept`, one whose action closes the record.
  */
 async function setup({
   empty = false,
   card = false,
+  accept = false,
   fixture = 'mixed-page-sizes',
   on = [0, 1, 2, 3],
   ...viewer
 }: Partial<MountViewerOptions> & {
   empty?: boolean
   card?: boolean
+  accept?: boolean
   fixture?: FixtureName
   on?: number[]
 } = {}) {
@@ -92,6 +94,12 @@ async function setup({
       label: (f) => f.id,
       ...(card && {
         card: (f: Finding) => ({ title: f.id, actions: { Keep: () => {} } }),
+      }),
+      ...(accept && {
+        card: (f: Finding) => ({
+          title: f.id,
+          actions: { Accept: () => findings.update(f.id, { open: false }) },
+        }),
       }),
     })
   })
@@ -805,7 +813,243 @@ describe('markFocus roving with links and fields', () => {
   })
 })
 
+/**
+ * `setup` in `'roving'` mode with the `sandbox.findings` marks rendered by the host. With
+ * `controls` (the default) the host puts two buttons in each mark, which Tab stops at only
+ * while focus is on the mark or in it, as a host applying `tabbable` does.
+ */
+async function customSetup({
+  controls = true,
+  ...opts
+}: Parameters<typeof setup>[0] & { controls?: boolean } = {}) {
+  const s = await setup({ markFocus: 'roving', ...opts })
+  const { container, plugins } = s
+  plugins.setCustomMarks(['sandbox.findings'])
+  const fill = () => {
+    if (!controls) return
+    for (const mark of container.querySelectorAll('[data-custom]'))
+      if (!mark.firstChild)
+        for (const n of [1, 2]) {
+          const button = document.createElement('button')
+          button.textContent = `inner ${n}`
+          button.tabIndex = -1
+          mark.append(button)
+        }
+  }
+  const observer = new MutationObserver(fill)
+  observer.observe(container, { childList: true, subtree: true })
+  const tabbable = (mark: Element, on: boolean) => {
+    for (const b of mark.querySelectorAll<HTMLElement>('button')) b.tabIndex = on ? 0 : -1
+  }
+  const onIn = (e: FocusEvent) => {
+    const mark = (e.target as Element).closest('[data-custom]')
+    if (mark) tabbable(mark, true)
+  }
+  const onOut = (e: FocusEvent) => {
+    const mark = (e.target as Element).closest('[data-custom]')
+    const to = e.relatedTarget
+    if (mark && !(to instanceof Node && mark.contains(to))) tabbable(mark, false)
+  }
+  container.addEventListener('focusin', onIn)
+  container.addEventListener('focusout', onOut)
+  cleanup.push(() => {
+    observer.disconnect()
+    container.removeEventListener('focusin', onIn)
+    container.removeEventListener('focusout', onOut)
+  })
+  fill()
+  await until(() => container.querySelector('[data-custom]') !== null)
+  await settle()
+  /** The host's buttons in `mark`. */
+  const inner = (mark: Element) => [...mark.querySelectorAll<HTMLElement>('button')]
+  /** Removes page 0's first annotation, so a host-rendered mark is first in reading order. */
+  const recordFirst = async () => {
+    const first = s.refs()[0]!
+    if (first.kind === 'annotation') s.doc.annotations.remove(first.id)
+    await settle()
+    expect(s.refs()[0]!.kind).toBe('record')
+    const mark = elementOf(container, s.refs()[0]!)!
+    expect(mark.hasAttribute('data-custom')).toBe(true)
+    return mark
+  }
+  return { ...s, inner, recordFirst }
+}
+
+describe('markFocus roving with host-rendered marks', () => {
+  it('a host-rendered mark can be the one stop', async () => {
+    const { stops, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    expect(mark.tabIndex).toBe(0)
+    expect(stops()).toEqual([mark])
+  })
+
+  it('ArrowDown reaches host-rendered marks in reading order', async () => {
+    const { refs, same, focusRef } = await customSetup()
+    const list = refs()
+    expect(new Set(list.map((r) => r.kind)).size).toBe(2)
+    await focusRef(list[0]!)
+    for (const ref of list.slice(1)) {
+      await userEvent.keyboard('{ArrowDown}')
+      await until(() => same(document.activeElement, ref))
+      if (ref.kind === 'record')
+        expect(document.activeElement!.hasAttribute('data-custom')).toBe(true)
+    }
+  })
+
+  it('an arrow the host leaves unhandled moves on', async () => {
+    const { refs, same, focusRef, inner } = await customSetup()
+    const page0 = refs().filter((r) => r.page === 0)
+    const at = page0.findIndex((r) => r.kind === 'record')
+    const mark = await focusRef(page0[at]!)
+    const [first] = inner(mark)
+    first!.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await until(() => same(document.activeElement, page0[at + 1]))
+
+    first!.addEventListener('keydown', (e) => e.preventDefault())
+    first!.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(first)
+  })
+
+  it("arrows in a host's field or list stay there", async () => {
+    const { container, refs, focusRef } = await customSetup()
+    const record = refs().find((r) => r.kind === 'record')!
+    const mark = await focusRef(record)
+    const textarea = document.createElement('textarea')
+    textarea.value = 'one\ntwo'
+    const select = document.createElement('select')
+    for (const v of ['a', 'b']) select.append(new Option(v, v))
+    mark.append(textarea, select)
+    textarea.focus()
+    textarea.setSelectionRange(0, 0)
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(textarea)
+    select.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(select)
+    expect(container.contains(select)).toBe(true)
+  })
+
+  it('a handler above the viewer keeps an arrow or a Tab', async () => {
+    const { before, inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    // Stands in for a React root above the viewer, whose handlers run after the viewer's own.
+    const keep = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'Tab') e.preventDefault()
+    }
+    document.body.addEventListener('keydown', keep)
+    cleanup.push(() => document.body.removeEventListener('keydown', keep))
+    const [one, two] = inner(mark)
+    one!.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(one)
+    two!.focus()
+    await userEvent.tab()
+    await settle()
+    expect(document.activeElement).toBe(two)
+    mark.focus()
+    await userEvent.tab({ shift: true })
+    await settle()
+    expect(document.activeElement).toBe(mark)
+    expect(document.activeElement).not.toBe(before)
+  })
+
+  it("Tab steps through a focused mark's controls, then out", async () => {
+    const { before, after, inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    const [one, two] = inner(mark)
+    before.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(mark)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(one)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(two)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(after)
+
+    one!.focus()
+    await userEvent.tab({ shift: true })
+    expect(document.activeElement).toBe(mark)
+    await userEvent.tab({ shift: true })
+    expect(document.activeElement).toBe(before)
+  })
+
+  it('a mark with no controls is left by Tab', async () => {
+    const { before, after, recordFirst } = await customSetup({ controls: false })
+    const mark = await recordFirst()
+    expect(mark.childElementCount).toBe(0)
+    before.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(mark)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(after)
+  })
+
+  it('focus inside keeps the mark the entry', async () => {
+    const { doc, container, stops, refs, inner } = await customSetup()
+    const page0 = refs().filter((r) => r.page === 0)
+    const record = page0.filter((r) => r.kind === 'record')[2]!
+    const mark = elementOf(container, record)!
+    // Straight onto the control, as a click would: the mark itself never had focus.
+    inner(mark)[0]!.focus()
+    doc.annotations.select([page0.find((r) => r.kind === 'annotation')!.id])
+    await settle()
+    expect(stops()).toEqual([mark])
+    doc.annotations.select([])
+    await settle()
+    expect(mark.tabIndex).toBe(0)
+    expect(stops()).toEqual([mark])
+  })
+
+  it('an inline action hands focus to the next mark in view', async () => {
+    const { container, plugins, refs, same, focusRef, inner } = await customSetup({
+      accept: true,
+    })
+    const page0 = refs().filter((r) => r.page === 0)
+    const at = page0.findIndex((r) => r.kind === 'record')
+    const ref = page0[at]!
+    const mark = await focusRef(ref)
+    inner(mark)[0]!.focus()
+    await settle()
+    const top = container.scrollTop
+    const target = plugins
+      .markTargets(0)
+      .get()
+      .find((t) => t.record.id === ref.id)!
+    target.actions.find((a) => a.key === 'Accept')!.run()
+    await until(() => same(document.activeElement, page0[at + 1]))
+    await settle()
+    expect(container.scrollTop).toBe(top)
+    expect(refs().some((r) => r.page > 0)).toBe(true)
+  })
+
+  it('switching to tab mode makes each host-rendered mark a stop again', async () => {
+    const { container, engine } = await customSetup()
+    const marks = () => [...container.querySelectorAll<HTMLElement>('[data-custom]')]
+    expect(marks().some((m) => m.tabIndex === -1)).toBe(true)
+    engine.setMarkFocus('tab')
+    await settle()
+    expect(marks().length).toBeGreaterThan(0)
+    for (const m of marks()) expect(m.getAttribute('tabindex')).toBe('0')
+  })
+})
+
 describe('markFocus tab', () => {
+  it("the plugin host follows the viewer's mode", async () => {
+    const { engine, plugins } = await setup({ markFocus: 'roving' })
+    expect(plugins.markFocus.get()).toBe('roving')
+    engine.setMarkFocus('tab')
+    expect(plugins.markFocus.get()).toBe('tab')
+    engine.setMarkFocus('roving')
+    expect(plugins.markFocus.get()).toBe('roving')
+  })
+
   it('tab mode is unchanged', async () => {
     const { container, engine } = await setup()
     const host = engine.viewport.hostFor(0)!
