@@ -193,6 +193,29 @@ describe('mark targets', () => {
     expect(props.actions.map((a) => a.label)).toEqual(['Accept', 'Dismiss'])
   })
 
+  it('a card that throws for one record leaves the rest of the page drawn', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    cleanup.push(() => error.mockRestore())
+    const thrown = new Error('no card')
+    const { markFor, targets, targetFor } = await setup(
+      [finding('a', 600), finding('b', 500), finding('c', 400)],
+      {
+        card: (f, findings) => {
+          if (f.id === 'b') throw thrown
+          return defaultCard(f, findings)
+        },
+      }
+    )
+    for (const id of ['a', 'b', 'c'])
+      expect(markFor(id)?.hasAttribute('data-custom')).toBe(true)
+    expect(targets().map((t) => t.record.id)).toEqual(['a', 'b', 'c'])
+    expect(targetFor('b')!.actions).toEqual([])
+    expect(targetFor('a')!.actions.map((a) => a.key)).toEqual(['Accept', 'Dismiss'])
+    expect(targetFor('c')!.actions.map((a) => a.key)).toEqual(['Accept', 'Dismiss'])
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(error).toHaveBeenCalledWith(thrown)
+  })
+
   it('with no card there are no actions', async () => {
     const { targetFor } = await setup([finding('a')], { card: null })
     expect(targetFor('a')!.actions).toEqual([])
