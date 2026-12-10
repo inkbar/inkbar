@@ -511,6 +511,33 @@ An Undo or Redo button that undoes or redoes the last step disables itself, and 
 
 On a focused annotation, `Enter` or `Space` selects it and calls `onActivate`; what activation opens is up to the host. On an editable text box, `Enter` opens the editor instead.
 
+### Marks as one Tab stop
+
+By default every annotation, and every plugin mark, is a Tab stop of its own. A page with many marks takes many Tab presses to get past. Pass `markFocus: 'roving'` to `createViewer` to make all the marks one Tab stop instead:
+
+```ts
+const viewer = createViewer(host, { source, markFocus: 'roving' })
+
+viewer.setMarkFocus('tab') // change it later, for the open document and the ones after
+```
+
+`setMarkFocus` also works before a document opens, and the mode carries over to each document you open next.
+
+In `'roving'` mode, Tab lands on one mark, the entry. The entry is the first of these that exists:
+
+1. The mark that has focus.
+2. The last mark that had focus, if it is still on a page in view.
+3. The selected mark on a page in view. When several are selected, the first in reading order.
+4. The first mark on the pages in view.
+
+With none of these, the scroll area is the Tab stop, as it is on a page with no marks. Reading order is by page, then top to bottom, then left to right.
+
+From a mark, `ArrowDown` and `ArrowUp` move to the next and previous mark in reading order. They cross annotations, plugin marks and pages, and stop at the first and last mark without wrapping. If the next mark is on a page that has not mounted yet, the viewer scrolls there and focuses it once it mounts. `PageUp`, `PageDown`, `Home`, `End` and the zoom keys work from a focused mark. `Enter`, `Space`, `Delete`, `Escape` and `Shift` + arrow do what they do in `'tab'` mode.
+
+Form fields and links stay Tab stops in their own right. Tab from a mark goes to the first field or link on the mounted pages, then through the rest, then out of the viewer. `Shift` + `Tab` from the first field or link goes back to the mark. `Shift` + `Tab` from after the viewer lands on the last field or link, or on the mark when there are none.
+
+When the focused mark goes away, focus stays in the viewer and the view does not scroll. If the mark was removed, focus goes to the next mark in view, else the previous one, else the scroll area. If its page scrolled out of view, focus goes to the new entry, else the scroll area. If focus had already left the marks, nothing moves it.
+
 Locked annotations ignore move and resize, and delete unless they may still be deleted (`deletable`). Without a text selection, `Enter` in the `highlight` and `redact-area` tools does nothing.
 
 `redact-area` draws an area mark when you drag, even from a highlight. To redact text instead, select the text with the `select-text` tool, switch to `redact-area`, then click inside the selection or press `Enter`. The tool keeps the press from starting a new text selection, so it cannot select text itself.

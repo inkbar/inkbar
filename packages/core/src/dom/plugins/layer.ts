@@ -13,7 +13,9 @@
  * through a rule core adopts into the layer's document (or shadow root), the same rule the
  * theme has: `:where(.ink-plugin-layer > *)`, so any rule of the plugin's own wins.
  * Presses and keys on those children are the plugin's: the tool controller leaves them alone.
- * Marks that take focus are Tab stops after the page's annotations, by DOM order.
+ * Marks that take focus are Tab stops after the page's annotations, by DOM order, unless the
+ * viewer's `markFocus` is `'roving'`: then the marks of every plugin and the annotations are one
+ * Tab stop together, and the arrow keys move between them.
  */
 import type { LayerSpec, PluginLayerHandle } from './define'
 import type { PageTransform } from '../transform'
