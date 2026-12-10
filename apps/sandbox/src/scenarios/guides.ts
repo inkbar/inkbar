@@ -28,6 +28,7 @@ export const GUIDES: Record<ScenarioId, Guide> = {
   sidebars: guide('Sidebars', 'sidebars'),
   outline: guide('Outline and links', 'outline-and-links'),
   locked: guide('Locked files', 'locked-files'),
+  'text-selection': guide('Text selection', 'text-selection'),
   events: guide('Writing a plugin', 'writing-a-plugin'),
 }
 

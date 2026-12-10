@@ -109,6 +109,11 @@ export const de: SandboxStrings = {
       blurb:
         'Ein passwortgeschütztes PDF. Inkbar fragt vor dem Öffnen nach dem Passwort. Das Passwort lautet „inkbar“.',
     },
+    'text-selection': {
+      title: 'Text auswählen und markieren',
+      blurb:
+        'Wählen Sie Text mit dem Werkzeug „Text auswählen“. Neben der Auswahl erscheint ein Menü mit eigenen Schaltflächen. Hervorheben und Schwärzen markieren sie in einem Schritt zum Rückgängigmachen.',
+    },
     events: {
       title: 'Drücken und lange drücken',
       blurb:
@@ -144,6 +149,8 @@ export const de: SandboxStrings = {
     undoAccept: 'Annahme rückgängig machen',
     nothingAccepted: 'Noch nichts angenommen.',
     acceptedAt: template('de', '{text}, Seite {page}'),
+    highlight: 'Hervorheben',
+    redact: 'Schwärzen',
     plugin: {
       command: 'Schwärzungen vorschlagen',
       found: plural('de', 'count', {

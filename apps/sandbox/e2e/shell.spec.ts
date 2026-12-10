@@ -32,6 +32,7 @@ const SCENARIO_TITLES = [
   'Sidebars',
   'Outline and links',
   'Open a locked file',
+  'Select text and mark it',
   'Press and long press',
 ]
 

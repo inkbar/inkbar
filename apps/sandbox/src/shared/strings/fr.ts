@@ -108,6 +108,11 @@ export const fr: SandboxStrings = {
       blurb:
         'Un PDF protégé par mot de passe. Inkbar demande le mot de passe avant de l’ouvrir. Le mot de passe est « inkbar ».',
     },
+    'text-selection': {
+      title: 'Sélectionner du texte et le marquer',
+      blurb:
+        'Sélectionnez du texte avec l’outil Sélectionner du texte. Un menu de boutons à vous apparaît près de la sélection. Surligner et Caviarder la marquent en une seule étape d’annulation.',
+    },
     events: {
       title: 'Appui et appui long',
       blurb:
@@ -143,6 +148,8 @@ export const fr: SandboxStrings = {
     undoAccept: 'Annuler l’acceptation',
     nothingAccepted: 'Rien n’a encore été accepté.',
     acceptedAt: template('fr', '{text}, page {page}'),
+    highlight: 'Surligner',
+    redact: 'Caviarder',
     plugin: {
       command: 'Suggérer des caviardages',
       found: plural('fr', 'count', {

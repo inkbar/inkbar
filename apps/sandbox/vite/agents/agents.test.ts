@@ -312,7 +312,7 @@ void test('llms-full.txt has one title, every scenario a level down, then each h
   for (const s of SCENARIOS) assert.ok(prose(full).includes(`\n## ${s.title}\n`), s.id)
 })
 
-void test('the structured data describes the sandbox and its twelve scenarios', () => {
+void test('the structured data describes the sandbox and its scenarios', () => {
   const head = headHtml('/')
   const json = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(head)?.[1]
   assert.ok(json)
@@ -344,7 +344,7 @@ void test('the structured data describes the sandbox and its twelve scenarios', 
     codeRepository: 'https://github.com/inkbar/inkbar',
   })
   const parts = data.hasPart as Record<string, unknown>[]
-  assert.equal(parts.length, 12)
+  assert.equal(parts.length, SCENARIOS.length)
   for (const [i, s] of SCENARIOS.entries()) {
     assert.equal(parts[i]!['@type'], 'SoftwareSourceCode')
     assert.equal(parts[i]!.name, s.title)
