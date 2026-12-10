@@ -49,6 +49,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - uses: ./.github/actions/setup-qpdf
+      - uses: ./.github/actions/setup-poppler
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/turbo-cache
       - run: pnpm format:check

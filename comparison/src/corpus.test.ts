@@ -1,9 +1,147 @@
 import { describe, expect, it } from 'vitest'
 
-import { applyRemovals, hasCopyrightNotice, isFederalHost, pick } from './corpus'
+import {
+  type Corpus,
+  type CorpusFile,
+  applyRemovals,
+  hasCopyrightNotice,
+  isFederalHost,
+  passOffsets,
+  pendingFiles,
+  placeByHand,
+  pick,
+  pickPasses,
+  readFiles,
+  reviseCorpus,
+  trimOrigins,
+  withPassFacts,
+} from './corpus'
 
 const names = (n: number): string[] =>
   Array.from({ length: n }, (_, i) => String(i).padStart(6, '0'))
+
+const corpusFile = (name: string, extra: Partial<CorpusFile> = {}): CorpusFile => ({
+  name,
+  url: 'https://example.org/000.zip',
+  sha256: name.repeat(2),
+  source: 'govdocs1',
+  origin: `http://www.example.gov/${name}.pdf`,
+  licence: 'public domain',
+  ...extra,
+})
+
+describe('reviseCorpus', () => {
+  // Picked 000001 to 000005 and added 000009 by hand; 000002 was removed earlier.
+  const corpus: Corpus = {
+    govdocs1: {
+      subsets: ['000'],
+      stride: 1,
+      passes: [{ offset: 0, picked: 5, read: true, leftOut: 1, removed: ['000002'] }],
+      picked: 5,
+      byHand: 1,
+      removedByHand: [],
+      removed: 1,
+      pending: 0,
+    },
+    files: [
+      corpusFile('000001'),
+      corpusFile('000003'),
+      corpusFile('000004'),
+      corpusFile('000005'),
+      corpusFile('000009', { byHand: 'added for its fonts' }),
+    ],
+  }
+  const earlier = { name: '000002', reason: 'contractor report' }
+
+  it('applies new removals on top of earlier ones and records them all', () => {
+    const revised = reviseCorpus(
+      corpus,
+      [earlier, { name: '000004', reason: 'names private individuals' }],
+      [true]
+    )
+    expect(revised.files.map((f) => f.name)).toEqual([
+      '000001',
+      '000003',
+      '000005',
+      '000009',
+    ])
+    expect(revised.govdocs1).toEqual({
+      ...corpus.govdocs1,
+      passes: [
+        { offset: 0, picked: 5, read: true, leftOut: 2, removed: ['000002', '000004'] },
+      ],
+      removed: 2,
+    })
+  })
+
+  it('records a file added by hand and removed on purpose apart from the passes', () => {
+    const revised = reviseCorpus(
+      corpus,
+      [earlier, { name: '000009', reason: 'contractor report', overridesByHand: true }],
+      [true]
+    )
+    expect(revised.govdocs1.removedByHand).toEqual(['000009'])
+    expect(revised.govdocs1.passes[0]!.removed).toEqual(['000002'])
+    expect(revised.govdocs1.removed).toBe(2)
+  })
+
+  it('changes nothing when the removals are the earlier ones', () => {
+    expect(reviseCorpus(corpus, [earlier], [true])).toEqual(corpus)
+  })
+
+  it('takes a corpus with nothing removed yet', () => {
+    const fresh: Corpus = {
+      govdocs1: {
+        ...corpus.govdocs1,
+        passes: [{ offset: 0, picked: 5, read: true, leftOut: 0, removed: [] }],
+        removed: 0,
+      },
+      files: [corpusFile('000002'), ...corpus.files],
+    }
+    expect(reviseCorpus(fresh, [earlier], [true])).toEqual(corpus)
+  })
+
+  it('leaves its input as it was', () => {
+    const before = structuredClone(corpus)
+    reviseCorpus(
+      corpus,
+      [earlier, { name: '000001', reason: 'contractor report' }],
+      [true]
+    )
+    expect(corpus).toEqual(before)
+  })
+
+  it('throws on a removal that names a file neither listed nor removed before', () => {
+    expect(() =>
+      reviseCorpus(
+        corpus,
+        [earlier, { name: '000007', reason: 'contractor report' }],
+        [true]
+      )
+    ).toThrow(/000007/)
+  })
+
+  it('throws when a file removed before is no longer named, even if the count still matches', () => {
+    // The earlier removal is gone and a mistyped name took its place.
+    expect(() =>
+      reviseCorpus(corpus, [{ name: '000020', reason: 'contractor report' }], [true])
+    ).toThrow(/000002/)
+    // The earlier removal is gone and a listed file is removed instead.
+    expect(() =>
+      reviseCorpus(corpus, [{ name: '000004', reason: 'contractor report' }], [true])
+    ).toThrow(/000002.*full list/)
+  })
+
+  it('throws when a removal names a file added by hand without saying it overrides that', () => {
+    expect(() =>
+      reviseCorpus(
+        corpus,
+        [earlier, { name: '000009', reason: 'contractor report' }],
+        [true]
+      )
+    ).toThrow(/000009/)
+  })
+})
 
 describe('applyRemovals', () => {
   const files = [
@@ -63,6 +201,160 @@ describe('applyRemovals', () => {
       '000004',
       '000005',
     ])
+  })
+})
+
+describe('reviseCorpus with passes not yet read', () => {
+  // A first pass, read, and a second pass, not yet read, at offset 1 of stride 2.
+  const corpus: Corpus = {
+    govdocs1: {
+      subsets: ['000'],
+      stride: 2,
+      passes: [
+        { offset: 0, picked: 2, read: true, leftOut: 0, removed: [] },
+        { offset: 1, picked: 2, read: false, leftOut: 0, removed: [] },
+      ],
+      picked: 4,
+      byHand: 1,
+      removedByHand: [],
+      removed: 0,
+      pending: 2,
+    },
+    files: [
+      corpusFile('000000'),
+      corpusFile('000002'),
+      corpusFile('000001', { pass: 1, pending: true }),
+      corpusFile('000003', { pass: 1, pending: true }),
+      corpusFile('000009', { byHand: 'added for its fonts' }),
+    ],
+  }
+  const removal = { name: '000003', reason: 'names private individuals' }
+
+  it('keeps the flag while the pass is not read, and records a removal under its pass', () => {
+    const revised = reviseCorpus(corpus, [removal], [true, false])
+    expect(revised.files.map((f) => [f.name, f.pending])).toEqual([
+      ['000000', undefined],
+      ['000002', undefined],
+      ['000001', true],
+      ['000009', undefined],
+    ])
+    expect(revised.govdocs1).toEqual({
+      ...corpus.govdocs1,
+      passes: [
+        corpus.govdocs1.passes[0],
+        { offset: 1, picked: 2, read: false, leftOut: 1, removed: ['000003'] },
+      ],
+      removed: 1,
+      pending: 1,
+    })
+  })
+
+  it('clears the flag on every file of a pass marked read', () => {
+    const revised = reviseCorpus(corpus, [removal], [true, true])
+    expect(revised.files.some((f) => 'pending' in f)).toBe(false)
+    expect(revised.files.find((f) => f.name === '000001')).toEqual(
+      corpusFile('000001', { pass: 1 })
+    )
+    expect(revised.govdocs1.passes.map((p) => p.read)).toEqual([true, true])
+    expect(revised.govdocs1.pending).toBe(0)
+    expect(revised.govdocs1.removed).toBe(1)
+  })
+
+  it('throws unless it is told for every pass whether it is read', () => {
+    expect(() => reviseCorpus(corpus, [], [true])).toThrow(/2 passes/)
+  })
+
+  it('throws when a pass read before is marked not read', () => {
+    expect(() => reviseCorpus(corpus, [], [false, false])).toThrow(/pass 0/)
+  })
+})
+
+describe('readFiles and pendingFiles', () => {
+  const files = [
+    corpusFile('000000'),
+    corpusFile('000001', { pass: 1, pending: true }),
+    corpusFile('000002', { pass: 1 }),
+    corpusFile('000009', { byHand: 'added for its fonts' }),
+  ]
+
+  it('splits the files by the pending flag, in their order', () => {
+    expect(readFiles(files).map((f) => f.name)).toEqual(['000000', '000002', '000009'])
+    expect(pendingFiles(files).map((f) => f.name)).toEqual(['000001'])
+  })
+})
+
+describe('placeByHand', () => {
+  const passes = [
+    ['000000', '000006'],
+    ['000002', '000008'],
+    ['000004', '000010'],
+  ]
+
+  it('takes a file the first pass chose as the rule pick it is', () => {
+    expect(placeByHand(passes, ['000006'])).toEqual({ passes, byHand: [] })
+  })
+
+  it('keeps a file added by hand as it was when a later pass would choose it', () => {
+    expect(placeByHand(passes, ['000008', '000099'])).toEqual({
+      passes: [['000000', '000006'], ['000002'], ['000004', '000010']],
+      byHand: ['000008', '000099'],
+    })
+  })
+
+  it('leaves its input as it was', () => {
+    const before = structuredClone(passes)
+    placeByHand(passes, ['000008'])
+    expect(passes).toEqual(before)
+  })
+})
+
+describe('passOffsets', () => {
+  it('starts each pass an even share of the stride after the first', () => {
+    expect(passOffsets(6, 3)).toEqual([0, 2, 4])
+    expect(passOffsets(8, 3)).toEqual([0, 2, 5])
+    expect(passOffsets(6, 1)).toEqual([0])
+  })
+})
+
+describe('pickPasses', () => {
+  // As many candidates as the run on 8 December 2026 found.
+  const all = names(726)
+  const stride = 6
+  const passes = pickPasses(all, 120, passOffsets(stride, 3))
+
+  it('gives as its first pass exactly the pick as it was', () => {
+    const before = all.filter((_, i) => i % stride === 0)
+    expect(JSON.stringify(passes[0])).toBe(JSON.stringify(before))
+    expect(JSON.stringify(passes[0])).toBe(JSON.stringify(pick(all, 120)))
+    expect(passes[0]).toHaveLength(121)
+  })
+
+  it('never takes a name twice across passes', () => {
+    const taken = passes.flat()
+    expect(new Set(taken).size).toBe(taken.length)
+    expect(passes.map((pass) => pass.length)).toEqual([121, 121, 121])
+  })
+
+  it('spreads each pass evenly: one name every stride, from its offset', () => {
+    for (const [p, pass] of passes.entries()) {
+      const at = pass.map((name) => all.indexOf(name))
+      expect(at[0]).toBe([0, 2, 4][p])
+      for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBe(stride)
+      expect(all.length - 1 - at.at(-1)!).toBeLessThan(stride)
+    }
+  })
+
+  it('does not depend on the input order', () => {
+    expect(pickPasses([...all].reverse(), 120, [0, 2, 4])).toEqual(passes)
+  })
+
+  it('throws on an offset outside the stride, repeated or not whole', () => {
+    expect(() => pickPasses(all, 120, [0, 6])).toThrow(/offset 6/)
+    expect(() => pickPasses(all, 120, [0, -1])).toThrow(/offset -1/)
+    expect(() => pickPasses(all, 120, [0, 1.5])).toThrow(/offset 1.5/)
+    expect(() => pickPasses(all, 120, [0, 2, 2])).toThrow(/twice/)
+    // With a stride of 1 there is room for one pass only.
+    expect(() => pickPasses(names(100), 120, passOffsets(1, 3))).toThrow(/twice/)
   })
 })
 
@@ -166,5 +458,94 @@ describe('hasCopyrightNotice', () => {
     ['', false],
   ])('%j is %s', (text, notice) => {
     expect(hasCopyrightNotice(text)).toBe(notice)
+  })
+})
+
+describe('withPassFacts', () => {
+  const corpus: Corpus = {
+    govdocs1: {
+      subsets: ['000'],
+      stride: 2,
+      passes: [
+        { offset: 0, picked: 2, read: true, leftOut: 1, removed: ['000000'] },
+        {
+          offset: 1,
+          picked: 2,
+          read: true,
+          leftOut: 0,
+          removed: [],
+          leftOutShowedDifferences: true,
+        },
+      ],
+      picked: 4,
+      byHand: 0,
+      removedByHand: [],
+      removed: 1,
+      pending: 0,
+    },
+    files: [],
+  }
+
+  it('writes onto each pass when it was read and what its files left out after drawing showed', () => {
+    const facts = [
+      { read: true, readBeforeDrawing: false, leftOutShowedDifferences: true as const },
+      { read: true, readBeforeDrawing: true },
+    ]
+    const passes = withPassFacts(corpus, facts).govdocs1.passes
+    expect(passes[0]).toMatchObject({
+      readBeforeDrawing: false,
+      leftOutShowedDifferences: true,
+    })
+    expect(passes[1]).toMatchObject({ readBeforeDrawing: true })
+    expect(passes[1]).not.toHaveProperty('leftOutShowedDifferences')
+    expect(passes[0]?.removed).toEqual(['000000'])
+  })
+
+  it('refuses facts for another number of passes', () => {
+    expect(() =>
+      withPassFacts(corpus, [{ read: true, readBeforeDrawing: false }])
+    ).toThrow(/2 passes/)
+  })
+})
+
+describe('trimOrigins', () => {
+  const files = [
+    corpusFile('000001', { origin: 'http://www.example.gov/staff/bios/surname.pdf' }),
+    corpusFile('000002'),
+  ]
+
+  it("shortens a named file's address to its folder and marks it", () => {
+    const trimmed = trimOrigins(files, ['000001'], [])
+    expect(trimmed[0]).toEqual({
+      ...files[0],
+      origin: 'http://www.example.gov/staff/bios/',
+      urlTrimmed: true,
+    })
+    expect(trimmed[1]).toEqual(files[1])
+  })
+
+  it('leaves an address already shortened as it is', () => {
+    const once = trimOrigins(files, ['000001'], [])
+    expect(trimOrigins(once, ['000001'], [])).toEqual(once)
+  })
+
+  it('cuts a query string with the file name', () => {
+    const [file] = trimOrigins(
+      [
+        corpusFile('000003', {
+          origin: 'http://www.example.gov/a/view.asp?name=surname',
+        }),
+      ],
+      ['000003'],
+      []
+    )
+    expect(file!.origin).toBe('http://www.example.gov/a/')
+  })
+
+  it('accepts a named file since left out, and refuses a name it does not know', () => {
+    expect(() => trimOrigins(files, ['000004'], ['000004'])).not.toThrow()
+    expect(() => trimOrigins(files, ['000005'], ['000004'])).toThrow(
+      /000005 is neither listed nor left out/
+    )
   })
 })

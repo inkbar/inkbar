@@ -93,36 +93,68 @@ export async function readZipEntry(
   return bytes
 }
 
+/** Requests made for one read before a failed connection stops the run. */
+const ATTEMPTS = 3
+
+/** An answer of the wrong kind: asking again would get the same. */
+class WrongAnswer extends Error {}
+
 /**
  * Range reads over HTTP. Each read is one request; callers make them one at a
- * time.
+ * time. A request whose connection fails, whose body breaks off, or that has not
+ * finished `timeoutMs` after it started is made again, up to `ATTEMPTS` times in
+ * all, `waitMs` apart; an answer of the wrong kind is not.
  */
 export function httpRange(
   url: string,
-  doFetch: typeof fetch = fetch
+  doFetch: typeof fetch = fetch,
+  waitMs = 5000,
+  timeoutMs = 120_000
 ): { read: ReadRange; length: () => Promise<number> } {
   const headers = { 'user-agent': 'inkbar-comparison' }
+  /** `take` applied to the answer to `init`, the whole of it inside the retries. */
+  const request = async <T>(
+    init: RequestInit,
+    take: (response: Response) => Promise<T>
+  ): Promise<T> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const signal = AbortSignal.timeout(timeoutMs)
+        return await take(await doFetch(url, { ...init, signal }))
+      } catch (error) {
+        if (error instanceof WrongAnswer || attempt >= ATTEMPTS) throw error
+        await new Promise((resolve) => setTimeout(resolve, waitMs))
+      }
+    }
+  }
   return {
-    async length() {
-      const response = await doFetch(url, { method: 'HEAD', headers })
-      const length = Number(response.headers.get('content-length'))
-      if (!response.ok || !Number.isFinite(length) || length <= 0) {
-        throw new Error(`Could not read the size of ${url}: HTTP ${response.status}`)
-      }
-      return length
-    },
-    async read(start, end) {
-      const response = await doFetch(url, {
-        headers: { ...headers, range: `bytes=${start}-${end - 1}` },
+    length() {
+      return request({ method: 'HEAD', headers }, (response) => {
+        const length = Number(response.headers.get('content-length'))
+        if (!response.ok || !Number.isFinite(length) || length <= 0) {
+          throw new WrongAnswer(
+            `Could not read the size of ${url}: HTTP ${response.status}`
+          )
+        }
+        return Promise.resolve(length)
       })
-      if (response.status !== 206) {
-        throw new Error(`Range ${start}-${end - 1} of ${url}: HTTP ${response.status}`)
-      }
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      if (bytes.length !== end - start) {
-        throw new Error(`Range ${start}-${end - 1} of ${url}: got ${bytes.length} bytes`)
-      }
-      return bytes
+    },
+    read(start, end) {
+      const range = `bytes=${start}-${end - 1}`
+      return request({ headers: { ...headers, range } }, async (response) => {
+        if (response.status !== 206) {
+          throw new WrongAnswer(
+            `Range ${start}-${end - 1} of ${url}: HTTP ${response.status}`
+          )
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        if (bytes.length !== end - start) {
+          throw new Error(
+            `Range ${start}-${end - 1} of ${url}: got ${bytes.length} bytes`
+          )
+        }
+        return bytes
+      })
     },
   }
 }

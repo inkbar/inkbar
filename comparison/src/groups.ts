@@ -83,13 +83,25 @@ function run(command: string, args: string[], ok: number[] = [0]): string {
   return result.stdout
 }
 
-/** Fonts from `pdffonts`, cutting each row at the column widths its dashed line gives. */
+/** Fonts from `pdffonts`. */
 function readFonts(path: string, password?: string): FileFacts['fonts'] {
   const args =
     password === undefined ? [path] : ['-upw', password, '-opw', password, path]
-  const lines = run('pdffonts', args).split('\n')
+  return parseFonts(run('pdffonts', args))
+}
+
+/**
+ * The fonts in `pdffonts` output, cutting each row at the column widths its dashed line gives.
+ * Empty output gives none. Throws on other output without the dashed line and an `emb` column,
+ * which would otherwise read as no fonts and make the file comparable.
+ */
+export function parseFonts(output: string): FileFacts['fonts'] {
+  if (output.trim() === '') return []
+  const lines = output.split('\n')
   const rule = lines[1]
-  if (rule === undefined || !rule.startsWith('-')) return []
+  const unknown = () =>
+    new Error(`pdffonts output not recognised: ${JSON.stringify(lines.slice(0, 2))}`)
+  if (rule === undefined || !rule.startsWith('-')) throw unknown()
   const columns = [...rule.matchAll(/-+/g)].map((m) => ({
     from: m.index,
     to: m.index + m[0].length,
@@ -102,6 +114,7 @@ function readFonts(path: string, password?: string): FileFacts['fonts'] {
   const embColumn = columns.findIndex(
     (span) => header.slice(span.from, span.to).trim() === 'emb'
   )
+  if (embColumn === -1) throw unknown()
   return lines
     .slice(2)
     .filter((line) => line.trim() !== '')

@@ -2,7 +2,7 @@ import { deflateRawSync } from 'node:zlib'
 
 import { describe, expect, it } from 'vitest'
 
-import { listZip, readZipEntry, type ReadRange } from './zip'
+import { httpRange, listZip, readZipEntry, type ReadRange } from './zip'
 
 /** A ZIP archive with one stored and one deflated entry, built byte by byte. */
 function archive(
@@ -88,5 +88,85 @@ describe('zip', () => {
     await expect(
       listZip((s, e) => Promise.resolve(junk.slice(s, e)), junk.length)
     ).rejects.toThrow(/Not a ZIP archive/)
+  })
+})
+
+describe('httpRange', () => {
+  const ok = () => new Response(new Uint8Array([1, 2, 3]), { status: 206 })
+
+  it('tries a read again when the connection fails, up to three times in all', async () => {
+    let calls = 0
+    const flaky = (() => {
+      calls += 1
+      return calls < 3
+        ? Promise.reject(new TypeError('fetch failed'))
+        : Promise.resolve(ok())
+    }) as unknown as typeof fetch
+    const bytes = await httpRange('https://example.org/a.zip', flaky, 0).read(0, 3)
+    expect([...bytes]).toEqual([1, 2, 3])
+    expect(calls).toBe(3)
+  })
+
+  it('gives up after three failed connections', async () => {
+    let calls = 0
+    const down = (() => {
+      calls += 1
+      return Promise.reject(new TypeError('fetch failed'))
+    }) as unknown as typeof fetch
+    await expect(
+      httpRange('https://example.org/a.zip', down, 0).read(0, 3)
+    ).rejects.toThrow(/fetch failed/)
+    expect(calls).toBe(3)
+  })
+
+  it('tries again when the body fails part way', async () => {
+    let calls = 0
+    const broken = (() => {
+      calls += 1
+      if (calls > 1) return Promise.resolve(ok())
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]))
+          controller.error(new TypeError('terminated'))
+        },
+      })
+      return Promise.resolve(new Response(body, { status: 206 }))
+    }) as unknown as typeof fetch
+    const bytes = await httpRange('https://example.org/a.zip', broken, 0).read(0, 3)
+    expect([...bytes]).toEqual([1, 2, 3])
+    expect(calls).toBe(2)
+  })
+
+  it('gives up on a body that stalls and tries again', async () => {
+    let calls = 0
+    const stalls = ((_url: string, init: RequestInit) => {
+      calls += 1
+      if (calls > 1) return Promise.resolve(ok())
+      // Sends one byte, then nothing, until the request's signal aborts it.
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]))
+          init.signal?.addEventListener('abort', () =>
+            controller.error(init.signal?.reason)
+          )
+        },
+      })
+      return Promise.resolve(new Response(body, { status: 206 }))
+    }) as unknown as typeof fetch
+    const bytes = await httpRange('https://example.org/a.zip', stalls, 0, 50).read(0, 3)
+    expect([...bytes]).toEqual([1, 2, 3])
+    expect(calls).toBe(2)
+  })
+
+  it('does not try again on an answer that is not a range', async () => {
+    let calls = 0
+    const whole = (() => {
+      calls += 1
+      return Promise.resolve(new Response(new Uint8Array([1, 2, 3]), { status: 200 }))
+    }) as unknown as typeof fetch
+    await expect(
+      httpRange('https://example.org/a.zip', whole, 0).read(0, 3)
+    ).rejects.toThrow(/HTTP 200/)
+    expect(calls).toBe(1)
   })
 })

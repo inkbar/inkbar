@@ -111,6 +111,27 @@ export function agreeing(page: PageResult, renderer: Renderer): number {
   ).length
 }
 
+/** A page that counts: comparable, and drawn by all five. */
+export const counted = (page: PageResult): boolean =>
+  page.group === 'comparable' && page.drawn.length === RENDERERS.length
+
+/** On a counted page, `renderer` agrees with at least three of the other four. */
+export const agreesWithMost = (page: PageResult, renderer: Renderer): boolean =>
+  agreeing(page, renderer) >= 3
+
+/** A counted page on which no renderer agrees with three of the others. */
+export const isSplit = (page: PageResult): boolean =>
+  counted(page) && RENDERERS.every((r) => !agreesWithMost(page, r))
+
+/** `renderer` agrees with none of the others, and those four all agree with each other. */
+export function standsAlone(page: PageResult, renderer: Renderer): boolean {
+  const others = RENDERERS.filter((o) => o !== renderer)
+  return (
+    agreeing(page, renderer) === 0 &&
+    others.every((a) => others.every((b) => a >= b || page.agree[pairKey(a, b)]))
+  )
+}
+
 /**
  * The counts of one set. Only comparable pages that all five renderers drew count towards
  * `pages`; each renderer's figures come from its own pair verdicts, never from clusters.
@@ -131,20 +152,14 @@ export function counts(pages: PageResult[], set: SetName): Counts {
     for (const r of RENDERERS) {
       if (!page.drawn.includes(r)) byRenderer[r].notDrawn += 1
     }
-    if (page.group !== 'comparable' || page.drawn.length !== RENDERERS.length) continue
+    if (!counted(page)) continue
     result.pages += 1
     if (page.blank) result.blank += 1
-    const tallies = RENDERERS.map((r) => agreeing(page, r))
-    if (tallies.every((n) => n < 3)) result.split += 1
-    for (const [i, r] of RENDERERS.entries()) {
+    if (isSplit(page)) result.split += 1
+    for (const r of RENDERERS) {
       const count = byRenderer[r]
-      if (tallies[i]! >= 3) count.agreesWithMost += 1
-      // None of its own pairs agree and the other six all do.
-      const others = RENDERERS.filter((o) => o !== r)
-      const restAgree = others.every((a) =>
-        others.every((b) => a >= b || page.agree[pairKey(a, b)])
-      )
-      if (tallies[i] === 0 && restAgree) count.standsAlone += 1
+      if (agreesWithMost(page, r)) count.agreesWithMost += 1
+      if (standsAlone(page, r)) count.standsAlone += 1
       if (r === 'inkbar' || page.agree[pairKey('inkbar', r)]) count.agreesWithInkbar += 1
     }
   }

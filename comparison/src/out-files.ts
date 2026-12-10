@@ -46,8 +46,11 @@ export interface Size {
   height: number
 }
 
-/** Every file of both sets, fixtures first. Throws on a name of the wrong shape. */
-export function setFiles(): SetFile[] {
+/**
+ * Every file of both sets, fixtures first, the outside files from `corpusJson` without the
+ * pending ones. Throws on a name of the wrong shape.
+ */
+export function setFiles(corpusJson?: string): SetFile[] {
   const files: SetFile[] = [
     ...openingFixtures().map(({ name, file, password }) => ({
       set: 'fixtures' as const,
@@ -55,7 +58,11 @@ export function setFiles(): SetFile[] {
       path: join(fixturesDir, file),
       ...(password !== undefined && { password }),
     })),
-    ...outsideFiles().map(({ name, path }) => ({ set: 'outside' as const, name, path })),
+    ...outsideFiles('read', corpusJson).map(({ name, path }) => ({
+      set: 'outside' as const,
+      name,
+      path,
+    })),
   ]
   for (const { set, name } of files) {
     if (!NAME_SHAPES[set].test(name)) throw new Error(`${set}: unexpected name ${name}`)
@@ -110,9 +117,11 @@ const pageOf = (failure: Failure): number | undefined => {
 
 /**
  * What `renderer` has to draw in `dir`: the pages `pages.json` gives a size other than 0 x 0,
- * each with its size, and whether an earlier run drew them all. A page counts as drawn when its
- * picture is there or a `failed.json` entry says `renderer` could not draw it. A file with no
- * `pages.json` has nothing to draw.
+ * each with its size, and whether an earlier run drew them all. A page counts as drawn when a
+ * `failed.json` entry of `renderer` names it, or when its picture is there at the size
+ * `pages.json` gives. A picture of another size that no entry records was drawn before
+ * `pages.json` was written anew, and is drawn again, as is a file there that is not a PNG. A file with no `pages.json` has nothing to
+ * draw.
  */
 export function pagesFor(
   dir: string,
@@ -123,11 +132,21 @@ export function pagesFor(
     .map((size, i) => ({ ...size, page: i + 1 }))
     .filter(({ width, height }) => width > 0 && height > 0)
   const failures = readFailures(dir).filter((f) => f.renderer === renderer)
-  const done = pages.every(
-    ({ page }) =>
-      existsSync(pictureOf(dir, page, renderer)) ||
-      failures.some((f) => [undefined, page].includes(pageOf(f)))
-  )
+  const recorded = (page: number) =>
+    failures.some((f) => [undefined, page].includes(pageOf(f)))
+  const done = pages.every(({ page, width, height }) => {
+    if (recorded(page)) return true
+    const path = pictureOf(dir, page, renderer)
+    if (!existsSync(path)) return false
+    let size: Size
+    try {
+      size = pngSize(path)
+    } catch {
+      // Not a PNG: drawn again.
+      return false
+    }
+    return sizeReason(page, size, { width, height }) === undefined
+  })
   return { pages, done }
 }
 

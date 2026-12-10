@@ -22,6 +22,7 @@ import {
   type Failure,
 } from '../src/out-files.ts'
 import { drawWithQuartz, QUARTZ_HOST } from '../src/quartz.ts'
+import { claimVersions } from '../src/versions.ts'
 
 const wanted = process.argv.slice(2)
 const files = setFiles().filter(
@@ -41,9 +42,6 @@ const pageCount = todo.reduce((sum, { pages }) => sum + pages.length, 0)
 console.log(
   `${todo.length} of ${files.length} files to draw on ${QUARTZ_HOST}, ${pageCount} pages`
 )
-for (const { dir, pages } of todo) {
-  for (const { page } of pages) rmSync(pictureOf(dir, page, 'quartz'), { force: true })
-}
 
 let drawnPages = 0
 const { pages: results, macos } = await drawWithQuartz(
@@ -53,6 +51,15 @@ const { pages: results, macos } = await drawWithQuartz(
     ...(file.password !== undefined && { password: file.password }),
   })),
   {
+    // The Mac's version is known once it answers; this refuses before it draws a page, then
+    // clears the pictures of the files about to be drawn again.
+    beforeDrawing: (version) => {
+      claimVersions({ quartz: `PDFKit on macOS ${version}` })
+      for (const { dir, pages } of todo) {
+        for (const { page } of pages)
+          rmSync(pictureOf(dir, page, 'quartz'), { force: true })
+      }
+    },
     onPage: () => {
       if (++drawnPages % 50 === 0) console.log(`${drawnPages} of ${pageCount} pages`)
     },

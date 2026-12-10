@@ -216,6 +216,8 @@ describe('drawing', () => {
         it(name, async (ctx) => {
           const dir = `.out/${set}/${name}`
           if (await drawnBefore(dir)) ctx.skip()
+          // Scoring names these versions; this refuses to draw over another version's drawings.
+          await commands.claimBrowserVersions()
           await drawFile(dir, url, password)
         })
       }

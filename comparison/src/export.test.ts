@@ -9,7 +9,14 @@ import {
   checkPublishable,
   diffWith,
   imagesOf,
+  markTooFine,
+  MAX_WIDTH,
+  pdfiumShare,
+  withTallies,
+  marksShow,
   scaleToWidth,
+  selectionOf,
+  THUMBNAIL_WIDTH,
 } from './export.ts'
 import { pairKey } from './score.ts'
 import { RENDERERS } from './types.ts'
@@ -245,7 +252,20 @@ describe('buildShown', () => {
   })
 
   it('records how the outside set was chosen, when told', () => {
-    const selection = { picked: 121, byHand: 1, removed: 48 }
+    const selection = {
+      picked: 121,
+      byHand: 1,
+      byHandLeftOut: 0,
+      removed: 48,
+      passes: [
+        {
+          picked: 121,
+          leftOut: 48,
+          readBeforeDrawing: false,
+          leftOutShowedDifferences: true,
+        },
+      ],
+    }
     const built = buildShown(results(pages), undefined, sourceOf, undefined, {
       selection,
     })
@@ -411,5 +431,223 @@ describe('scaleToWidth', () => {
     expect([scaled.width, scaled.height]).toEqual([2, 2])
     expect(scaled.data[0]).toBe(85)
     expect(scaled.data[4]).toBe(85)
+  })
+})
+
+describe('withTallies', () => {
+  const selection = {
+    picked: 2,
+    byHand: 1,
+    byHandLeftOut: 0,
+    removed: 0,
+    passes: [
+      {
+        picked: 1,
+        leftOut: 0,
+        readBeforeDrawing: false,
+        leftOutShowedDifferences: false,
+      },
+      { picked: 1, leftOut: 0, readBeforeDrawing: true, leftOutShowedDifferences: false },
+    ],
+  }
+  const pages = [
+    page('outside', 'a', 1, all),
+    page('outside', 'a', 2, twoCamps),
+    page('outside', 'a', 3, all, 'standard-fonts'),
+    page('outside', 'b', 1, all),
+    page('outside', 'h', 1, inkbarAlone),
+    page('fixtures', 'a', 1, all),
+  ]
+  const passOf = (file: string) => ({ a: 0, b: 1, h: 'byHand' as const })[file]!
+
+  it("gives each pass's counted outside pages and those where Inkbar agrees with most", () => {
+    const tallied = withTallies(selection, results(pages), passOf)
+    expect(tallied.passes.map((p) => p.counted)).toEqual([
+      { pages: 2, inkbarAgreesWithMost: 1 },
+      { pages: 1, inkbarAgreesWithMost: 1 },
+    ])
+    expect(tallied.byHandCounted).toEqual({ pages: 1, inkbarAgreesWithMost: 0 })
+  })
+
+  it('refuses an outside file that belongs to no pass', () => {
+    expect(() => withTallies(selection, results(pages), () => undefined)).toThrow(
+      /outside file a is in no pass/
+    )
+  })
+})
+
+describe('pdfiumShare', () => {
+  it("counts the counted fixture pages and files that come from PDFium's tests", () => {
+    const pages = [
+      page('fixtures', 'corpus-a', 1, all),
+      page('fixtures', 'corpus-a', 2, all),
+      page('fixtures', 'corpus-b', 1, all, 'standard-fonts'),
+      page('fixtures', 'own', 1, all),
+      page('outside', 'corpus-c', 1, all),
+    ]
+    expect(
+      pdfiumShare(results(pages), new Set(['corpus-a', 'corpus-b', 'corpus-c']))
+    ).toEqual({
+      pages: 3,
+      files: 2,
+      fromPdfium: { pages: 2, files: 1 },
+    })
+  })
+
+  it('is written into the list when told, and left out otherwise', () => {
+    const share = { pages: 3, files: 2, fromPdfium: { pages: 2, files: 1 } }
+    const pages = [page('fixtures', 'own', 1, all)]
+    expect(
+      buildShown(results(pages), undefined, sourceOf, undefined, { fixtures: share })
+        .fixtures
+    ).toEqual(share)
+    expect('fixtures' in buildShown(results(pages), undefined, sourceOf)).toBe(false)
+  })
+})
+
+describe('marksShow', () => {
+  /** A picture of faded grey, with the given pixels marked red. */
+  const picture = (width: number, height: number, marked: [number, number][] = []) => {
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let p = 0; p < width * height; p++) data.set([240, 240, 240, 255], p * 4)
+    for (const [x, y] of marked) data.set([255, 0, 0, 255], (y * width + x) * 4)
+    return { width, height, data }
+  }
+
+  it('finds a mark block that still shows at the width the site shows a picture', () => {
+    // A Letter page drawn at 2 pixels per point.
+    const width = 1224
+    const block: [number, number][] = []
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) block.push([100 + x, 100 + y])
+    expect(marksShow(picture(width, 400, block))).toBe(true)
+  })
+
+  it('does not count a line one pixel wide, which fades out at that width', () => {
+    const width = 1224
+    expect(width / THUMBNAIL_WIDTH).toBeGreaterThan(6)
+    const line: [number, number][] = Array.from({ length: 400 }, (_, y) => [width - 1, y])
+    expect(marksShow(picture(width, 400, line))).toBe(false)
+    expect(marksShow(picture(width, 400))).toBe(false)
+  })
+
+  it('sees the same line at the full width the site copies', () => {
+    const width = 1224
+    const line: [number, number][] = Array.from({ length: 400 }, (_, y) => [width - 1, y])
+    expect(marksShow(picture(width, 400, line), MAX_WIDTH)).toBe(true)
+  })
+})
+
+describe('markTooFine', () => {
+  const pages = [
+    page('outside', 'a', 1, twoCamps),
+    page('outside', 'b', 1, twoCamps),
+    page('outside', 'c', 1, twoCamps),
+  ]
+  const level = (s: { file: string }) =>
+    s.file === 'a' ? 'full-size-only' : s.file === 'c' ? 'hidden' : 'shows'
+
+  it('marks a difference too fine for the reduced picture, and keeps its full-size picture', () => {
+    const marked = markTooFine(buildShown(results(pages), undefined, sourceOf), level)
+    const find = (file: string) => marked.differs.find((s) => s.file === file)
+    expect(find('a')?.diffTooFine).toBe(true)
+    expect(find('a')).not.toHaveProperty('diffHidden')
+    expect(find('b')).not.toHaveProperty('diffTooFine')
+    expect(marked.split.find((s) => s.file === 'a')?.diffTooFine).toBe(true)
+    const copies = imagesOf(marked, '/out').map((c) => c.to)
+    expect(copies).toContain('outside/a-1-inkbar-diff.webp')
+    expect(copies).toContain('outside/b-1-inkbar-diff.webp')
+  })
+
+  it('copies no picture whose marks do not show even at full size', () => {
+    const marked = markTooFine(buildShown(results(pages), undefined, sourceOf), level)
+    const c = marked.differs.find((s) => s.file === 'c')
+    expect(c).toMatchObject({ diffTooFine: true, diffHidden: true })
+    expect(imagesOf(marked, '/out').map((x) => x.to)).not.toContain(
+      'outside/c-1-inkbar-diff.webp'
+    )
+  })
+
+  it('is decided afresh: an earlier flag is not carried over', () => {
+    const marked = markTooFine(
+      buildShown(results(pages), undefined, sourceOf),
+      () => 'hidden'
+    )
+    const again = buildShown(results(pages), marked, sourceOf).differs[0]
+    expect(again).not.toHaveProperty('diffTooFine')
+    expect(again).not.toHaveProperty('diffHidden')
+  })
+})
+
+describe('selectionOf', () => {
+  const pass = (
+    picked: number,
+    removed: string[],
+    facts: { readBeforeDrawing?: boolean; leftOutShowedDifferences?: true } = {}
+  ) => ({ offset: 0, picked, read: true, leftOut: removed.length, removed, ...facts })
+  const govdocs1 = {
+    subsets: ['000'],
+    stride: 6,
+    passes: [
+      pass(4, ['a', 'b'], { readBeforeDrawing: false, leftOutShowedDifferences: true }),
+      pass(3, ['c'], { readBeforeDrawing: true }),
+    ],
+    picked: 7,
+    byHand: 2,
+    removedByHand: ['d'],
+    removed: 4,
+    pending: 0,
+  }
+
+  it('gives the totals and, for each pass, what it picked, what it left out and when it was read', () => {
+    expect(selectionOf(govdocs1)).toEqual({
+      picked: 7,
+      byHand: 2,
+      byHandLeftOut: 1,
+      removed: 4,
+      passes: [
+        {
+          picked: 4,
+          leftOut: 2,
+          readBeforeDrawing: false,
+          leftOutShowedDifferences: true,
+        },
+        {
+          picked: 3,
+          leftOut: 1,
+          readBeforeDrawing: true,
+          leftOutShowedDifferences: false,
+        },
+      ],
+    })
+  })
+
+  it('refuses while any file has pages not yet read, since the set is not settled', () => {
+    expect(() => selectionOf({ ...govdocs1, pending: 3 })).toThrow(
+      /3 outside files are pending/
+    )
+  })
+
+  it('refuses a pass that does not say when it was read', () => {
+    expect(() =>
+      selectionOf({ ...govdocs1, passes: [govdocs1.passes[0]!, pass(3, ['c'])] })
+    ).toThrow(/pass 2 does not say whether it was read before drawing/)
+  })
+
+  it('refuses a pass read before drawing that claims what its drawings showed', () => {
+    expect(() =>
+      selectionOf({
+        ...govdocs1,
+        passes: [
+          govdocs1.passes[0]!,
+          pass(3, ['c'], { readBeforeDrawing: true, leftOutShowedDifferences: true }),
+        ],
+      })
+    ).toThrow(/pass 2 was read before drawing/)
+  })
+
+  it('refuses passes that do not add up to the totals', () => {
+    expect(() => selectionOf({ ...govdocs1, picked: 8 })).toThrow(/picked/)
+    expect(() => selectionOf({ ...govdocs1, removed: 3 })).toThrow(/left out/)
   })
 })

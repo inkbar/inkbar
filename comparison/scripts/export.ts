@@ -26,7 +26,12 @@ import {
   checkBudget,
   checkPublishable,
   imagesOf,
+  markTooFine,
+  pdfiumShare,
+  withTallies,
+  marksShow,
   scaleToWidth,
+  selectionOf,
 } from '../src/export.ts'
 import { OUT_DIR, writeWhole } from '../src/out-files.ts'
 import { readPng } from '../src/png.ts'
@@ -110,6 +115,16 @@ function sourceOf(set: SetName, file: string): string {
 
 const resultsText = readFileSync(join(OUT_DIR, 'results.json'), 'utf8')
 const results = JSON.parse(resultsText) as Results
+const passOf = new Map(
+  corpus.files.map((f) => [
+    f.name,
+    f.byHand !== undefined ? ('byHand' as const) : (f.pass ?? 0),
+  ])
+)
+// Refuses while any outside file is pending; `outsideFiles()` leaves pending files out as well.
+const selection = withTallies(selectionOf(corpus.govdocs1), results, (file) =>
+  passOf.get(file)
+)
 const stale = [...new Set(results.pages.map((p) => `${p.set}/${p.file}`))].filter(
   (name) => {
     const [set, file] = name.split('/') as [SetName, string]
@@ -127,8 +142,7 @@ const previous = existsSync(shownPath)
 const handPicked = new Set(
   corpus.files.filter((f) => f.byHand !== undefined).map((f) => f.name)
 )
-const { picked, byHand, removed } = corpus.govdocs1
-const shown = buildShown(
+const built = buildShown(
   results,
   previous,
   sourceOf,
@@ -137,10 +151,25 @@ const shown = buildShown(
       join(OUT_DIR, page.set, page.file, `page-${page.page}-inkbar-${renderer}-diff.png`)
     ),
   {
-    selection: { picked, byHand, removed },
+    selection,
+    fixtures: pdfiumShare(results, fromPdfium),
     byHand: (set, file) => set === 'outside' && handPicked.has(file),
   }
 )
+// Where a difference picture's marks fade out at the width a row shows it, the site says so and
+// links the full-size picture; where they fade out even at full size, the picture is left out.
+const shown = markTooFine(built, (entry) => {
+  const picture = readPng(
+    join(
+      OUT_DIR,
+      entry.set,
+      entry.file,
+      `page-${entry.page}-inkbar-${entry.diffWith}-diff.png`
+    )
+  )
+  if (marksShow(picture)) return 'shows'
+  return marksShow(picture, MAX_WIDTH) ? 'full-size-only' : 'hidden'
+})
 
 /**
  * `picture` as lossless WebP, without alpha when it is opaque throughout. Throws when the file

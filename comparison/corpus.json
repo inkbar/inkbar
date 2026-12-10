@@ -1,9 +1,270 @@
 {
   "govdocs1": {
     "subsets": ["000", "001", "002", "003"],
-    "picked": 121,
+    "stride": 6,
+    "passes": [
+      {
+        "offset": 0,
+        "picked": 121,
+        "read": true,
+        "leftOut": 69,
+        "removed": [
+          "000016",
+          "000025",
+          "000142",
+          "000157",
+          "000266",
+          "000332",
+          "000340",
+          "000350",
+          "000357",
+          "000370",
+          "000570",
+          "000588",
+          "000594",
+          "000676",
+          "000748",
+          "000840",
+          "000885",
+          "001081",
+          "001107",
+          "001256",
+          "001280",
+          "001298",
+          "001311",
+          "001379",
+          "001385",
+          "001465",
+          "001488",
+          "001499",
+          "001508",
+          "001565",
+          "001659",
+          "001666",
+          "001796",
+          "001854",
+          "001928",
+          "001980",
+          "002165",
+          "002173",
+          "002181",
+          "002207",
+          "002250",
+          "002319",
+          "002388",
+          "002478",
+          "002671",
+          "002704",
+          "002713",
+          "002928",
+          "003010",
+          "003049",
+          "003070",
+          "003105",
+          "003166",
+          "003173",
+          "003181",
+          "003188",
+          "003401",
+          "003410",
+          "003420",
+          "003432",
+          "003623",
+          "003664",
+          "003677",
+          "003701",
+          "003823",
+          "003945",
+          "003952",
+          "003959",
+          "003969"
+        ],
+        "readBeforeDrawing": false,
+        "leftOutShowedDifferences": true
+      },
+      {
+        "offset": 2,
+        "picked": 120,
+        "read": true,
+        "leftOut": 79,
+        "removed": [
+          "000011",
+          "000020",
+          "000135",
+          "000147",
+          "000272",
+          "000336",
+          "000345",
+          "000353",
+          "000360",
+          "000562",
+          "000574",
+          "000590",
+          "000605",
+          "000742",
+          "000751",
+          "000770",
+          "000853",
+          "000899",
+          "000955",
+          "001032",
+          "001064",
+          "001071",
+          "001092",
+          "001148",
+          "001270",
+          "001284",
+          "001300",
+          "001341",
+          "001374",
+          "001388",
+          "001481",
+          "001490",
+          "001512",
+          "001650",
+          "001673",
+          "001680",
+          "001882",
+          "001930",
+          "001964",
+          "001987",
+          "002169",
+          "002175",
+          "002185",
+          "002209",
+          "002314",
+          "002332",
+          "002453",
+          "002463",
+          "002471",
+          "002483",
+          "002491",
+          "002665",
+          "002693",
+          "002707",
+          "002717",
+          "002732",
+          "002843",
+          "002988",
+          "003045",
+          "003052",
+          "003065",
+          "003114",
+          "003183",
+          "003192",
+          "003207",
+          "003403",
+          "003413",
+          "003424",
+          "003439",
+          "003680",
+          "003689",
+          "003695",
+          "003858",
+          "003864",
+          "003897",
+          "003947",
+          "003954",
+          "003962",
+          "003971"
+        ],
+        "readBeforeDrawing": true
+      },
+      {
+        "offset": 4,
+        "picked": 121,
+        "read": true,
+        "leftOut": 80,
+        "removed": [
+          "000013",
+          "000140",
+          "000150",
+          "000166",
+          "000324",
+          "000338",
+          "000347",
+          "000362",
+          "000368",
+          "000568",
+          "000578",
+          "000586",
+          "000592",
+          "000610",
+          "000632",
+          "000746",
+          "000753",
+          "000813",
+          "000834",
+          "000878",
+          "000904",
+          "001024",
+          "001059",
+          "001067",
+          "001097",
+          "001132",
+          "001150",
+          "001273",
+          "001294",
+          "001376",
+          "001406",
+          "001528",
+          "001657",
+          "001664",
+          "001676",
+          "001785",
+          "001815",
+          "001977",
+          "002096",
+          "002171",
+          "002179",
+          "002203",
+          "002211",
+          "002317",
+          "002356",
+          "002384",
+          "002456",
+          "002465",
+          "002476",
+          "002487",
+          "002577",
+          "002678",
+          "002698",
+          "002710",
+          "002738",
+          "002860",
+          "002918",
+          "002959",
+          "003054",
+          "003068",
+          "003158",
+          "003178",
+          "003194",
+          "003397",
+          "003406",
+          "003417",
+          "003428",
+          "003648",
+          "003674",
+          "003682",
+          "003699",
+          "003827",
+          "003834",
+          "003853",
+          "003860",
+          "003866",
+          "003941",
+          "003950",
+          "003957",
+          "003978"
+        ],
+        "readBeforeDrawing": true
+      }
+    ],
+    "picked": 362,
     "byHand": 1,
-    "removed": 48
+    "removedByHand": [],
+    "removed": 228,
+    "pending": 0
   },
   "files": [
     {
@@ -20,14 +281,6 @@
       "sha256": "df31661421b7acece48d463c36fd19b2fc9bdddde2e07199e1ee0d450e86795c",
       "source": "govdocs1",
       "origin": "http://energycommerce.house.gov/Investigations/NuclearSafety.Spreadsheet.ListofIPPprojects.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "000340",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
-      "sha256": "44c4c567e806eeea2db1aa58990430469cee8ec36f1b9a6d7d73dd9f42b28cb9",
-      "source": "govdocs1",
-      "origin": "http://www.usdoj.gov/dea/dea_museum0508.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -55,27 +308,11 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "000588",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
-      "sha256": "e03fb6c45305fb132a2a5dc433eeeb704c2cb978aa8481ec8e04cdbb4dc03e36",
-      "source": "govdocs1",
-      "origin": "http://www.ers.usda.gov/Amberwaves/April03/pdf/InvasiveSpecies.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
       "name": "000628",
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
       "sha256": "93913f1b286af0da6f1b0685d1583b69ff2b2b1859abda0302f99b1e093231c2",
       "source": "govdocs1",
       "origin": "http://www.usbr.gov/uc/progact/salinity/pdfs/ColoradoRiverbelowParkerDam.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "000748",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
-      "sha256": "3683a7c0e58dfa370823c9670d3591808329f7a9ff93972fd69bb9fe53d08790",
-      "source": "govdocs1",
-      "origin": "http://robotics.nasa.gov/events/lego/rules.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -143,35 +380,11 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "001081",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
-      "sha256": "60a56a041eeec05c5973a0483312e23f0a3faccd2b7f7d21cc8b8dacdd7d7953",
-      "source": "govdocs1",
-      "origin": "http://www.sec.gov/news/digest/1985/dig022785.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
       "name": "001135",
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
       "sha256": "24d47654f345193e404ddb859d6fd56f4e0103c547cb990849cf941f60fb25da",
       "source": "govdocs1",
       "origin": "http://www.hud.gov/offices/pih/publications/notices/00/att2000-18_dce.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "001256",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
-      "sha256": "cafca459d62c6dbf7a86e37ab4b71d4bf560ecd51a006f3719884d964a1699da",
-      "source": "govdocs1",
-      "origin": "http://www.mcc.gov/documents/transcript-071408-burkinafasooutreach.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "001280",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
-      "sha256": "aa8323dd3df1eb00a536f30a6a961d0ec299347bbfc09c16cec929120ca28b41",
-      "source": "govdocs1",
-      "origin": "http://www.plant-materials.nrcs.usda.gov/pubs/stpmcpr7576.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -188,22 +401,6 @@
       "sha256": "0631b09456b584fe3e4c598eb27403b153d37b7cff58b8305729977b3720624d",
       "source": "govdocs1",
       "origin": "http://www.state.gov/documents/organization/113361.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "001499",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
-      "sha256": "b4b87fd5bb1ab49b6f9577360a594f3dbbf5e6d4876bd3b9fe536fddd91cda7d",
-      "source": "govdocs1",
-      "origin": "http://www.ihs.gov/JobsCareerDevelop/CareerCenter/Vacancy/pdf/35006-11282008073843.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "001565",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
-      "sha256": "121503ca5216c29d1352013743677aa3e6d619b2126a38af7072cc75ded1ef8a",
-      "source": "govdocs1",
-      "origin": "http://www.flmb.uscourts.gov/administrativeorders/tampa/TPA-2008-13.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -236,14 +433,6 @@
       "sha256": "609b16c61762032dc5e548c98d64bf574286876c35e261d5e47f981e9976da79",
       "source": "govdocs1",
       "origin": "http://hraunfoss.fcc.gov/edocs_public/attachmatch/DOC-279186A1.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "001928",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
-      "sha256": "2c4df6924224582b292a4a4982fbc603d17305d749b2cc750c03cee036913610",
-      "source": "govdocs1",
-      "origin": "http://hraunfoss.fcc.gov/edocs_public/attachmatch/DOC-267605A1.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -287,14 +476,6 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "002181",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
-      "sha256": "8a5f425fd55059f783e2dc5e9aefb05d24a47fbc7e41ea7f83d9bd6258435bff",
-      "source": "govdocs1",
-      "origin": "http://ntl.bts.gov/lib/8000/8500/8570/57.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
       "name": "002192",
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
       "sha256": "23eb79dbb3f22c8c0eadfa33a24f93aead43c6012060eb44433520d24a9b0589",
@@ -303,35 +484,11 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "002207",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
-      "sha256": "c3bd44f0ef431b7dd2d9b0864f5eda0e08bd3ad7fa0afcae5120f9b417c3ea6d",
-      "source": "govdocs1",
-      "origin": "http://www.iand.uscourts.gov/e-web/decisions.nsf/0/68BC4CC8DFE918B2862572DE0073FFB1/$File/dr.johnssanctions.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "002250",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
-      "sha256": "1b412a18470d55356ac89c9e82fc9fd0600405cf327a9d079ad1ff52d36a0a01",
-      "source": "govdocs1",
-      "origin": "http://www.atp.nist.gov/eao/sp950-2/chapt2-7.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
       "name": "002372",
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
       "sha256": "2d469fbab6257867d6dfaa54727bfda9f5fa2f8e9292a06bd71403f0270df8c7",
       "source": "govdocs1",
       "origin": "http://edocket.access.gpo.gov/2005/pdf/05-24627.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "002388",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
-      "sha256": "8e89d6e5e365bb97c50761cc6e0d135f9b041cda219b685b234bdbeac854d537",
-      "source": "govdocs1",
-      "origin": "http://financialservices.house.gov/media/pdf/021605jz.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -359,20 +516,13 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "002478",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
-      "sha256": "cea53ba87504560d809be7c569e2c981cbab67c9be16872fa26c88a4e4dac03d",
-      "source": "govdocs1",
-      "origin": "http://www.blm.gov/or/oregontrail/files/calendar_june_2008.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
       "name": "002489",
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
       "sha256": "a25212fee38a8c5db5a06967c15e5b025c5cf97b8adbe5a5050f2b20272847e3",
       "source": "govdocs1",
-      "origin": "http://www.epa.gov/aed/html/comm/posters/Mills_PeerRev07FINAL.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
+      "origin": "http://www.epa.gov/aed/html/comm/posters/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "urlTrimmed": true
     },
     {
       "name": "002620",
@@ -439,43 +589,11 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "003010",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "c99cb8c8bda25c93ee4dfed3a2949ae8a6d7371f3e6dbfee5bed7a8b39e5139d",
-      "source": "govdocs1",
-      "origin": "http://epa.gov/pesticides/foia/reviews/081901/081901-243.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "003049",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "25939f6e30d56d8a5913543a5c6ffd28cdf977ddc1eebd580ca96fe745160c95",
-      "source": "govdocs1",
-      "origin": "http://www.bls.gov/oco/pdf/ocos105.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
       "name": "003063",
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
       "sha256": "769381194e634a1229e8ce71f050d6bcf03618a650d49bddc9567e25e3e7dc2a",
       "source": "govdocs1",
       "origin": "http://history.nasa.gov/alsj/a15/a15mrp6.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "003166",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "7a473872de609def998882edc4399eb575fd05d4a75329880b2423c9f1023dd2",
-      "source": "govdocs1",
-      "origin": "http://www.uspto.gov/go/com/sol/foia/ttab/2dissues/1997/74480683.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "003188",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "f4dfebc119094ccf795a8de109a4ced5178a9c0360403b211229838d4e421cb6",
-      "source": "govdocs1",
-      "origin": "http://hotdocs.usitc.gov/tata/hts/other/rel_doc/bill_reports/hr-2287.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -492,14 +610,6 @@
       "sha256": "be46be496941d23590b8e681acbc6e116a4b69d911d6b61031589df54ca02c3b",
       "source": "govdocs1",
       "origin": "http://edocket.access.gpo.gov/2008/pdf/E8-17131.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
-    },
-    {
-      "name": "003677",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "75d162ca6ec38fb1c8da94945936defa2c5364daf502b78e005bada53266dc13",
-      "source": "govdocs1",
-      "origin": "http://www.fhwa.dot.gov/planning/criteria.pdf",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
@@ -575,20 +685,747 @@
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
     },
     {
-      "name": "003959",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "7cd52b5021bb3710e45b6e0ae564d39aaaa88ef7ca2cd624eb3048ea2443a8ec",
+      "name": "000162",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "1b7b94191ff4628aad03980c6a3a09f16685e849ff5407bf6fa986d62607fbbe",
       "source": "govdocs1",
-      "origin": "http://www.tva.gov/power/projects/rutherford/parcelmaps/5.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
+      "origin": "http://oceanservice.noaa.gov/education/kits/estuaries/lessons/estuary_subrev.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
     },
     {
-      "name": "003969",
-      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
-      "sha256": "42f35622cbe0badeb8ead45888939878b17d1f8fdc566a9a8efaa28260c787e8",
+      "name": "000196",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "9c23f471a7896c13bd1bfb20c9198ed6d5890e446a818fa13bd16efba2a455ea",
       "source": "govdocs1",
-      "origin": "http://www.navcen.uscg.gov/lnm/d8mrs/lnm0807r.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
+      "origin": "http://www.copyright.gov/fedreg/2001/66fr24267.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "000366",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "4e10a486a034cb74652c93f9a21a8c659b0a539e84ea640e47ffa0f3a95dbd21",
+      "source": "govdocs1",
+      "origin": "http://www.usaid.gov/our_work/humanitarian_assistance/disaster_assistance/countries/lac/template/fs_sr/fy2007/lac_hs_fs05_09-05-2007.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "000373",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "18f79c510099a1f9f66bf0c9db1ebf570b2bbe8c74c946e6c25dd9ff50d548b7",
+      "source": "govdocs1",
+      "origin": "http://travel.state.gov/pdf/DV2009Russian.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "000584",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "5fede028ce2ac66b6bfd73443ee5f40e45be10089e4c4c8d50b643a7bf6391e4",
+      "source": "govdocs1",
+      "origin": "http://www.access.gpo.gov/congress/house/pdf/104hrg/37771.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "000630",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "bb4435c3c431f5b67e8f21b7242ebf86ccf2ff3b917cb2dcf1d67f81d61ae493",
+      "source": "govdocs1",
+      "origin": "http://fpc.state.gov/documents/organization/59025.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "000825",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "c8270912281ff72eb354cf9b4d296cad35222f3ed01c685809cd6059e440315e",
+      "source": "govdocs1",
+      "origin": "http://edocket.access.gpo.gov/cfr_2002/octqtr/pdf/49cfr570.6.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001039",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "242c30c27cf1b8b44891d12c4ef81369b05403e3c47714d99379e44748e7b7d7",
+      "source": "govdocs1",
+      "origin": "http://www.pueblo.gsa.gov/cic_text/health/genericdrugs/generics.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001057",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "ad28765a10d39215feb850381f05ed272cbf1b544c4512ab5af425afea3ca267",
+      "source": "govdocs1",
+      "origin": "http://www.nrc.gov/reading-rm/doc-collections/nuregs/staff/sr1793/chapter20.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001117",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "78e0cada8fea42d35bcb835c06b57c3d00273a09caf286fe7294f28d17466622",
+      "source": "govdocs1",
+      "origin": "http://www.epa.gov/reg3hwmd/super/sites/VAD980554984/pdf/Explanation_of_Significant_Differences.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001367",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "4d822720bc0d59af43b9dd8ffbc11f9aa7631dfbaa7061740b7718add0992a5c",
+      "source": "govdocs1",
+      "origin": "http://edocket.access.gpo.gov/2007/pdf/E7-19273.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001381",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "e7a1a8d1dd44544a6e58437b49604fe728f8cccaca6dfdc61224e6b451348701",
+      "source": "govdocs1",
+      "origin": "http://training.nwcg.gov/pre-courses/s232/S-232%20Appendix%20D.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001503",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "e6b8ea7afbcfcf82e27438f6dd39bcd30397214d0ebb9d0ac27c784055e27435",
+      "source": "govdocs1",
+      "origin": "http://csrc.nist.gov/publications/nistpubs/800-16/800-16.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001661",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "d14c740e9caed94eae6aca27e864c0bf3c8e197826cb68f078c48b1d8563cdf5",
+      "source": "govdocs1",
+      "origin": "http://www.fda.gov/cder/mapp/5310.7R.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001686",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "a6c4bc57d052f8bc224fffd0816ef70e138fc728ab3148d4c6fc877d3de05eac",
+      "source": "govdocs1",
+      "origin": "http://oceanexplorer.noaa.gov/explorations/02galapagos/background/education/media/gal_gr7_8_l2.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001696",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "f58d1faa6ca8d7fa0067a00116517af313d0c6b0d72cfc11f3adf9925fc2fb6d",
+      "source": "govdocs1",
+      "origin": "http://www.nps.gov/yell/planyourvisit/upload/chapter3.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001770",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "2d1a5f1e34c5317d3c66059c02fd1ce652c49662bbfb2cd8a314ddaa2b4a5d26",
+      "source": "govdocs1",
+      "origin": "http://www.naco.faa.gov/d-tpp/0903/06123N18.PDF",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001800",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "dca0f2973dadee57fb53eaeff9f313607c7d8c8299669fa9793db004018a1e0f",
+      "source": "govdocs1",
+      "origin": "http://www.nwcg.gov/pms/pubs/SMG/1-58.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001940",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "7557f7466e3f647c5cbcd32573c41e288cb13e3ffb3052edca7f6429366cc57e",
+      "source": "govdocs1",
+      "origin": "http://www.sec.gov/rules/final/2007/34-55970.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "001948",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "2dede39ea1958b8df3108cecda0c584b3a76a6cf7f1e3b501ed1d4bc1ee78ec6",
+      "source": "govdocs1",
+      "origin": "http://www.nal.usda.gov/ric/ricpubs/rural_development_table.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002021",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "7d8fb27fddb49ac74466b31bf8c6788e763073df226bda04eaca5e80bd217f31",
+      "source": "govdocs1",
+      "origin": "http://hotdocs.usitc.gov/docs/pubs/701_731/pub3791.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002198",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "a144b77f0b2e727777fc0fdf74f4695b0871ad603c0a17e95b637ec6d0c4e4e8",
+      "source": "govdocs1",
+      "origin": "http://www.federalreserve.gov/boarddocs/Meetings/2000/20000203/20000203-OpenMemoItem.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002377",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "a2b83e00f39fe98bc2c4acc00c22a310a4361806607cb85f74d760b45be915c7",
+      "source": "govdocs1",
+      "origin": "http://www.atp.nist.gov/eao/sp950-3/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1,
+      "urlTrimmed": true
+    },
+    {
+      "name": "002397",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "0c5db7642dfe9e285e75ae6b495d8401987927424b4cf7cef9a79509c984af2d",
+      "source": "govdocs1",
+      "origin": "http://science.nature.nps.gov/im/units/ucbn/docs/NPSpecies/NPSpp_SpeciesList_CIRO_20081002.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002675",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "0f05a79eac26ac67302ce2a98a966d9bfc2f17b01e03731b24d3584375cf1eb9",
+      "source": "govdocs1",
+      "origin": "http://www.nhtsa.dot.gov/CARS/rules/rulings/CRS-Rate/FinalNote/scoresappendixC.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002857",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "9bbd30ea93a89fa33c983f1edbe66b7a0de34888ba0ae5067d08b32effaa6b3b",
+      "source": "govdocs1",
+      "origin": "http://www.fda.gov/opacom/lowlit/sdiabetes_brochure.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002867",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "a9841ef765a47e3fcf59531d883cae33486360f16ff0dc9d81eb170bf016d2a9",
+      "source": "govdocs1",
+      "origin": "http://ndep.nih.gov/diabetes/pubs/KidsTips_What_Spanish.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002910",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "ecd1e17809b94c65605e47a27b62c6b08271f36bc11b0b83aa7c6fac635a2ce5",
+      "source": "govdocs1",
+      "origin": "http://www.naco.faa.gov/d-tpp/0903/05894L1.PDF",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "002935",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "9cb3d3fa384efcd80979b67d728624198e3e50c7c52d727d1dfceec73dacb4dc",
+      "source": "govdocs1",
+      "origin": "http://www2.census.gov/geo/www/bas/bas09/st40_ok/inc_plc/p4027650_francis/BAS09P14000027650_001.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003073",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "2801d6993cab320fe123e06371489654e9feff0dfb61d99cfdb50a80605d6d8a",
+      "source": "govdocs1",
+      "origin": "http://edocket.access.gpo.gov/2004/pdf/04-7934.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003169",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "64560b159b4c7e2cb433283f42b03c56fc8276947e6c2c9822e6c8d868e74124",
+      "source": "govdocs1",
+      "origin": "http://egsc.usgs.gov/isb/pubs/teach-pack/exploringmaps/exploration.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003176",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "be9127d42d9b364df9f14b32e3cf3e7c0519d40fd8d7f84c759207214230ad3c",
+      "source": "govdocs1",
+      "origin": "http://www.aphis.usda.gov/animal_health/vet_biologics/publications/notice_00_15.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003300",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "6cc25fee963cfcb5b29edfaa01c44230a2c63059be79b4b6d5f13958e8037c7e",
+      "source": "govdocs1",
+      "origin": "http://edocket.access.gpo.gov/2008/pdf/E8-17132.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003638",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "0961e23d92b6d58d189532417cb5768313aa02f85c0573961f5e2eddfc22c5ba",
+      "source": "govdocs1",
+      "origin": "http://www.cbo.gov/doc.cfm?index=4199&type=1",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003667",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "6b24f1a0865a4c9b12576cfcad6440a10675dd0b70d9e6dc9be47d2e61c22ce2",
+      "source": "govdocs1",
+      "origin": "http://www.epa.gov/emfjulte/html/pubs/docs/groupdocs/symposia/symp2002/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1,
+      "urlTrimmed": true
+    },
+    {
+      "name": "003704",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "1b0667f84b1b54f0ca2a015502de4302b2d44ff528ea93ac234fa6e24cb02142",
+      "source": "govdocs1",
+      "origin": "http://www.cftc.gov/stellent/groups/public/@newsroom/documents/file/cftcstaffreportonswapdealers09.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003787",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "14ed43adb213fe84b02240a327b3ad43c875489b30d26509634132216c95433d",
+      "source": "govdocs1",
+      "origin": "http://lcweb2.loc.gov/frd/cs/profiles/Russia.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003825",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "5f484df6222d8a5f58e31ad003b30a761a01a1818026d5556df58439dbff71b3",
+      "source": "govdocs1",
+      "origin": "http://www.fe.doe.gov/education/energylessons/gas/MS_NatGas_Studyguide.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003832",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "bf3f1d8a767b2467cf9e56b087d6c86a6c07385b94e4402cc40a2310ec8c4c77",
+      "source": "govdocs1",
+      "origin": "http://schumer.senate.gov/SchumerWebsite/media/energy.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003839",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "2e0fc79d3f4b99cffeb7a10c544f7038ad98ce962e482ef7222726b92be4b5cf",
+      "source": "govdocs1",
+      "origin": "http://censtats.census.gov/data/NV/1603227325.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "003851",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "1bc59537d382fb0f0dc6bb92339ebb8242fc86c7c4161d940bb6ef7b7b011e0d",
+      "source": "govdocs1",
+      "origin": "http://www.yoto98.noaa.gov/poster/compan.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 1
+    },
+    {
+      "name": "000022",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "7d67ca64d83ab9a046874777c6ce27a8951743f97c78b188cbaa32d02f022179",
+      "source": "govdocs1",
+      "origin": "http://www.fws.gov/pacific/ea/tribal/treaties/Tribes_Mid_or.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "000251",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "4c9b04ab63ae1373d234d519643cb9add03be9c3199d35db3c2984bf56d4827e",
+      "source": "govdocs1",
+      "origin": "http://www.fas.usda.gov/GainFiles/200002/25607177.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "000355",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "939e4b3c2b435619800e75c1ed1018aa0842d1dacc73f45f239958f29b79fc08",
+      "source": "govdocs1",
+      "origin": "http://www.ssa.gov/medicareoutreach2/Pursepill-RU.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "000380",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/000.zip",
+      "sha256": "ad38a1bb51c144ce61e4df798d5753aeb7125bdee005fbfbfe07d48294486c18",
+      "source": "govdocs1",
+      "origin": "http://www.dol.gov/esa/regs/compliance/posters/FLSAPosterRuss.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001034",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "72fa826808b7e0fa049692c93ea59155cd0c6d3e77641d5b7cc85d21ab258e77",
+      "source": "govdocs1",
+      "origin": "http://www.va.gov/vdl/documents/Financial_Admin/Generic_Code_Sheet_(GCS)/gcs2user.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001042",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "cd1939be34ba0c8bd7c50d8cdc4fc409a32b984b98cb07f9d3a0187e677827f3",
+      "source": "govdocs1",
+      "origin": "http://www.va.gov/vdl/documents/Financial_Admin/Generic_Code_Sheet_(GCS)/gcs2inst.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001073",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "af8c6e460242a9be68adf402cd14c9a0081f19d9e6c2da1230323444aa8e0bb7",
+      "source": "govdocs1",
+      "origin": "http://www.cms.hhs.gov/PrescriptionDrugCovGenIn/Downloads/PlanFinderAnalysis.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001306",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "d605a34ce8ec8361e4d8e2206f933d15289cc386adab30eb43278604b2c355b9",
+      "source": "govdocs1",
+      "origin": "http://www.cfsan.fda.gov/~acrobat/cp03003.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001355",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "54117328d42b9da5cb7357ee2a40dd10e2c8dcdfbdc736478427cfd53f274ae6",
+      "source": "govdocs1",
+      "origin": "http://www.fda.gov/OHRMS/DOCKETS/98fr/092608.toc.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001369",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "8b978722b6e2a559746622fbf91a4d097c356f6156acdb644c89e0738a4bf902",
+      "source": "govdocs1",
+      "origin": "http://www.fws.gov/southwest/es/arizona/Documents/Biol_Opin/050506_BeaverDamWash.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001383",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "630dbd66baefb701237dd2a08c894c99bb2936b747b74a6dd125c888ebb4dd9a",
+      "source": "govdocs1",
+      "origin": "http://www.epa.gov/epawaste/hazard/tsd/td/combust/finalmact/sumshtpdf/indvdata-pdf/760.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001484",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "3882cfee5df84f9cc1f395fe00cec843c3e81ff09a8026ea05da818243854ad5",
+      "source": "govdocs1",
+      "origin": "http://www.hhs.gov/bloodsafety/presentations/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2,
+      "urlTrimmed": true
+    },
+    {
+      "name": "001495",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "b4914e037ec5548fff847bef542f4b2a0922018df4909259dd206d6c7b5b4ba3",
+      "source": "govdocs1",
+      "origin": "http://safenet.nifc.gov/safenet.nsf/8dcb5858a1604c7187256c00000b9047/$FILE/review00.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001505",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "320c62e61aa8bafdfb25fcdb3c395d0cbd2be3472f1a076c325bbb6c923ef0a5",
+      "source": "govdocs1",
+      "origin": "http://www.house.gov/budget_republicans/hearings/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2,
+      "urlTrimmed": true
+    },
+    {
+      "name": "001682",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "8d927b5141047eed9f6b6a5e95100b75eb400dd885604602d5a817c03529feee",
+      "source": "govdocs1",
+      "origin": "http://www.nrc.gov/materials/ml023520399.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001689",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "80b2743d756ef142c096ee2399a4a9ca0917c747cfea36b6010e976b50c7d0f9",
+      "source": "govdocs1",
+      "origin": "http://www.cms.hhs.gov/Transmittals/downloads/B0107.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001737",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "4b78c3e1c3c4e84f3b01d9267525e64afdbc88cdd0400828220ffba07c730c9d",
+      "source": "govdocs1",
+      "origin": "http://www.drugabuse.gov/about/smokefreelist707.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001926",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "c852547b9076008d505d7440dd5fc55b78b7eeabfede116d0d40f9b87cd21f3f",
+      "source": "govdocs1",
+      "origin": "http://www.sec.gov/rules/exorders/2008/34-59164.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001932",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "b6fb0c24fe80134af7c98c032ff291714239b7cb8bad598cc62d1f8e6f44b0cb",
+      "source": "govdocs1",
+      "origin": "http://www.uspto.gov/web/offices/opc/documents/coi.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001943",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "e2240ff6cf2a22b693f463cd5b78f73dc388e48ebe3a72fc12da42109f7fe5c4",
+      "source": "govdocs1",
+      "origin": "http://www.fws.gov/Northeast/planning/Rhode%20Island%20refuges/waterfowl%20hunting%20CD.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001950",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "73e1ea616e7d19aec19b2eb5f1733ce84c7d74e80b89cb5a8fb020830ce5f406",
+      "source": "govdocs1",
+      "origin": "http://www.senate.gov/artandhistory/history/resources/pdf/CommitteeChairs.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001957",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "e23180374894155794577c112c60bd1e58604eda4eb6372d30eeefe3159988d9",
+      "source": "govdocs1",
+      "origin": "http://www.ojp.usdoj.gov/bjs/pub/pdf/fuo.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "001989",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
+      "sha256": "1c5dcefba2948e78a3d7ebe8573eb7119dea3149477e252a15636fbcd85cd120",
+      "source": "govdocs1",
+      "origin": "http://www.state.gov/documents/organization/105827.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002188",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "ac61413f48aeaef28ff2a4955e395b609eec535105a7d5fcfb58869c258daec1",
+      "source": "govdocs1",
+      "origin": "http://ntrs.nasa.gov/archive/nasa/casi.ntrs.nasa.gov/19930082840_1993082840.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002406",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "1c880644d4976e7643f2b5cb094a3de44fbb10aca8418f2a37f06257ffd09164",
+      "source": "govdocs1",
+      "origin": "http://www.cdc.gov/niosh/hhe/reports/pdfs/2005-0227-3049.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002669",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "2049c18a302aeff46019af335aa5db033306d6610295407047c40c0474305950",
+      "source": "govdocs1",
+      "origin": "http://www.rurdev.usda.gov/or/biz/BIpriority.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002719",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "e0f4ab92ddafc35a93ac5e448ac9df9776a1106771d34f47fb85e83cdabb3cab",
+      "source": "govdocs1",
+      "origin": "http://www.gsfc.nasa.gov/gsfc/service/gallery/fact_sheets/sts95/sem.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002846",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "cbb0347d7083e182b84b537e2c36ccd3d184e14d1420015f2071afadde1e6d56",
+      "source": "govdocs1",
+      "origin": "http://www.fcc.gov/cgb/consumerfacts/spanish/sp_backgroundnoise.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002872",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "d2b0cd2ffc5ea4165c5633ebddbe669100c83c255679891cd3659dc42bb0b1e9",
+      "source": "govdocs1",
+      "origin": "http://diabetes.niddk.nih.gov/spanish/pubs/medicines_ez/WINTKA_DiabetesMeds_SP.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "002996",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
+      "sha256": "59986cc2f537f2577de0d75ab05a22cf3b32a269ddd18cee986d8eae995b5ce6",
+      "source": "govdocs1",
+      "origin": "http://www.osd.noaa.gov/download/documents/dcprs_Standards.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003047",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "1aee66b23bd2acda420c9d37f732c165528e7c0a8baba20631f1a5b7bdf1e33a",
+      "source": "govdocs1",
+      "origin": "http://www.copyright.gov/history/bios/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2,
+      "urlTrimmed": true
+    },
+    {
+      "name": "003077",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "ae389dfb25ed73344f3236b9ef88266ca04acf15e03948234836067bbbdbd01a",
+      "source": "govdocs1",
+      "origin": "http://www.access.gpo.gov/congress/senate/pdf/108hrg/92685.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003171",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "d68a104bd7166c0c6989c0e730bcfb54882a9110141eb004baa87af3819f712d",
+      "source": "govdocs1",
+      "origin": "http://www.umesc.usgs.gov/documents/outreach/answers.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003185",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "64670229fcfdc97e007581828da98155b9b619358705a1282c52a946a645e8d0",
+      "source": "govdocs1",
+      "origin": "http://image.gsfc.nasa.gov/poetry/NASADocs/nasa1.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003280",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "d93b3728d8c6205f7bff151e5ce388b3293aacde30aa6a9423c29ce6daeb2c40",
+      "source": "govdocs1",
+      "origin": "http://epa.gov/superfund/policy/remedy/pdfs/542r-92005-s.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003484",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "c4bf63e515fd53c0579f0ef02d2d382769ade9f857c7e1b770fadd047b0c2c30",
+      "source": "govdocs1",
+      "origin": "http://www.hss.doe.gov/nuclearsafety/ns/techstds/standard/hdbk1011/h1011v3.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003691",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "2c479a9298732cfcd254b03aca74a6b838897c93e06b6dc7b7e7ebe980bda5fc",
+      "source": "govdocs1",
+      "origin": "http://www.ustreas.gov/press/releases/reports/q4progress%20update.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003706",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "c597574d1f0041676e4accb7bc258e6c7ec628ff1cf90cf7868a3c24f4034a12",
+      "source": "govdocs1",
+      "origin": "http://hsgac.senate.gov/public/_files/ACF6FB.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003821",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "9156ab8a9ff87f2b84dca1d64ef5e281cfe9680615df10a5868f6af4f9b4e9af",
+      "source": "govdocs1",
+      "origin": "http://www.fws.gov/policy/library/E7-9280.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003843",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "7211d7b2fe212f52565bf11ba1e8f930ecf3e1f1d333c1aad3788c76d82c0a85",
+      "source": "govdocs1",
+      "origin": "http://www.nps.gov/glba/naturescience/upload/gb_report_1997.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
+    },
+    {
+      "name": "003967",
+      "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
+      "sha256": "dd9b55245de57b6de09f5c613af85991faa23862a5c85bb6756a3f0afef0b0c0",
+      "source": "govdocs1",
+      "origin": "http://www.fas.usda.gov/gainfiles/200101/65679534.pdf",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "pass": 2
     },
     {
       "name": "001955",

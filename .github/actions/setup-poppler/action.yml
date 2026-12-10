@@ -1,0 +1,18 @@
+name: Set up Poppler
+description: Installs Poppler's command-line tools, which the comparison tool's tests read fonts and draw pages with.
+
+runs:
+  using: composite
+  steps:
+    # The package mirrors are sometimes mid-sync, so the install is tried up to three times.
+    - shell: bash
+      run: |
+        for attempt in 1 2 3; do
+          if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then exit 1; fi
+          sleep 20
+        done
+    - shell: bash
+      run: pdffonts -v
