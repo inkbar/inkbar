@@ -72,6 +72,29 @@ test('without custom-marks the marks stay buttons', async ({ mount, page }) => {
   await expect(page.locator('.line')).toHaveCount(0)
 })
 
+test('custom-marks changed to none turns the containers back into buttons in place', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(Harness, { props })
+  await expect(page.locator(`${mark('s0')} > .line`)).toHaveCount(2)
+  const host = await page.locator('.ink-page[data-page="0"]').elementHandle()
+  await cmp.update({ props: { ...props, customMarks: [] } })
+  await expect(page.locator(mark('s0', 'button'))).toHaveCount(1)
+  await expect(page.locator(mark('s1', 'button'))).toHaveCount(1)
+  await expect(page.locator('.line')).toHaveCount(0)
+  // No rebuild: the page host is the same node.
+  expect(await host.evaluate((el) => el.isConnected)).toBe(true)
+  await expect(page.locator('.ink-page[data-page="0"]')).toHaveCount(1)
+  expect(
+    await page
+      .locator('.ink-page[data-page="0"]')
+      .evaluate((el, before) => el === before, host)
+  ).toBe(true)
+  await cmp.update({ props })
+  await expect(page.locator(`${mark('s0')} > .line`)).toHaveCount(2)
+})
+
 test("roving: Tab enters once, steps through the mark's controls, and leaves", async ({
   mount,
   page,
