@@ -507,11 +507,16 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
   }
   const onUp = (e: PointerEvent): void => {
     if (!e.isPrimary || e.button !== 0 || foreign(e)) return
-    if (pressed === e.pointerId) pressed = undefined
+    const own = pressed === e.pointerId
+    if (own) pressed = undefined
     if (swallow.delete(e.pointerId)) {
       release(e.pointerId)
       return
     }
+    // A release in a host's content (a plugin mark's, a custom annotation's) whose press the
+    // controller never took is the host's: a tool acting on it would, say, turn a live text
+    // selection into markup. A release that ends a gesture the controller started still counts.
+    if (!own && inCustomContent(e.target)) return
     if (editingMade) {
       editingMade = false
       madeEdit?.onPointerUp(e, hitFor(ctx, e))
