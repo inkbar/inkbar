@@ -659,10 +659,10 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       e.preventDefault()
       to.focus()
     } else if (!back) {
-      // Nothing after the viewer: give focus back to the document, as `awaitTabStop` does,
-      // rather than let the browser's Tab land on a mark after this stop in the DOM.
-      e.preventDefault()
-      target.blur()
+      // Nothing after the viewer: the browser's Tab leaves the page, as from any last stop,
+      // passing by the marks' stop that may follow this one in the DOM. Blurring instead would
+      // leave the browser's Tab to start from here next time, and land on that stop.
+      marks?.passOver()
     }
   }
   el.addEventListener('keydown', onPageTab)

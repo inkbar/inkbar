@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
 import { writable } from '../model/readable'
@@ -189,10 +189,12 @@ describe('markFocus roving', () => {
       )
     ).toBe(true)
 
-    engine.viewport.scrollToPage(2)
+    // Page 1, whose marks all lie inside it: on page 2 the first sits above the page, out of
+    // sight, and so is passed over.
+    engine.viewport.scrollToPage(1)
     await settle()
     const top = container.scrollTop
-    const first = refs().find((r) => r.page === 2)
+    const first = refs().find((r) => r.page === 1)
     await until(() => same(stops()[0], first))
     expect(stops()).toHaveLength(1)
     expect(container.scrollTop).toBe(top)
@@ -241,6 +243,28 @@ describe('markFocus roving', () => {
     expect(same(stops()[0], ref)).toBe(true)
     expect(stops()).toHaveLength(1)
     expect(mark.tabIndex).toBe(0)
+  })
+
+  it('the entry is a mark in sight, not one on the same page above the view', async () => {
+    const { container, engine, stops, refs, same } = await setup({
+      markFocus: 'roving',
+      zoom: 2,
+    })
+    const page0 = refs().filter((r) => r.page === 0)
+    // Page 0 is taller than the view: bring its third row into view, its first above it.
+    engine.viewport.scrollToRect(0, page0[4]!.rect)
+    await settle()
+    expect(engine.viewport.visible.get()).toEqual([0])
+    const view = container.getBoundingClientRect()
+    const inSight = (ref: MarkRef) => {
+      const r = elementOf(container, ref)!.getBoundingClientRect()
+      return r.bottom > view.top && r.top < view.bottom
+    }
+    expect(inSight(page0[0]!)).toBe(false)
+    const first = page0.find(inSight)
+    expect(first).toBeDefined()
+    await until(() => same(stops()[0], first))
+    expect(stops()).toHaveLength(1)
   })
 
   it('no marks: the scroll area is the stop', async () => {
@@ -423,6 +447,27 @@ describe('markFocus roving handoffs', () => {
     expect(handled).toEqual(['PageDown', 'End'])
   })
 
+  it('PageDown from a focused mark leaves focus in sight', async () => {
+    const { container, engine, refs, focusRef } = await setup({ markFocus: 'roving' })
+    await focusRef(refs()[0]!)
+    await userEvent.keyboard('{PageDown}')
+    await until(() => engine.viewport.currentPage.get() === 1)
+    await settle()
+    // Page 0 is still mounted, but its marks are out of sight.
+    expect(engine.pages.has(0)).toBe(true)
+    expect(engine.viewport.visible.get()).not.toContain(0)
+    const active = document.activeElement as HTMLElement
+    const view = container.getBoundingClientRect()
+    if (active !== container) {
+      expect(active.matches(MARK_SELECTOR)).toBe(true)
+      const r = active.getBoundingClientRect()
+      expect(r.bottom > view.top && r.top < view.bottom).toBe(true)
+    }
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(engine.viewport.visible.get()).not.toContain(0)
+  })
+
   it('deleting the focused mark focuses the next in view', async () => {
     const { doc, container, refs, same, focusRef } = await setup({ markFocus: 'roving' })
     const page0 = refs().filter((r) => r.page === 0)
@@ -438,10 +483,33 @@ describe('markFocus roving handoffs', () => {
     expect(container.scrollTop).toBe(top)
   })
 
+  it('deleting the focused mark after its page reorders still focuses the next', async () => {
+    const { doc, refs, same, focusRef } = await setup({ markFocus: 'roving' })
+    const page0 = refs().filter((r) => r.page === 0)
+    const mark = page0[2]!
+    expect(mark.kind).toBe('annotation')
+    await focusRef(mark)
+    await settle()
+    // Earlier in reading order on the same page: the overlay puts its elements in order again,
+    // and the focused one blurs and takes focus back on the way.
+    doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 40, y: 720, width: 60, height: 30 },
+    })
+    await settle()
+    expect(same(document.activeElement, mark)).toBe(true)
+    await userEvent.keyboard('{Delete}')
+    expect(doc.annotations.get(mark.id)).toBeUndefined()
+    await until(() => same(document.activeElement, page0[3]))
+  })
+
   it('deleting the last mark in view focuses the previous in view, else the scroll area', async () => {
+    // Zoomed out so that all of page 0 shows, and no other page.
     const { doc, container, engine, findings, refs, same } = await setup({
       markFocus: 'roving',
       on: [0, 3],
+      zoom: 0.75,
     })
     expect(engine.viewport.visible.get()).toEqual([0])
     const remove = (ref: MarkRef) =>
@@ -524,6 +592,36 @@ describe('markFocus roving handoffs', () => {
     expect(same(document.activeElement, last0)).toBe(true)
   })
 
+  it('focus that has left the marks is left alone as the page goes', async () => {
+    const { engine, refs, focusRef } = await setup({
+      markFocus: 'roving',
+      buffer: 0,
+    })
+    const mark = await focusRef(refs()[0]!)
+    // A press on something that takes no focus leaves it on the body, with no focusin.
+    mark.blur()
+    expect(document.activeElement).toBe(document.body)
+    await settle()
+    // The view moves on in a later turn, as the wheel would, and the mark's page unmounts.
+    engine.viewport.scrollToPage(3)
+    await until(() => !engine.pages.has(0))
+    await settle()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('focus that has left the marks is left alone as the mark goes', async () => {
+    const { findings, refs, focusRef } = await setup({ markFocus: 'roving' })
+    const record = refs().find((r) => r.page === 0 && r.kind === 'record')!
+    const mark = await focusRef(record)
+    mark.blur()
+    // A press away and a removal come in separate turns.
+    await settle()
+    findings.remove(record.id)
+    await settle()
+    expect(mark.isConnected).toBe(false)
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('an arrow key that gives up waiting hands focus on', async () => {
     const { doc, container, engine, stops, refs, focusRef } = await setup({
       markFocus: 'roving',
@@ -542,11 +640,30 @@ describe('markFocus roving handoffs', () => {
     )
     // The scroll to page 3 never comes, and the view moves elsewhere while the key waits.
     engine.viewport.scrollToRect = () => {}
-    await userEvent.keyboard('{ArrowDown}')
+    // The key's one-second give-up is held back until the test lets it go, so the check that
+    // nothing happens before it cannot race it on a slow runner.
+    let giveUp: (() => void) | undefined
+    const realTimeout = window.setTimeout.bind(window)
+    const timeouts = vi.spyOn(window, 'setTimeout').mockImplementation(((
+      handler: TimerHandler,
+      ms?: number,
+      ...rest: unknown[]
+    ) => {
+      if (ms !== 1000 || giveUp) return realTimeout(handler, ms, ...rest)
+      giveUp = handler as () => void
+      return 0
+    }) as typeof window.setTimeout)
+    try {
+      await userEvent.keyboard('{ArrowDown}')
+    } finally {
+      timeouts.mockRestore()
+    }
+    expect(giveUp).toBeDefined()
     engine.viewport.scrollToPage(0)
     await until(() => !engine.pages.has(1))
     await settle()
     expect(document.activeElement).toBe(document.body)
+    giveUp!()
     await until(() => document.activeElement !== document.body)
     expect([stops()[0], container]).toContain(document.activeElement)
     expect(engine.pages.has(3)).toBe(false)
@@ -620,6 +737,31 @@ describe('markFocus roving with links and fields', () => {
     )
     expect(links.length).toBeGreaterThan(1)
     expect(new Set(seen)).toEqual(new Set(links))
+  })
+
+  it('Tab from the last link, with nothing after the viewer, does not come round to the entry', async () => {
+    // No buffer: on the last page the entry follows its links in the DOM.
+    const { doc, container, engine, stops, after } = await linksSetup(0)
+    after.remove()
+    const page = doc.pages.length - 1
+    engine.viewport.scrollToPage(page)
+    await until(() => engine.viewport.visible.get().join() === String(page))
+    await settle()
+    const last = fieldStops(engine).at(-1)!
+    const entry = stops()[0]!
+    expect(entry.matches(MARK_SELECTOR)).toBe(true)
+    expect(
+      last.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    last.focus()
+    await userEvent.tab()
+    await settle()
+    expect(container.contains(document.activeElement)).toBe(false)
+    // Again, from wherever the browser's Tab left focus: not on to the marks' stop.
+    await userEvent.tab()
+    await settle()
+    expect(document.activeElement?.matches(MARK_SELECTOR)).toBe(false)
+    expect(entry.tabIndex).toBe(0)
   })
 
   it('Shift+Tab from after the viewer lands on the last link', async () => {

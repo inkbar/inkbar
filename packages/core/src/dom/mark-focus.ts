@@ -5,12 +5,13 @@
  * `tabIndex` 0 and the rest -1, and while there is an entry the scroll area is no stop either.
  *
  * The entry is, in turn: the mark that has focus; else the last mark that had focus, while it is
- * mounted on a page in view; else the first selected mark (an annotation in the store's
- * selection, or a record in its plugin's selection) mounted on a page in view; else the first
- * mounted mark on the pages in view; else none, and the scroll area is the stop again. Reading
- * order is `compareMarks`. The entry is chosen again, once per turn, whenever marks mount or
- * go, the pages in view change, or a selection changes, and it never moves while a mark has
- * focus.
+ * in view; else the first selected mark (an annotation in the store's selection, or a record in
+ * its plugin's selection) in view; else the first mark in view; else none, and the scroll area
+ * is the stop again. The marks in view are those some of whose box shows in the scroll area;
+ * when none does (a page taller than the view, its marks all above or below it), every mark
+ * mounted on the pages in view. Reading order is `compareMarks`. The entry is chosen again, once
+ * per turn, whenever marks mount or go, the view scrolls, or a selection changes, and it never
+ * moves while a mark has focus.
  *
  * The browser's own Tab follows the DOM, where each page's links and fields come before its
  * marks, so the controller steers two hops itself: Tab from outside onto anything in the viewer
@@ -23,9 +24,11 @@
  * that isn't mounted is scrolled to and focused once it mounts.
  *
  * Focus stays in the viewer when the focused mark goes. Removed from a page still mounted (a
- * Delete, or a plugin removing its record), focus goes to the next mark in reading order on the
- * pages in view, else the previous one, else the scroll area; gone with its page (the view
- * moved), to the new entry, else the scroll area. Neither scrolls the view.
+ * Delete, or a plugin removing its record), focus goes to the next mark in reading order among
+ * the marks in view, else the previous one, else the scroll area; gone with its page (the view
+ * moved), to the new entry, else the scroll area. Neither scrolls the view. A viewport key on a
+ * mark (PageDown, Home, a zoom) that leaves it out of sight hands focus on the same way, to the
+ * new entry, else the scroll area, so the next arrow key does not pull the view back.
  */
 import {
   compareMarks,
@@ -35,6 +38,7 @@ import {
   refOf,
   type MarkRef,
 } from './mark-list'
+import { VIEWPORT_KEYS } from './viewport-keys'
 
 import type { PluginHost } from './plugins/host'
 import type { Viewport } from './viewport'
@@ -62,6 +66,11 @@ export interface MarkFocusOptions {
 export interface MarkFocusController {
   /** The one mark with tabIndex 0, or undefined (then the scroll area is the stop). */
   entry(): HTMLElement | undefined
+  /**
+   * Takes the entry out of Tab order for the Tab key pressed now, so the browser's own Tab
+   * passes the marks by, and puts it back once that key is done.
+   */
+  passOver(): void
   destroy(): void
 }
 
@@ -86,6 +95,8 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   let owning = false
   let queued = false
   let destroyed = false
+  /** Set while the Tab key pressed now passes the marks by (`passOver`). */
+  let passing = false
 
   const roving = (): boolean => !destroyed && opts.mode.get() === 'roving'
   const isMark = (e: unknown): e is HTMLElement =>
@@ -120,9 +131,21 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     return reg && { ...ref, page, rect: reg.rect(record) }
   }
 
+  /** Whether some of `mark`'s box shows in the scroll area, whose box is `view`. */
+  const inSight = (mark: Element, view: DOMRect): boolean => {
+    const r = mark.getBoundingClientRect()
+    return (
+      r.bottom > view.top &&
+      r.top < view.bottom &&
+      r.right > view.left &&
+      r.left < view.right
+    )
+  }
+
   /**
-   * The marks mounted on the pages in view, in reading order, placed as `listMarks` places
-   * them: this runs on every change to the scroll area, so it never reads the whole document.
+   * The marks in view, as the header has them, in reading order and placed as `listMarks`
+   * places them: this runs on every scroll, so it reads only the marks mounted on the pages in
+   * view, never the whole document.
    */
   function marksInView(): { ref: MarkRef; mark: HTMLElement }[] {
     const inView = new Set(viewport.visible.get())
@@ -133,16 +156,24 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       const ref = mountedRef(mark, page)
       if (ref) shown.push({ ref, mark })
     }
-    return shown.sort((a, b) => compareMarks(a.ref, b.ref))
+    // Focus moved without a scroll: a mark out of sight would take it, ring and all, where the
+    // user cannot see it.
+    const view = el.getBoundingClientRect()
+    const sighted = shown.filter(({ mark }) => inSight(mark, view))
+    return (sighted.length > 0 ? sighted : shown).sort((a, b) =>
+      compareMarks(a.ref, b.ref)
+    )
   }
 
   /** The entry by the rules above, among the marks mounted now. */
   function choose(): HTMLElement | undefined {
     const active = focused()
-    if (isMark(active)) return active
-    const inView = new Set(viewport.visible.get())
-    if (last && last.isConnected && isMark(last) && inView.has(pageOf(last))) return last
-    const shown = marksInView()
+    return isMark(active) ? active : pick(marksInView())
+  }
+
+  /** The entry by the rules above but the first, among `shown`. */
+  function pick(shown: { ref: MarkRef; mark: HTMLElement }[]): HTMLElement | undefined {
+    if (last && shown.some(({ mark }) => mark === last)) return last
     if (shown.length === 0) return undefined
     const selected = new Set(
       store.selection.get().map((id) => keyOf({ kind: 'annotation', id }))
@@ -215,7 +246,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     for (const mark of el.querySelectorAll<HTMLElement>(MARK_SELECTOR)) {
       // The attribute, not `tabIndex`: an annotation element without one reads -1 but cannot
       // take focus from script, which arrow keys and focus handoffs need.
-      const index = mark === entry ? '0' : '-1'
+      const index = mark === entry && !passing ? '0' : '-1'
       if (mark.getAttribute('tabindex') !== index) mark.setAttribute('tabindex', index)
     }
     if (!entry) restoreContainer()
@@ -362,11 +393,45 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     to.focus()
   }
 
+  /**
+   * A viewport key the viewer handled on the focused mark: out of sight now, it hands focus to
+   * the new entry, else the scroll area, without scrolling. On the document, so that it runs
+   * after the viewer's own listeners, and from the composed path, which a shadow root hides from
+   * the target there.
+   */
+  const onViewKey = (e: KeyboardEvent): void => {
+    if (!e.defaultPrevented || !VIEWPORT_KEYS.has(e.key)) return
+    const mark = e.composedPath()[0]
+    if (!roving() || !isMark(mark) || focused() !== mark) return
+    if (inSight(mark, el.getBoundingClientRect())) return
+    const to = pick(marksInView().filter((m) => m.mark !== mark))
+    if (to) focusMark(to)
+    if (!to || focused() !== to) focusContainer()
+  }
+
   /** A focus change anywhere ends a pending arrow key's wait, and focus on a mark is held. */
   const onAnyFocus = (e: FocusEvent): void => {
     cancelWait()
     if (isMark(e.target) && roving()) hold(e.target)
     else held = undefined
+  }
+
+  /**
+   * Focus leaving the held mark while it stays in the DOM was the user's own move (a press on
+   * something that takes no focus leaves it on the body with no focusin): nothing to hand on
+   * when the mark goes later. Chrome blurs a mark as it is removed, while it is still in the
+   * DOM, so the check waits until the end of the turn, when a removed mark is out of it. A mark
+   * that has focus again by then was only moved (the overlay puts a page's marks in order again)
+   * and stays held.
+   */
+  const onFocusOut = (e: FocusEvent): void => {
+    const mark = held?.mark
+    if (mark && e.target === mark)
+      queueMicrotask(() => {
+        if (held?.mark === mark && mark.isConnected && focused() !== mark)
+          held = undefined
+      })
+    schedule()
   }
 
   const onFocusIn = (e: FocusEvent): void => {
@@ -422,14 +487,25 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   el.addEventListener('keydown', onKey)
   el.addEventListener('keydown', onArrow)
   el.addEventListener('focusin', onFocusIn)
-  el.addEventListener('focusout', schedule)
+  el.addEventListener('focusout', onFocusOut)
+  el.addEventListener('scroll', schedule, { passive: true })
   el.ownerDocument.addEventListener('keydown', onTabKey, true)
+  el.ownerDocument.addEventListener('keydown', onViewKey)
   el.ownerDocument.addEventListener('focusin', onAnyFocus, true)
   if (opts.mode.get() === 'roving') own()
 
   return {
     // Between a change to the marks and the turn that chooses again, the entry may be gone.
     entry: () => (roving() && entry?.isConnected ? entry : undefined),
+    passOver() {
+      if (!roving() || passing) return
+      passing = true
+      entry?.setAttribute('tabindex', '-1')
+      setTimeout(() => {
+        passing = false
+        schedule()
+      })
+    },
     destroy() {
       if (destroyed) return
       if (owning) release()
@@ -443,8 +519,10 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       el.removeEventListener('keydown', onKey)
       el.removeEventListener('keydown', onArrow)
       el.removeEventListener('focusin', onFocusIn)
-      el.removeEventListener('focusout', schedule)
+      el.removeEventListener('focusout', onFocusOut)
+      el.removeEventListener('scroll', schedule)
       el.ownerDocument.removeEventListener('keydown', onTabKey, true)
+      el.ownerDocument.removeEventListener('keydown', onViewKey)
       el.ownerDocument.removeEventListener('focusin', onAnyFocus, true)
     },
   }
