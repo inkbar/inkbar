@@ -217,6 +217,8 @@ describe('drawing', () => {
           const dir = `.out/${set}/${name}`
           if (await drawnBefore(dir)) ctx.skip()
           await drawFile(dir, url, password)
+          // Scoring names these versions, and refuses if the installed ones change.
+          await commands.recordBrowserVersions()
         })
       }
     })

@@ -2,7 +2,7 @@
 // No file access: the export script reads the results and writes to the site's repository.
 import { join, relative, resolve, sep } from 'node:path'
 
-import { agreeing, pairKey } from './score.ts'
+import { agreeing, agreesWithMost, counted, isSplit, pairKey } from './score.ts'
 import { RENDERERS } from './types.ts'
 
 import type { Corpus } from './corpus.ts'
@@ -30,9 +30,14 @@ export interface Shown {
   byHand?: true
   /**
    * Set where Inkbar differs and its difference picture shows no mark at the width the site
-   * shows it; the picture is then not copied. Decided afresh by every export.
+   * shows it in a row. Decided afresh by every export.
    */
   diffTooFine?: true
+  /**
+   * Set as well when the marks do not show even at `MAX_WIDTH`, the size the site copies; the
+   * picture is then not copied.
+   */
+  diffHidden?: true
 }
 
 /** One pass of the selection rule, as the site tells it. */
@@ -51,6 +56,14 @@ export interface PassSummary {
    * than Inkbar stood alone and pages where Inkbar differed. Never true for a pass read first.
    */
   leftOutShowedDifferences: boolean
+  /** The pass's counted pages in the current results; set by `withTallies`. */
+  counted?: Tally
+}
+
+/** Counted outside pages, and those on which Inkbar agrees with at least three others. */
+export interface Tally {
+  pages: number
+  inkbarAgreesWithMost: number
 }
 
 /** How the outside set was chosen, from `corpus.json`. */
@@ -64,6 +77,36 @@ export interface Selection {
   /** Files left out after a read-through, from those picked or added. */
   removed: number
   passes: PassSummary[]
+  /** The counted pages of the files added by hand; set by `withTallies`. */
+  byHandCounted?: Tally
+}
+
+/**
+ * `selection` with the counted outside pages of each pass, and of the files added by hand, from
+ * `results`. `passOf` gives a file's pass, from 0, or `byHand`. Throws on a file in neither.
+ */
+export function withTallies(
+  selection: Selection,
+  results: Results,
+  passOf: (file: string) => number | 'byHand' | undefined
+): Selection {
+  const tally = (): Tally => ({ pages: 0, inkbarAgreesWithMost: 0 })
+  const passes = selection.passes.map(tally)
+  const byHand = tally()
+  for (const page of results.pages) {
+    if (page.set !== 'outside' || !counted(page)) continue
+    const pass = passOf(page.file)
+    const into =
+      pass === 'byHand' ? byHand : pass === undefined ? undefined : passes[pass]
+    if (into === undefined) throw new Error(`outside file ${page.file} is in no pass`)
+    into.pages += 1
+    if (agreesWithMost(page, 'inkbar')) into.inkbarAgreesWithMost += 1
+  }
+  return {
+    ...selection,
+    passes: selection.passes.map((pass, i) => ({ ...pass, counted: passes[i]! })),
+    byHandCounted: byHand,
+  }
 }
 
 /**
@@ -118,9 +161,36 @@ export function selectionOf(govdocs1: Corpus['govdocs1']): Selection {
   }
 }
 
+/** How many counted fixture pages and files there are, and how many come from PDFium's tests. */
+export interface PdfiumShare {
+  pages: number
+  files: number
+  fromPdfium: { pages: number; files: number }
+}
+
+/**
+ * The counted fixture pages and their files, in all and from PDFium's tests, as `fromPdfium`
+ * names them. The names come from the fixtures manifest, so the site never guesses from a name.
+ */
+export function pdfiumShare(
+  results: Results,
+  fromPdfium: ReadonlySet<string>
+): PdfiumShare {
+  const pages = results.pages.filter((p) => p.set === 'fixtures' && counted(p))
+  const ours = pages.filter((p) => fromPdfium.has(p.file))
+  const files = (list: PageResult[]) => new Set(list.map((p) => p.file)).size
+  return {
+    pages: pages.length,
+    files: files(pages),
+    fromPdfium: { pages: ours.length, files: files(ours) },
+  }
+}
+
 /** What the export knows about the sets beyond the results. */
 export interface SetsInfo {
   selection?: Selection
+  /** The fixtures' counted pages, and those from PDFium's tests. */
+  fixtures?: PdfiumShare
   /** Whether a file was added to its set by hand. */
   byHand?: (set: SetName, file: string) => boolean
 }
@@ -134,6 +204,8 @@ export interface ShownFile {
   images: { maxWidth: number; pixelsPerPoint: number; format: typeof FORMAT }
   /** How the outside set was chosen. */
   selection?: Selection
+  /** The fixtures' counted pages and files, and those from PDFium's tests. */
+  fixtures?: PdfiumShare
   /** Every comparable page all five drew where Inkbar agrees with fewer than three others. */
   differs: Shown[]
   /** Every comparable page all five drew where no renderer agrees with three others. */
@@ -167,8 +239,8 @@ const MARK_CHROMA = 48
  * pixel wide at the drawn size fades into the grey there, and a picture whose only marks are
  * such lines looks blank on the site.
  */
-export function marksShow(picture: Picture): boolean {
-  const { data } = scaleToWidth(picture, THUMBNAIL_WIDTH)
+export function marksShow(picture: Picture, width = THUMBNAIL_WIDTH): boolean {
+  const { data } = scaleToWidth(picture, width)
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i]!
     const g = data[i + 1]!
@@ -178,18 +250,28 @@ export function marksShow(picture: Picture): boolean {
   return false
 }
 
+/** How far a difference picture's marks show: in a row, only once opened, or not at all. */
+export type Fineness = 'shows' | 'full-size-only' | 'hidden'
+
 /**
- * `shown` with `diffTooFine` set on every differing or split entry that has a difference picture
- * for which `tooFine` says no mark shows at the site's size.
+ * `shown` with `diffTooFine` set on every differing or split entry with a difference picture
+ * whose marks `fineness` says do not show in a row, and `diffHidden` as well where they do not
+ * show at full size either.
  */
 export function markTooFine(
   shown: ShownFile,
-  tooFine: (entry: Shown) => boolean
+  fineness: (entry: Shown) => Fineness
 ): ShownFile {
-  const mark = (entry: Shown): Shown =>
-    entry.diffWith !== undefined && tooFine(entry)
-      ? { ...entry, diffTooFine: true }
-      : entry
+  const mark = (entry: Shown): Shown => {
+    if (entry.diffWith === undefined) return entry
+    const level = fineness(entry)
+    if (level === 'shows') return entry
+    return {
+      ...entry,
+      diffTooFine: true,
+      ...(level === 'hidden' && { diffHidden: true }),
+    }
+  }
   return { ...shown, differs: shown.differs.map(mark), split: shown.split.map(mark) }
 }
 
@@ -198,13 +280,7 @@ const keyOf = (p: { set: SetName; file: string; page: number }) =>
 const nameOf = (p: { set: SetName; file: string; page: number }) =>
   `${p.set}/${p.file} page ${p.page}`
 
-/** A page that counts: comparable and drawn by all five. */
-const counted = (p: PageResult) =>
-  p.group === 'comparable' && p.drawn.length === RENDERERS.length
-
-const inkbarDiffers = (p: PageResult) => counted(p) && agreeing(p, 'inkbar') < 3
-const isSplit = (p: PageResult) =>
-  counted(p) && RENDERERS.every((r) => agreeing(p, r) < 3)
+const inkbarDiffers = (p: PageResult) => counted(p) && !agreesWithMost(p, 'inkbar')
 
 /**
  * The renderer Inkbar's difference image is made against: of those Inkbar does not agree with,
@@ -237,7 +313,7 @@ export function buildShown(
   previous: ShownFile | undefined,
   sourceOf: (set: SetName, file: string) => string,
   hasDiff: (page: PageResult, renderer: Renderer) => boolean = () => true,
-  { selection, byHand = () => false }: SetsInfo = {}
+  { selection, fixtures, byHand = () => false }: SetsInfo = {}
 ): ShownFile {
   const handMark = (p: { set: SetName; file: string }) =>
     byHand(p.set, p.file) ? { byHand: true as const } : {}
@@ -295,7 +371,13 @@ export function buildShown(
   return {
     images: { maxWidth: MAX_WIDTH, pixelsPerPoint: 2, format: FORMAT },
     ...(selection !== undefined && {
-      selection: { ...selection, passes: selection.passes.map((p) => ({ ...p })) },
+      selection: {
+        ...selection,
+        passes: selection.passes.map((p) => ({ ...p })),
+      },
+    }),
+    ...(fixtures !== undefined && {
+      fixtures: { ...fixtures, fromPdfium: { ...fixtures.fromPdfium } },
     }),
     differs: rebuild(results.pages.filter(inkbarDiffers), oldDiffers, oldSplit),
     split: rebuild(results.pages.filter(isSplit), oldSplit, oldDiffers),
@@ -332,7 +414,7 @@ export function imagesOf(shown: ShownFile, outDir: string): Copy[] {
   for (const [i, list] of lists.entries()) {
     for (const s of list) {
       for (const r of RENDERERS) add(s, `page-${s.page}-${r}.png`, r)
-      if (i === 0 && s.diffWith !== undefined && !s.diffTooFine) {
+      if (i === 0 && s.diffWith !== undefined && !s.diffHidden) {
         add(s, `page-${s.page}-inkbar-${s.diffWith}-diff.png`, 'inkbar-diff')
       }
     }

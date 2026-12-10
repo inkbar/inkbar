@@ -27,6 +27,8 @@ import {
   checkPublishable,
   imagesOf,
   markTooFine,
+  pdfiumShare,
+  withTallies,
   marksShow,
   scaleToWidth,
   selectionOf,
@@ -90,8 +92,6 @@ const assetsDir = join(site, 'src', 'assets', 'rendering')
 
 const fixtures = openingFixtures()
 const corpus = JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) as Corpus
-// Refuses while any outside file is pending; `outsideFiles()` leaves pending files out as well.
-const selection = selectionOf(corpus.govdocs1)
 const origins = new Map(corpus.files.map((f) => [f.name, f.origin]))
 const files: Record<SetName, ReadonlySet<string>> = {
   outside: new Set(outsideFiles().map((f) => f.name)),
@@ -115,6 +115,16 @@ function sourceOf(set: SetName, file: string): string {
 
 const resultsText = readFileSync(join(OUT_DIR, 'results.json'), 'utf8')
 const results = JSON.parse(resultsText) as Results
+const passOf = new Map(
+  corpus.files.map((f) => [
+    f.name,
+    f.byHand !== undefined ? ('byHand' as const) : (f.pass ?? 0),
+  ])
+)
+// Refuses while any outside file is pending; `outsideFiles()` leaves pending files out as well.
+const selection = withTallies(selectionOf(corpus.govdocs1), results, (file) =>
+  passOf.get(file)
+)
 const stale = [...new Set(results.pages.map((p) => `${p.set}/${p.file}`))].filter(
   (name) => {
     const [set, file] = name.split('/') as [SetName, string]
@@ -142,25 +152,24 @@ const built = buildShown(
     ),
   {
     selection,
+    fixtures: pdfiumShare(results, fromPdfium),
     byHand: (set, file) => set === 'outside' && handPicked.has(file),
   }
 )
-// A difference picture whose marks fade out at the width the site shows it is left out, and the
-// site says the difference is too fine to show.
-const shown = markTooFine(
-  built,
-  (entry) =>
-    !marksShow(
-      readPng(
-        join(
-          OUT_DIR,
-          entry.set,
-          entry.file,
-          `page-${entry.page}-inkbar-${entry.diffWith}-diff.png`
-        )
-      )
+// Where a difference picture's marks fade out at the width a row shows it, the site says so and
+// links the full-size picture; where they fade out even at full size, the picture is left out.
+const shown = markTooFine(built, (entry) => {
+  const picture = readPng(
+    join(
+      OUT_DIR,
+      entry.set,
+      entry.file,
+      `page-${entry.page}-inkbar-${entry.diffWith}-diff.png`
     )
-)
+  )
+  if (marksShow(picture)) return 'shows'
+  return marksShow(picture, MAX_WIDTH) ? 'full-size-only' : 'hidden'
+})
 
 /**
  * `picture` as lossless WebP, without alpha when it is opaque throughout. Throws when the file

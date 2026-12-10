@@ -22,6 +22,7 @@ import {
   type Failure,
   type SetFile,
 } from '../src/out-files.ts'
+import { recordVersions } from '../src/versions.ts'
 
 import type { Group } from '../src/types.ts'
 
@@ -51,7 +52,10 @@ if (missing.length > 0) {
 }
 
 const started = Date.now()
-console.log(JSON.stringify({ poppler: versions().poppler }))
+const poppler = versions().poppler
+console.log(JSON.stringify({ poppler }))
+// The Poppler drawings made here are scored later, so they record the version too.
+recordVersions({ poppler })
 const summaries: Summary[] = []
 let next = 0
 let drew = 0

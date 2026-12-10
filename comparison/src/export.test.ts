@@ -10,6 +10,9 @@ import {
   diffWith,
   imagesOf,
   markTooFine,
+  MAX_WIDTH,
+  pdfiumShare,
+  withTallies,
   marksShow,
   scaleToWidth,
   selectionOf,
@@ -431,6 +434,77 @@ describe('scaleToWidth', () => {
   })
 })
 
+describe('withTallies', () => {
+  const selection = {
+    picked: 2,
+    byHand: 1,
+    byHandLeftOut: 0,
+    removed: 0,
+    passes: [
+      {
+        picked: 1,
+        leftOut: 0,
+        readBeforeDrawing: false,
+        leftOutShowedDifferences: false,
+      },
+      { picked: 1, leftOut: 0, readBeforeDrawing: true, leftOutShowedDifferences: false },
+    ],
+  }
+  const pages = [
+    page('outside', 'a', 1, all),
+    page('outside', 'a', 2, twoCamps),
+    page('outside', 'a', 3, all, 'standard-fonts'),
+    page('outside', 'b', 1, all),
+    page('outside', 'h', 1, inkbarAlone),
+    page('fixtures', 'a', 1, all),
+  ]
+  const passOf = (file: string) => ({ a: 0, b: 1, h: 'byHand' as const })[file]!
+
+  it("gives each pass's counted outside pages and those where Inkbar agrees with most", () => {
+    const tallied = withTallies(selection, results(pages), passOf)
+    expect(tallied.passes.map((p) => p.counted)).toEqual([
+      { pages: 2, inkbarAgreesWithMost: 1 },
+      { pages: 1, inkbarAgreesWithMost: 1 },
+    ])
+    expect(tallied.byHandCounted).toEqual({ pages: 1, inkbarAgreesWithMost: 0 })
+  })
+
+  it('refuses an outside file that belongs to no pass', () => {
+    expect(() => withTallies(selection, results(pages), () => undefined)).toThrow(
+      /outside file a is in no pass/
+    )
+  })
+})
+
+describe('pdfiumShare', () => {
+  it("counts the counted fixture pages and files that come from PDFium's tests", () => {
+    const pages = [
+      page('fixtures', 'corpus-a', 1, all),
+      page('fixtures', 'corpus-a', 2, all),
+      page('fixtures', 'corpus-b', 1, all, 'standard-fonts'),
+      page('fixtures', 'own', 1, all),
+      page('outside', 'corpus-c', 1, all),
+    ]
+    expect(
+      pdfiumShare(results(pages), new Set(['corpus-a', 'corpus-b', 'corpus-c']))
+    ).toEqual({
+      pages: 3,
+      files: 2,
+      fromPdfium: { pages: 2, files: 1 },
+    })
+  })
+
+  it('is written into the list when told, and left out otherwise', () => {
+    const share = { pages: 3, files: 2, fromPdfium: { pages: 2, files: 1 } }
+    const pages = [page('fixtures', 'own', 1, all)]
+    expect(
+      buildShown(results(pages), undefined, sourceOf, undefined, { fixtures: share })
+        .fixtures
+    ).toEqual(share)
+    expect('fixtures' in buildShown(results(pages), undefined, sourceOf)).toBe(false)
+  })
+})
+
 describe('marksShow', () => {
   /** A picture of faded grey, with the given pixels marked red. */
   const picture = (width: number, height: number, marked: [number, number][] = []) => {
@@ -456,30 +530,52 @@ describe('marksShow', () => {
     expect(marksShow(picture(width, 400, line))).toBe(false)
     expect(marksShow(picture(width, 400))).toBe(false)
   })
+
+  it('sees the same line at the full width the site copies', () => {
+    const width = 1224
+    const line: [number, number][] = Array.from({ length: 400 }, (_, y) => [width - 1, y])
+    expect(marksShow(picture(width, 400, line), MAX_WIDTH)).toBe(true)
+  })
 })
 
 describe('markTooFine', () => {
-  const pages = [page('outside', 'a', 1, twoCamps), page('outside', 'b', 1, twoCamps)]
+  const pages = [
+    page('outside', 'a', 1, twoCamps),
+    page('outside', 'b', 1, twoCamps),
+    page('outside', 'c', 1, twoCamps),
+  ]
+  const level = (s: { file: string }) =>
+    s.file === 'a' ? 'full-size-only' : s.file === 'c' ? 'hidden' : 'shows'
 
-  it('marks a differing page whose difference picture shows nothing, and copies no such picture', () => {
-    const built = buildShown(results(pages), undefined, sourceOf)
-    const marked = markTooFine(built, (s) => s.file === 'a')
-    const a = marked.differs.find((s) => s.file === 'a')
-    const b = marked.differs.find((s) => s.file === 'b')
-    expect(a?.diffTooFine).toBe(true)
-    expect(b && 'diffTooFine' in b).toBe(false)
+  it('marks a difference too fine for the reduced picture, and keeps its full-size picture', () => {
+    const marked = markTooFine(buildShown(results(pages), undefined, sourceOf), level)
+    const find = (file: string) => marked.differs.find((s) => s.file === file)
+    expect(find('a')?.diffTooFine).toBe(true)
+    expect(find('a')).not.toHaveProperty('diffHidden')
+    expect(find('b')).not.toHaveProperty('diffTooFine')
     expect(marked.split.find((s) => s.file === 'a')?.diffTooFine).toBe(true)
     const copies = imagesOf(marked, '/out').map((c) => c.to)
-    expect(copies).not.toContain('outside/a-1-inkbar-diff.webp')
+    expect(copies).toContain('outside/a-1-inkbar-diff.webp')
     expect(copies).toContain('outside/b-1-inkbar-diff.webp')
   })
 
-  it('is decided afresh: an earlier flag is not carried over', () => {
-    const built = buildShown(results(pages), undefined, sourceOf)
-    const marked = markTooFine(built, () => true)
-    expect(buildShown(results(pages), marked, sourceOf).differs[0]).not.toHaveProperty(
-      'diffTooFine'
+  it('copies no picture whose marks do not show even at full size', () => {
+    const marked = markTooFine(buildShown(results(pages), undefined, sourceOf), level)
+    const c = marked.differs.find((s) => s.file === 'c')
+    expect(c).toMatchObject({ diffTooFine: true, diffHidden: true })
+    expect(imagesOf(marked, '/out').map((x) => x.to)).not.toContain(
+      'outside/c-1-inkbar-diff.webp'
     )
+  })
+
+  it('is decided afresh: an earlier flag is not carried over', () => {
+    const marked = markTooFine(
+      buildShown(results(pages), undefined, sourceOf),
+      () => 'hidden'
+    )
+    const again = buildShown(results(pages), marked, sourceOf).differs[0]
+    expect(again).not.toHaveProperty('diffTooFine')
+    expect(again).not.toHaveProperty('diffHidden')
   })
 })
 

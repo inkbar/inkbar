@@ -15,6 +15,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { defineConfig, type Plugin } from 'vitest/config'
 
 import { CORPUS_DIR, outsideFiles } from './src/corpus.ts'
+import { browserVersions, recordVersions } from './src/versions.ts'
 
 import type { BrowserCommand } from 'vitest/node'
 
@@ -66,6 +67,10 @@ const removeDrawing: BrowserCommand<[string]> = (_ctx, path) => {
 const fontsServed: string[] = []
 
 const takeFontsServed: BrowserCommand<[]> = () => fontsServed.splice(0)
+
+const recordBrowserVersions: BrowserCommand<[]> = () => {
+  recordVersions(browserVersions())
+}
 
 /** Notes each request for a fallback font, which `serveFixtures()` then answers. */
 function recordFonts(): Plugin {
@@ -192,6 +197,7 @@ export default defineConfig({
               drawingsExist,
               removeDrawing,
               takeFontsServed,
+              recordBrowserVersions,
             },
             screenshotFailures: false,
           },

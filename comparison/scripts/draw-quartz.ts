@@ -22,6 +22,7 @@ import {
   type Failure,
 } from '../src/out-files.ts'
 import { drawWithQuartz, QUARTZ_HOST } from '../src/quartz.ts'
+import { recordVersions } from '../src/versions.ts'
 
 const wanted = process.argv.slice(2)
 const files = setFiles().filter(
@@ -84,6 +85,7 @@ for (const [i, { dir, pages }] of todo.entries()) {
 }
 rmSync(join(OUT_DIR, 'quartz-out'), { force: true, recursive: true })
 writeWhole(join(OUT_DIR, 'quartz-version.txt'), `${macos}\n`)
+recordVersions({ quartz: `PDFKit on macOS ${macos}` })
 
 console.log(
   `macOS ${macos}: ${todo.length} files, ${pageCount} pages in ${Math.round((Date.now() - started) / 1000)} s; ` +

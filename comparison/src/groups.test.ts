@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import { groupOf, readFacts, STANDARD_14, type FileFacts } from './groups'
+import { groupOf, parseFonts, readFacts, STANDARD_14, type FileFacts } from './groups'
 import { hasTool } from './has-tool'
 
 const facts = (
@@ -113,5 +113,31 @@ describe.skipIf(!hasTool('pdffonts'))('readFacts', () => {
     const junk = `${out}junk.pdf`
     writeFileSync(junk, 'these bytes are not a PDF')
     expect(() => readFacts(junk)).toThrow()
+  })
+})
+
+describe('parseFonts', () => {
+  const table = [
+    'name                                 type              encoding         emb sub uni object ID',
+    '------------------------------------ ----------------- ---------------- --- --- --- ---------',
+    'ABCDEF+Helvetica                     Type 1C           WinAnsi          yes yes no       8  0',
+    'Times-Roman                          Type 1            WinAnsi          no  no  no       9  0',
+  ].join('\n')
+
+  it('reads each font and whether it is embedded', () => {
+    expect(parseFonts(table)).toEqual([
+      { name: 'ABCDEF+Helvetica', embedded: true },
+      { name: 'Times-Roman', embedded: false },
+    ])
+  })
+
+  it('reads no fonts from empty output or a table with no rows', () => {
+    expect(parseFonts('')).toEqual([])
+    expect(parseFonts(table.split('\n').slice(0, 2).join('\n'))).toEqual([])
+  })
+
+  it('refuses output whose header it does not recognise, so a file is never comparable by mistake', () => {
+    expect(() => parseFonts('Syntax Error: something\nname type\n')).toThrow(/pdffonts/)
+    expect(() => parseFonts(table.replace(' emb ', ' xxx '))).toThrow(/pdffonts/)
   })
 })

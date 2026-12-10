@@ -186,7 +186,7 @@ describe('compare', () => {
   })
 
   it('finds strokes the same when one reader snaps them to whole pixels', () => {
-    // Measured on corpus-embedpdf-tiling-patterns: PDF.js draws a 2 pt stroke on a half-pixel
+    // Measured on a corpus file of tiling patterns: PDF.js draws a 2 pt stroke on a half-pixel
     // edge as 112 0 0 0 144, PDFium as 0 0 0 0 255. A one-pixel shift of weight, not a loss.
     const a = image(400, 400)
     const b = image(400, 400)

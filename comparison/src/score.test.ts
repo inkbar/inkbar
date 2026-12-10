@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { counts, fit, pageResult } from './score.ts'
+import { counts, fit, pageResult, standsAlone } from './score.ts'
 import { RENDERERS } from './types.ts'
 
 import type { PageResult, Picture, Renderer } from './types.ts'
@@ -193,5 +193,15 @@ describe('counts', () => {
     expect(c.byRenderer.inkbar.agreesWithInkbar).toBe(c.pages)
     expect(c.byRenderer.pdfjs.agreesWithInkbar).toBe(1)
     expect(c.byRenderer.quartz.agreesWithInkbar).toBe(2)
+  })
+})
+
+describe('standsAlone', () => {
+  it('is false where Inkbar agrees with none but the other four do not all agree', () => {
+    const others = pairs.filter(
+      (key) => !key.includes('inkbar') && key !== 'pdfjs|quartz'
+    )
+    expect(standsAlone(page(others), 'inkbar')).toBe(false)
+    expect(standsAlone(page([...others, 'pdfjs|quartz']), 'inkbar')).toBe(true)
   })
 })
