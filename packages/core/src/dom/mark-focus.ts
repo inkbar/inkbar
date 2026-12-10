@@ -25,12 +25,13 @@
  *
  * A mark the host renders is a container for the host's content, and focus anywhere in it
  * counts as focus on the mark. Tab on the container goes to its first tabbable control, if it has
- * any, and on through them as the browser's Tab does; Tab on the last of them (or on a container
- * with none) is steered as Tab from a mark is. Shift+Tab within it is the browser's, and from the
- * container is steered as from a mark. Arrow keys the host's content leaves unhandled (not
- * `defaultPrevented`) move between marks as from the container, except in a control that takes
- * arrows itself (a field, a list, a slider). Keys from inside a host-rendered mark are decided on
- * the document, once the host's own handlers (a React root above the viewer's, say) have run.
+ * any, and on through them as the browser's Tab does; Tab with no shown control after it (on
+ * the last, or on a container with none) is steered as Tab from a mark is. Shift+Tab within it is
+ * the browser's, and from the container is steered as from a mark. Arrow keys the host's content
+ * leaves unhandled (not `defaultPrevented`) move between marks as from the container, except in a
+ * control that takes arrows itself (a field, a list, a slider). Keys from inside a host-rendered
+ * mark are decided on the document, once the host's own handlers (a React root above the
+ * viewer's, say) have run.
  *
  * Focus stays in the viewer when the focused mark goes. Removed from a page still mounted (a
  * Delete, or a plugin removing its record), focus goes to the next mark in reading order among
@@ -128,17 +129,26 @@ const OWN_ARROWS = [
 /** The element a key went to, from the document too, through any shadow root. */
 const targetOf = (e: Event): EventTarget | null => e.composedPath()[0] ?? e.target
 
+/** Whether `el` is drawn: not `display: none`, itself or through an ancestor (`hidden`, `v-show`). */
+const rendered = (el: HTMLElement): boolean =>
+  typeof el.checkVisibility === 'function'
+    ? el.checkVisibility()
+    : el.getClientRects().length > 0
+
 /**
  * Whether Tab (`back`: Shift+Tab) from `target`, in the host-rendered `mark`, stays among the
- * mark's controls, for the browser to move: forward from the mark onto its first or from any but
- * its last, read now; back from any of them.
+ * mark's controls, for the browser to move: forward while a shown control, read now, follows
+ * `target` in the document; back from anywhere but the mark.
  */
 function staysInside(mark: HTMLElement, target: Element, back: boolean): boolean {
   if (back) return target !== mark
-  const controls = [...mark.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (c) => c.tabIndex >= 0 && !c.matches(':disabled')
+  return [...mark.querySelectorAll<HTMLElement>(FOCUSABLE)].some(
+    (c) =>
+      c.tabIndex >= 0 &&
+      !c.matches(':disabled') &&
+      target.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING &&
+      rendered(c)
   )
-  return controls.length > 0 && target !== controls.at(-1)
 }
 
 /** A key for a mark's ref, the same for the ref and its element. */
