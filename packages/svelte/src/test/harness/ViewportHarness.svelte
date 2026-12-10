@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { allTools } from '@inkbar/core/dom'
+
   import InkRoot from '../../lib/components/InkRoot.svelte'
   import InkViewport from '../../lib/components/InkViewport.svelte'
 
@@ -6,6 +8,7 @@
   import type {
     AnnotationSlotProps,
     DecorateAnnotation,
+    DraftSlotProps,
     ToolId,
     ZoomValue,
   } from '@inkbar/core/dom'
@@ -19,6 +22,8 @@
     gap = 16,
     pinchZoom,
     customAnnotations = false,
+    customDraft = false,
+    drawingTools = false,
     customLoading = false,
     passwordPrompt,
     tool,
@@ -36,6 +41,10 @@
     gap?: number
     pinchZoom?: boolean | undefined
     customAnnotations?: boolean
+    /** Renders the draft snippet as `.my-draft`, with the tool and the box's width on it. */
+    customDraft?: boolean
+    /** Registers every core tool, so `tool` can name a drawing tool. */
+    drawingTools?: boolean
     customLoading?: boolean
     passwordPrompt?: boolean | undefined
     tool?: ToolId | undefined
@@ -49,6 +58,7 @@
   } = $props()
 
   let clicks = $state(0)
+  const tools = allTools()
   // A host that keeps its viewport options in one object and makes a new one, with the same
   // values, on every Restate press: the viewport's `gap` and `buffer` props are invalidated
   // without changing.
@@ -87,6 +97,15 @@
   <span data-testid="custom-loading">Opening the file</span>
 {/snippet}
 
+{#snippet draftBox({ tool: draftTool, rect }: DraftSlotProps)}
+  <div
+    class="my-draft"
+    style="width: 100%; height: 100%; outline: 1px dashed"
+    data-tool={draftTool}
+    data-width={rect.width}
+  ></div>
+{/snippet}
+
 {#snippet pin({
   annotation,
   state: pinState,
@@ -123,6 +142,7 @@
     {zoom}
     {page}
     {tool}
+    tools={drawingTools ? tools : undefined}
     {passwordPrompt}
     {decorateAnnotation}
     {onZoomChange}
@@ -137,6 +157,7 @@
         {...pinchZoom === undefined ? {} : { pinchZoom }}
         loading={customLoading ? loadingSlot : undefined}
         annotation={customAnnotations ? pin : undefined}
+        draft={customDraft ? draftBox : undefined}
       />
     </div>
   </InkRoot>

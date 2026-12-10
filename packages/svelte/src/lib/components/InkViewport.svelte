@@ -2,6 +2,7 @@
   import type { InkError } from '@inkbar/core'
   import type {
     AnnotationSlotProps,
+    DraftSlotProps,
     LayoutMode,
     MarkSlotProps,
     ViewRotation,
@@ -37,6 +38,11 @@
     customMarks?: readonly string[] | undefined
     /** Renders each mark of the records keys in `customMarks`, inside the container core draws. */
     mark?: Snippet<[MarkSlotProps]> | undefined
+    /**
+     * Rendered inside the box an area redaction or text box draws while it is dragged out.
+     * `rect` is in CSS pixels relative to the page. It takes no pointer events.
+     */
+    draft?: Snippet<[DraftSlotProps]> | undefined
     /** Shown inside a page that failed to render. The rest of the document stays usable. */
     pageError?: Snippet<[{ error: InkError; page: number }]> | undefined
   }
@@ -70,9 +76,11 @@
   import InkPage from './InkPage.svelte'
   import InkPasswordDialog from './InkPasswordDialog.svelte'
   import InkSignFieldPopover from './InkSignFieldPopover.svelte'
+  import { portal } from './portal.js'
 
-  import type { InkDocument, InkStatus } from '@inkbar/core'
+  import type { InkDocument, InkStatus, Readable } from '@inkbar/core'
   import type {
+    DraftState,
     PageMount,
     PasswordPromptState,
     SignFieldRequest,
@@ -94,6 +102,7 @@
     annotation,
     customMarks,
     mark,
+    draft,
     pageError,
     class: className,
     ...rest
@@ -144,7 +153,11 @@
     buffer: number
     pinchZoom: boolean
     custom: boolean
+    customDrafts: boolean
   } | null = null
+  /** The engine's live draft, for the draft snippet; it lasts across rebuilds. */
+  let draftSource = $state<Readable<DraftState | null> | null>(null)
+  const liveDraft = useReadable(() => draftSource, null)
   let stops: (() => void)[] = []
   /** The zoom and page last reported to the host. */
   let lastReportedZoom: ZoomValue | undefined
@@ -159,6 +172,7 @@
     // Unmounts every page, which empties `pages` through `onPageUnmount`.
     engine?.destroy()
     engine = null
+    draftSource = null
     builtWith = null
     ctx.setOpenedToolIds(null)
     ctx.setViewport(null, null)
@@ -180,7 +194,8 @@
     let first = true
     build += 1
     const custom = !!annotation
-    builtWith = { gap, buffer, pinchZoom, custom }
+    const customDrafts = !!draft
+    builtWith = { gap, buffer, pinchZoom, custom, customDrafts }
     // The tools this viewer registers, from the same inputs; a later `tools` waits for a rebuild.
     ctx.setOpenedToolIds(toolIdsOf(ctx.hostTools, ctx.pluginHost))
     // Opened on redacted bytes: the view of the document it replaced. It is handed over once, so
@@ -215,6 +230,7 @@
       fonts: [...ctx.fonts],
       signatureLibrary: () => ctx.signatures,
       customAnnotations: custom,
+      customDrafts,
       // The root's message state, shared: a new `messages` or `locale` relabels in place.
       _messageState: messageStore,
       ...(ctx.formHighlight === undefined ? {} : { formHighlight: ctx.formHighlight }),
@@ -285,6 +301,7 @@
     })
     // The engine exists from here; its navigation lasts for its life, across rebuilds.
     ctx.setNavigation(engine.navigation)
+    draftSource = engine.draft
   }
 
   // The plugins' `root`. Before the build below, so it is set when the engine mounts.
@@ -341,12 +358,14 @@
   const buildBuffer = $derived(buffer)
   const buildPinchZoom = $derived(pinchZoom)
   const buildCustom = $derived(!!annotation)
+  const buildCustomDrafts = $derived(!!draft)
   $effect(() => {
     const next = {
       gap: buildGap,
       buffer: buildBuffer,
       pinchZoom: buildPinchZoom,
       custom: buildCustom,
+      customDrafts: buildCustomDrafts,
     }
     untrack(() => {
       const built = builtWith
@@ -355,7 +374,8 @@
         built.gap === next.gap &&
         built.buffer === next.buffer &&
         built.pinchZoom === next.pinchZoom &&
-        built.custom === next.custom
+        built.custom === next.custom &&
+        built.customDrafts === next.customDrafts
       )
         return
       build += 1
@@ -365,6 +385,7 @@
         buffer: next.buffer,
         pinchZoom: next.pinchZoom,
         customAnnotations: next.custom,
+        customDrafts: next.customDrafts,
       })
     })
   })
@@ -577,6 +598,12 @@
       {pageError}
     />
   {/each}
+  {#if draft && liveDraft.current}
+    {@const d = liveDraft.current}
+    <div hidden {@attach portal(d.element)}>
+      {@render draft({ tool: d.tool, rect: d.rect })}
+    </div>
+  {/if}
   <!-- Keyed by document, so the menu and its dialog start afresh for each one. -->
   {#key buildDocument}
     <InkSignFieldPopover request={signRequest} onClose={() => (signRequest = null)} />
