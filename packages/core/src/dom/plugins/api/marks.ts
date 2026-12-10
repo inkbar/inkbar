@@ -170,6 +170,17 @@ export function createMarks<T extends RecordBase & { page: number }>(
     if (!lost || lost === mark.ownerDocument.body || mark.contains(lost)) moveFocus?.()
   }
 
+  /** The card's actions for `record`; none, and the error logged, if the card throws. */
+  const actionsOf = (record: T) => {
+    if (!spec) return []
+    try {
+      return cardActions(spec(record))
+    } catch (error) {
+      console.error(error)
+      return []
+    }
+  }
+
   /** `mark`'s target, drawn for `record` through `transform`. */
   const targetOf = (
     record: T,
@@ -196,7 +207,9 @@ export function createMarks<T extends RecordBase & { page: number }>(
       element: mark,
       rects,
       box: { left: box.left, top: box.top, width: box.width, height: box.height },
-      actions: (spec ? cardActions(spec(record)) : []).map(({ key, label, run }) => ({
+      // A target equal to the published one is not published again, so the host keeps the
+      // earlier `run` closures; they act the same, as the card spec is built from the record.
+      actions: actionsOf(record).map(({ key, label, run }) => ({
         key,
         label,
         run: () => runInline(record, mark, run),

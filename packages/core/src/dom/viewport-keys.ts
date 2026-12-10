@@ -1,3 +1,5 @@
+import { HOST_WIDGETS } from './host-widgets'
+
 import type { Viewport } from './viewport'
 
 export interface ViewportKeysOptions {
@@ -31,12 +33,17 @@ const IGNORE = 'input, textarea, select, [contenteditable]:not([contenteditable=
 /** Annotation elements, ignored too unless `annotationKeys` says otherwise. */
 const ANNOTATION = '[data-annotation]'
 
+/** Whether `target` is in a host's widget in a host-rendered mark, which takes keys itself. */
+const inHostWidget = (target: Element): boolean =>
+  target.closest(HOST_WIDGETS)?.closest('[data-custom]') != null
+
 /**
  * Keyboard shortcuts for a focused viewport container: `+` or `=` and `-` zoom, `Home` and
  * `End` go to the first and last page, `PageDown` and `PageUp` to the next and previous.
- * Events from inputs, editable content and (unless `annotationKeys`) annotation elements,
- * chords with Ctrl, Meta or Alt (browser zoom stays the browser's), and events already handled
- * are left alone. Only handled keys are prevented. Returns a function that removes the listener.
+ * Events from inputs, editable content, widgets in host-rendered marks and (unless
+ * `annotationKeys`) annotation elements, chords with Ctrl, Meta or Alt (browser zoom stays the
+ * browser's), and events already handled are left alone. Only handled keys are prevented.
+ * Returns a function that removes the listener.
  */
 export function attachViewportKeys(
   el: HTMLElement,
@@ -46,7 +53,7 @@ export function attachViewportKeys(
   const onKeydown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.target instanceof Element) {
-      if (e.target.closest(IGNORE)) return
+      if (e.target.closest(IGNORE) || inHostWidget(e.target)) return
       if (e.target.closest(ANNOTATION) && !opts.annotationKeys?.()) return
     }
     switch (e.key) {

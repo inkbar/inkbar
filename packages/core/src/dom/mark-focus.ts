@@ -25,12 +25,13 @@
  *
  * A mark the host renders is a container for the host's content, and focus anywhere in it
  * counts as focus on the mark. Tab on the container goes to its first tabbable control, if it has
- * any, and on through them as the browser's Tab does; Tab on the last of them (or on a container
- * with none) is steered as Tab from a mark is. Shift+Tab within it is the browser's, and from the
- * container is steered as from a mark. Arrow keys the host's content leaves unhandled (not
- * `defaultPrevented`) move between marks as from the container, except in a control that takes
- * arrows itself (a field, a list, a slider). Keys from inside a host-rendered mark are decided on
- * the document, once the host's own handlers (a React root above the viewer's, say) have run.
+ * any, and on through them as the browser's Tab does; Tab with no shown control after it (on
+ * the last, or on a container with none) is steered as Tab from a mark is. Shift+Tab within it is
+ * the browser's, and from the container is steered as from a mark. Arrow keys the host's content
+ * leaves unhandled (not `defaultPrevented`) move between marks as from the container, except in a
+ * control that takes arrows itself (a field, a list, a slider). Keys from inside a host-rendered
+ * mark are decided on the document, once the host's own handlers (a React root above the
+ * viewer's, say) have run.
  *
  * Focus stays in the viewer when the focused mark goes. Removed from a page still mounted (a
  * Delete, or a plugin removing its record), focus goes to the next mark in reading order among
@@ -40,6 +41,7 @@
  * new entry, else the scroll area, so the next arrow key does not pull the view back. An inline
  * action that removes a host-rendered mark with focus in it is handed on the same way.
  */
+import { HOST_WIDGETS } from './host-widgets'
 import {
   compareMarks,
   elementOf,
@@ -104,41 +106,29 @@ const FOCUSABLE = [
   '[contenteditable]',
 ].join(', ')
 
-/** Controls in a host-rendered mark whose arrow keys are their own. */
-const OWN_ARROWS = [
-  'input',
-  'textarea',
-  'select',
-  '[contenteditable]',
-  '[data-ink-editor]',
-  ...[
-    'textbox',
-    'listbox',
-    'combobox',
-    'slider',
-    'spinbutton',
-    'radiogroup',
-    'menu',
-    'grid',
-    'tree',
-    'tablist',
-  ].map((role) => `[role="${role}"]`),
-].join(', ')
-
 /** The element a key went to, from the document too, through any shadow root. */
 const targetOf = (e: Event): EventTarget | null => e.composedPath()[0] ?? e.target
 
+/** Whether `el` is drawn: not `display: none`, itself or through an ancestor (`hidden`, `v-show`). */
+const rendered = (el: HTMLElement): boolean =>
+  typeof el.checkVisibility === 'function'
+    ? el.checkVisibility()
+    : el.getClientRects().length > 0
+
 /**
  * Whether Tab (`back`: Shift+Tab) from `target`, in the host-rendered `mark`, stays among the
- * mark's controls, for the browser to move: forward from the mark onto its first or from any but
- * its last, read now; back from any of them.
+ * mark's controls, for the browser to move: forward while a shown control, read now, follows
+ * `target` in the document; back from anywhere but the mark.
  */
 function staysInside(mark: HTMLElement, target: Element, back: boolean): boolean {
   if (back) return target !== mark
-  const controls = [...mark.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (c) => c.tabIndex >= 0 && !c.matches(':disabled')
+  return [...mark.querySelectorAll<HTMLElement>(FOCUSABLE)].some(
+    (c) =>
+      c.tabIndex >= 0 &&
+      !c.matches(':disabled') &&
+      target.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING &&
+      rendered(c)
   )
-  return controls.length > 0 && target !== controls.at(-1)
 }
 
 /** A key for a mark's ref, the same for the ref and its element. */
@@ -408,7 +398,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     const target = markOf(from)
     if (!roving() || !target) return
     if (from.closest('[contenteditable], [data-ink-editor]')) return
-    const own = target.hasAttribute('data-custom') && from.closest(OWN_ARROWS)
+    const own = target.hasAttribute('data-custom') && from.closest(HOST_WIDGETS)
     if (own && target.contains(own)) return
     e.preventDefault()
     const here = mountedRef(target, pageOf(target))
@@ -479,15 +469,15 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   }
 
   /**
-   * A viewport key the viewer handled on the focused mark: out of sight now, it hands focus to
-   * the new entry, else the scroll area, without scrolling. On the document, so that it runs
-   * after the viewer's own listeners, and from the composed path, which a shadow root hides from
-   * the target there.
+   * A viewport key the viewer handled on the focused mark or in it: out of sight now, it hands
+   * focus to the new entry, else the scroll area, without scrolling. On the document, so that it
+   * runs after the viewer's own listeners, and from the composed path, which a shadow root hides
+   * from the target there.
    */
   const onViewKey = (e: KeyboardEvent): void => {
     if (!e.defaultPrevented || !VIEWPORT_KEYS.has(e.key)) return
-    const mark = e.composedPath()[0]
-    if (!roving() || !isMark(mark) || focused() !== mark) return
+    const mark = markOf(e.composedPath()[0])
+    if (!roving() || !mark || !mark.contains(focused())) return
     if (inSight(mark, el.getBoundingClientRect())) return
     const to = pick(marksInView().filter((m) => m.mark !== mark))
     if (to) focusMark(to)

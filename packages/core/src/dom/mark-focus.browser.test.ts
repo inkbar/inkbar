@@ -1029,6 +1029,106 @@ describe('markFocus roving with host-rendered marks', () => {
     expect(refs().some((r) => r.page > 0)).toBe(true)
   })
 
+  it('PageDown on a control in a host-rendered mark hands focus on once the mark leaves view', async () => {
+    const { container, engine, inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    const [one] = inner(mark)
+    one!.focus()
+    await userEvent.keyboard('{PageDown}')
+    await until(() => engine.viewport.currentPage.get() === 1)
+    await settle()
+    expect(engine.viewport.visible.get()).not.toContain(0)
+    const active = document.activeElement as HTMLElement
+    expect(mark.contains(active)).toBe(false)
+    expect(container === active || container.contains(active)).toBe(true)
+    if (active !== container) {
+      expect(active.matches(MARK_SELECTOR)).toBe(true)
+      const view = container.getBoundingClientRect()
+      const r = active.getBoundingClientRect()
+      expect(r.bottom > view.top && r.top < view.bottom).toBe(true)
+    }
+  })
+
+  it('view keys in a widget in a host-rendered mark are left to it', async () => {
+    const { inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    const list = document.createElement('div')
+    list.setAttribute('role', 'listbox')
+    list.tabIndex = 0
+    const option = document.createElement('div')
+    option.setAttribute('role', 'option')
+    option.tabIndex = -1
+    option.textContent = 'one'
+    list.append(option)
+    mark.append(list)
+    const handled: string[] = []
+    const onKey = (e: KeyboardEvent) => void (e.defaultPrevented && handled.push(e.key))
+    window.addEventListener('keydown', onKey)
+    cleanup.push(() => window.removeEventListener('keydown', onKey))
+    option.focus()
+    await userEvent.keyboard('{PageDown}{End}{Home}{PageUp}')
+    await settle()
+    expect(handled).toEqual([])
+    expect(document.activeElement).toBe(option)
+    // A plain control in the mark still passes them to the viewer.
+    inner(mark)[0]!.focus()
+    await userEvent.keyboard('{End}')
+    expect(handled).toEqual(['End'])
+  })
+
+  it('Tab from the last shown control of a host-rendered mark is steered', async () => {
+    const { engine, inner, recordFirst } = await customSetup({
+      fixture: 'links',
+      on: [0, 1, 2],
+    })
+    const mark = await recordFirst()
+    const fields = [...engine.pages]
+      .sort(([a], [b]) => a - b)
+      .flatMap(([, m]) => m.tabStops())
+    expect(fields.length).toBeGreaterThan(1)
+    const [one, two] = inner(mark)
+    // Hidden as `v-show` hides it.
+    two!.style.display = 'none'
+    mark.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(one)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(fields[0])
+
+    // A part the host focuses from script, after the last control.
+    two!.style.display = ''
+    const part = document.createElement('span')
+    part.tabIndex = -1
+    part.textContent = 'part'
+    mark.append(part)
+    part.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(fields[0])
+  })
+
+  it('Tab from a mark reached by ArrowDown goes through its controls, then to the first link', async () => {
+    const { engine, refs, same, focusRef, inner } = await customSetup({
+      fixture: 'links',
+      on: [0, 1, 2],
+    })
+    const page0 = refs().filter((r) => r.page === 0)
+    const at = page0.findIndex((r, i) => i > 0 && r.kind === 'record')
+    await focusRef(page0[at - 1]!)
+    await userEvent.keyboard('{ArrowDown}')
+    await until(() => same(document.activeElement, page0[at]))
+    const mark = document.activeElement as HTMLElement
+    const [one, two] = inner(mark)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(one)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(two)
+    await userEvent.tab()
+    const fields = [...engine.pages]
+      .sort(([a], [b]) => a - b)
+      .flatMap(([, m]) => m.tabStops())
+    expect(document.activeElement).toBe(fields[0])
+  })
+
   it('switching to tab mode makes each host-rendered mark a stop again', async () => {
     const { container, engine } = await customSetup()
     const marks = () => [...container.querySelectorAll<HTMLElement>('[data-custom]')]
