@@ -1,1 +1,0 @@
-function e(e){switch(e.kind){case`add`:case`remove`:return{kind:e.kind,id:e.annotation.id};case`update`:return{kind:e.kind,id:e.id};default:return{kind:e.kind,reason:e.reason}}}export{e as t};
