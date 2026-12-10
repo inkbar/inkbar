@@ -38,6 +38,7 @@ import type { AnnotationSlotProps } from './annotation-slot'
 import type { InkDocument, InkError } from '@inkbar/core'
 import type {
   LayoutMode,
+  MarkSlotProps,
   PageMount,
   SignFieldRequest,
   ToolId,
@@ -56,8 +57,20 @@ const props = withDefaults(
     buffer?: number
     /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
     pinchZoom?: boolean
+    /**
+     * Records keys (`<plugin>.<records>`) whose marks the `mark` slot renders. Without the slot,
+     * the marks keep their default look.
+     */
+    customMarks?: readonly string[] | undefined
   }>(),
-  { mode: 'continuous', rotation: 0, gap: 16, buffer: 2, pinchZoom: true }
+  {
+    mode: 'continuous',
+    rotation: 0,
+    gap: 16,
+    buffer: 2,
+    pinchZoom: true,
+    customMarks: undefined,
+  }
 )
 
 const slots = defineSlots<{
@@ -70,6 +83,8 @@ const slots = defineSlots<{
    */
   locked?(props: { incorrect: boolean; promptPassword: () => void }): unknown
   annotation?(props: AnnotationSlotProps): unknown
+  /** Renders each mark of the records keys in `customMarks`, inside the container core draws. */
+  mark?(props: MarkSlotProps): unknown
   /** Shown inside a page that failed to render. The rest of the document stays usable. */
   'page-error'?(props: { error: InkError; page: number }): unknown
 }>()
@@ -428,17 +443,31 @@ watch(
     rebuild({ gap, buffer, pinchZoom, customAnnotations: !!slots.annotation })
 )
 
+/**
+ * Tells the plugin host which records keys the `mark` slot renders: none without the slot. The
+ * host redraws the affected marks; the engine is not rebuilt.
+ */
+function syncCustomMarks(): void {
+  ctx.pluginHost.value?.setCustomMarks(slots.mark ? (props.customMarks ?? []) : [])
+}
+watch([() => props.customMarks, () => ctx.pluginHost.value], syncCustomMarks, {
+  immediate: true,
+})
+
 // Slots are not reactive, so a change to whether the annotation slot is given is caught here.
 // `onBeforeUpdate` runs after the new slots are in place and before this render: the rebuild
 // swaps `pages` for the new build's pages synchronously, so the render that follows never pairs
 // the annotation slot with an overlay built without it (or the reverse). The rebuild keeps the
 // scroll position.
 onBeforeUpdate(() => {
+  // A `mark` slot given or removed. The host skips a set equal to the last.
+  syncCustomMarks()
   const next = !!slots.annotation
   if (engine.value && next !== custom) rebuild({ customAnnotations: next })
 })
 
 onBeforeUnmount(() => {
+  ctx.pluginHost.value?.setCustomMarks([])
   teardown()
   if (ctx.viewportEl.value === scroll.value) ctx.viewportEl.value = null
 })
@@ -505,9 +534,13 @@ onBeforeUnmount(() => {
       :mount="p.mount"
       :error="p.error"
       :custom-annotations="p.custom"
+      :custom-marks="!!slots.mark"
     >
       <template v-if="slots.annotation" #annotation="slotProps">
         <slot name="annotation" v-bind="slotProps" />
+      </template>
+      <template v-if="slots.mark" #mark="slotProps">
+        <slot name="mark" v-bind="slotProps" />
       </template>
       <template v-if="slots['page-error']" #page-error="slotProps">
         <slot name="page-error" v-bind="slotProps" />
