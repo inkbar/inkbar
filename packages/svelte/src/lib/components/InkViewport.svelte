@@ -1,6 +1,11 @@
 <script module lang="ts">
   import type { InkError } from '@inkbar/core'
-  import type { AnnotationSlotProps, LayoutMode, ViewRotation } from '@inkbar/core/dom'
+  import type {
+    AnnotationSlotProps,
+    LayoutMode,
+    MarkSlotProps,
+    ViewRotation,
+  } from '@inkbar/core/dom'
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
 
@@ -25,6 +30,13 @@
      */
     locked?: Snippet<[{ incorrect: boolean; promptPassword: () => void }]> | undefined
     annotation?: Snippet<[AnnotationSlotProps]> | undefined
+    /**
+     * Records keys (`<plugin>.<records>`) whose marks the `mark` snippet renders. Without the
+     * snippet, the marks keep their default look.
+     */
+    customMarks?: readonly string[] | undefined
+    /** Renders each mark of the records keys in `customMarks`, inside the container core draws. */
+    mark?: Snippet<[MarkSlotProps]> | undefined
     /** Shown inside a page that failed to render. The rest of the document stays usable. */
     pageError?: Snippet<[{ error: InkError; page: number }]> | undefined
   }
@@ -35,8 +47,8 @@
    * The scroll element is handed to core's `mountViewer`, which builds the viewport, the page
    * layers, the tool controller and the keyboard shortcuts in it; Svelte never renders children
    * into it. The engine reports each page host it mounts, and InkPage components rendered here
-   * (they render nothing visible in place) portal the page-error and annotation snippets into
-   * them.
+   * (they render nothing visible in place) portal the page-error, annotation and mark snippets
+   * into them.
    *
    * Two-way zoom and page: the viewport's own changes are reported through the context, and
    * the host's props are applied only when they differ from the viewport's state, so the echo
@@ -80,6 +92,8 @@
     error,
     locked,
     annotation,
+    customMarks,
+    mark,
     pageError,
     class: className,
     ...rest
@@ -281,6 +295,22 @@
     return () => {
       if (viewportEl.get() === el) viewportEl.set(null)
     }
+  })
+
+  // Which records keys the `mark` snippet renders: none without it. The plugin host redraws the
+  // affected marks; the engine is not rebuilt. Declared before the build, so a first build
+  // already draws containers. A change sets the new keys over the old ones, so marks whose key
+  // stays are not drawn as buttons in between; unmount (or a new host) clears them. The keys
+  // are compared joined, so a new array with the same keys changes nothing.
+  const markKeys = $derived(mark ? (customMarks ?? []).join('\n') : '')
+  $effect(() => {
+    const host = ctx.pluginHost
+    const keys = markKeys
+    untrack(() => host?.setCustomMarks(keys ? keys.split('\n') : []))
+  })
+  $effect(() => {
+    const host = ctx.pluginHost
+    return () => untrack(() => host?.setCustomMarks([]))
   })
 
   // Build for a new document or status; tear down on the next change and on unmount. Only the
@@ -543,6 +573,7 @@
       error={p.error}
       customAnnotations={p.custom}
       {annotation}
+      {mark}
       {pageError}
     />
   {/each}

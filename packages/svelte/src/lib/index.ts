@@ -7,6 +7,7 @@ export type { ReadableRef } from './use-readable.svelte.js'
 export type {
   AnnotationSlotProps,
   AnnotationState,
+  MarkSlotProps,
   ThreadPopoverSlotProps,
 } from '@inkbar/core/dom'
 export type {
