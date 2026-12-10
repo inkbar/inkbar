@@ -4,11 +4,12 @@ description: Installs Poppler's command-line tools and Ghostscript, which the co
 runs:
   using: composite
   steps:
+    # Ghostscript draws text in a standard font the file does not carry with the URW fonts.
     # The package mirrors are sometimes mid-sync, so each step is tried up to three times.
     - shell: bash
       run: |
         for attempt in 1 2 3; do
-          if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils ghostscript; then
+          if sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils ghostscript fonts-urw-base35; then
             break
           fi
           if [ "$attempt" = 3 ]; then exit 1; fi
