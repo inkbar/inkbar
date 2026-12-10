@@ -32,3 +32,18 @@ These runs draw the pages `pages.json` sizes, so they come after the browser dra
 Name files as `<set>/<name>` after either command to draw only those. `QUARTZ_HOST=apollo pnpm test --maxWorkers=4 src/quartz.test.ts` checks that Quartz and Poppler draw a flat grey page, in DeviceGray and in DeviceRGB, to the same pixels; without `QUARTZ_HOST` that check is skipped.
 
 On 2026-12-08, `pnpm draw:cli` on leto (Fedora, 32 cores, Poppler 26.08.0, Ghostscript 10.07.1) drew all 575 pages of both sets with both programs in 58 s. `pnpm draw:quartz` on apollo (Apple Silicon, macOS 27.2.1) drew the same 575 pages in 70 s. Every page has a picture from each renderer. `failed.json` holds only size differences: Poppler and Quartz ignore `/UserUnit`, so each draws four pages at half the size, and Poppler rounds two pages one pixel larger. All the drawings together take 485 MB. A second run of either command, with every page drawn, takes under 2 s.
+
+## Scoring
+
+`pnpm score` reads every page's pictures, one page at a time, and compares each pair of renderers that drew it, ten pairs when all five did. Two drawings whose width and height each differ by at most 2 pixels are cropped from the top-left to the common size and compared with the check in `src/compare.ts`; a larger difference is a different page size and the pair does not agree. A page `pages.json` gives as `0 x 0`, which no renderer drew, is left out. A picture that is there counts as drawn, a size mismatch included. For each pair that differs and could be fitted, the run writes `page-<n>-<a>-<b>-diff.png` beside the drawings, and it deletes the old ones first. It writes `.out/results.json`: the run's date, the versions of the five renderers, the two machines by OS and version, the check's constants, the counts of each set and the verdict of every pair of every page, sorted by set, file and page. Apart from `date`, two runs over the same pictures give the same file.
+
+A page counts towards a set's `pages` when its group is `comparable` and all five renderers drew it. A page whose drawings are all white is `blank`, and `split` when no renderer agrees with three others; both are counted within `pages`. For each renderer:
+
+- `agreesWithMost`: at least three of its four pairs agree.
+- `standsAlone`: none of its four pairs agree and the other six all do.
+- `agreesWithInkbar`: its pair with Inkbar agrees. For Inkbar it equals `pages`.
+- `notDrawn`: pages of any group it did not draw.
+
+Counts come from the pair verdicts alone, never from clusters of agreeing renderers, so agreement that is not transitive is counted as it is. `groups` counts every page of the set, drawn by all five or not.
+
+On 2026-12-08 on leto the run took 31 minutes, on one core, over 254 fixture pages and 321 outside pages. It wrote 602 difference images for the fixtures and 1157 for the outside files.
