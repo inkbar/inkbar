@@ -52,7 +52,8 @@ function allWhite(picture: Picture): boolean {
   return true
 }
 
-const pairKey = (a: Renderer, b: Renderer): string =>
+/** The `agree` key of a pair: `a|b` in RENDERERS order. */
+export const pairKey = (a: Renderer, b: Renderer): string =>
   RENDERERS.indexOf(a) < RENDERERS.indexOf(b) ? `${a}|${b}` : `${b}|${a}`
 
 export interface PageInput {
@@ -104,7 +105,7 @@ export function pageResult(input: PageInput): PageResult {
 const GROUPS: Group[] = ['comparable', 'standard-fonts', 'other-fonts', 'no-appearance']
 
 /** How many of the four pairs `renderer` is in agree on this page. */
-function agreeing(page: PageResult, renderer: Renderer): number {
+export function agreeing(page: PageResult, renderer: Renderer): number {
   return RENDERERS.filter(
     (other) => other !== renderer && page.agree[pairKey(renderer, other)]
   ).length
