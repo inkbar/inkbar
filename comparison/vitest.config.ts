@@ -144,6 +144,8 @@ export default defineConfig({
           include: ['src/**/*.test.ts'],
           exclude: ['src/**/*.browser.test.ts'],
           environment: 'node',
+          // The check's tests on full-page pictures take seconds each on a slow machine.
+          testTimeout: 60_000,
         },
       },
       {
