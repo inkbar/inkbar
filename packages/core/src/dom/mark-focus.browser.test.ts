@@ -825,7 +825,6 @@ async function customSetup({
   const s = await setup({ markFocus: 'roving', ...opts })
   const { container, plugins } = s
   plugins.setCustomMarks(['sandbox.findings'])
-  plugins.setMarkFocus('roving')
   const fill = () => {
     if (!controls) return
     for (const mark of container.querySelectorAll('[data-custom]'))
@@ -914,6 +913,52 @@ describe('markFocus roving with host-rendered marks', () => {
     expect(document.activeElement).toBe(first)
   })
 
+  it("arrows in a host's field or list stay there", async () => {
+    const { container, refs, focusRef } = await customSetup()
+    const record = refs().find((r) => r.kind === 'record')!
+    const mark = await focusRef(record)
+    const textarea = document.createElement('textarea')
+    textarea.value = 'one\ntwo'
+    const select = document.createElement('select')
+    for (const v of ['a', 'b']) select.append(new Option(v, v))
+    mark.append(textarea, select)
+    textarea.focus()
+    textarea.setSelectionRange(0, 0)
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(textarea)
+    select.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(select)
+    expect(container.contains(select)).toBe(true)
+  })
+
+  it('a handler above the viewer keeps an arrow or a Tab', async () => {
+    const { before, inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    // Stands in for a React root above the viewer, whose handlers run after the viewer's own.
+    const keep = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'Tab') e.preventDefault()
+    }
+    document.body.addEventListener('keydown', keep)
+    cleanup.push(() => document.body.removeEventListener('keydown', keep))
+    const [one, two] = inner(mark)
+    one!.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(one)
+    two!.focus()
+    await userEvent.tab()
+    await settle()
+    expect(document.activeElement).toBe(two)
+    mark.focus()
+    await userEvent.tab({ shift: true })
+    await settle()
+    expect(document.activeElement).toBe(mark)
+    expect(document.activeElement).not.toBe(before)
+  })
+
   it("Tab steps through a focused mark's controls, then out", async () => {
     const { before, after, inner, recordFirst } = await customSetup()
     const mark = await recordFirst()
@@ -996,6 +1041,15 @@ describe('markFocus roving with host-rendered marks', () => {
 })
 
 describe('markFocus tab', () => {
+  it("the plugin host follows the viewer's mode", async () => {
+    const { engine, plugins } = await setup({ markFocus: 'roving' })
+    expect(plugins.markFocus.get()).toBe('roving')
+    engine.setMarkFocus('tab')
+    expect(plugins.markFocus.get()).toBe('tab')
+    engine.setMarkFocus('roving')
+    expect(plugins.markFocus.get()).toBe('roving')
+  })
+
   it('tab mode is unchanged', async () => {
     const { container, engine } = await setup()
     const host = engine.viewport.hostFor(0)!

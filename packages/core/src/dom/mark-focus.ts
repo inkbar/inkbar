@@ -28,7 +28,9 @@
  * any, and on through them as the browser's Tab does; Tab on the last of them (or on a container
  * with none) is steered as Tab from a mark is. Shift+Tab within it is the browser's, and from the
  * container is steered as from a mark. Arrow keys the host's content leaves unhandled (not
- * `defaultPrevented`) move between marks as from the container.
+ * `defaultPrevented`) move between marks as from the container, except in a control that takes
+ * arrows itself (a field, a list, a slider). Keys from inside a host-rendered mark are decided on
+ * the document, once the host's own handlers (a React root above the viewer's, say) have run.
  *
  * Focus stays in the viewer when the focused mark goes. Removed from a page still mounted (a
  * Delete, or a plugin removing its record), focus goes to the next mark in reading order among
@@ -101,6 +103,30 @@ const FOCUSABLE = [
   '[tabindex]',
   '[contenteditable]',
 ].join(', ')
+
+/** Controls in a host-rendered mark whose arrow keys are their own. */
+const OWN_ARROWS = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]',
+  '[data-ink-editor]',
+  ...[
+    'textbox',
+    'listbox',
+    'combobox',
+    'slider',
+    'spinbutton',
+    'radiogroup',
+    'menu',
+    'grid',
+    'tree',
+    'tablist',
+  ].map((role) => `[role="${role}"]`),
+].join(', ')
+
+/** The element a key went to, from the document too, through any shadow root. */
+const targetOf = (e: Event): EventTarget | null => e.composedPath()[0] ?? e.target
 
 /**
  * Whether Tab (`back`: Shift+Tab) from `target`, in the host-rendered `mark`, stays among the
@@ -378,9 +404,12 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   const onArrow = (e: KeyboardEvent): void => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
-    const target = markOf(e.target)
+    const from = targetOf(e) as Element
+    const target = markOf(from)
     if (!roving() || !target) return
-    if ((e.target as Element).closest('[contenteditable], [data-ink-editor]')) return
+    if (from.closest('[contenteditable], [data-ink-editor]')) return
+    const own = target.hasAttribute('data-custom') && from.closest(OWN_ARROWS)
+    if (own && target.contains(own)) return
     e.preventDefault()
     const here = mountedRef(target, pageOf(target))
     if (!here) return
@@ -436,13 +465,10 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented)
       return
-    const mark = markOf(e.target)
+    const from = targetOf(e) as Element
+    const mark = markOf(from)
     if (!roving() || !mark) return
-    if (
-      mark.hasAttribute('data-custom') &&
-      staysInside(mark, e.target as Element, e.shiftKey)
-    )
-      return
+    if (mark.hasAttribute('data-custom') && staysInside(mark, from, e.shiftKey)) return
     const to = e.shiftKey
       ? opts.outside(true)
       : (opts.fieldStops()[0] ?? opts.outside(false))
@@ -466,6 +492,22 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     const to = pick(marksInView().filter((m) => m.mark !== mark))
     if (to) focusMark(to)
     if (!to || focused() !== to) focusContainer()
+  }
+
+  /** Whether `e` came from in a host-rendered mark, whose keys are decided on the document. */
+  const fromHost = (e: Event): boolean =>
+    markOf(targetOf(e))?.hasAttribute('data-custom') === true
+  /** Keys from the marks the viewer draws, on the scroll area. */
+  const onMarkKey = (e: KeyboardEvent): void => {
+    if (fromHost(e)) return
+    onKey(e)
+    onArrow(e)
+  }
+  /** Keys from host-rendered marks, after every handler between them and the document. */
+  const onHostKey = (e: KeyboardEvent): void => {
+    if (!fromHost(e)) return
+    onKey(e)
+    onArrow(e)
   }
 
   /** A focus change anywhere ends a pending arrow key's wait, and focus on a mark is held. */
@@ -544,8 +586,8 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   }
   const stopWatch = plugins?.marks.watch(followRecords)
   followRecords()
-  el.addEventListener('keydown', onKey)
-  el.addEventListener('keydown', onArrow)
+  el.addEventListener('keydown', onMarkKey)
+  el.ownerDocument.addEventListener('keydown', onHostKey)
   el.addEventListener('focusin', onFocusIn)
   el.addEventListener('focusout', onFocusOut)
   el.addEventListener('scroll', schedule, { passive: true })
@@ -576,8 +618,8 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       for (const stop of stopRecords) stop()
       stopWatch?.()
       cancelWait()
-      el.removeEventListener('keydown', onKey)
-      el.removeEventListener('keydown', onArrow)
+      el.removeEventListener('keydown', onMarkKey)
+      el.ownerDocument.removeEventListener('keydown', onHostKey)
       el.removeEventListener('focusin', onFocusIn)
       el.removeEventListener('focusout', onFocusOut)
       el.removeEventListener('scroll', schedule)
