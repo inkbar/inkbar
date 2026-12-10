@@ -8,6 +8,7 @@
  * callbacks. When the document closes it undoes that in order: untrack and unregister, destroy
  * the stores, then run the `onDocument` cleanups.
  */
+import { resolveLabel, type Label } from '../../messages'
 import { InkError } from '../../model/errors'
 import { readonly, writable, type Readable, type Writable } from '../../model/readable'
 import { createRecordStore, type RecordBase, type RecordStore } from '../../model/records'
@@ -35,6 +36,7 @@ import type {
 import type { PluginHistory } from '../../model/annotations/history'
 import type { AnnotationEdit } from '../../model/annotations/store'
 import type { InkDocument } from '../../model/document'
+import type { MarkFocus } from '../mark-focus'
 import type { AnnotationDecoration, DecorateAnnotation } from '../overlay'
 import type { SearchState, ViewerSearch } from '../search/controller'
 import type { Tool } from '../tools/controller'
@@ -99,6 +101,35 @@ export type HostRecords<T extends RecordBase> = Omit<Records<T>, 'annotates' | '
   batch(fn: () => void): void
 }
 
+/** A box in CSS pixels. */
+export type CssBox = { left: number; top: number; width: number; height: number }
+
+/**
+ * One host-rendered mark: its record, the container core drew for it, and what the host's
+ * content is laid out from and runs.
+ *
+ * @internal For bindings, which render each target's content with the host app's components.
+ */
+export interface MarkTarget<T extends RecordBase = RecordBase> {
+  key: string
+  plugin: string
+  records: string
+  record: T
+  /** The container core drew; the host's content goes inside it. */
+  element: HTMLElement
+  /** One box per line, relative to `element` (its top-left is 0,0). */
+  rects: CssBox[]
+  /** `element`'s own box, relative to the page. */
+  box: CssBox
+  /**
+   * The record's card actions, in order. `run` does nothing while editing is paused, is one undo
+   * step, and in `'tab'` mode, when the mark goes with focus on or in it, moves focus on.
+   */
+  actions: { key: string; label: Label; run: () => void }[]
+  /** Selects the record in the host's selection for `key`. */
+  select: () => void
+}
+
 export interface PluginHost extends LayerSource {
   /** The open document the host follows, as it was given. */
   readonly document: Readable<InkDocument | null>
@@ -127,6 +158,25 @@ export interface PluginHost extends LayerSource {
    * @internal For bindings, whose viewport takes the keys.
    */
   setCustomMarks(keys: readonly string[]): void
+  /**
+   * The viewer's `markFocus` mode; `'tab'` until the viewport sets it.
+   *
+   * @internal For bindings, which pass it to host-rendered marks.
+   */
+  readonly markFocus: Readable<MarkFocus>
+  /**
+   * Sets the viewer's `markFocus` mode.
+   *
+   * @internal For bindings, whose viewport sets it alongside `setCustomMarks`.
+   */
+  setMarkFocus(mode: MarkFocus): void
+  /**
+   * This page's host-rendered marks in DOM order, published after each layer draw; equal lists
+   * are not re-published. Empty while the page's layers are not mounted.
+   *
+   * @internal For bindings, which portal the host's content into each target's element.
+   */
+  markTargets(page: number): Readable<readonly MarkTarget[]>
   readonly commands: ReadonlyMap<string, Command>
   command(id: string): Command | undefined
   readonly tools: readonly Tool[]
@@ -177,12 +227,55 @@ interface HostInternals {
   messages: Readable<MessageState>
   /** Records keys whose marks the host renders. */
   customMarks: Readable<ReadonlySet<string>>
+  /** The viewer's `markFocus` mode. */
+  markFocus: Readable<MarkFocus>
+  /**
+   * Makes `targets` what `source` (one `plugin.marks` call) has on `page`, in place of what it
+   * had there before; empty when the page's layer goes.
+   */
+  publishTargets(source: object, page: number, targets: readonly MarkTarget[]): void
 }
 
 /** No records key is host-rendered. */
 const NO_CUSTOM_MARKS: Readable<ReadonlySet<string>> = readonly(
   writable<ReadonlySet<string>>(new Set())
 )
+
+/** The default mode, for a context no host built. */
+const TAB_FOCUS: Readable<MarkFocus> = readonly(writable<MarkFocus>('tab'))
+
+/** Whether two boxes are the same, value for value. */
+const sameBox = (a: CssBox, b: CssBox) =>
+  a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height
+
+/** The labels each published target's actions read when it was published. */
+const publishedLabels = new WeakMap<MarkTarget, string[]>()
+
+const labelsOf = (target: MarkTarget) => target.actions.map((a) => resolveLabel(a.label))
+
+/**
+ * Whether `next` shows the same as the published `was`: the same record and element, equal
+ * boxes, and actions with the same keys whose labels read now as they did then (a label function
+ * may read new words).
+ */
+function sameTarget(next: MarkTarget, was: MarkTarget): boolean {
+  const labels = publishedLabels.get(was) ?? []
+  return (
+    next.record === was.record &&
+    next.element === was.element &&
+    sameBox(next.box, was.box) &&
+    next.rects.length === was.rects.length &&
+    next.rects.every((r, i) => sameBox(r, was.rects[i]!)) &&
+    next.actions.length === was.actions.length &&
+    next.actions.every(
+      (a, i) => a.key === was.actions[i]!.key && resolveLabel(a.label) === labels[i]
+    )
+  )
+}
+
+/** Document order, for targets from several layers. */
+const domOrder = (a: MarkTarget, b: MarkTarget) =>
+  a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
 
 const internals = new WeakMap<PluginContext, HostInternals>()
 
@@ -202,6 +295,8 @@ export function hostInternalsOf(ctx: PluginContext): HostInternals {
       marks,
       messages: ENGLISH,
       customMarks: NO_CUSTOM_MARKS,
+      markFocus: TAB_FOCUS,
+      publishTargets() {},
       selection(key) {
         let selection = selections.get(key)
         if (!selection) {
@@ -307,6 +402,30 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
   const marks = createMarksRegistry()
   const selections = new Map<string, HostRecordSelection>()
   const customMarks = writable<ReadonlySet<string>>(new Set())
+  const markFocus = writable<MarkFocus>('tab')
+  /** Each page's targets as published, and by which `plugin.marks` call. */
+  const targets = new Map<
+    number,
+    { list: Writable<readonly MarkTarget[]>; by: Map<object, readonly MarkTarget[]> }
+  >()
+  const targetsOn = (page: number) => {
+    let found = targets.get(page)
+    if (!found) {
+      found = { list: writable<readonly MarkTarget[]>([]), by: new Map() }
+      targets.set(page, found)
+    }
+    return found
+  }
+  const publishTargets = (source: object, page: number, list: readonly MarkTarget[]) => {
+    const on = targetsOn(page)
+    if (list.length > 0) on.by.set(source, list)
+    else if (!on.by.delete(source)) return
+    const all = [...on.by.values()].flat().sort(domOrder)
+    const now = on.list.get()
+    if (all.length === now.length && all.every((t, i) => sameTarget(t, now[i]!))) return
+    for (const target of all) publishedLabels.set(target, labelsOf(target))
+    on.list.set(all)
+  }
   let opened: Opened | null = null
   let destroyed = false
 
@@ -428,6 +547,8 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
       selection: (key) => selectionFor(key),
       messages: opts.messages ?? ENGLISH,
       customMarks: readonly(customMarks),
+      markFocus: readonly(markFocus),
+      publishTargets,
     })
     return ctx
   }
@@ -554,6 +675,11 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
       if (next.size === now.size && [...next].every((key) => now.has(key))) return
       customMarks.set(next)
     },
+    markFocus: readonly(markFocus),
+    setMarkFocus(mode) {
+      markFocus.set(mode)
+    },
+    markTargets: (page) => readonly(targetsOn(page).list),
     commands: registry.commands,
     command: (id) => registry.commands.get(id),
     tools,

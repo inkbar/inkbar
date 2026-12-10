@@ -91,7 +91,13 @@ export type {
 } from './plugins/api/links'
 export { commandLabel, unknownCommand } from './plugins/commands'
 export { createPluginHost } from './plugins/host'
-export type { HostRecords, PluginHost, PluginHostOptions } from './plugins/host'
+export type {
+  CssBox,
+  HostRecords,
+  MarkTarget,
+  PluginHost,
+  PluginHostOptions,
+} from './plugins/host'
 export type {
   MarksRegistration,
   MarksRegistry,
@@ -183,6 +189,7 @@ export {
   colorMenuModel,
   fileLockSentence,
   highlightMenuModel,
+  markSlotProps,
   lineStyleMenuModel,
   shapeMenuModel,
   signatureMenuModel,
@@ -217,7 +224,12 @@ export type {
   TextStyleToggle,
   TextToggleKey,
 } from './ui'
-export type { AnnotationSlotProps, AnnotationState, ThreadPopoverSlotProps } from './ui'
+export type {
+  AnnotationSlotProps,
+  AnnotationState,
+  MarkSlotProps,
+  ThreadPopoverSlotProps,
+} from './ui'
 export { editFreeText } from './freetext-editor'
 export type {
   EditorCloseReason,

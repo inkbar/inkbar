@@ -6,6 +6,8 @@ import { isKnown, LINE_ENDINGS } from '../model/annotations/pdf-names'
 
 import { PALETTE } from './palette'
 
+import type { MarkFocus } from './mark-focus'
+import type { CssBox, MarkTarget } from './plugins/host'
 import type {
   HighlightOptions,
   MarkupKind,
@@ -21,6 +23,7 @@ import type {
   NoteAnnotation,
   TextMarkupAnnotation,
 } from '../model/annotations/types'
+import type { RecordBase } from '../model/records'
 import type { SignatureOptions, SignatureTemplate } from '../model/signatures'
 
 /**
@@ -540,6 +543,62 @@ export interface AnnotationSlotProps {
   locked: boolean
   select: () => void
   remove: () => void
+}
+
+/** What a host-rendered plugin mark's slot receives. */
+export interface MarkSlotProps<T extends RecordBase = RecordBase> {
+  /** `<plugin>.<records>`. */
+  key: string
+  plugin: string
+  records: string
+  record: T
+  /** Per line, in CSS pixels relative to the mark element (its top-left is 0,0). */
+  rects: CssBox[]
+  /** The mark element's own box, in CSS pixels relative to the page. */
+  box: CssBox
+  state: 'idle' | 'selected'
+  /** True while focus is on the mark element or inside it. */
+  focused: boolean
+  /**
+   * Whether the host's own focusable content in this mark belongs in the Tab order. Always true
+   * with `markFocus: 'tab'`. With `'roving'`, true only while focus is on the mark or inside it.
+   * The host sets `tabindex="-1"` on its own controls while this is false.
+   */
+  tabbable: boolean
+  /** True while the document takes no edits (redactions applied, or reading stopped). */
+  paused: boolean
+  select: () => void
+  /** The record's card actions, in order, labels resolved in the viewer's language. */
+  actions: { key: string; label: string; run: () => void }[]
+}
+
+/**
+ * Slot props from a target and the live state the binding tracks.
+ *
+ * @internal Shared with the framework bindings.
+ */
+export function markSlotProps<T extends RecordBase>(
+  target: MarkTarget<T>,
+  live: { selected: boolean; focused: boolean; markFocus: MarkFocus; paused: boolean }
+): MarkSlotProps<T> {
+  return {
+    key: target.key,
+    plugin: target.plugin,
+    records: target.records,
+    record: target.record,
+    rects: target.rects,
+    box: target.box,
+    state: live.selected ? 'selected' : 'idle',
+    focused: live.focused,
+    tabbable: live.markFocus !== 'roving' || live.focused,
+    paused: live.paused,
+    select: target.select,
+    actions: target.actions.map(({ key, label, run }) => ({
+      key,
+      label: resolveLabel(label),
+      run,
+    })),
+  }
 }
 
 /** The thread popover's accessible name: "Note thread" for a note, "Comment thread" for markup. */
