@@ -11,6 +11,7 @@ import {
   type Tool,
   type ToolContext,
 } from './controller'
+import { markSelection } from './mark-selection'
 
 /** Smallest drag, in CSS px on each axis, that draws a box rather than counting as a click. */
 const MIN_CSS = 3
@@ -47,12 +48,7 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
     const selections = ctx.selectionQuads()
     if (selections.length === 0) return false
     const c = ctx
-    const ids = selections.map(
-      (s) =>
-        c.store.add(
-          c.toolStyle.resolve('redact', { type: 'redact', page: s.page, quads: s.quads })
-        ).id
-    )
+    const ids = markSelection(c, selections, 'redact')
     c.clearSelection()
     made(c, ids)
     return true

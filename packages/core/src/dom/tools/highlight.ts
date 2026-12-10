@@ -1,6 +1,7 @@
 import { Highlighter } from '@inkbar/icons'
 
 import { isViewportEnter, type Tool, type ToolContext } from './controller'
+import { markSelection } from './mark-selection'
 
 import type { TextMarkupAnnotation } from '../../model/annotations/types'
 
@@ -34,15 +35,8 @@ export function highlightTool(): Tool<HighlightOptions> {
     const selections = ctx.selectionQuads()
     if (selections.length === 0) return false
     const { kind } = { ...DEFAULT_HIGHLIGHT_OPTIONS, ...ctx.options<HighlightOptions>() }
-    const ids: string[] = []
-    for (const s of selections) {
-      const a = ctx.store.add(
-        ctx.toolStyle.resolve('markup', { type: kind, page: s.page, quads: s.quads })
-      )
-      ids.push(a.id)
-    }
+    markSelection(ctx, selections, kind)
     ctx.clearSelection()
-    ctx.store.select(ids)
     return true
   }
   return {
