@@ -30,7 +30,11 @@ export type { RedactionHandle } from './composables/useRedaction'
 export { default as InkViewport } from './components/InkViewport.vue'
 export { default as InkPage } from './components/InkPage.vue'
 export { default as InkAnnotation } from './components/InkAnnotation.vue'
-export type { AnnotationSlotProps, AnnotationState } from './components/annotation-slot'
+export type {
+  AnnotationSlotProps,
+  AnnotationState,
+  DraftSlotProps,
+} from './components/annotation-slot'
 export type { MarkSlotProps } from '@inkbar/core/dom'
 export { default as InkToolbar } from './components/InkToolbar.vue'
 export { default as InkIcon } from './components/InkIcon.vue'

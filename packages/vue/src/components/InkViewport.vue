@@ -34,9 +34,10 @@ import InkPage from './InkPage.vue'
 import InkPasswordDialog from './InkPasswordDialog.vue'
 import InkSignFieldPopover from './InkSignFieldPopover.vue'
 
-import type { AnnotationSlotProps } from './annotation-slot'
+import type { AnnotationSlotProps, DraftSlotProps } from './annotation-slot'
 import type { InkDocument, InkError } from '@inkbar/core'
 import type {
+  DraftState,
   LayoutMode,
   MarkSlotProps,
   PageMount,
@@ -85,6 +86,11 @@ const slots = defineSlots<{
   annotation?(props: AnnotationSlotProps): unknown
   /** Renders each mark of the records keys in `customMarks`, inside the container core draws. */
   mark?(props: MarkSlotProps): unknown
+  /**
+   * Rendered inside the box an area redaction or text box draws while it is dragged out.
+   * `rect` is in CSS pixels relative to the page. It takes no pointer events.
+   */
+  draft?(props: DraftSlotProps): unknown
   /** Shown inside a page that failed to render. The rest of the document stays usable. */
   'page-error'?(props: { error: InkError; page: number }): unknown
 }>()
@@ -241,6 +247,11 @@ onBeforeUnmount(stopFileMessages)
 let build = 0
 /** Whether the current build renders the annotation slot. */
 let custom = false
+/** Whether the current build renders the draft slot. */
+let customDrafts = false
+/** The live draft the engine published, for the draft slot. */
+const draft = shallowRef<DraftState | null>(null)
+let stopDraft: (() => void) | undefined
 let stops: (() => void)[] = []
 /** The zoom and page last reported to the host. */
 let lastReportedZoom: ZoomValue | undefined
@@ -249,6 +260,9 @@ let lastReportedPage: number | undefined
 function teardown(): void {
   for (const stop of stops) stop()
   stops = []
+  stopDraft?.()
+  stopDraft = undefined
+  draft.value = null
   // Unmounts every page, which empties `pages` through `onPageUnmount`.
   engine.value?.destroy()
   engine.value = null
@@ -267,6 +281,7 @@ function rebuild(opts: Parameters<ViewerEngine['rebuild']>[0]): void {
   if (!e) return
   build += 1
   if (opts.customAnnotations !== undefined) custom = opts.customAnnotations
+  if (opts.customDrafts !== undefined) customDrafts = opts.customDrafts
   e.rebuild(opts)
 }
 
@@ -281,6 +296,7 @@ function setup(): void {
   let first = true
   build += 1
   custom = !!slots.annotation
+  customDrafts = !!slots.draft
   // Opened on redacted bytes: the view of the document it replaced. It is handed over once, so
   // only this first build of the reopened document starts from it.
   const kept = ctx.keptView(doc)
@@ -315,6 +331,7 @@ function setup(): void {
     fonts: [...ctx.fonts.value],
     signatureLibrary: () => ctx.signatures,
     customAnnotations: custom,
+    customDrafts,
     // The root's message state, shared: a new `messages` or `locale` relabels in place.
     _messageState: messageStore,
     ...(ctx.formHighlight.value === undefined
@@ -380,6 +397,8 @@ function setup(): void {
   })
   // The engine exists from here; its navigation lasts for its life, across rebuilds.
   ctx.navigation.value = engine.value.navigation
+  // So is its draft, which the draft slot is teleported into.
+  stopDraft = engine.value.draft.subscribe((d) => (draft.value = d))
 }
 
 onMounted(() => {
@@ -440,7 +459,13 @@ watch(
 watch(
   [() => props.gap, () => props.buffer, () => props.pinchZoom],
   ([gap, buffer, pinchZoom]) =>
-    rebuild({ gap, buffer, pinchZoom, customAnnotations: !!slots.annotation })
+    rebuild({
+      gap,
+      buffer,
+      pinchZoom,
+      customAnnotations: !!slots.annotation,
+      customDrafts: !!slots.draft,
+    })
 )
 
 /**
@@ -463,7 +488,9 @@ onBeforeUpdate(() => {
   // A `mark` slot given or removed. The host skips a set equal to the last.
   syncCustomMarks()
   const next = !!slots.annotation
-  if (engine.value && next !== custom) rebuild({ customAnnotations: next })
+  const nextDrafts = !!slots.draft
+  if (engine.value && (next !== custom || nextDrafts !== customDrafts))
+    rebuild({ customAnnotations: next, customDrafts: nextDrafts })
 })
 
 onBeforeUnmount(() => {
@@ -546,6 +573,9 @@ onBeforeUnmount(() => {
         <slot name="page-error" v-bind="slotProps" />
       </template>
     </InkPage>
+    <Teleport v-if="draft && slots.draft" :to="draft.element">
+      <slot name="draft" :tool="draft.tool" :rect="draft.rect" />
+    </Teleport>
     <!-- Keyed by document, so the menu and its dialog start afresh for each one. -->
     <InkSignFieldPopover
       :key="documentKey(ctx.document.value)"
