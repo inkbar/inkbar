@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { groupOf, readFacts, STANDARD_14, type FileFacts } from './groups'
+import { hasTool } from './has-tool'
 
 const facts = (
   fonts: FileFacts['fonts'],
@@ -74,7 +75,7 @@ describe('groupOf', () => {
 const fixture = (dir: string, name: string) =>
   fileURLToPath(new URL(`../../fixtures/${dir}/${name}.pdf`, import.meta.url))
 
-describe('readFacts', () => {
+describe.skipIf(!hasTool('pdffonts'))('readFacts', () => {
   it('reads text-simple as standard-fonts', () => {
     const read = readFacts(fixture('pdf', 'text-simple'))
     expect(read.fonts).toEqual([{ name: 'Helvetica', embedded: false }])
