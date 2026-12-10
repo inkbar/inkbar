@@ -17,13 +17,14 @@
  * but the entry goes on to the entry, and Tab from a mark goes to the first field or link (else
  * out of the viewer), Shift+Tab out of the viewer.
  */
-import { compareMarks, listMarks, MARK_SELECTOR, refOf } from './mark-list'
+import { compareMarks, MARK_SELECTOR, refOf, type MarkRef } from './mark-list'
 
 import type { PluginHost } from './plugins/host'
 import type { Viewport } from './viewport'
 import type { AnnotationStore } from '../model/annotations/store'
 import type { InkDocument } from '../model/document'
 import type { Readable } from '../model/readable'
+import type { RecordBase } from '../model/records'
 
 export type MarkFocus = 'tab' | 'roving'
 
@@ -84,18 +85,39 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       el.setAttribute('tabindex', original)
   }
 
+  /** The ref of a mounted mark on `page`, with its rect from the store or its registration. */
+  function mountedRef(mark: Element, page: number): MarkRef | undefined {
+    const ref = refOf(mark)
+    if (ref?.kind === 'annotation') {
+      const a = store.get(ref.id)
+      return a && { ...ref, page, rect: a.rect }
+    }
+    if (!ref || !plugins) return undefined
+    const record = plugins.records<RecordBase & { page: number }>(ref.key).find(ref.id)
+    const reg = record && plugins.marks.resolve(ref.key, record)
+    return reg && { ...ref, page, rect: reg.rect(record) }
+  }
+
   /** The entry by the rules above, among the marks mounted now. */
   function choose(): HTMLElement | undefined {
     const active = focused()
     if (isMark(active)) return active
     const inView = new Set(viewport.visible.get())
     if (last && last.isConnected && isMark(last) && inView.has(pageOf(last))) return last
+    // Only the marks mounted on the pages in view, placed as `listMarks` places them: this
+    // runs on every change to the scroll area, so it never reads the whole document.
     const mounted = new Map<string, HTMLElement>()
+    const shown: MarkRef[] = []
     for (const mark of el.querySelectorAll<HTMLElement>(MARK_SELECTOR)) {
-      const ref = refOf(mark)
-      if (ref && inView.has(pageOf(mark))) mounted.set(keyOf(ref), mark)
+      const page = pageOf(mark)
+      if (!inView.has(page)) continue
+      const ref = mountedRef(mark, page)
+      if (!ref) continue
+      mounted.set(keyOf(ref), mark)
+      shown.push(ref)
     }
-    if (mounted.size === 0) return undefined
+    if (shown.length === 0) return undefined
+    shown.sort(compareMarks)
     const selected = new Set(
       store.selection.get().map((id) => keyOf({ kind: 'annotation', id }))
     )
@@ -103,9 +125,6 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       const id = plugins!.selection(key).selected.get()
       if (id !== null) selected.add(keyOf({ kind: 'record', key, id }))
     }
-    const shown = listMarks({ store, document: opts.document, plugins })
-      .filter((ref) => mounted.has(keyOf(ref)))
-      .sort(compareMarks)
     const pick = shown.find((ref) => selected.has(keyOf(ref))) ?? shown[0]
     return pick && mounted.get(keyOf(pick))
   }

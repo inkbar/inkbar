@@ -205,6 +205,34 @@ describe('markFocus roving', () => {
     expect(stops()).toEqual([container])
   })
 
+  it('the last focused mark stays the entry once focus leaves the viewer', async () => {
+    const { container, stops, refs, same, before } = await setup({ markFocus: 'roving' })
+    const page0 = refs().filter((r) => r.page === 0)
+    const ref = page0[3]!
+    const mark = container.querySelector<HTMLElement>(
+      `.ink-annotation[data-annotation="${ref.id}"], button[data-record="${ref.id}"]`
+    )!
+    mark.focus({ preventScroll: true })
+    await settle()
+    before.focus()
+    await settle()
+    // Not the first in reading order: the one the user left.
+    expect(same(stops()[0], page0[0])).toBe(false)
+    expect(stops()).toEqual([mark])
+    expect(container.tabIndex).toBe(-1)
+  })
+
+  it('the scroll area is the stop again once the last mark goes', async () => {
+    const { doc, container, findings, stops } = await setup({ markFocus: 'roving' })
+    expect(container.tabIndex).toBe(-1)
+    for (const a of [...doc.annotations.list.get()]) doc.annotations.remove(a.id)
+    for (const f of [...findings.list.get()]) findings.remove(f.id)
+    await settle()
+    expect(container.querySelector(MARK_SELECTOR)).toBeNull()
+    expect(container.tabIndex).toBe(0)
+    expect(stops()).toEqual([container])
+  })
+
   it('a zoom keeps one stop and the focus', async () => {
     const { engine, stops } = await setup({ markFocus: 'roving' })
     const [entry] = stops()

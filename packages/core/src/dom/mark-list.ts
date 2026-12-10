@@ -3,7 +3,9 @@
  * draws and the buttons the plugin marks API draws from records. The roving Tab stop
  * (`mark-focus.ts`) picks its entry from them, and moves between them, by this order.
  */
-import { onPage } from './painted'
+import { withoutReplies } from '../model/annotations/threads'
+
+import { drawnInPlace } from './painted'
 import { readingOrder } from './plugins/registry'
 
 import type { PluginHost } from './plugins/host'
@@ -44,9 +46,16 @@ export function listMarks(deps: {
   const list = store.list.get()
   const takenOver = document._takenOver.get()
   const refs: MarkRef[] = []
-  for (let page = 0; page < document.pages.length; page++)
-    for (const a of onPage(list, page, takenOver, undefined))
-      refs.push({ kind: 'annotation', id: a.id, page, rect: a.rect })
+  // What `onPage` keeps on each page, in one pass: this runs on every arrow key, and asking
+  // page by page would find the replies again for each page.
+  const roots = new Set(withoutReplies(list))
+  for (const a of list)
+    if (
+      a.page >= 0 &&
+      a.page < document.pages.length &&
+      (roots.has(a) || drawnInPlace(a, takenOver, undefined))
+    )
+      refs.push({ kind: 'annotation', id: a.id, page: a.page, rect: a.rect })
   for (const key of plugins?.marks.keys() ?? []) {
     const records = plugins!.records<RecordBase & { page: number }>(key).list.get()
     for (const r of records) {
