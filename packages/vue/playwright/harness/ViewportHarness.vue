@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { allTools } from '@inkbar/core/dom'
 import { computed, ref } from 'vue'
 
 import InkRoot from '../../src/components/InkRoot.vue'
@@ -17,6 +18,10 @@ const props = withDefaults(
     gap?: number | undefined
     pinchZoom?: boolean | undefined
     customAnnotations?: boolean | undefined
+    /** Renders the draft slot as `.my-draft`, with the tool and the box's width on it. */
+    customDraft?: boolean | undefined
+    /** Registers every core tool, so `tool` can name a drawing tool. */
+    drawingTools?: boolean | undefined
     customLoading?: boolean | undefined
     tool?: ToolId | undefined
     /** Marks text annotations with `data-test-mark`; a function cannot cross the mount boundary. */
@@ -33,6 +38,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'update:zoom': [z: ZoomValue]; 'update:page': [p: number] }>()
 const clicks = ref(0)
+const tools = allTools()
 const decorate = computed(() => {
   const mark = props.decorateMark
   if (mark === undefined) return undefined
@@ -81,6 +87,7 @@ function onReady(doc: InkDocument): void {
       :zoom="zoom"
       :page="page"
       :tool="tool"
+      :tools="drawingTools ? tools : undefined"
       :password-prompt="passwordPrompt"
       :decorate-annotation="decorate"
       @update:zoom="emit('update:zoom', $event)"
@@ -94,6 +101,14 @@ function onReady(doc: InkDocument): void {
           :gap="gap ?? 16"
           v-bind="pinchZoom === undefined ? {} : { pinchZoom }"
         >
+          <template v-if="customDraft" #draft="d">
+            <div
+              class="my-draft"
+              style="width: 100%; height: 100%; outline: 1px dashed"
+              :data-tool="d.tool"
+              :data-width="d.rect.width"
+            />
+          </template>
           <template v-if="customLoading" #loading>
             <span data-testid="custom-loading">Opening the file</span>
           </template>

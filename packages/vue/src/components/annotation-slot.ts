@@ -1,1 +1,5 @@
-export type { AnnotationSlotProps, AnnotationState } from '@inkbar/core/dom'
+export type {
+  AnnotationSlotProps,
+  AnnotationState,
+  DraftSlotProps,
+} from '@inkbar/core/dom'
