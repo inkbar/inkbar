@@ -1,6 +1,7 @@
 /*
  * Test support: a plugin keeping suggestions down page 0, top to bottom, each with a mark while
- * it is open and a card whose Accept marks it accepted.
+ * it is open and a card whose Accept marks it accepted. With `reject`, the card also has Reject.
+ * A suggestion with `lines` gives one rect per line.
  */
 import { definePlugin } from '@inkbar/core/dom'
 
@@ -9,8 +10,10 @@ import type { Rect, RecordBase } from '@inkbar/core'
 export interface Suggestion extends RecordBase {
   page: number
   rect: Rect
+  /** One rect per line; the mark's `rects`. Without it, `[rect]`. */
+  lines?: Rect[]
   reason: string
-  status: 'open' | 'accepted'
+  status: 'open' | 'accepted' | 'rejected'
 }
 
 /** `count` open suggestions on page 0: `s0` is first in reading order. */
@@ -25,18 +28,24 @@ export const suggestions = (count: number): Suggestion[] =>
 
 export const suggestionsPlugin = definePlugin(
   'sandbox',
-  (plugin, opts: { initial: Suggestion[] }) => {
+  (plugin, opts: { initial: Suggestion[]; reject?: boolean }) => {
     const list = plugin.records<Suggestion>('suggestions', {
       initial: () => opts.initial,
     })
     plugin.marks(list, {
       where: (s) => s.status === 'open',
       rect: (s) => s.rect,
+      rects: (s) => s.lines ?? [s.rect],
       label: (s) => s.reason,
       card: (s) => ({
         title: s.reason,
         meta: `Page ${s.page + 1}`,
-        actions: { Accept: () => list.update(s.id, { status: 'accepted' }) },
+        actions: {
+          Accept: () => list.update(s.id, { status: 'accepted' }),
+          ...(opts.reject && {
+            Reject: () => list.update(s.id, { status: 'rejected' }),
+          }),
+        },
       }),
     })
   }

@@ -24,6 +24,7 @@ export type { CommandHandle } from './hooks/useCommand'
 export type {
   AnnotationSlotProps,
   AnnotationState,
+  MarkSlotProps,
   ThreadPopoverSlotProps,
 } from '@inkbar/core/dom'
 export type {
