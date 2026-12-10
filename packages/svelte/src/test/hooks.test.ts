@@ -15,6 +15,7 @@ import { useRecordSelection } from '../lib/hooks/useRecordSelection.svelte.js'
 import { useRedaction } from '../lib/hooks/useRedaction.svelte.js'
 import { useSearch } from '../lib/hooks/useSearch.svelte.js'
 import { useSelection } from '../lib/hooks/useSelection.svelte.js'
+import { useTextSelection } from '../lib/hooks/useTextSelection.svelte.js'
 import { useTool } from '../lib/hooks/useTool.svelte.js'
 import { useToolOptions } from '../lib/hooks/useToolOptions.svelte.js'
 import { useToolStyle } from '../lib/hooks/useToolStyle.svelte.js'
@@ -29,6 +30,7 @@ describe('hooks outside InkRoot', () => {
     ['useAnnotations()', useAnnotations],
     ['useTool()', useTool],
     ['useSelection()', useSelection],
+    ['useTextSelection()', useTextSelection],
     ['useZoom()', useZoom],
     ['usePage()', usePage],
     ['useHistory()', useHistory],
@@ -118,6 +120,20 @@ describe('useToolStyle', () => {
       useToolStyle().set({ width: 2 }, { apply: false })
       // @ts-expect-error A scoped style sets its own group, so it takes no options.
       useToolStyle('shape').set({ width: 2 }, { apply: false })
+    }
+    expect(useTypes).toBeTypeOf('function')
+  })
+})
+
+describe('useTextSelection', () => {
+  // Checked by typecheck: never called.
+  it('types the overrides by the mark type', () => {
+    const useTypes = () => {
+      const { markAs } = useTextSelection()
+      markAs('redact', { interiorColor: '#123456', overlayText: 'Withheld' })
+      markAs('highlight', { color: '#123456', contents: 'Check' })
+      // @ts-expect-error `interiorColor` belongs to a redaction, not a highlight.
+      markAs('highlight', { interiorColor: '#123456' })
     }
     expect(useTypes).toBeTypeOf('function')
   })

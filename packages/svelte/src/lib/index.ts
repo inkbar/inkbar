@@ -27,6 +27,8 @@ export type {
 } from './hooks/useToolStyle.svelte.js'
 export { useToolOptions } from './hooks/useToolOptions.svelte.js'
 export { useSelection } from './hooks/useSelection.svelte.js'
+export { useTextSelection } from './hooks/useTextSelection.svelte.js'
+export type { TextSelectionHandle } from './hooks/useTextSelection.svelte.js'
 export { useZoom } from './hooks/useZoom.svelte.js'
 export { usePage } from './hooks/usePage.svelte.js'
 export { useHistory } from './hooks/useHistory.svelte.js'
@@ -107,6 +109,11 @@ export type { InkOutlineProps } from './components/InkOutline.svelte'
 export type { ChildSnippet } from './components/child-snippet.js'
 export { default as InkThreadPopover } from './components/InkThreadPopover.svelte'
 export type { InkThreadPopoverProps } from './components/InkThreadPopover.svelte'
+export { default as InkSelectionMenu } from './components/InkSelectionMenu.svelte'
+export type {
+  InkSelectionMenuProps,
+  SelectionMenuSlotProps,
+} from './components/InkSelectionMenu.svelte'
 export { default as InkSidebar } from './components/InkSidebar.svelte'
 export type { InkSidebarProps } from './components/InkSidebar.svelte'
 export { default as InkPanel } from './components/InkPanel.svelte'
