@@ -53,6 +53,7 @@ const PDFJS_FENCED = [
   'packages/**/*.{ts,mts,tsx,vue,svelte}',
   'apps/**/*.{ts,mts,tsx,vue,svelte}',
   'parity/**/*.ts',
+  'comparison/**/*.ts',
 ]
 /**
  * Tests and the code only tests import, the bindings' test harness components among it (the
@@ -69,7 +70,11 @@ const TEST_FILES = [
  * second reader, and the engine's tests. Those import it with `import()` to read the files the
  * engine writes, fills and redacts with a reader that is not the engine.
  */
-const PDFJS_ALLOWED = ['packages/core/src/pdfjs/**', 'packages/engine/src/**/*.test.ts']
+const PDFJS_ALLOWED = [
+  'packages/core/src/pdfjs/**',
+  'packages/engine/src/**/*.test.ts',
+  'comparison/src/draw-pdfjs.ts',
+]
 /** core's test-only second reader, by any relative path. */
 const SECOND_READER = '(^|/)second-reader(\\.[cm]?[jt]s)?$'
 const SECOND_READER_MESSAGE =
