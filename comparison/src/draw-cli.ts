@@ -201,13 +201,22 @@ export function installed(renderer: CliRenderer): boolean {
   return spawnSync(TOOL[renderer], ['--version']).error === undefined
 }
 
+/** The version of one program, as it reports it. */
+export function versionOf(renderer: CliRenderer): string {
+  if (renderer === 'poppler') {
+    // pdftoppm writes `pdftoppm version 26.08.0` to stderr.
+    const poppler = spawnSync('pdftoppm', ['-v'], { encoding: 'utf8' })
+    const found = /version (\S+)/.exec(`${poppler.stderr}${poppler.stdout}`)
+    if (!found) throw new Error('pdftoppm did not report a version')
+    return found[1]!
+  }
+  // gs writes its bare version.
+  const gs = spawnSync('gs', ['--version'], { encoding: 'utf8' })
+  if (gs.status !== 0) throw new Error('gs did not report a version')
+  return gs.stdout.trim()
+}
+
 /** The version of each program, as it reports it. */
 export function versions(): Record<CliRenderer, string> {
-  // pdftoppm writes `pdftoppm version 26.08.0` to stderr; gs writes its bare version.
-  const poppler = spawnSync('pdftoppm', ['-v'], { encoding: 'utf8' })
-  const gs = spawnSync('gs', ['--version'], { encoding: 'utf8' })
-  const found = /version (\S+)/.exec(`${poppler.stderr}${poppler.stdout}`)
-  if (!found || gs.status !== 0)
-    throw new Error('pdftoppm or gs did not report a version')
-  return { poppler: found[1]!, ghostscript: gs.stdout.trim() }
+  return { poppler: versionOf('poppler'), ghostscript: versionOf('ghostscript') }
 }

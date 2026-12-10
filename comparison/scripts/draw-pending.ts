@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { outsideFiles } from '../src/corpus.ts'
-import { drawWithPopplerOnly, versions } from '../src/draw-cli.ts'
+import { drawWithPopplerOnly, versionOf } from '../src/draw-cli.ts'
 import { groupOf, readFacts } from '../src/groups.ts'
 import {
   OUT_DIR,
@@ -52,7 +52,7 @@ if (missing.length > 0) {
 }
 
 const started = Date.now()
-const poppler = versions().poppler
+const poppler = versionOf('poppler')
 console.log(JSON.stringify({ poppler }))
 // The Poppler drawings made here are scored later, so they claim the version too, before drawing.
 claimVersions({ poppler })

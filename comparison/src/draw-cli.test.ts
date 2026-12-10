@@ -8,7 +8,7 @@ import {
   drawPage,
   drawWithPopplerOnly,
   installed,
-  versions,
+  versionOf,
   type CliRenderer,
 } from './draw-cli.ts'
 import {
@@ -61,7 +61,7 @@ for (const renderer of ['poppler', 'ghostscript'] as const satisfies CliRenderer
     }
 
     it('names its version', () => {
-      expect(versions()[renderer]).toMatch(/^\d+\.\d+(\.\d+)?$/)
+      expect(versionOf(renderer)).toMatch(/^\d+\.\d+(\.\d+)?$/)
     })
 
     it('draws text-simple page 1 at 2 pixels per point', async () => {
