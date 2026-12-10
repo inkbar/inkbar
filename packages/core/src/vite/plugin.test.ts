@@ -374,8 +374,9 @@ describe('inkbar vite plugin', () => {
 
   it("gives the dev server's own URLs under laravel-vite-plugin, which rewrites its placeholder origin", async () => {
     const root = project()
-    // The plugin leaves its dev server URL unset under Vitest.
+    // The plugin leaves its dev server URL unset under Vitest, and refuses a dev server in CI.
     vi.stubEnv('VITEST', undefined)
+    vi.stubEnv('LARAVEL_BYPASS_ENV_CHECK', '1')
     const server = await createServer({
       root,
       logLevel: 'silent',
