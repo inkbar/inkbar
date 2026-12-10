@@ -68,6 +68,7 @@ import type { FieldsMode } from '../../model/form/types'
 import type { RecordBase } from '../../model/records'
 import type { RedactionPreview, RedactionResult } from '../../model/redaction/types'
 import type { DocumentSource } from '../../model/source'
+import type { MarkFocus } from '../mark-focus'
 import type { Navigation } from '../navigation'
 import type { Command, InkPlugin } from '../plugins/define'
 import type { Tool, ToolController } from '../tools'
@@ -199,6 +200,11 @@ export interface Viewer {
    */
   setFormHighlight(on: boolean): void
   /**
+   * Replaces the `markFocus` option for the open document, in place, and for the documents
+   * opened after it.
+   */
+  setMarkFocus(mode: MarkFocus): void
+  /**
    * Replaces the `messages` option: English with `messages` over it, for the open document and
    * the ones opened after it. Every label the viewer shows changes in place: nothing remounts,
    * the scroll position stays, and an open menu, popover or dialog stays open. Calling it
@@ -329,6 +335,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
     onPageUnmount,
     onPageError,
     formHighlight: initialHighlight,
+    markFocus: initialMarkFocus,
     messages: initialMessages,
     locale: initialLocale,
     // Not options (see the type), but a caller without types could still pass them.
@@ -374,6 +381,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
   /** The activated annotation: the note thread opens from it. */
   const activated = writable<string | null>(null)
   let formHighlight = initialHighlight ?? true
+  let markFocus = initialMarkFocus ?? 'tab'
 
   const rootEl = writable<HTMLElement | null>(null)
   const root = h('div', { 'data-ink-root': '', 'data-state': 'idle' })
@@ -627,6 +635,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
       container: scroll,
       document: doc,
       formHighlight,
+      markFocus,
       _messageState: messages,
       toolOptions,
       signatureLibrary: signatures,
@@ -954,6 +963,10 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
     setFormHighlight(on) {
       formHighlight = on
       engine.get()?.setFormHighlight(on)
+    },
+    setMarkFocus(mode) {
+      markFocus = mode
+      engine.get()?.setMarkFocus(mode)
     },
     setMessages(next) {
       if (!destroyed) messages.setMessages(next)

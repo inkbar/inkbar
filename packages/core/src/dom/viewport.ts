@@ -293,7 +293,12 @@ export function createViewport(opts: ViewportOptions): Viewport {
       opts.onMount(page, host, transformFor(page))
     }
     if (!sameList(mounted.get(), wanted)) mounted.set(wanted)
-    const inView = visibleRangeCss(l, top, container.clientHeight, 0)
+    // Strictly inside: the page above the one `scrollToPage` brings to the top touches the
+    // view's edge, but none of it shows.
+    const bottom = top + container.clientHeight
+    const inView = l.boxes
+      .filter((b) => b.top + b.height > top && b.top < bottom)
+      .map((b) => b.index)
     if (!sameList(visible.get(), inView)) visible.set(inView)
     if (mode.get() === 'continuous') {
       currentPage.set(mostVisiblePageCss(l, top, container.clientHeight))

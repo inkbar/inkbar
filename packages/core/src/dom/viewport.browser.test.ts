@@ -159,6 +159,17 @@ describe('createViewport', () => {
     expect(viewport.visible.get()).not.toContain(0)
   })
 
+  it('visible leaves out the page whose bottom edge only touches the view', async () => {
+    const { container, viewport } = await setup('mixed-page-sizes')
+    viewport.scrollToPage(2)
+    await settle()
+    // The page above ends where the view begins: touching, but none of it shows.
+    const above = viewport.layout.get().boxes[1]!
+    expect(above.top + above.height).toBeLessThanOrEqual(container.scrollTop)
+    expect(viewport.visible.get()).toContain(2)
+    expect(viewport.visible.get()).not.toContain(1)
+  })
+
   it('fit-width recomputes on resize and setZoom keeps the anchor point still', async () => {
     const { doc, container, viewport } = await setup('text-simple', 'fit-width')
     const fitWidth = () =>

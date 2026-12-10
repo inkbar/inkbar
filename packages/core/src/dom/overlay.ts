@@ -45,6 +45,7 @@ import { onPage, paintedOnCanvas } from './painted'
 import { fileLockSentence } from './ui'
 import { createUndrawnGuard } from './undrawn'
 
+import type { MarkFocus } from './mark-focus'
 import type { InkMessages } from '../messages'
 import type { PageTransform } from './transform'
 import type { AnnotationStore } from '../model/annotations/store'
@@ -87,6 +88,12 @@ export interface OverlayOptions {
    * render that paints it lands. The overlay draws again when `subscribe` calls back.
    */
   canvasCopies?: CanvasCopies
+  /**
+   * Who sets the elements' `tabIndex`. `'tab'` (the default): the overlay, each element a Tab
+   * stop. `'roving'`: the viewer's one mark stop (`mark-focus.ts`), which also owns ArrowUp and
+   * ArrowDown and where focus goes when a focused element goes away.
+   */
+  markFocus?: Readable<MarkFocus>
 }
 
 /** @internal What the page canvas on screen paints, and leaves out, of the file's annotations. */
@@ -277,6 +284,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   const decorated = new WeakMap<HTMLElement, Applied>()
   let order: string[] = []
   let destroyed = false
+  const roving = (): boolean => opts.markFocus?.get() === 'roving'
 
   function stateOf(id: string, selected: ReadonlySet<string>): State {
     if (selected.has(id)) return 'selected'
@@ -289,7 +297,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     const state = stateOf(id, selected)
     node.dataset.state = state
     node.setAttribute('aria-pressed', String(state === 'selected'))
-    node.tabIndex = !anyHere || state === 'selected' ? 0 : -1
+    if (!roving()) node.tabIndex = !anyHere || state === 'selected' ? 0 : -1
     const a = store.get(id)
     // A pinned annotation (a signature filling its field) is selected to be deleted, never
     // moved or resized.
@@ -653,6 +661,8 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         break
       case 'ArrowDown':
       case 'ArrowUp':
+        // Roving, the viewer moves between every mark, across pages.
+        if (roving()) break
         e.preventDefault()
         focusAt(order.indexOf(id) + (e.key === 'ArrowDown' ? 1 : -1))
         break
@@ -726,7 +736,10 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     /** The focused element is going away with nothing on this page to take over. */
     let focusRoot = false
 
-    if (focusId !== undefined && !ids.has(focusId)) {
+    if (focusId !== undefined && !ids.has(focusId) && roving()) {
+      // The viewer's mark stop says where focus goes when its mark goes.
+      focusId = undefined
+    } else if (focusId !== undefined && !ids.has(focusId)) {
       // The focused element is going away: hand focus to the next survivor, else the previous.
       const i = order.indexOf(focusId)
       focusId =
@@ -809,6 +822,11 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   const offSelection = store.selection.subscribe(() => {
     for (const [id, node] of elements) applyState(node, id)
   })
+  // A switch of who owns the tab indexes: 'tab' takes them back as the selection says.
+  const offMarkFocus = opts.markFocus?.subscribe(() => {
+    if (destroyed) return
+    for (const [id, node] of elements) applyState(node, id)
+  })
   const offPinned = store._pinned.subscribe(() => {
     if (destroyed) return
     for (const [id, node] of elements) {
@@ -858,6 +876,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       offTakenOver?.()
       offSelection()
       offPinned()
+      offMarkFocus?.()
       offMessages()
       toolObserver?.disconnect()
       loupes?.destroy()

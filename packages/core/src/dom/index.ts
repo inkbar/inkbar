@@ -245,6 +245,7 @@ export { createMessageState } from './messages-state'
 export type { MessageState, MessageStore } from './messages-state'
 export { mountViewer } from './viewer-engine'
 export type { MountViewerOptions, ViewerEngine } from './viewer-engine'
+export type { MarkFocus } from './mark-focus'
 export { createFindBar } from './search/find-bar'
 export {
   handleFindKey,

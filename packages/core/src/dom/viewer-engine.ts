@@ -12,7 +12,7 @@ import {
   type Point,
   type Rect,
 } from '../model/geometry'
-import { readonly, type Readable } from '../model/readable'
+import { readonly, writable, type Readable } from '../model/readable'
 import {
   createSignatureLibrary,
   createStorageSignatureStore,
@@ -23,6 +23,7 @@ import { createMemoryStorage, type InkStorage } from '../model/storage'
 import { createEngineNotice } from './engine-notice'
 import { hasControl, type SignFieldRequest } from './form-layer'
 import { pageStopOrder } from './form-order'
+import { createMarkFocus, type MarkFocus, type MarkFocusController } from './mark-focus'
 import {
   createMessageState,
   type MessageState,
@@ -129,6 +130,12 @@ export interface MountViewerOptions {
    * `data-ink-form-highlight="off"` on the container and each page's form layer.
    */
   formHighlight?: boolean
+  /**
+   * How Tab reaches the marks: annotations and plugin marks. `'tab'` (the default): each mark
+   * is a Tab stop of its own. `'roving'`: the marks are one Tab stop together, so Tab enters the
+   * viewer once and leaves it with the next press.
+   */
+  markFocus?: MarkFocus
   /**
    * The words the page layers show (annotation, link and form field labels), over English:
    * any group, any subset of its keys. `setMessages` replaces them in place.
@@ -251,6 +258,8 @@ export interface ViewerEngine {
    * place: no page renders again and no field loses focus or typed text.
    */
   setFormHighlight(on: boolean): void
+  /** Replaces the `markFocus` option, in place: nothing renders again. */
+  setMarkFocus(mode: MarkFocus): void
   /**
    * The words and locale the page layers show now. Each change sets a new value, so
    * subscribers re-run even when nothing differs.
@@ -326,6 +335,8 @@ const FORM_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['select-text', 'select'
 export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   const { container: el, document: doc } = opts
   let highlight = opts.formHighlight ?? true
+  /** The `markFocus` option, which the page overlays and the mark stop follow. */
+  const markFocus = writable<MarkFocus>(opts.markFocus ?? 'tab')
   if (!highlight) el.dataset.inkFormHighlight = 'off'
   /** The words for the engine's life, across rebuilds: the viewer's, or the engine's own. */
   const messages = opts._messageState ?? createMessageState(opts.messages, opts.locale)
@@ -395,6 +406,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   let stopActive: () => void = () => undefined
   let stopFormTools: () => void = () => undefined
   let stopPageEvents: () => void = () => undefined
+  let marks: MarkFocusController | undefined
   let destroyed = false
   const plugins = opts.plugins
   const hostTools = [...(opts.tools ?? []), ...(plugins?.tools ?? [])]
@@ -447,6 +459,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       decorate,
       formHighlight: highlight,
       messages,
+      markFocus,
       // While a build mounts its pages, `tools` is unset or the old controller; the build
       // refreshes the fields once its controller exists.
       formActive: formsActive,
@@ -879,6 +892,17 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     })
     viewport = vp
     tools = tc
+    marks = createMarkFocus({
+      container: el,
+      viewport: vp,
+      document: doc,
+      store: doc.annotations,
+      plugins,
+      mode: markFocus,
+      fieldStops: () =>
+        [...pages].sort(([a], [b]) => a - b).flatMap(([, mount]) => mount.tabStops()),
+      outside: (back) => nextFocusable(el, back),
+    })
     if (tracker) {
       tracker.setTool(tc.active.get())
       stopActive = tc.active.subscribe((id) => tracker.setTool(id))
@@ -901,6 +925,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   }
 
   function teardown(): void {
+    // First, so the pages going hand nothing to it.
+    marks?.destroy()
     stopKeys()
     stopActive()
     stopFormTools()
@@ -962,6 +988,9 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       if (on) delete el.dataset.inkFormHighlight
       else el.dataset.inkFormHighlight = 'off'
       for (const mount of pages.values()) mount.form?.setHighlight(on)
+    },
+    setMarkFocus(mode) {
+      if (!destroyed) markFocus.set(mode)
     },
     messages: readonly(messages),
     setMessages(next) {

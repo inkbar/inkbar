@@ -40,9 +40,10 @@ export interface MarksOptions<T extends RecordBase & { page: number }> {
   /** Classes every mark gets. */
   className?: string
   /**
-   * More attributes (`data-*`, `aria-*`). `data-record`, `data-plugin`, `data-selected` and
-   * `aria-label` stay core's, and so do `aria-haspopup` and `aria-expanded` on a mark with a
-   * card; `style`, `class` and `type` are skipped (use `style` and `className`).
+   * More attributes (`data-*`, `aria-*`). `data-record`, `data-records`, `data-plugin`,
+   * `data-selected` and `aria-label` stay core's, and so do `aria-haspopup` and `aria-expanded`
+   * on a mark with a card; `style`, `class` and `type` are skipped (use `style` and
+   * `className`).
    */
   attrs?(record: T): Record<string, string>
   /**
@@ -153,6 +154,7 @@ export function createMarks<T extends RecordBase & { page: number }>(
     mark.type = 'button'
     mark.style.position = 'absolute'
     mark.dataset.record = record.id
+    mark.dataset.records = records.key
     mark.dataset.plugin = ctx.id
     mark.setAttribute('aria-label', opts.label(record))
     mark.toggleAttribute('data-selected', selection.selected.get() === record.id)
