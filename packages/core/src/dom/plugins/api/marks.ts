@@ -9,6 +9,8 @@
  *
  * Presses and clicks on a mark are the plugin's: they go no further, so neither the active tool
  * nor listeners on the viewer's root see them. Enter and Space activate it, as on any button.
+ * Each mark is a Tab stop, unless the viewer's `markFocus` is `'roving'`: then the marks are one
+ * Tab stop together and the arrow keys move between them.
  *
  * Each call registers its options with the host's marks registry under the records' key, so
  * lists and thumbnails show a record as its mark does. Activating a mark selects its record in

@@ -7,7 +7,8 @@ We aim for Inkbar's viewer and editor to meet [WCAG 2.2](https://www.w3.org/TR/W
 - **Keyboard.** You can reach the toolbar controls, menus, sidebars and annotations from the keyboard. You can make highlights, text redactions, notes, shapes, text boxes and signatures from the keyboard, then move, resize and delete them. The [`@inkbar/core` README](packages/core/README.md#tools-and-keyboard) lists every key.
 - **Focus.** Focus stays visible on controls, links and annotations. When an Undo or Redo button disables itself, focus moves to the document instead of dropping to the page.
 - **Screen readers.** Controls carry names, roles and states (pressed, expanded, checked, selected). Menus, tabs and radio groups follow the ARIA patterns for them. The find bar announces its result count, and the viewer announces errors and form alerts.
-- **Reading order.** The arrow keys move between a page's annotations in reading order. Tab moves through form fields in the order the file sets, including a tagged file's structure order.
+- **One Tab stop for marks.** Set `markFocus: 'roving'` on `createViewer` to make all the annotations and plugin marks one Tab stop. By default each mark has its own. In `'roving'` mode, `ArrowDown` and `ArrowUp` move between the marks in reading order, across pages. The [`@inkbar/core` README](packages/core/README.md#marks-as-one-tab-stop) has the details.
+- **Reading order.** The arrow keys move between annotations in reading order: page, then top to bottom, then left to right. Tab moves through form fields in the order the file sets, including a tagged file's structure order.
 - **Motion.** The viewer animates only when your system allows motion.
 
 ## Known gaps

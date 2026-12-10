@@ -525,6 +525,33 @@ With either select tool (`select-text` or `select`), or on what a one-shot tool 
 
 A press on text markup (a highlight, underline, strikeout or squiggly) does nothing at first. A click selects it; a drag selects the text under it, as a drag on the bare text would. Presses on every other annotation select it straight away.
 
+### Marks as one Tab stop
+
+By default every annotation, and every plugin mark, is a Tab stop of its own. A page with many marks takes many Tab presses to get past. Pass `markFocus: 'roving'` to `createViewer` to make all the marks one Tab stop instead:
+
+```ts
+const viewer = createViewer(host, { source, markFocus: 'roving' })
+
+viewer.setMarkFocus('tab') // change it later, for the open document and the ones after
+```
+
+`setMarkFocus` also works before a document opens, and the mode carries over to each document you open next.
+
+In `'roving'` mode, Tab lands on one mark, the entry. The entry is the first of these that exists:
+
+1. The mark that has focus.
+2. The last mark that had focus, if it is still in view.
+3. The selected mark in view. When several are selected, the first in reading order.
+4. The first mark in view.
+
+A mark is in view when some of it shows in the scroll area. If no mark shows (a tall page, zoomed in, with its marks above and below the view), every mark on the pages in view counts. With none of these, the scroll area is the Tab stop, as it is on a page with no marks. Reading order is by page, then top to bottom, then left to right.
+
+From a mark, `ArrowDown` and `ArrowUp` move to the next and previous mark in reading order. They cross annotations, plugin marks and pages, and stop at the first and last mark without wrapping. If the next mark is on a page that has not mounted yet, the viewer scrolls there and focuses it once it mounts. `PageUp`, `PageDown`, `Home`, `End` and the zoom keys work from a focused mark. If the key moves that mark out of sight, focus goes to the new entry, else the scroll area, so the next arrow key doesn't pull the view back. `Enter`, `Space`, `Delete`, `Escape` and `Shift` + arrow do what they do in `'tab'` mode.
+
+Form fields and links stay Tab stops in their own right. Tab from a mark goes to the first field or link on the mounted pages, then through the rest, then out of the viewer. `Shift` + `Tab` from the first field or link goes back to the mark. `Shift` + `Tab` from after the viewer lands on the last field or link, or on the mark when there are none.
+
+When the focused mark goes away, focus stays in the viewer and the view does not scroll. If the mark was removed, focus goes to the next mark in view, else the previous one, else the scroll area. If its page scrolled out of view, focus goes to the new entry, else the scroll area. If focus had already left the marks, nothing moves it.
+
 ## Plugins
 
 A plugin adds commands, tools, annotation decorations, page layers and its own records to a viewer. Write it once with `definePlugin` from `@inkbar/core/dom` and it runs in every framework package and in `createViewer`.
