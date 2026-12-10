@@ -24,6 +24,8 @@
 
 Use the engine directly to work with PDFs without Inkbar's viewer: to draw pages or read text in your own code, to write annotations, or to check a redacted file from elsewhere with [`checkRedaction`](#checking-a-redaction).
 
+The [rendering comparison](https://inkbar.dev/rendering/) puts pages the engine draws beside the same pages from four other renderers, and counts the pages where they agree.
+
 ## Install
 
 ```sh
