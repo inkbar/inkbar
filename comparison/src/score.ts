@@ -1,8 +1,9 @@
 // Pair verdicts for one page and the counts over a set. No file access: the script reads the
 // pictures and writes the results.
-import { compare } from './compare.ts'
+import { compare, prepare } from './compare.ts'
 import { RENDERERS } from './types.ts'
 
+import type { Prepared } from './compare.ts'
 import type {
   Counts,
   Group,
@@ -60,8 +61,11 @@ export interface PageInput {
   page: number
   group: Group
   drawings: Partial<Record<Renderer, Picture>>
-  /** Called for each pair that differs and could be fitted, with the pictures as fitted. */
-  onDifference?: (a: Renderer, b: Renderer, fitted: [Picture, Picture]) => void
+  /**
+   * Called for each pair that differs and could be fitted, with the pictures as fitted and
+   * prepared for `compare` and `differenceImage`.
+   */
+  onDifference?: (a: Renderer, b: Renderer, fitted: [Prepared, Prepared]) => void
 }
 
 /** Which renderers drew a page, whether it is blank, and whether each pair of drawings agrees. */
@@ -69,12 +73,28 @@ export function pageResult(input: PageInput): PageResult {
   const { set, file, page, group, drawings, onDifference } = input
   const drawn = RENDERERS.filter((r) => drawings[r] !== undefined)
   const agree: Record<string, boolean> = {}
+  // Each drawing is prepared once for each size it is compared at: its own, or cropped to fit.
+  const cache = new Map<string, Prepared>()
+  const prepared = (renderer: Renderer, picture: Picture): Prepared => {
+    const key = `${renderer} ${picture.width} ${picture.height}`
+    let entry = cache.get(key)
+    if (entry === undefined) {
+      entry = prepare(picture)
+      cache.set(key, entry)
+    }
+    return entry
+  }
   for (const [i, a] of drawn.entries()) {
     for (const b of drawn.slice(i + 1)) {
       const fitted = fit(drawings[a]!, drawings[b]!)
-      const same = fitted !== null && compare(fitted[0], fitted[1]).same
+      if (fitted === null) {
+        agree[pairKey(a, b)] = false
+        continue
+      }
+      const pair: [Prepared, Prepared] = [prepared(a, fitted[0]), prepared(b, fitted[1])]
+      const same = compare(pair[0], pair[1]).same
       agree[pairKey(a, b)] = same
-      if (fitted !== null && !same) onDifference?.(a, b, fitted)
+      if (!same) onDifference?.(a, b, pair)
     }
   }
   const blank = drawn.length > 0 && drawn.every((r) => allWhite(drawings[r]!))
