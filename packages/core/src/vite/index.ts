@@ -207,9 +207,12 @@ export function inkbar(options: InkbarPluginOptions = {}): Plugin {
       })
     },
     writeBundle() {
-      if (config.command !== 'build' || config.build.ssr) return
-      if (this.environment && this.environment.config.consumer !== 'client') return
-      const out = resolve(config.root, config.build.outDir, versioned)
+      if (config.command !== 'build') return
+      // Each environment has its own build config. The shared one can say `ssr` while the client
+      // environment builds, as Astro's does, so it decides only when there is no environment.
+      const env = this.environment?.config
+      if (env ? env.consumer !== 'client' : config.build.ssr) return
+      const out = resolve(config.root, (env ?? config).build.outDir, versioned)
       for (const [rel, file] of sources) copyShipped(file, join(out, rel), rel)
     },
   }

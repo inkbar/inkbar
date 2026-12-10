@@ -1040,6 +1040,36 @@ For TypeScript, reference the module declaration once, for example in `env.d.ts`
 /// <reference types="@inkbar/core/vite/client" />
 ```
 
+### With Astro
+
+Astro builds with Vite, so the same plugin serves Inkbar's files. Add it under `vite` in your Astro config, beside the integration for the framework you render the viewer with:
+
+```js
+// astro.config.mjs
+import svelte from '@astrojs/svelte'
+import { inkbar } from '@inkbar/core/vite'
+import { defineConfig } from 'astro/config'
+
+export default defineConfig({
+  integrations: [svelte()],
+  vite: { plugins: [inkbar()] },
+})
+```
+
+Build the viewer as a component in `@inkbar/svelte`, `@inkbar/vue` or `@inkbar/react`, import `assets` from `virtual:inkbar-assets` inside it, and render it as an island:
+
+```astro
+---
+import Editor from '../components/Editor.svelte'
+---
+
+<Editor client:only="svelte" src="/contract.pdf" />
+```
+
+`client:only` skips rendering on the server, where the viewer has nothing to show. `client:load` also works. Keep `onChange`, saving and your other handlers inside the component: Astro passes only serializable props to an island, so a function from a `.astro` file never reaches it.
+
+The plugin copies the files into the client output, which is `dist/` for a static site and `dist/client/` with a server adapter, and the URLs follow Astro's `base`. You don't need an Astro package: Astro runs the plugin unchanged, and a `.astro` wrapper couldn't take your handlers.
+
 ### Without Vite
 
 Copy these files to a path your server exposes. Take each from the package `@inkbar/core` depends on, at the version it installs; a package manager that does not hoist dependencies, such as pnpm, keeps those packages beside `@inkbar/core` rather than at the top of `node_modules`.
