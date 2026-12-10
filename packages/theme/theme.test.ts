@@ -328,8 +328,15 @@ describe('theme.css', () => {
     expect(declaring[0]!.toString()).toMatch(
       /--ink-mark-selected-outline:\s*2px solid #2740f5/i
     )
-    expect(declsFor('.ink-plugin-layer > button[data-selected])')).toMatch(
+    expect(declsFor('.ink-plugin-layer > :not([data-custom])[data-selected])')).toMatch(
       /outline:\s*var\(--ink-mark-selected-outline\)/
+    )
+  })
+
+  it('leaves host-rendered marks unstyled but for a focus ring', () => {
+    expect(declsFor('.ink-plugin-layer > button[data-selected]')).toBe('')
+    expect(declsFor('.ink-plugin-layer > [data-custom]:focus-visible)')).toMatch(
+      /outline:\s*2px solid var\(--ink-ring\)/
     )
   })
 

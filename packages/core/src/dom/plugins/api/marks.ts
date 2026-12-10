@@ -7,14 +7,24 @@
  * read the host's language) and on `refresh()`. With `scrollToFirst()`, the viewer
  * scrolls to records as they start to get a mark.
  *
- * Presses and clicks on a mark are the plugin's: they go no further, so neither the active tool
- * nor listeners on the viewer's root see them. Enter and Space activate it, as on any button.
+ * Presses and clicks on a default mark are the plugin's: they go no further, so neither the
+ * active tool nor listeners on the viewer's root see them. Enter and Space activate it, as on any button.
  * Each mark is a Tab stop, unless the viewer's `markFocus` is `'roving'`: then the marks are one
  * Tab stop together and the arrow keys move between them.
  *
  * Each call registers its options with the host's marks registry under the records' key, so
  * lists and thumbnails show a record as its mark does. Activating a mark selects its record in
  * the host's selection for that key, and the selected record's mark carries `data-selected`.
+ *
+ * When the host renders a records key's marks (the host's `customMarks`), each mark is an empty
+ * `div` with `role="group"` and `data-custom` in place of the button, placed the same way. Core
+ * draws nothing inside it and never removes what the host puts there. It lets presses through,
+ * so only the host's content takes them. It stops no events: presses from that content bubble on
+ * to the host's own handlers (a framework's delegated listeners on its root, say), as presses on
+ * a host-rendered annotation's content do. The tool controller ignores presses inside a plugin
+ * layer's marks, so no tool acts on them. A click or a focus inside it selects its record; it
+ * opens no card. A key that switches between the two
+ * replaces its marks, keeping focus on the new one when the old one had it.
  */
 import { hostInternalsOf } from '../host'
 import { readingOrder } from '../registry'
@@ -30,6 +40,11 @@ import type { PluginContext } from '../define'
 export interface MarksOptions<T extends RecordBase & { page: number }> {
   /** Where the record's mark goes on its page, in user space. */
   rect(record: T): Rect
+  /**
+   * One rect per line of the record, in user space, for a mark the host renders. Default marks
+   * ignore it; without it the host gets `[rect]`.
+   */
+  rects?(record: T): Rect[]
   /** The mark's accessible name; called again whenever the viewer's messages change. */
   label(record: T): string
   /** Only records that pass get a mark. Default: all. */
@@ -54,8 +69,13 @@ export interface MarksOptions<T extends RecordBase & { page: number }> {
    * while its card is open.
    */
   card?(record: T): CardSpec
-  /** Runs when the mark is clicked, or activated with Enter or Space, after `card` opens. */
-  onActivate?(record: T, mark: HTMLButtonElement): void
+  /**
+   * Runs when the mark is clicked, or activated with Enter or Space, after `card` opens. On a
+   * mark the host renders, a click from a control inside it (a button, a link, a field, or
+   * anything with a `tabindex`) doesn't count, and Enter and Space count only while the mark
+   * itself has focus.
+   */
+  onActivate?(record: T, mark: HTMLElement): void
 }
 
 export interface MarksHandle {
@@ -70,8 +90,11 @@ export interface MarksHandle {
   scrollToFirst(): MarksHandle
 }
 
-/** Events stopped on a mark, so the viewer's root never sees a press on it. */
+/** Events stopped on a default mark, so the viewer's root never sees a press on it. */
 const STOPPED = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'] as const
+
+/** Where a click inside a host-rendered mark comes from a control of the host's. */
+const CONTROLS = 'button, a[href], input, select, textarea, [contenteditable], [tabindex]'
 
 /** Attributes the plugin's `attrs` cannot set: core sets them, or they have options of their own. */
 const RESERVED = new Set(['style', 'class', 'type'])
@@ -88,7 +111,7 @@ export function createMarks<T extends RecordBase & { page: number }>(
   records: Records<T>,
   opts: MarksOptions<T>
 ): MarksHandle {
-  const applied = new WeakMap<HTMLButtonElement, Applied<T>>()
+  const applied = new WeakMap<HTMLElement, Applied<T>>()
   const marked = (record: T) => opts.where?.(record) ?? true
 
   const spec = opts.card?.bind(opts)
@@ -99,6 +122,7 @@ export function createMarks<T extends RecordBase & { page: number }>(
     where: marked,
     label: opts.label.bind(opts),
     rect: opts.rect.bind(opts),
+    ...(opts.rects && { rects: opts.rects.bind(opts) }),
     ...(spec && { card: spec }),
     ...(opts.className !== undefined && { className: opts.className }),
     ...(opts.style && { style: opts.style.bind(opts) }),
@@ -117,27 +141,55 @@ export function createMarks<T extends RecordBase & { page: number }>(
         ].filter((mark) => applied.has(mark)),
     })
 
-  /** What activating a mark does. */
-  const activate = (record: T, mark: HTMLButtonElement) => {
+  /** What activating a mark does; a host-rendered one opens no card. */
+  const activate = (record: T, mark: HTMLElement) => {
     selection.select(record.id)
-    card?.open(record, mark)
+    if (!isCustom(mark)) card?.open(record, mark)
     opts.onActivate?.(record, mark)
   }
 
-  const create = (doc: Document): HTMLButtonElement => {
-    const mark = doc.createElement('button')
+  /** The record `mark` was last drawn for. */
+  const recordOf = (mark: HTMLElement) => applied.get(mark)?.record
+
+  /** A button, or for a key the host renders, an empty group. */
+  const create = (doc: Document, custom: boolean): HTMLElement => {
+    const mark: HTMLElement = doc.createElement(custom ? 'div' : 'button')
     if (opts.className) mark.className = opts.className
-    for (const type of STOPPED) mark.addEventListener(type, (e) => e.stopPropagation())
-    // A button's click comes from Enter and Space too.
-    mark.addEventListener('click', () => {
-      const state = applied.get(mark)
-      if (state) activate(state.record, mark)
+    if (!custom) {
+      for (const type of STOPPED) mark.addEventListener(type, (e) => e.stopPropagation())
+      // A button's click comes from Enter and Space too.
+      mark.addEventListener('click', () => {
+        const record = recordOf(mark)
+        if (record) activate(record, mark)
+      })
+      return mark
+    }
+    // The roving controller, when there is one, sets it from here on.
+    mark.tabIndex = 0
+    mark.addEventListener('click', (e) => {
+      const record = recordOf(mark)
+      if (!record) return
+      const from = e.target instanceof Element ? e.target.closest(CONTROLS) : null
+      if (from && from !== mark && mark.contains(from)) selection.select(record.id)
+      else activate(record, mark)
+    })
+    mark.addEventListener('focusin', () => {
+      const record = recordOf(mark)
+      if (record) selection.select(record.id)
+    })
+    mark.addEventListener('keydown', (e) => {
+      if (e.target !== mark || (e.key !== 'Enter' && e.key !== ' ')) return
+      const record = recordOf(mark)
+      if (!record) return
+      // Space would scroll the viewer, as it doesn't on a button.
+      e.preventDefault()
+      activate(record, mark)
     })
     return mark
   }
 
   /** Brings `mark` up to date with `record`, placed through `transform`. */
-  const apply = (mark: HTMLButtonElement, record: T, transform: PageTransform) => {
+  const apply = (mark: HTMLElement, record: T, transform: PageTransform) => {
     const prev = applied.get(mark)
     const style = (opts.style?.(record) ?? {}) as Record<string, string>
     const styleNames = Object.keys(style).map(toCssName)
@@ -153,14 +205,19 @@ export function createMarks<T extends RecordBase & { page: number }>(
       mark.style.setProperty(toCssName(key), value)
     for (const [name, value] of Object.entries(attrs)) mark.setAttribute(name, value)
     // Core's own, whatever the plugin asked for.
-    mark.type = 'button'
+    const custom = isCustom(mark)
+    if (custom) {
+      mark.setAttribute('role', 'group')
+      mark.style.pointerEvents = 'none'
+    } else (mark as HTMLButtonElement).type = 'button'
+    mark.toggleAttribute('data-custom', custom)
     mark.style.position = 'absolute'
     mark.dataset.record = record.id
     mark.dataset.records = records.key
     mark.dataset.plugin = ctx.id
     mark.setAttribute('aria-label', opts.label(record))
     mark.toggleAttribute('data-selected', selection.selected.get() === record.id)
-    if (card) {
+    if (card && !custom) {
       mark.setAttribute('aria-haspopup', 'dialog')
       mark.setAttribute('aria-expanded', String(card.expanded(mark)))
     }
@@ -178,23 +235,33 @@ export function createMarks<T extends RecordBase & { page: number }>(
 
   /**
    * Makes `el`'s marks match the page's records, in list order: marks that stay are moved,
-   * new ones inserted, the rest removed.
+   * new ones inserted, the rest removed. A mark of the wrong kind (a button where the host now
+   * renders the key, or the other way round) is replaced, and its replacement takes focus if it
+   * had it.
    */
   const draw = (el: HTMLElement, page: number, transform: PageTransform) => {
+    const custom = host.customMarks.get().has(records.key)
+    const tag = custom ? 'DIV' : 'BUTTON'
     const list = records.list.get().filter((r) => r.page === page && marked(r))
     const ids = new Set(list.map((r) => r.id))
-    const kept = new Map<string, HTMLButtonElement>()
-    for (const mark of [...el.children] as HTMLButtonElement[]) {
+    const kept = new Map<string, HTMLElement>()
+    let refocus: string | undefined
+    for (const mark of [...el.children] as HTMLElement[]) {
       const id = mark.dataset.record
-      if (id !== undefined && ids.has(id) && !kept.has(id)) kept.set(id, mark)
-      else mark.remove()
+      if (id === undefined || !ids.has(id) || kept.has(id)) mark.remove()
+      else if (mark.tagName === tag) kept.set(id, mark)
+      else {
+        if (mark.contains(el.ownerDocument.activeElement)) refocus = id
+        mark.remove()
+      }
     }
     let next = el.firstElementChild
     for (const record of list) {
-      const mark = kept.get(record.id) ?? create(el.ownerDocument)
+      const mark = kept.get(record.id) ?? create(el.ownerDocument, custom)
       apply(mark, record, transform)
       if (mark === next) next = mark.nextElementSibling
       else el.insertBefore(mark, next)
+      if (record.id === refocus) mark.focus({ preventScroll: true })
     }
   }
 
@@ -233,6 +300,7 @@ export function createMarks<T extends RecordBase & { page: number }>(
     const stopDraw = records.list.subscribe(() => layer.invalidate())
     const stopSelected = selection.selected.subscribe(() => layer.invalidate())
     const stopMessages = host.messages.subscribe(() => layer.invalidate())
+    const stopCustom = host.customMarks.subscribe(() => layer.invalidate())
     const stopWatch = records.store()?.on('change', (change) => {
       if (scrolling) watch(change)
     })
@@ -240,6 +308,7 @@ export function createMarks<T extends RecordBase & { page: number }>(
       stopDraw()
       stopSelected()
       stopMessages()
+      stopCustom()
       stopWatch?.()
       // A reveal still pending belongs to this document, not the next one.
       fresh.clear()
@@ -253,6 +322,11 @@ export function createMarks<T extends RecordBase & { page: number }>(
     },
   }
   return handle
+}
+
+/** Whether `mark` is a host-rendered one; by tag, so a mark from another window counts too. */
+function isCustom(mark: HTMLElement): boolean {
+  return mark.tagName !== 'BUTTON'
 }
 
 function reducedMotion(): boolean {

@@ -467,9 +467,15 @@
     pointer-events: auto;
   }
 
-  /* The mark of the record selected in a list, the page or the host app. */
-  :where(.ink-plugin-layer > button[data-selected]) {
+  /* The mark of the record selected in a list, the page or the host app. A mark the host
+     renders ([data-custom]) shows selection itself. */
+  :where(.ink-plugin-layer > :not([data-custom])[data-selected]) {
     outline: var(--ink-mark-selected-outline);
+  }
+
+  /* A mark the host renders draws nothing of its own but the focus ring. */
+  :where(.ink-plugin-layer > [data-custom]:focus-visible) {
+    outline: 2px solid var(--ink-ring);
   }
 
   /* Form fields: over the text layer, under the annotations (after the overlay in the page, at
