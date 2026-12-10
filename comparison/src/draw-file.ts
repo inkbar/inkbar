@@ -27,8 +27,11 @@ declare module 'vitest/browser' {
     removeDrawing: (path: string) => Promise<void>
     /** The fallback font requests served since the last call, each as `<status> <path>`. */
     takeFontsServed: () => Promise<string[]>
-    /** Records the versions of Inkbar and PDF.js installed now as the ones they drew with. */
-    recordBrowserVersions: () => Promise<void>
+    /**
+     * Records the versions of Inkbar and PDF.js installed now. Throws when either has another
+     * version recorded while drawings of its own are kept.
+     */
+    claimBrowserVersions: () => Promise<void>
   }
 }
 

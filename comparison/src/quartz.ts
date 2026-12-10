@@ -84,9 +84,12 @@ export async function drawWithQuartz(
     host = QUARTZ_HOST,
     limitMs = LIMIT_MS,
     onPage,
+    beforeDrawing,
   }: {
     host?: string
     limitMs?: number
+    /** Called with the Mac's macOS version before any page is drawn; may throw to stop. */
+    beforeDrawing?: (macos: string) => void
     onPage?: (job: number, result: QuartzPage) => void
   } = {}
 ): Promise<{ pages: QuartzPage[][]; macos: string }> {
@@ -130,6 +133,7 @@ export async function drawWithQuartz(
     )
     check('compiling draw.swift', await ssh(inScratch('swiftc -O -o draw draw.swift')))
     const macos = check('sw_vers', await ssh('sw_vers -productVersion')).stdout.trim()
+    beforeDrawing?.(macos)
 
     const pages: QuartzPage[][] = []
     for (const [i, job] of jobs.entries()) {

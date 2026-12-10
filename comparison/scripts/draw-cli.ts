@@ -7,7 +7,7 @@
  */
 import { CLI_RENDERERS, drawFile, versions } from '../src/draw-cli.ts'
 import { outDirOf, readFailures, readPageSizes, setFiles } from '../src/out-files.ts'
-import { recordVersions } from '../src/versions.ts'
+import { claimVersions } from '../src/versions.ts'
 
 /** Files drawn at once. */
 const AT_ONCE = 2
@@ -23,6 +23,8 @@ if (wanted.length > 0 && files.length !== wanted.length) {
 const started = Date.now()
 const drewWith = versions()
 console.log(JSON.stringify(drewWith))
+// Refuses before drawing when either renderer's kept drawings were made with another version.
+claimVersions(drewWith)
 let next = 0
 let done = 0
 let drew = 0
@@ -37,7 +39,6 @@ async function worker(): Promise<void> {
   }
 }
 await Promise.all(Array.from({ length: AT_ONCE }, worker))
-recordVersions(drewWith)
 
 const failures = files.flatMap((file) =>
   readFailures(outDirOf(file)).filter((f) =>

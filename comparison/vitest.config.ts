@@ -15,7 +15,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { defineConfig, type Plugin } from 'vitest/config'
 
 import { CORPUS_DIR, outsideFiles } from './src/corpus.ts'
-import { browserVersions, recordVersions } from './src/versions.ts'
+import { browserVersions, claimVersions } from './src/versions.ts'
 
 import type { BrowserCommand } from 'vitest/node'
 
@@ -68,8 +68,9 @@ const fontsServed: string[] = []
 
 const takeFontsServed: BrowserCommand<[]> = () => fontsServed.splice(0)
 
-const recordBrowserVersions: BrowserCommand<[]> = () => {
-  recordVersions(browserVersions())
+/** Records Inkbar's and PDF.js's installed versions, or throws as `claimVersions` does. */
+const claimBrowserVersions: BrowserCommand<[]> = () => {
+  claimVersions(browserVersions())
 }
 
 /** Notes each request for a fallback font, which `serveFixtures()` then answers. */
@@ -197,7 +198,7 @@ export default defineConfig({
               drawingsExist,
               removeDrawing,
               takeFontsServed,
-              recordBrowserVersions,
+              claimBrowserVersions,
             },
             screenshotFailures: false,
           },

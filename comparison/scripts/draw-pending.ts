@@ -22,7 +22,7 @@ import {
   type Failure,
   type SetFile,
 } from '../src/out-files.ts'
-import { recordVersions } from '../src/versions.ts'
+import { claimVersions } from '../src/versions.ts'
 
 import type { Group } from '../src/types.ts'
 
@@ -54,8 +54,8 @@ if (missing.length > 0) {
 const started = Date.now()
 const poppler = versions().poppler
 console.log(JSON.stringify({ poppler }))
-// The Poppler drawings made here are scored later, so they record the version too.
-recordVersions({ poppler })
+// The Poppler drawings made here are scored later, so they claim the version too, before drawing.
+claimVersions({ poppler })
 const summaries: Summary[] = []
 let next = 0
 let drew = 0

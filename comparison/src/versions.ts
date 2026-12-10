@@ -1,7 +1,8 @@
-// The version of each renderer, recorded when it draws, so that the results name the versions
-// the drawings were made with. Scoring refuses to run when a renderer installed now is not the
-// one that drew.
-import { existsSync, readFileSync } from 'node:fs'
+// The version of each renderer, recorded before it draws, so that the results name the versions
+// the drawings were made with. A drawing run refuses to draw with another version than the one
+// recorded while that renderer's drawings are kept, and scoring refuses to run when a renderer
+// installed now is not the one that drew.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,9 +23,41 @@ export function readVersions(file = VERSIONS_JSON): Versions {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Versions) : {}
 }
 
-/** Records the versions a drawing run drew with, keeping those of the other renderers. */
-export function recordVersions(found: Versions, file = VERSIONS_JSON): void {
-  writeWhole(file, `${JSON.stringify({ ...readVersions(file), ...found }, null, 2)}\n`)
+/** Whether any file of either set under `outDir` has a page picture drawn by `renderer`. */
+export function hasDrawings(renderer: Renderer, outDir = OUT_DIR): boolean {
+  const own = new RegExp(`^page-\\d+-${renderer}\\.png$`)
+  return ['fixtures', 'outside'].some((set) => {
+    const setDir = join(outDir, set)
+    if (!existsSync(setDir)) return false
+    return readdirSync(setDir).some((name) => {
+      const dir = join(setDir, name)
+      return existsSync(dir) && readdirSync(dir).some((picture) => own.test(picture))
+    })
+  })
+}
+
+/**
+ * Called by every drawing run before it draws: records the versions `installed` gives, keeping
+ * those of the other renderers. Throws, recording nothing, when a renderer has another version
+ * recorded and drawings of its own are kept, since they were made with that version: delete
+ * them to draw again with the one installed. `outDir` holds the drawings.
+ */
+export function claimVersions(
+  installed: Versions,
+  { file = VERSIONS_JSON, outDir = OUT_DIR }: { file?: string; outDir?: string } = {}
+): void {
+  const recorded = readVersions(file)
+  const problems = RENDERERS.flatMap((renderer) => {
+    const drew = recorded[renderer]
+    const now = installed[renderer]
+    if (now === undefined || drew === undefined || drew === now) return []
+    if (!hasDrawings(renderer, outDir)) return []
+    return [
+      `${renderer} drew the drawings kept with ${drew}, but ${now} is installed: delete its drawings (.out/<set>/<file>/page-<n>-${renderer}.png) to draw again`,
+    ]
+  })
+  if (problems.length > 0) throw new Error(problems.join('; '))
+  writeWhole(file, `${JSON.stringify({ ...recorded, ...installed }, null, 2)}\n`)
 }
 
 /**
