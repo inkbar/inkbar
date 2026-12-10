@@ -1029,6 +1029,26 @@ describe('markFocus roving with host-rendered marks', () => {
     expect(refs().some((r) => r.page > 0)).toBe(true)
   })
 
+  it('PageDown on a control in a host-rendered mark hands focus on once the mark leaves view', async () => {
+    const { container, engine, inner, recordFirst } = await customSetup()
+    const mark = await recordFirst()
+    const [one] = inner(mark)
+    one!.focus()
+    await userEvent.keyboard('{PageDown}')
+    await until(() => engine.viewport.currentPage.get() === 1)
+    await settle()
+    expect(engine.viewport.visible.get()).not.toContain(0)
+    const active = document.activeElement as HTMLElement
+    expect(mark.contains(active)).toBe(false)
+    expect(container === active || container.contains(active)).toBe(true)
+    if (active !== container) {
+      expect(active.matches(MARK_SELECTOR)).toBe(true)
+      const view = container.getBoundingClientRect()
+      const r = active.getBoundingClientRect()
+      expect(r.bottom > view.top && r.top < view.bottom).toBe(true)
+    }
+  })
+
   it('switching to tab mode makes each host-rendered mark a stop again', async () => {
     const { container, engine } = await customSetup()
     const marks = () => [...container.querySelectorAll<HTMLElement>('[data-custom]')]

@@ -479,15 +479,15 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   }
 
   /**
-   * A viewport key the viewer handled on the focused mark: out of sight now, it hands focus to
-   * the new entry, else the scroll area, without scrolling. On the document, so that it runs
-   * after the viewer's own listeners, and from the composed path, which a shadow root hides from
-   * the target there.
+   * A viewport key the viewer handled on the focused mark or in it: out of sight now, it hands
+   * focus to the new entry, else the scroll area, without scrolling. On the document, so that it
+   * runs after the viewer's own listeners, and from the composed path, which a shadow root hides
+   * from the target there.
    */
   const onViewKey = (e: KeyboardEvent): void => {
     if (!e.defaultPrevented || !VIEWPORT_KEYS.has(e.key)) return
-    const mark = e.composedPath()[0]
-    if (!roving() || !isMark(mark) || focused() !== mark) return
+    const mark = markOf(e.composedPath()[0])
+    if (!roving() || !mark || !mark.contains(focused())) return
     if (inSight(mark, el.getBoundingClientRect())) return
     const to = pick(marksInView().filter((m) => m.mark !== mark))
     if (to) focusMark(to)
