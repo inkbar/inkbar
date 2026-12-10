@@ -5078,3 +5078,59 @@ describe('markFocus', () => {
     expect(stops(viewer)).toHaveLength(1)
   })
 })
+
+describe('createViewer text selection', () => {
+  afterEach(() => window.getSelection()?.removeAllRanges())
+
+  /** Selects the first text on page 0 and waits for the viewer to publish it. */
+  async function selectText(viewer: Viewer, engine: ViewerEngine): Promise<void> {
+    await until(() => engine.pages.has(0))
+    await engine.pages.get(0)!.textLayer.ready
+    const span = viewer.element.querySelector<HTMLElement>(
+      '.ink-page[data-page="0"] [data-ink-text-layer] span'
+    )!
+    window.getSelection()!.selectAllChildren(span)
+    await until(() => viewer.textSelection.get() !== null)
+  }
+
+  it('closing the document clears the selection', async () => {
+    const { viewer } = make('text-simple')
+    expect(viewer.textSelection.get()).toBeNull()
+    expect(viewer.markSelection('redact')).toEqual([])
+    const { doc, engine } = await ready(viewer)
+    const readable = viewer.textSelection
+    await selectText(viewer, engine)
+    expect(viewer.textSelection.get()).toBe(engine.textSelection.get())
+
+    viewer.open(fixtureUrl('text-simple'))
+    expect(viewer.textSelection).toBe(readable)
+    expect(readable.get()).toBeNull()
+    expect(viewer.markSelection('redact')).toEqual([])
+    expect(doc.annotations.list.get()).toEqual([])
+
+    // The next document's selection reaches the same readable, and marks on it.
+    const next = await ready(viewer)
+    await selectText(viewer, next.engine)
+    const ids = viewer.markSelection('highlight')
+    expect(ids).toHaveLength(1)
+    expect(next.doc.annotations.list.get().map((a) => a.id)).toEqual(ids)
+    expect(readable.get()).toBeNull()
+
+    await selectText(viewer, next.engine)
+    viewer.clearTextSelection()
+    expect(readable.get()).toBeNull()
+    expect(window.getSelection()!.rangeCount).toBe(0)
+  })
+
+  it('keeps the selection readable across an engine rebuild', async () => {
+    const { viewer } = make('text-simple')
+    const { engine } = await ready(viewer)
+    const readable = viewer.textSelection
+    await selectText(viewer, engine)
+    engine.rebuild({ gap: 24 })
+    expect(viewer.textSelection).toBe(readable)
+    expect(readable.get()).toBeNull()
+    await selectText(viewer, engine)
+    expect(readable.get()).not.toBeNull()
+  })
+})
