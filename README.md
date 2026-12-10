@@ -88,7 +88,7 @@ export default defineConfig({
 })
 ```
 
-Without Vite, copy the files yourself and pass their URLs. The [`@inkbar/core` README](packages/core/README.md#serving-inkbars-files) lists them.
+If a backend such as Laravel, Rails or Django sends the page, set Vite's `server.origin` as [Behind a backend](packages/core/README.md#behind-a-backend) shows. Without Vite, copy the files yourself and pass their URLs. The [`@inkbar/core` README](packages/core/README.md#serving-inkbars-files) lists them.
 
 Download, Print and `doc.save()` hand over the file with the session's annotations and changed form values written into it, and Apply redactions removes the content under the marks. A save writes redaction marks as Redact annotations and leaves the content under them; only applying redactions removes it. The [`@inkbar/core` README](packages/core/README.md#saving-into-the-pdf) says what is saved and where the saved file differs from the screen, and [Applying redactions](packages/core/README.md#applying-redactions) says what the apply removes and what it refuses.
 
