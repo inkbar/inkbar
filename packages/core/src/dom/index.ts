@@ -60,6 +60,8 @@ export { createTextLayer } from './text-layer'
 export type { TextLayerHandle, TextLayerOptions } from './text-layer'
 export { cssRectsToUserRects, getSelectionQuads } from './selection'
 export type { SelectionQuads } from './selection'
+export { TOUCH_SETTLE_MS } from './text-selection'
+export type { TextSelection } from './text-selection'
 export { createOverlay } from './overlay'
 export type {
   AnnotationDecoration,

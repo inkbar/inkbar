@@ -28,6 +28,7 @@ describe('@inkbar/core/dom entry', () => {
         'createTextLayer',
         'getSelectionQuads',
         'cssRectsToUserRects',
+        'TOUCH_SETTLE_MS',
         'createOverlay',
         'renderAnnotationContent',
         'cssVariableDefaults',

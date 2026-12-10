@@ -45,27 +45,14 @@ export function getSelectionQuads(
   root: HTMLElement,
   pageFor: (host: HTMLElement) => { page: number; transform: PageTransform } | undefined
 ): SelectionQuads[] {
-  const sel = root.ownerDocument.defaultView?.getSelection()
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return []
   const results = new Map<number, { rects: Rect[]; text: string[] }>()
-  const layers = [...root.querySelectorAll<HTMLElement>('[data-ink-text-layer]')]
-  if (root.matches('[data-ink-text-layer]')) layers.unshift(root)
-  for (let i = 0; i < sel.rangeCount; i++) {
-    const range = sel.getRangeAt(i)
-    for (const layer of layers) {
-      if (!range.intersectsNode(layer)) continue
-      const host = layer.closest<HTMLElement>('[data-page]')
-      if (!host) continue
-      const info = pageFor(host)
-      if (!info) continue
-      const sub = range.cloneRange()
-      if (!layer.contains(range.startContainer)) sub.setStart(layer, 0)
-      if (!layer.contains(range.endContainer)) sub.setEnd(layer, layer.childNodes.length)
-      const entry = results.get(info.page) ?? { rects: [], text: [] }
-      entry.rects.push(...cssRectsToUserRects(sub.getClientRects(), host, info.transform))
-      entry.text.push(rangeText(sub))
-      results.set(info.page, entry)
-    }
+  for (const { host, range } of selectionLayerRanges(root)) {
+    const info = pageFor(host)
+    if (!info) continue
+    const entry = results.get(info.page) ?? { rects: [], text: [] }
+    entry.rects.push(...cssRectsToUserRects(range.getClientRects(), host, info.transform))
+    entry.text.push(rangeText(range))
+    results.set(info.page, entry)
   }
   return [...results.entries()]
     .sort(([a], [b]) => a - b)
@@ -75,6 +62,34 @@ export function getSelectionQuads(
       text: normaliseText(text.join('\n')),
     }))
     .filter((r) => r.quads.length > 0)
+}
+
+/**
+ * The live DOM selection clipped to each `[data-ink-text-layer]` in `root` that sits under a
+ * `[data-page]` host: one range per layer the selection touches, with that host. Empty while
+ * the selection is collapsed.
+ */
+export function selectionLayerRanges(
+  root: HTMLElement
+): { host: HTMLElement; range: Range }[] {
+  const sel = root.ownerDocument.defaultView?.getSelection()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return []
+  const layers = [...root.querySelectorAll<HTMLElement>('[data-ink-text-layer]')]
+  if (root.matches('[data-ink-text-layer]')) layers.unshift(root)
+  const out: { host: HTMLElement; range: Range }[] = []
+  for (let i = 0; i < sel.rangeCount; i++) {
+    const range = sel.getRangeAt(i)
+    for (const layer of layers) {
+      if (!range.intersectsNode(layer)) continue
+      const host = layer.closest<HTMLElement>('[data-page]')
+      if (!host) continue
+      const sub = range.cloneRange()
+      if (!layer.contains(range.startContainer)) sub.setStart(layer, 0)
+      if (!layer.contains(range.endContainer)) sub.setEnd(layer, layer.childNodes.length)
+      out.push({ host, range: sub })
+    }
+  }
+  return out
 }
 
 /**
