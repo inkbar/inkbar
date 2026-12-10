@@ -36,6 +36,7 @@ import { createPluginLayers } from './plugins/layer'
 import { redactionBusy } from './redaction-actions'
 import { createSearchHighlights } from './search/highlights'
 import { getSelectionQuads } from './selection'
+import { createSelectionAnchor } from './selection-anchor'
 import { trackTextSelection, type TextSelection } from './text-selection'
 import {
   createToolController,
@@ -516,9 +517,12 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   })
   /** What callers see: the tracker's value, and null once the engine is gone. */
   const textSelection = writable<TextSelection | null>(null)
-  const stopTextSelection = textTracker.state.subscribe((value) =>
+  /** The invisible element menus anchor to, on the last selected page. */
+  const selectionAnchor = createSelectionAnchor()
+  const stopTextSelection = textTracker.state.subscribe((value) => {
     textSelection.set(destroyed ? null : value)
-  )
+    selectionAnchor.set(destroyed ? null : value)
+  })
   const stopSelectionPaused = paused.subscribe(() => textTracker.refresh())
   /**
    * Escape in the viewer clears a text selection. Heard on the window, so the viewer's own
@@ -590,6 +594,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       },
     })
     pages.set(page, mount)
+    selectionAnchor.pageChanged(page, mount.overlay.element, transform)
     opts.onPageMount?.(page, mount, host)
     if (tabWait?.page === page) tabWait.retry()
   }
@@ -847,6 +852,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     const mount = pages.get(page)
     if (!mount) return
     pages.delete(page)
+    selectionAnchor.pageGone(page)
     // The selection loses that page's part.
     textTracker.refresh()
     opts.onPageUnmount?.(page)
@@ -961,7 +967,12 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       ...(buffer === undefined ? {} : { buffer }),
       ...(pinchZoom === undefined ? {} : { pinchZoom }),
       onMount: mountPage,
-      onUpdate: (page, _host, transform) => pages.get(page)?.update(transform),
+      onUpdate: (page, _host, transform) => {
+        const mount = pages.get(page)
+        if (!mount) return
+        mount.update(transform)
+        selectionAnchor.pageChanged(page, mount.overlay.element, transform)
+      },
       onUnmount: unmountPage,
     })
     // Pages a rebuild mounts while the document is stopped are inert as well.
@@ -1153,6 +1164,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       teardown()
       textTracker.destroy()
       stopTextSelection()
+      selectionAnchor.destroy()
       stopSelectionPaused()
       win?.removeEventListener('keydown', onSelectionEscape)
       textSelection.set(null)

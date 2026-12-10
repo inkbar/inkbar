@@ -252,6 +252,7 @@ export {
   trapTab,
 } from './menu-keys'
 export { annotationElementFor, observeAnnotationElement } from './annotation-element'
+export { observeSelectionAnchor } from './selection-anchor'
 export {
   createFocusReturn,
   shouldKeepOpenOnAnnotation,
