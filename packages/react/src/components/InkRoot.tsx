@@ -81,6 +81,7 @@ import type {
 import type {
   DecorateAnnotation,
   InkPlugin,
+  MarkFocus,
   Navigation,
   PasswordPrompt,
   PluginHost,
@@ -148,6 +149,11 @@ export interface InkRootProps extends Omit<
   onAction?: ((action: ViewerAction) => void) | undefined
   /** Tints fillable form fields. Default true. A change applies to the open document in place. */
   formHighlight?: boolean | undefined
+  /**
+   * `'roving'` puts every mark behind one Tab stop, with the arrow keys moving between them.
+   * Default `'tab'`, one stop per mark. A change applies to the open document in place.
+   */
+  markFocus?: MarkFocus | undefined
   tool?: ToolId | undefined
   onToolChange?: ((tool: ToolId) => void) | undefined
   /**
@@ -303,6 +309,7 @@ export function InkRoot({
   onFieldsChange,
   onAction,
   formHighlight,
+  markFocus,
   tool,
   onToolChange,
   tools: hostTools,
@@ -1263,6 +1270,7 @@ export function InkRoot({
       rootEl,
       setViewport,
       formHighlight,
+      markFocus,
       messages: words.messages,
       locale: words.locale,
       messageState: publicMessageState,
@@ -1310,6 +1318,7 @@ export function InkRoot({
       rootEl,
       setViewport,
       formHighlight,
+      markFocus,
       words,
       publicMessageState,
       reportAction,

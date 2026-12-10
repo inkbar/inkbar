@@ -221,6 +221,7 @@ export function InkViewport({
       // The root's message state, shared: a new `messages` or `locale` relabels in place.
       _messageState: words,
       ...(c.formHighlight === undefined ? {} : { formHighlight: c.formHighlight }),
+      ...(c.markFocus === undefined ? {} : { markFocus: c.markFocus }),
       // The field's own button again, while its menu is open, closes the menu.
       onSignField: (req) =>
         setSignRequest((open) => (open?.widget === req.widget ? null : req)),
@@ -343,6 +344,10 @@ export function InkViewport({
   useEffect(() => {
     engine.current?.setFormHighlight(ctx.formHighlight ?? true)
   }, [ctx.formHighlight])
+  // Mark focus follows `markFocus` in place too.
+  useEffect(() => {
+    engine.current?.setMarkFocus(ctx.markFocus ?? 'tab')
+  }, [ctx.markFocus])
   // The build applied both; these only act on a later change, not on mount.
   useEffect(() => {
     const vp = engine.current?.viewport
