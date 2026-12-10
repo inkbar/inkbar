@@ -520,8 +520,9 @@
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
       "sha256": "a25212fee38a8c5db5a06967c15e5b025c5cf97b8adbe5a5050f2b20272847e3",
       "source": "govdocs1",
-      "origin": "http://www.epa.gov/aed/html/comm/posters/Mills_PeerRev07FINAL.pdf",
-      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)"
+      "origin": "http://www.epa.gov/aed/html/comm/posters/",
+      "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
+      "urlTrimmed": true
     },
     {
       "name": "002620",
@@ -886,9 +887,10 @@
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/002.zip",
       "sha256": "a2b83e00f39fe98bc2c4acc00c22a310a4361806607cb85f74d760b45be915c7",
       "source": "govdocs1",
-      "origin": "http://www.atp.nist.gov/eao/sp950-3/norton_dia.pdf",
+      "origin": "http://www.atp.nist.gov/eao/sp950-3/",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
-      "pass": 1
+      "pass": 1,
+      "urlTrimmed": true
     },
     {
       "name": "002397",
@@ -994,9 +996,10 @@
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
       "sha256": "6b24f1a0865a4c9b12576cfcad6440a10675dd0b70d9e6dc9be47d2e61c22ce2",
       "source": "govdocs1",
-      "origin": "http://www.epa.gov/emfjulte/html/pubs/docs/groupdocs/symposia/symp2002/Angradi.pdf",
+      "origin": "http://www.epa.gov/emfjulte/html/pubs/docs/groupdocs/symposia/symp2002/",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
-      "pass": 1
+      "pass": 1,
+      "urlTrimmed": true
     },
     {
       "name": "003704",
@@ -1156,9 +1159,10 @@
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
       "sha256": "3882cfee5df84f9cc1f395fe00cec843c3e81ff09a8026ea05da818243854ad5",
       "source": "govdocs1",
-      "origin": "http://www.hhs.gov/bloodsafety/presentations/Vostal.pdf",
+      "origin": "http://www.hhs.gov/bloodsafety/presentations/",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
-      "pass": 2
+      "pass": 2,
+      "urlTrimmed": true
     },
     {
       "name": "001495",
@@ -1174,9 +1178,10 @@
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/001.zip",
       "sha256": "320c62e61aa8bafdfb25fcdb3c395d0cbd2be3472f1a076c325bbb6c923ef0a5",
       "source": "govdocs1",
-      "origin": "http://www.house.gov/budget_republicans/hearings/thompsonstmnt022603.pdf",
+      "origin": "http://www.house.gov/budget_republicans/hearings/",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
-      "pass": 2
+      "pass": 2,
+      "urlTrimmed": true
     },
     {
       "name": "001682",
@@ -1327,9 +1332,10 @@
       "url": "https://digitalcorpora.s3.amazonaws.com/corpora/files/govdocs1/zipfiles/003.zip",
       "sha256": "1aee66b23bd2acda420c9d37f732c165528e7c0a8baba20631f1a5b7bdf1e33a",
       "source": "govdocs1",
-      "origin": "http://www.copyright.gov/history/bios/brown.pdf",
+      "origin": "http://www.copyright.gov/history/bios/",
       "licence": "US federal government work, public domain in the US (17 U.S.C. 105)",
-      "pass": 2
+      "pass": 2,
+      "urlTrimmed": true
     },
     {
       "name": "003077",

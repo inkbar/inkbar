@@ -62,7 +62,7 @@ A file is a candidate when all of these hold:
 
 The checks run in this order. Each file read out of an archive must also match the SHA-1 the corpus metadata gives for it, which ties the file to its original address; a mismatch stops the run.
 
-The host rule and the notice check do not catch every file that is not a federal work. NASA centre hosts under `nasa.gov` carry papers by contractors, grantees and university staff, such as conference papers and workshop abstracts, and this rule keeps them. Any federal site can also carry a contractor's report or a reprint with no notice in its first three pages. `corpus.json` records each file's original address for anyone to check.
+The host rule and the notice check do not catch every file that is not a federal work. NASA centre hosts under `nasa.gov` carry papers by contractors, grantees and university staff, such as conference papers and workshop abstracts, and this rule keeps them. Any federal site can also carry a contractor's report or a reprint with no notice in its first three pages. `corpus.json` records each file's original address for anyone to check. Where the file name in that address names a person, `corpus.json` keeps the address only up to its folder, the last slash before the file name, and marks the file `urlTrimmed`; `NAMED_IN_ADDRESS` in `scripts/list.ts` lists those files by corpus number, and both runs of the script shorten them. Nothing is downloaded from these addresses: the fetch reads each file out of its archive.
 
 ## The selection
 

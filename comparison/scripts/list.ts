@@ -35,6 +35,7 @@ import {
   placeByHand,
   reviseCorpus,
   strideOf,
+  trimOrigins,
   withPassFacts,
 } from '../src/corpus.ts'
 import { httpRange, listZip, readZipEntry } from '../src/zip.ts'
@@ -77,6 +78,19 @@ const BY_HAND: { name: string; reason: string }[] = [
     reason:
       'Chinese text drawn with embedded CID fonts; no file the rule chose has CJK text.',
   },
+]
+
+/**
+ * Files kept whose original address names a person in its file name. `corpus.json` keeps only
+ * the folder of their address; `SOURCES.md` says so. Corpus numbers only.
+ */
+const NAMED_IN_ADDRESS: readonly string[] = [
+  '001484',
+  '001505',
+  '002377',
+  '002489',
+  '003047',
+  '003667',
 ]
 
 /**
@@ -397,13 +411,22 @@ function writeCorpus(
     },
     files,
   }
-  const corpus = reviseCorpus(
-    withPassFacts(whole, PASSES),
-    REMOVALS,
-    PASSES.map((pass) => pass.read)
+  const corpus = withShortAddresses(
+    reviseCorpus(
+      withPassFacts(whole, PASSES),
+      REMOVALS,
+      PASSES.map((pass) => pass.read)
+    )
   )
   writeFileSync(CORPUS_JSON, `${JSON.stringify(corpus, null, 2)}\n`)
   return corpus
+}
+
+/** `corpus` with the addresses of the files `NAMED_IN_ADDRESS` lists shortened to their folder. */
+function withShortAddresses(corpus: Corpus): Corpus {
+  const { passes, removedByHand } = corpus.govdocs1
+  const leftOut = [...passes.flatMap((pass) => pass.removed), ...removedByHand]
+  return { ...corpus, files: trimOrigins(corpus.files, NAMED_IN_ADDRESS, leftOut) }
 }
 
 /** Applies `REMOVALS` and `PASSES` to the files `corpus.json` lists, downloading nothing. */
@@ -414,7 +437,7 @@ function removalsOnly(): void {
     REMOVALS,
     PASSES.map((pass) => pass.read)
   )
-  writeFileSync(CORPUS_JSON, `${JSON.stringify(after, null, 2)}\n`)
+  writeFileSync(CORPUS_JSON, `${JSON.stringify(withShortAddresses(after), null, 2)}\n`)
   console.log(JSON.stringify({ ...after.govdocs1, files: after.files.length }, null, 2))
 }
 

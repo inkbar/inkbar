@@ -9,8 +9,10 @@ export interface CorpusFile {
   url: string
   sha256: string
   source: 'govdocs1'
-  /** The address the corpus downloaded the file from. */
+  /** The address the corpus downloaded the file from, shortened to its folder when `urlTrimmed`. */
   origin: string
+  /** Set when the file name in `origin` names a person, so only its folder is kept. */
+  urlTrimmed?: true
   licence: string
   /** Why the file was added outside the selection rule. */
   byHand?: string
@@ -216,6 +218,27 @@ export function reviseCorpus(
     },
     files,
   }
+}
+
+/**
+ * `files` with the address of each file `named` shortened to its folder, up to and including
+ * the last slash before the file name, and marked `urlTrimmed`. Nothing reads a file from its
+ * address: `pnpm fetch` reads it out of the GovDocs1 archive by number. A named file may be one
+ * since left out, in `leftOut`; any other name it does not know is an error.
+ */
+export function trimOrigins<
+  T extends { name: string; origin: string; urlTrimmed?: true },
+>(files: readonly T[], named: readonly string[], leftOut: readonly string[]): T[] {
+  const listed = new Set(files.map((file) => file.name))
+  const unknown = named.filter((name) => !listed.has(name) && !leftOut.includes(name))
+  if (unknown.length > 0) {
+    throw new Error(`${unknown.join(', ')} is neither listed nor left out`)
+  }
+  return files.map((file) => {
+    if (!named.includes(file.name)) return file
+    const path = file.origin.split(/[?#]/, 1)[0]!
+    return { ...file, origin: path.slice(0, path.lastIndexOf('/') + 1), urlTrimmed: true }
+  })
 }
 
 const root = fileURLToPath(new URL('..', import.meta.url))

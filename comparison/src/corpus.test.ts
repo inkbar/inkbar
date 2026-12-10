@@ -13,6 +13,7 @@ import {
   pickPasses,
   readFiles,
   reviseCorpus,
+  trimOrigins,
   withPassFacts,
 } from './corpus'
 
@@ -504,5 +505,47 @@ describe('withPassFacts', () => {
     expect(() =>
       withPassFacts(corpus, [{ read: true, readBeforeDrawing: false }])
     ).toThrow(/2 passes/)
+  })
+})
+
+describe('trimOrigins', () => {
+  const files = [
+    corpusFile('000001', { origin: 'http://www.example.gov/staff/bios/surname.pdf' }),
+    corpusFile('000002'),
+  ]
+
+  it("shortens a named file's address to its folder and marks it", () => {
+    const trimmed = trimOrigins(files, ['000001'], [])
+    expect(trimmed[0]).toEqual({
+      ...files[0],
+      origin: 'http://www.example.gov/staff/bios/',
+      urlTrimmed: true,
+    })
+    expect(trimmed[1]).toEqual(files[1])
+  })
+
+  it('leaves an address already shortened as it is', () => {
+    const once = trimOrigins(files, ['000001'], [])
+    expect(trimOrigins(once, ['000001'], [])).toEqual(once)
+  })
+
+  it('cuts a query string with the file name', () => {
+    const [file] = trimOrigins(
+      [
+        corpusFile('000003', {
+          origin: 'http://www.example.gov/a/view.asp?name=surname',
+        }),
+      ],
+      ['000003'],
+      []
+    )
+    expect(file!.origin).toBe('http://www.example.gov/a/')
+  })
+
+  it('accepts a named file since left out, and refuses a name it does not know', () => {
+    expect(() => trimOrigins(files, ['000004'], ['000004'])).not.toThrow()
+    expect(() => trimOrigins(files, ['000005'], ['000004'])).toThrow(
+      /000005 is neither listed nor left out/
+    )
   })
 })
