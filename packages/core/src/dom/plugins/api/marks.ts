@@ -25,11 +25,19 @@
  * layer's marks, so no tool acts on them. A click or a focus inside it selects its record; it
  * opens no card. A key that switches between the two
  * replaces its marks, keeping focus on the new one when the old one had it.
+ *
+ * After each draw, a page's host-rendered marks are published to the host as mark targets: the
+ * container, its record, its boxes, and the card's actions to run inline. An inline action does
+ * nothing while the document takes no edits, and is one undo step; a throw is logged. When it
+ * removes the mark with focus on or inside it, focus moves to the next mark, else the previous,
+ * else the scroll area, in `'tab'` mode; in `'roving'` mode the roving controller moves it.
  */
-import { hostInternalsOf } from '../host'
+import { editingPaused } from '../../editing-paused'
+import { hostInternalsOf, type CssBox, type MarkTarget } from '../host'
 import { readingOrder } from '../registry'
 
-import { createCard, type CardSpec } from './card'
+import { cardActions, createCard, type CardSpec } from './card'
+import { focusAfterRemoval } from './mark-focus-after'
 
 import type { Records } from './records'
 import type { Rect } from '../../../model/geometry'
@@ -128,18 +136,74 @@ export function createMarks<T extends RecordBase & { page: number }>(
     ...(opts.style && { style: opts.style.bind(opts) }),
     batch: (fn) => ctx.history.batch(fn),
   })
-  const card =
-    spec &&
-    createCard(ctx, records, {
-      spec,
-      marked,
-      marks: (root) =>
-        [
-          ...root.querySelectorAll<HTMLButtonElement>(
-            `.ink-plugin-layer[data-plugin="${ctx.id}"] > button`
-          ),
-        ].filter((mark) => applied.has(mark)),
-    })
+  /** This call's marks under `root`, in document order. */
+  const marksIn = (root: ParentNode) =>
+    [
+      ...root.querySelectorAll<HTMLElement>(
+        `.ink-plugin-layer[data-plugin="${ctx.id}"] > [data-record]`
+      ),
+    ].filter((mark) => applied.has(mark))
+  const card = spec && createCard(ctx, records, { spec, marked, marks: marksIn })
+  /** What this call publishes its targets as, to the host. */
+  const source = {}
+
+  /**
+   * Runs `fn` as `record`'s inline action from `mark`: not while editing is paused, in one undo
+   * step, and moving focus on when the mark goes with focus on or inside it.
+   */
+  const runInline = (record: T, mark: HTMLElement, fn: () => void) => {
+    const doc = ctx.document.get()
+    if (doc && editingPaused(doc).get()) return
+    const active = () => mark.ownerDocument.activeElement
+    const had = host.markFocus.get() === 'tab' && mark.contains(active())
+    const root = mark.closest<HTMLElement>('[data-ink-scroll]') ?? mark.ownerDocument
+    const moveFocus = had ? focusAfterRemoval(marksIn(root), mark) : undefined
+    try {
+      ctx.history.batch(fn)
+    } catch (error) {
+      console.error(error)
+    }
+    const now = records.find(record.id)
+    if (now && marked(now)) return
+    // Only focus the removal lost: the action may have moved it on itself.
+    const lost = active()
+    if (!lost || lost === mark.ownerDocument.body || mark.contains(lost)) moveFocus?.()
+  }
+
+  /** `mark`'s target, drawn for `record` through `transform`. */
+  const targetOf = (
+    record: T,
+    mark: HTMLElement,
+    transform: PageTransform
+  ): MarkTarget => {
+    const box = transform.toCssRect(opts.rect(record))
+    const rects: CssBox[] = opts.rects
+      ? opts.rects(record).map((r) => {
+          const css = transform.toCssRect(r)
+          return {
+            left: css.left - box.left,
+            top: css.top - box.top,
+            width: css.width,
+            height: css.height,
+          }
+        })
+      : [{ left: 0, top: 0, width: box.width, height: box.height }]
+    return {
+      key: records.key,
+      plugin: ctx.id,
+      records: records.key,
+      record,
+      element: mark,
+      rects,
+      box: { left: box.left, top: box.top, width: box.width, height: box.height },
+      actions: (spec ? cardActions(spec(record)) : []).map(({ key, label, run }) => ({
+        key,
+        label,
+        run: () => runInline(record, mark, run),
+      })),
+      select: () => selection.select(record.id),
+    }
+  }
 
   /** What activating a mark does; a host-rendered one opens no card. */
   const activate = (record: T, mark: HTMLElement) => {
@@ -256,13 +320,16 @@ export function createMarks<T extends RecordBase & { page: number }>(
       }
     }
     let next = el.firstElementChild
+    const targets: MarkTarget[] = []
     for (const record of list) {
       const mark = kept.get(record.id) ?? create(el.ownerDocument, custom)
       apply(mark, record, transform)
       if (mark === next) next = mark.nextElementSibling
       else el.insertBefore(mark, next)
       if (record.id === refocus) mark.focus({ preventScroll: true })
+      if (custom) targets.push(targetOf(record, mark, transform))
     }
+    host.publishTargets(source, page, targets)
   }
 
   let scrolling = false
@@ -295,7 +362,10 @@ export function createMarks<T extends RecordBase & { page: number }>(
     fresh.add(record.id)
   }
 
-  const layer = ctx.layer({ render: draw })
+  const layer = ctx.layer({
+    render: draw,
+    destroy: (_, page) => host.publishTargets(source, page, []),
+  })
   ctx.onDocument(() => {
     const stopDraw = records.list.subscribe(() => layer.invalidate())
     const stopSelected = selection.selected.subscribe(() => layer.invalidate())

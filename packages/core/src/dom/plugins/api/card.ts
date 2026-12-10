@@ -7,13 +7,16 @@
  * the mark. An open card re-renders when the viewer's messages change, so label functions in
  * its spec read the host's language again; when nothing it shows changes, it is left alone.
  * While the document takes no edits (its redaction marks are applied, or it has stopped reading)
- * the card is closed and does not open.
+ * the card is closed and does not open. It closes too when the host starts rendering its records
+ * key's marks, whose containers have no card.
  */
 import { resolveLabel, type Label } from '../../../messages'
 import { editingPaused } from '../../editing-paused'
 import { createFocusReturn } from '../../popover-focus'
 import { createPopover, type Popover } from '../../viewer/popover'
 import { hostInternalsOf } from '../host'
+
+import { focusAfterRemoval } from './mark-focus-after'
 
 import type { Records } from './records'
 import type { InkDocument } from '../../../model/document'
@@ -186,9 +189,8 @@ export function createCard<T extends RecordBase>(
   /** Runs `fn` as one undo step, then re-renders, or closes and moves focus on. */
   const act = (fn: () => void) => {
     if (!popover || !root || shown === null) return
-    const marks = opts.marks(root)
-    const i = popover.anchor ? marks.indexOf(popover.anchor) : -1
-    const after = i < 0 ? [] : [...marks.slice(i + 1), ...marks.slice(0, i).reverse()]
+    const anchor = popover.anchor
+    const moveFocus = anchor && focusAfterRemoval(opts.marks(root), anchor)
     acting = true
     try {
       ctx.history.batch(fn)
@@ -198,7 +200,7 @@ export function createCard<T extends RecordBase>(
     const record = current()
     if (record) return render(record)
     // Focus first: the close then leaves it where it is.
-    after.find((m) => m.isConnected)?.focus({ preventScroll: true })
+    moveFocus?.()
     close()
   }
 
@@ -250,10 +252,16 @@ export function createCard<T extends RecordBase>(
     const stop = records.list.subscribe(() => refresh(false))
     // New words, or a plugin's label functions reading its own language again. Equal words,
     // which a host may pass on every render, leave the card as it is.
-    const stopMessages = hostInternalsOf(ctx).messages.subscribe(() => refresh(true))
+    const internals = hostInternalsOf(ctx)
+    const stopMessages = internals.messages.subscribe(() => refresh(true))
+    // A key the host starts rendering replaces its buttons with containers, which open no card.
+    const stopCustom = internals.customMarks.subscribe((keys) => {
+      if (keys.has(records.key) && shown !== null) close()
+    })
     return () => {
       stop()
       stopMessages()
+      stopCustom()
       stopBusy()
       opened = null
       shown = null
