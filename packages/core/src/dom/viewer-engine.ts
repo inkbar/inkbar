@@ -520,8 +520,9 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   /** The invisible element menus anchor to, on the last selected page. */
   const selectionAnchor = createSelectionAnchor()
   const stopTextSelection = textTracker.state.subscribe((value) => {
-    textSelection.set(destroyed ? null : value)
+    // The anchor first, so a subscriber that places a menu reads the new selection's anchor.
     selectionAnchor.set(destroyed ? null : value)
+    textSelection.set(destroyed ? null : value)
   })
   const stopSelectionPaused = paused.subscribe(() => textTracker.refresh())
   /**

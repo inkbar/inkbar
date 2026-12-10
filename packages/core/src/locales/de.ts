@@ -251,6 +251,9 @@ export const de: InkMessages = {
     save: 'Speichern',
     cancel: 'Abbrechen',
   },
+  selection: {
+    menu: 'Aktionen zur Textauswahl',
+  },
   fileAnnotationLocked: {
     unsupported:
       'In einem anderen Programm erstellt, mit Funktionen, die Inkbar nicht ändern kann.',

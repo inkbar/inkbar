@@ -105,6 +105,7 @@
   "search.placeholder": "Search for a word or phrase",
   "search.prompt": "Search to list every match.",
   "search.resultCount": "{\"one\":\"{count} result\",\"other\":\"{count} results\"}",
+  "selection.menu": "Text selection actions",
   "shape.arrow": "Arrow",
   "shape.bubble": "Speech bubble",
   "shape.choose": "Choose shape",

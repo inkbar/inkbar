@@ -230,6 +230,9 @@ export const en: InkMessages = {
     save: 'Save',
     cancel: 'Cancel',
   },
+  selection: {
+    menu: 'Text selection actions',
+  },
   fileAnnotationLocked: {
     unsupported: 'Made in another program with features Inkbar cannot change.',
     unsupportedDeletable:

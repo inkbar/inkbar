@@ -42,6 +42,8 @@ describe('@inkbar/core/dom entry', () => {
         'hitFor',
         'createPopover',
         'placePanel',
+        'bindSelectionMenu',
+        'createSelectionMenu',
         'definePlugin',
         'createPluginHost',
         'createPluginLayers',

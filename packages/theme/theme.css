@@ -19,6 +19,7 @@
     [data-ink-sidebar],
     [data-ink-thread-popover],
     [data-ink-popover],
+    [data-ink-selection-menu],
     [data-ink-select-content],
     [data-ink-signature-dialog],
     [data-ink-password-dialog],
@@ -80,6 +81,7 @@
       [data-ink-sidebar]:not(.light, .light *),
       [data-ink-thread-popover]:not(.light *),
       [data-ink-popover]:not(.light *),
+      [data-ink-selection-menu]:not(.light *),
       [data-ink-select-content]:not(.light *),
       [data-ink-signature-dialog]:not(.light *),
       [data-ink-password-dialog]:not(.light *),
@@ -110,6 +112,7 @@
     [data-ink-sidebar].dark,
     .dark [data-ink-thread-popover]:not(.dark .light *),
     .dark [data-ink-popover]:not(.dark .light *),
+    .dark [data-ink-selection-menu]:not(.dark .light *),
     .dark [data-ink-select-content]:not(.dark .light *),
     .dark [data-ink-signature-dialog]:not(.dark .light *),
     .dark [data-ink-password-dialog]:not(.dark .light *),
@@ -2206,6 +2209,25 @@
     border-color: var(--ink-accent);
     background: var(--ink-accent);
     color: var(--ink-accent-fg);
+  }
+
+  /* Text selection menu: a row of the host's buttons by the selected text. */
+  :where([data-ink-selection-menu]) {
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--ink-border);
+    border-radius: var(--ink-radius);
+    background: var(--ink-surface);
+    color: var(--ink-fg);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+    font-size: 0.875rem;
+  }
+
+  :where([data-ink-selection-menu][hidden]) {
+    display: none;
   }
 
   /* Plugin cards: the card a plugin mark opens, a core popover like the thread's. */
