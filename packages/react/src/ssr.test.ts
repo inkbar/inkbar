@@ -83,6 +83,8 @@ describe('@inkbar/react on the server', () => {
         'InkPrevPage',
         'InkNextPage',
         'InkThreadPopover',
+        'InkSelectionMenu',
+        'useTextSelection',
         'InkViewport',
         'InkPage',
         'InkAnnotation',
@@ -149,6 +151,7 @@ describe('@inkbar/react on the server', () => {
           createElement(entry.InkZoomIn)
         ),
         createElement(entry.InkThreadPopover),
+        createElement(entry.InkSelectionMenu),
         // With the field menu and the form alert it mounts, and a form that is still empty.
         createElement(entry.InkViewport),
         createElement(FormProbe)

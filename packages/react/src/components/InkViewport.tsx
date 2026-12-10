@@ -315,6 +315,7 @@ export function InkViewport({
     engine.current = e
     // The engine exists from here; its navigation lasts for its life, across rebuilds.
     c.setNavigation(e.navigation)
+    c.setEngine(e)
     setDraftSource(e.draft)
     return () => {
       setDraftSource(null)
@@ -324,6 +325,7 @@ export function InkViewport({
       builtWith.current = null
       c.setViewport(null, null)
       c.setNavigation(null)
+      c.setEngine(null)
       c.setOpenedToolIds(null)
       setPages((prev) => (prev.length === 0 ? prev : []))
       // Their fields and the document they came from are gone.
