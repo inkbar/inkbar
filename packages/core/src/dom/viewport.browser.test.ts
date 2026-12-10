@@ -142,6 +142,23 @@ describe('createViewport', () => {
     expect(viewport.hostFor(0)).toBeUndefined()
   })
 
+  it('visible lists only the pages in view', async () => {
+    const { container, viewport } = await setup('mixed-page-sizes')
+    container.style.height = '200px'
+    container.dispatchEvent(new Event('scroll'))
+    await settle()
+    expect(viewport.visible.get()).toEqual([0])
+    expect(viewport.mounted.get().length).toBeGreaterThan(1)
+  })
+
+  it('visible follows a scroll', async () => {
+    const { viewport } = await setup('mixed-page-sizes')
+    viewport.scrollToPage(2)
+    await settle()
+    expect(viewport.visible.get()).toContain(2)
+    expect(viewport.visible.get()).not.toContain(0)
+  })
+
   it('fit-width recomputes on resize and setZoom keeps the anchor point still', async () => {
     const { doc, container, viewport } = await setup('text-simple', 'fit-width')
     const fitWidth = () =>

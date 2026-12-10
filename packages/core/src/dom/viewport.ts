@@ -84,6 +84,8 @@ export interface Viewport {
   readonly scale: Readable<number>
   readonly currentPage: Readable<number>
   readonly mounted: Readable<readonly number[]>
+  /** Pages at least partly inside the scroll area, ascending. No buffer, unlike `mounted`. */
+  readonly visible: Readable<readonly number[]>
   readonly layout: Readable<CssLayout>
   readonly rotation: Readable<ViewRotation>
   readonly mode: Readable<LayoutMode>
@@ -146,6 +148,7 @@ export function createViewport(opts: ViewportOptions): Viewport {
   const currentPage = writable(0)
   const readingLine = writable(0)
   const mounted = writable<readonly number[]>([])
+  const visible = writable<readonly number[]>([])
   const layout = writable<CssLayout>({ boxes: [], width: 0, height: 0 })
 
   const previousStyle = {
@@ -290,6 +293,8 @@ export function createViewport(opts: ViewportOptions): Viewport {
       opts.onMount(page, host, transformFor(page))
     }
     if (!sameList(mounted.get(), wanted)) mounted.set(wanted)
+    const inView = visibleRangeCss(l, top, container.clientHeight, 0)
+    if (!sameList(visible.get(), inView)) visible.set(inView)
     if (mode.get() === 'continuous') {
       currentPage.set(mostVisiblePageCss(l, top, container.clientHeight))
     }
@@ -580,6 +585,7 @@ export function createViewport(opts: ViewportOptions): Viewport {
     scale: readonly(scale),
     currentPage: readonly(currentPage),
     mounted: readonly(mounted),
+    visible: readonly(visible),
     layout: readonly(layout),
     rotation: readonly(rotation),
     mode: readonly(mode),
