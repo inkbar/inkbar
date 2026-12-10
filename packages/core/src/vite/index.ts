@@ -126,8 +126,8 @@ function withSlash(base: string): string {
 }
 
 /**
- * Serves Inkbar's own files from the host origin in development and copies them into a client
- * build: the engine's binary and worker, the fallback fonts and the form script sandbox. Exposes
+ * Serves Inkbar's own files from the dev server in development, under `server.origin` when it is
+ * set, and copies them into a client build: the engine's binary and worker, the fallback fonts and the form script sandbox. Exposes
  * their URLs as `assets` from `virtual:inkbar-assets`.
  */
 export function inkbar(options: InkbarPluginOptions = {}): Plugin {
@@ -170,10 +170,12 @@ export function inkbar(options: InkbarPluginOptions = {}): Plugin {
           `export const assets = { ${entries.join(', ')} };\n`
         )
       }
+      // In dev, a page that a backend sends (Laravel, Rails, Django…) is on another origin than
+      // the dev server, which Vite's `server.origin` names: the URLs point there.
       const p =
         config.command === 'build'
           ? `${withSlash(config.base)}${versioned}/`
-          : servePrefix()
+          : `${config.server.origin ?? ''}${servePrefix()}`
       const assets = Object.fromEntries(Object.entries(PATHS).map(([k, v]) => [k, p + v]))
       return `export const assets = ${JSON.stringify(assets)};\n`
     },

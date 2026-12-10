@@ -74,7 +74,18 @@ jobs:
       fail-fast: false
       matrix:
         package:
-          [core, engine, parity, vue, react, svelte, e2e-vue, e2e-react, e2e-svelte]
+          [
+            core,
+            engine,
+            parity,
+            vue,
+            react,
+            svelte,
+            e2e-vue,
+            e2e-react,
+            e2e-svelte,
+            e2e-backend,
+          ]
         include:
           - package: sandbox
             shard: 1
@@ -117,7 +128,8 @@ jobs:
       # Three specs again, against the app's production build (vite preview): the drawing page,
       # Download and Print, and a scripted form. e2e-vue also serves that build under the content
       # security policy the core README gives, and opens, draws, fills a form and saves under it.
-      - if: startsWith(matrix.package, 'e2e-')
+      # e2e-backend tests the dev server alone, so it has no build to check.
+      - if: startsWith(matrix.package, 'e2e-') && matrix.package != 'e2e-backend'
         env:
           PACKAGE: ${{ matrix.package }}
           E2E_PREVIEW: '1'

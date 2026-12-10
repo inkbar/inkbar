@@ -13,6 +13,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { fontFiles } from '@inkbar/fonts'
+import laravel from 'laravel-vite-plugin'
 import { build, createBuilder, createServer, resolveConfig } from 'vite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -331,6 +332,68 @@ describe('inkbar vite plugin', () => {
       )
     } finally {
       await server.close()
+    }
+  })
+
+  it('prefixes dev URLs with server.origin, for a page another server sends', async () => {
+    const root = project()
+    // Vite drops the trailing slash; the files are still served on the path alone.
+    const server = await createServer({
+      root,
+      base: '/app/',
+      logLevel: 'silent',
+      plugins: [inkbar()],
+      server: { port: 0, origin: 'http://localhost:5173/' },
+    })
+    await server.listen()
+    try {
+      const { assets } = (await server.ssrLoadModule('virtual:inkbar-assets')) as {
+        assets: PdfAssets
+      }
+      const prefix = `http://localhost:5173/app/inkbar/${version}/`
+      expect(assets).toEqual({
+        engine: `${prefix}inkbar-pdfium.wasm`,
+        worker: `${prefix}worker.mjs`,
+        fonts: `${prefix}fonts/`,
+        sandbox: `${prefix}sandbox/`,
+      })
+      const local = server.resolvedUrls!.local[0]!
+      const res = await fetch(new URL(`inkbar/${version}/worker.mjs`, local), {
+        headers: { Origin: 'http://localhost:8000' },
+      })
+      expect(res.status).toBe(200)
+      // Vite's own CORS middleware runs first, so a page on another origin may load the files.
+      expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8000')
+      expect(sha(new Uint8Array(await res.arrayBuffer()))).toBe(
+        sha(readFileSync(SHIPPED['worker.mjs']!))
+      )
+    } finally {
+      await server.close()
+    }
+  })
+
+  it("gives the dev server's own URLs under laravel-vite-plugin, which rewrites its placeholder origin", async () => {
+    const root = project()
+    // The plugin leaves its dev server URL unset under Vitest.
+    vi.stubEnv('VITEST', undefined)
+    const server = await createServer({
+      root,
+      logLevel: 'silent',
+      plugins: [laravel({ input: 'main.ts', refresh: false }), inkbar()],
+      server: { port: 0, host: 'localhost' },
+    })
+    await server.listen()
+    try {
+      const local = server.resolvedUrls!.local[0]!.replace(/\/$/, '')
+      // The module as the browser gets it, after every plugin's transform.
+      const code = await (await fetch(`${local}/@id/__x00__virtual:inkbar-assets`)).text()
+      expect(code).not.toContain('__laravel_vite_placeholder__')
+      const worker = /"worker":\s*"([^"]+)"/.exec(code)?.[1]
+      expect(worker).toBe(`${local}/inkbar/${version}/worker.mjs`)
+      expect((await fetch(worker!)).status).toBe(200)
+    } finally {
+      await server.close()
+      vi.unstubAllEnvs()
     }
   })
 
