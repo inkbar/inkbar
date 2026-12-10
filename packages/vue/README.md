@@ -194,6 +194,10 @@ const storage = createLocalStorage()
 A plugin from `definePlugin` (in `@inkbar/core/dom`) adds commands, tools, decorations, page layers and its own record stores. Pass plugins to `InkRoot` once: the prop is read when the root is created. Nothing a plugin registers shows until you place it:
 
 ```vue
+<script setup lang="ts">
+import type { Suggestion } from './suggestions'
+</script>
+
 <InkRoot :src="src" :assets="assets" :plugins="[suggestions]">
   <InkToolbar>
     <InkCommand id="sandbox.suggest" />
@@ -250,6 +254,10 @@ Sidebars that share a parent element make room for the document together. While 
 A floating panel closes on a tap anywhere else in the parent (the pages, say), on `Escape`, or when the find bar opens. The closing tap does nothing else: no tool draws, no link is followed and no field takes focus. An unbound sidebar with no room when it mounts starts with its panel closed. A bound `v-model:open` is never changed for you: a close goes through `v-model:open`, and a host that keeps it open keeps the panel floating. On the server the sidebar renders beside the document as usual; floating and starting closed are decided in the browser once it has mounted.
 
 ```vue
+<script setup lang="ts">
+import type { Suggestion } from './suggestions'
+</script>
+
 <InkRoot :src="src" :assets="assets" :min-document-width="600">
 ```
 
@@ -314,6 +322,10 @@ The [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/
 `InkApplyRedactions` removes the content under every redaction mark of the session. It is disabled while no document is ready and while there is no mark. It shows "Applying redactions…" while it works, keeps focus with `aria-busy` and `aria-disabled`, and a press then does nothing. The document takes no input while redactions are being applied, until the redacted file has replaced it or the apply has failed: the pages, comment threads, plugin commands and cards, undo and redo, and Download and Print are off. Meanwhile a visually hidden polite live region beside the pages says "Applying redactions…" for screen readers. A `click` listener that calls `preventDefault()` stops the apply.
 
 ```vue
+<script setup lang="ts">
+import type { Suggestion } from './suggestions'
+</script>
+
 <InkRoot :src="url" :assets="assets" @redacted="store">
   <InkToolbar>
     <InkToolButton tool="redact-area" />
@@ -348,6 +360,10 @@ Slots let you render parts yourself. `InkViewport` has `loading`, `empty`, `erro
 A plugin's marks are buttons by default. To draw a plugin's marks with your own components, list its records keys in `custom-marks` and give `InkViewport` a `mark` slot. Core still places each mark and makes it focusable, and your content goes inside it.
 
 ```vue
+<script setup lang="ts">
+import type { Suggestion } from './suggestions'
+</script>
+
 <InkRoot :src="src" :assets="assets" :plugins="[suggestions]">
   <InkViewport :custom-marks="['sandbox.suggestions']">
     <template #mark="{ record, rects, actions, tabbable }">
@@ -355,8 +371,8 @@ A plugin's marks are buttons by default. To draw a plugin's marks with your own 
         v-for="(r, i) in rects"
         :key="i"
         class="suggestion-line"
-        :style="{ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
-        :title="record.reason"
+        :style="{ position: 'absolute', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
+        :title="(record as Suggestion).reason"
       />
       <button
         v-for="a in actions"
@@ -372,9 +388,9 @@ A plugin's marks are buttons by default. To draw a plugin's marks with your own 
 </InkRoot>
 ```
 
-A key needs both: a key listed without the slot keeps the default look, and so does a slot with no keys. One slot serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The slot renders inside your app, so `inject` and your own components work in it.
+`record` is typed as `RecordBase`, so cast it to your plugin's record type, as above. A key needs both: a key listed without the slot keeps the default look, and so does a slot with no keys. One slot serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The slot renders inside your app, so `inject` and your own components work in it.
 
-The mark's container ignores presses, and only your top-level elements take them. Place one box per line with `position: absolute`, as above, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
+The mark's container ignores presses, and only your top-level elements take them. Give each box `position: absolute`, one per line, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
 
 The slot receives `MarkSlotProps`:
 
@@ -412,7 +428,7 @@ On a focused annotation:
 
 The full table, with the zoom and page keys, is in the [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/core#tools-and-keyboard).
 
-Set `mark-focus` to `"roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` slot is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
+Set `mark-focus` to `"roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` slot is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. If your `@keydown` calls `preventDefault()` on an arrow key, focus stays on your control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
 
 ## Style menus
 

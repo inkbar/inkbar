@@ -373,33 +373,49 @@ Slots are render props. `InkViewport` takes `loading`, `empty`, `error`, `locked
 A plugin's marks are buttons by default. To draw a plugin's marks with your own components, list its records keys in `customMarks` and pass `renderMark` to `InkViewport`. Core still places each mark and makes it focusable, and your content goes inside it.
 
 ```tsx
-<InkRoot src={src} assets={assets} plugins={plugins}>
+import type { Suggestion } from './suggestions'
+
+;<InkRoot src={src} assets={assets} plugins={plugins}>
   <InkViewport
     customMarks={['sandbox.suggestions']}
-    renderMark={({ record, rects, actions, tabbable }) => (
-      <>
-        {rects.map((r, i) => (
-          <span
-            key={i}
-            className="suggestion-line"
-            style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
-            title={record.reason}
-          />
-        ))}
-        {actions.map((a) => (
-          <button key={a.key} type="button" tabIndex={tabbable ? 0 : -1} onClick={a.run}>
-            {a.label}
-          </button>
-        ))}
-      </>
-    )}
+    renderMark={({ record, rects, actions, tabbable }) => {
+      const suggestion = record as Suggestion
+      return (
+        <>
+          {rects.map((r, i) => (
+            <span
+              key={i}
+              className="suggestion-line"
+              style={{
+                position: 'absolute',
+                left: r.left,
+                top: r.top,
+                width: r.width,
+                height: r.height,
+              }}
+              title={suggestion.reason}
+            />
+          ))}
+          {actions.map((a) => (
+            <button
+              key={a.key}
+              type="button"
+              tabIndex={tabbable ? 0 : -1}
+              onClick={a.run}
+            >
+              {a.label}
+            </button>
+          ))}
+        </>
+      )
+    }}
   />
 </InkRoot>
 ```
 
-A key needs both: a key listed without `renderMark` keeps the default look, and so does `renderMark` with no keys. One `renderMark` serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The content renders through a portal inside your app, so your context providers and components work in it. Changing `customMarks` redraws those marks without reloading the viewer.
+`record` is typed as `RecordBase`, so cast it to your plugin's record type, as above. A key needs both: a key listed without `renderMark` keeps the default look, and so does `renderMark` with no keys. One `renderMark` serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The content renders through a portal inside your app, so your context providers and components work in it. Changing `customMarks` redraws those marks without reloading the viewer.
 
-The mark's container ignores presses, and only your top-level elements take them. Place one box per line with `position: absolute`, as above, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
+The mark's container ignores presses, and only your top-level elements take them. Give each box `position: absolute`, one per line, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
 
 `renderMark` receives `MarkSlotProps`:
 
@@ -437,7 +453,7 @@ On a focused annotation:
 
 The full table, with the zoom and page keys, is in the [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/core#tools-and-keyboard).
 
-Set `markFocus="roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark drawn by `renderMark` is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. Arrow keys your own `onKeyDown` handles with `preventDefault()` stay with your control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
+Set `markFocus="roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark drawn by `renderMark` is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. If your `onKeyDown` calls `preventDefault()` on an arrow key, focus stays on your control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
 
 ## Translations
 
