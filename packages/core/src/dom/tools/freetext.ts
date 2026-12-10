@@ -1,14 +1,14 @@
 // A click places a text box with its top-left corner at the press, a drag sizes one, and Enter
 // on the viewport places one at the centre of the current page. Each new box opens straight
 // into the in-place editor, and joins the store, selected, once it has text. The live draft is
-// `.ink-draft[data-ink-draft='freetext']`, `position:absolute; pointer-events:none`: geometry
-// only, the look is the theme's.
+// a `boxDraft` (see box-draft.ts).
 import { Type } from '@inkbar/icons'
 
 import { closedEditor, editFreeText, type FreeTextEditor } from '../freetext-editor'
 import { renderAnnotationContent } from '../overlay-render'
 import { normalizeRotation } from '../transform'
 
+import { boxDraft } from './box-draft'
 import {
   clampedCssIn,
   isViewportEnter,
@@ -37,11 +37,10 @@ const MIN_CSS = 3
 export function freetextTool(): Tool {
   let ctx: ToolContext | undefined
   let start: PageHit | undefined
-  let draft: HTMLElement | undefined
+  const draft = boxDraft('freetext', 'freetext', () => ctx)
 
   const clear = (): void => {
-    draft?.remove()
-    draft = undefined
+    draft.clear()
     start = undefined
   }
 
@@ -158,22 +157,6 @@ export function freetextTool(): Tool {
     pending = editor
   }
 
-  const paint = (from: PageHit, e: PointerEvent): void => {
-    const css = clampedCssIn(from.host, e)
-    if (!draft) {
-      draft = from.host.ownerDocument.createElement('div')
-      draft.className = 'ink-draft'
-      draft.dataset.inkDraft = 'freetext'
-      draft.style.position = 'absolute'
-      draft.style.pointerEvents = 'none'
-      from.host.append(draft)
-    }
-    draft.style.left = `${Math.min(from.css.x, css.x)}px`
-    draft.style.top = `${Math.min(from.css.y, css.y)}px`
-    draft.style.width = `${Math.abs(css.x - from.css.x)}px`
-    draft.style.height = `${Math.abs(css.y - from.css.y)}px`
-  }
-
   return {
     id: 'freetext',
     icon: Type,
@@ -204,7 +187,7 @@ export function freetextTool(): Tool {
         clear()
         return
       }
-      paint(start, e)
+      draft.paint(start, e)
     },
     onPointerCancel() {
       clear()
@@ -228,6 +211,12 @@ export function freetextTool(): Tool {
       }
     },
     onKeyDown(e) {
+      // Escape drops a drag in progress, so the release that follows opens no box.
+      if (e.key === 'Escape' && start) {
+        clear()
+        e.preventDefault()
+        return
+      }
       if (!ctx || !isViewportEnter(e, ctx.root)) return
       e.preventDefault()
       const page = ctx.viewport.currentPage.get()

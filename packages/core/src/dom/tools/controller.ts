@@ -88,6 +88,7 @@ import type { Point } from '../../model/geometry'
 import type { PageLink } from '../../model/links'
 import type { SignatureLibrary } from '../../model/signatures'
 import type { SelectionQuads } from '../selection'
+import type { CssRect } from '../transform'
 import type { Viewport, ViewportHit } from '../viewport'
 import type { IconNode } from '@inkbar/icons'
 
@@ -107,6 +108,23 @@ export interface PageHit extends ViewportHit {
   user: Point
   /** Pointer position relative to the page host's top-left, CSS px. */
   css: Point
+}
+
+/** A box tool's live draft, as reported to a host that renders drafts. */
+export interface DraftState {
+  page: number
+  /** The tool drawing it. */
+  tool: ToolId
+  /** The box, CSS px relative to the page host. */
+  rect: CssRect
+  /** The draft element core placed: `data-custom`, empty, `pointer-events: none`. */
+  element: HTMLElement
+}
+
+/** Where box tools report their live draft when the host renders drafts. */
+export interface DraftReporter {
+  show(draft: DraftState): void
+  hide(): void
 }
 
 export interface ToolContext {
@@ -129,6 +147,11 @@ export interface ToolContext {
   history?: { batch(fn: () => void): void }
   /** The signature templates the `signature` tool places. Without it, it places nothing. */
   signatures?: SignatureLibrary | undefined
+  /**
+   * Set when the host renders drafts: the area-redaction and text-box tools report their live
+   * draft here and leave its element empty for the host's content.
+   */
+  draft?: DraftReporter | undefined
   /** The viewer's words now, for what a tool labels (a text box's editor). English without. */
   messages?: InkMessages | undefined
   /**
@@ -536,6 +559,16 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       madeEdit?.onPointerCancel()
     } else current?.onPointerCancel?.(e)
   }
+  /**
+   * Escape mid-drag, wherever focus is. The tool's press takes no focus, so after a toolbar
+   * pick focus stays on the toolbar and the key never reaches `onKey` on the root. Keys typed
+   * inside the root still go through `onKey` alone.
+   */
+  const onPressEscape = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || pressed === undefined || editingMade) return
+    if (e.target instanceof Node && ctx.root.contains(e.target)) return
+    current?.onKeyDown?.(e)
+  }
   const onKey = (e: KeyboardEvent): void => {
     if (inCustomContent(e.target)) return
     if (made && e.key === 'Escape' && !e.defaultPrevented) {
@@ -607,6 +640,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
   ctx.root.addEventListener('pointercancel', onCancel)
   ctx.root.addEventListener('lostpointercapture', onCancel)
   ctx.root.addEventListener('keydown', onKey)
+  doc.addEventListener('keydown', onPressEscape, { capture: true })
   ctx.root.addEventListener('keydown', onEditorEscape, { capture: true })
   ctx.root.addEventListener('touchmove', onTouchMove, { passive: false })
 
@@ -693,6 +727,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       ctx.root.removeEventListener('pointercancel', onCancel)
       ctx.root.removeEventListener('lostpointercapture', onCancel)
       ctx.root.removeEventListener('keydown', onKey)
+      doc.removeEventListener('keydown', onPressEscape, { capture: true })
       ctx.root.removeEventListener('keydown', onEditorEscape, { capture: true })
       ctx.root.removeEventListener('touchmove', onTouchMove)
       delete ctx.root.dataset.inkTool

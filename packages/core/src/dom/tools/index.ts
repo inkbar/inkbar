@@ -23,6 +23,8 @@ import type { AnnotationStore } from '../../model/annotations/store'
 
 export type {
   CoreToolId,
+  DraftReporter,
+  DraftState,
   PageHit,
   Tool,
   ToolContext,

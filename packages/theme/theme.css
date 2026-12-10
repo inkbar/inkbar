@@ -342,12 +342,13 @@
     cursor: inherit;
   }
 
-  :where(.ink-draft, .ink-marquee) {
+  /* A draft the host renders (`data-custom`, the draft slot) is the host's to style. */
+  :where(.ink-draft:not([data-custom]), .ink-marquee) {
     border: 1px dashed var(--ink-accent);
     background: color-mix(in srgb, var(--ink-accent) 10%, transparent);
   }
 
-  :where(.ink-draft[data-ink-draft='redact']) {
+  :where(.ink-draft[data-ink-draft='redact']:not([data-custom])) {
     border-color: var(--ink-redact);
     background: color-mix(in srgb, var(--ink-redact) 15%, transparent);
   }
