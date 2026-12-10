@@ -133,6 +133,10 @@ const output: Results = {
     FLAT_TOLERANCE: limits.FLAT_TOLERANCE,
     MAX_FLAT_SHARE: limits.MAX_FLAT_SHARE,
     MAX_FLAT_BLOCK: limits.MAX_FLAT_BLOCK,
+    THIN_LINE_WIDTH: limits.THIN_LINE_WIDTH,
+    THIN_LINE_LENGTH: limits.THIN_LINE_LENGTH,
+    INK_TOLERANCE: limits.INK_TOLERANCE,
+    COVER_TOLERANCE: limits.COVER_TOLERANCE,
   },
   counts: {
     fixtures: counts(results, 'fixtures'),

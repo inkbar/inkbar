@@ -35,7 +35,7 @@ Poppler and Quartz ignore `/UserUnit`, so they draw pages that set it at the wro
 
 ## Running it
 
-Run the parts in this order. Times are from 2026-12-08, on leto (Fedora 45, 32 cores) for everything but Quartz, which ran on apollo (Apple Silicon, macOS 27.2.1).
+Run the parts in this order. Times are from 2026-12-08 (scoring from 2026-12-09), on leto (Fedora 45, 32 cores) for everything but Quartz, which ran on apollo (Apple Silicon, macOS 27.2.1).
 
 | Command                            | What it does                                  | Time                                                                              |
 | ---------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ Run the parts in this order. Times are from 2026-12-08, on leto (Fedora 45, 32 c
 | `pnpm test:browser --maxWorkers=4` | Draws with Inkbar and PDF.js                  | 134 s                                                                             |
 | `pnpm draw:cli`                    | Draws with Poppler and Ghostscript            | 58 s                                                                              |
 | `pnpm draw:quartz`                 | Draws with Quartz on a Mac over SSH           | 70 s                                                                              |
-| `pnpm score`                       | Compares every pair and writes `results.json` | 3 min 46 s                                                                        |
+| `pnpm score`                       | Compares every pair and writes `results.json` | 7 min 30 s                                                                        |
 
 `pnpm list` rebuilds `corpus.json` from GovDocs1 by the rule in `SOURCES.md`; it is not part of a normal run. `pnpm test --maxWorkers=4` runs the tool's own tests.
 
@@ -80,15 +80,29 @@ On 2026-12-08 both commands drew all 575 pages of both sets. Every page has a pi
 
 `pnpm score` reads every page's pictures, one page of a file at a time, and compares each pair of renderers that drew it, ten pairs when all five did. Two drawings whose width and height each differ by at most 2 pixels (`FIT_TOLERANCE`) are cropped from the top-left to the common size and compared with the check in `src/compare.ts`; a larger difference is a different page size and the pair does not agree. A page `pages.json` gives as `0 x 0`, which no renderer drew, is left out. A picture that is there counts as drawn, a size mismatch included. The run stops, naming the files, when a file of either set has no `pages.json`, and stops, naming the file, when a picture is there for a page that `failed.json` says the renderer did not draw. For each pair that differs and could be fitted, the run writes `page-<n>-<a>-<b>-diff.png` beside the drawings, and it deletes each file's old ones first. Since the difference images are replaced file by file as the run goes, a run that fails leaves a mix of old and new ones: run it again to the end before reading them. It writes `.out/results.json`: the run's date, the versions of the five renderers, the two machines by OS and version, the check's constants, the counts of each set and the verdict of every pair of every page, sorted by set, file and page. Apart from `date`, two runs over the same pictures give the same file.
 
-The run scores four files at a time, each in a thread of its own, and prepares each picture's blur, ranges and flat areas once for its four pairs. It used at most 4.6 GB of memory and wrote 602 difference images for the fixtures and 1157 for the outside files. In a difference image red marks pixels that differ after the blur, blue marks unmatched pixels and orange marks flat areas that differ, over a faded copy of the first drawing.
+The run scores four files at a time, each in a thread of its own, and prepares each picture's blur, ranges, flat areas and thin marks once for its four pairs. On 2026-12-09 it used at most 5.7 GB of memory and wrote 598 difference images for the fixtures and 641 for the outside files. Each picture keeps only its thin-line pixels for the matching, not a value for every pixel. In a difference image red marks pixels that differ after the blur, blue marks unmatched pixels and orange marks flat areas that differ, over a faded copy of the first drawing.
 
 ## The check
 
-`src/compare.ts` was lifted from the tool that compared Inkbar's engine with PDF.js before the engine replaced it. It runs three checks, and two drawings agree only when all three pass:
+`src/compare.ts` was lifted from the tool that compared Inkbar's engine with PDF.js before the engine replaced it, and now treats a thin line drawn at another weight as the same line. It runs three checks, and two drawings agree only when all three pass:
 
 - **Blurred.** Both drawings are box-blurred by `BLUR_RADIUS` pixels, so anti-aliasing and pixel snapping wash out, and a pixel differs when any channel is more than `CHANNEL_TOLERANCE` apart. The differing pixels may cover at most `MAX_SHARE` of the page and `MAX_BLOCK` of any 16 by 16 block. The block limit catches one missing glyph; the share limit catches a difference spread thin over the page.
 - **Unmatched.** Without the blur, a pixel is unmatched when, on some channel, it lies more than `SHIFT_TOLERANCE` below the darkest or above the lightest pixel of the other drawing's 3 by 3 neighbourhood. A stroke one renderer snaps to whole pixels stays inside the other's range; a line the other leaves out does not. The longest straight run of unmatched pixels, across or down, may be at most `MAX_UNMATCHED_RUN`. This catches a missing 0.5 pt rule at least 30 pt long, which the blur hides.
 - **Flat.** Where both drawings are a single colour over the whole blur window, their colours may differ by at most `FLAT_TOLERANCE`, over at most `MAX_FLAT_SHARE` of the page and `MAX_FLAT_BLOCK` of any block. This catches a missing pale fill, which lies within `CHANNEL_TOLERANCE` of white.
+
+### Thin lines
+
+Renderers draw a rule, an underline or a table border thinner than a pixel or two in different ways: one pixel wide and black, two rows at half strength, or two whole pixels a little darker. To the unmatched check a line at full strength against the same line at half strength looks like a half-strength line against nothing, so it used to flag the whole line. The check now compares a thin line's presence, position and colour, not its weight:
+
+- In each drawing, a mark is thin where it is at most `THIN_LINE_WIDTH` pixels across, measured by filling it in from the background on either side, and it is ink where some channel departs from that background by at least `INK_TOLERANCE`. A thin mark is a line when it runs on for at least `THIN_LINE_LENGTH` pixels across or down. A line carries on through the place where another thin line crosses it, so a table border is one line from end to end. A pixel where two lines cross, which neither counts as its own ink, belongs to both: it is not counted as unmatched when a line pixel beside it is matched.
+- A pixel on a line in one drawing is matched when the other drawing has a line pixel of the same colour within its 3 by 3 neighbourhood, whatever that line's weight. Dots and short dashes are not lines, so they cannot stand in for a solid line across their gaps.
+- Same colour is checked twice, each time measured from the background on the same side of the line, every channel's departure within `SHIFT_TOLERANCE`. The departure is signed: where a blue line crosses yellow, blue moves up while red and green move down, so a blue line and a black one differ.
+- First the two pixels, scaled to the same strength, since a pixel a line covers only in part departs by that part of its colour.
+- Then the two lines' own colours, read across each line through the pixel. A pixel with pixels on both sides of it across the line that depart by more than `COVER_TOLERANCE` is fully covered, so it shows the line's colour exactly; the line's colour is read from its strongest such pixel and is not scaled. A line with no fully covered pixel shows only that its colour is at least as strong as its strongest pixel, so that colour may be scaled up to the other line's, but not down. So a 3 px grey rule and a 1 px black one inside it differ. A black rule and a grey one of the same coverage across differ only where the grey rule's edge pixels on both sides depart by more than `COVER_TOLERANCE`; otherwise the grey rule has no fully covered pixel and is taken as possibly black. See "What the check cannot see" for how often that is.
+- A matched pixel is not counted as unmatched. It does not end a run along its line either, so a solid line against a dashed one still makes a long run of the gaps.
+- For the blurred check, both drawings are compared again with their matched line pixels painted over with the background, and a pixel counts as differing only if it differs both ways.
+
+The rule only takes differences away: a pair the check found the same before is still the same, and a line with no ink opposite it is flagged exactly as before. It does not know which renderer drew a picture, and marks wider than `THIN_LINE_WIDTH`, fills, images and the flat check are judged as before.
 
 | Constant            | Value     | Meaning                                                                  |
 | ------------------- | --------- | ------------------------------------------------------------------------ |
@@ -101,8 +115,12 @@ The run scores four files at a time, each in a thread of its own, and prepares e
 | `FLAT_TOLERANCE`    | 8 of 255  | Colour difference allowed where both are flat                            |
 | `MAX_FLAT_SHARE`    | 0.0001    | Share of the page that may differ where flat, about 200 px on an A4 page |
 | `MAX_FLAT_BLOCK`    | 0.1       | Share of any block that may differ where flat                            |
+| `THIN_LINE_WIDTH`   | 3 px      | Widest mark treated as a thin line, 1.5 pt at 2 px per point             |
+| `THIN_LINE_LENGTH`  | 40 px     | Shortest thin mark treated as a line, 20 pt                              |
+| `INK_TOLERANCE`     | 48 of 255 | How far a pixel must depart from the background to count as ink          |
+| `COVER_TOLERANCE`   | 24 of 255 | How far a pixel beside a line must depart to count as partly covered     |
 
-The constants were set on Inkbar's fixtures, comparing two renderers: each limit sits between the highest value measured on a page judged the same and the lowest real difference. The unit tests in `src/compare.test.ts` pin what they must catch: a missing glyph, a missing 1 pt and 0.5 pt rule, a missing hairline drawn at half strength across two rows, a missing pale fill and tint, a changed fill colour, and a stroke snapped to whole pixels that must still agree.
+The first nine constants were set on Inkbar's fixtures, comparing two renderers: each limit sits between the highest value measured on a page judged the same and the lowest real difference. `THIN_LINE_WIDTH` covers a 0.5 pt rule drawn over two rows and a 1 pt rule over three. `THIN_LINE_LENGTH` is longer than the strokes of body text, so glyphs are not treated as lines, and shorter than the 30 pt the unmatched check needs to see a line. `INK_TOLERANCE` is `SHIFT_TOLERANCE` again: a mark paler than that is one the check could not see missing anyway. `COVER_TOLERANCE` is half of it, a compromise between two needs that overlap. Edge pixels of a tinted rule should count as covered, and the edge of a mid-grey line covered a third or more departs by more than 24. A renderer's faint fringe beside a hairline should not: Quartz's fringe on outside file 001135, about 20, stays below it, but PDF.js's smoothing of the scanned rules on outside file 000444 leaves 27, which does not. The unit tests in `src/compare.test.ts` pin what the check must catch: a missing glyph, a missing 1 pt and 0.5 pt rule, a missing hairline drawn at half strength across two rows, a missing pale fill and tint, a changed fill colour, a black hairline against a red one, a line moved by two or three pixels, a dashed line against a solid one, a missing line beside one still there, a missing white line on a dark fill, a thin line on a coloured fill drawn in another hue (black against blue on yellow, black against red on cyan, green against blue on red), a 3 px rule drawn in a tint of its colour, a solid hairline against a dotted one at another weight, a hairline against a heavier rule that reaches past it, an antialiased rule drawn in a tint of its colour at the same coverage across, a 3 px tint against a full-strength rule 1 or 2 px wide inside it, a missing inner border of a table, a cell filled in one table only, a border missing where a shaded cell meets it, and text that differs where it touches a border. They also pin what must agree: a stroke snapped to whole pixels, a hairline against the same line half a pixel over across two rows, table borders at another weight, a rule along the edge of a fill, a white hairline on a dark fill, a rule whose weight differs enough to trip the blurred check, and a tall table at another weight, through every crossing of its borders.
 
 ### What the check cannot see
 
@@ -111,14 +129,31 @@ A drawing that leaves out any of these still agrees:
 - a rule shorter than 30 pt, or a diagonal one: runs are counted only across and down;
 - a dashed or dotted rule, whose dashes each make a short run;
 - a pale hairline, lighter than about `#D0` on white, which stays within `SHIFT_TOLERANCE` of its neighbourhood;
-- a line within 1 px of other dark content, such as an underline touching descenders or a rule beside a border: the dark content widens the other drawing's neighbourhood range;
+- a line within 1 px of other dark content, such as an underline touching descenders or a rule beside a border: the dark content widens the other drawing's neighbourhood range, and counts as ink opposite the line;
 - a pale shape narrower than 9 px, which is never flat over the blur window;
 - a flat tint within 8 levels of the other drawing;
 - a small glyph part such as a dot: about 8% of glyph parts of 40 px or more are missed, and most smaller ones.
 
+The thin-line rule adds these. Each is pinned by a test, so a change in it shows:
+
+- **Pale tints of thin rules are mostly not caught.** A tint of a line with no fully covered pixel across it agrees with the full colour: a grey hairline with a black one, a pink with a red, two rows of grey with one or two of black, and a 3 px black rule with two rows of grey. A pixel at half strength may be a black line covering half of it, and one picture alone cannot tell the two apart, so a renderer that gets such a line's opacity, transfer or tint wrong is not caught. A 0.5 pt line in 0.5 G against one in 0 G, both drawn by Poppler, agrees.
+- A tint is caught only where the paler rule has a fully covered pixel, that is where its edge pixels on both sides depart by more than `COVER_TOLERANCE` (24), and then only when the two colours differ by more than `SHIFT_TOLERANCE`. For a 1 pt rule, 2 px wide at 2 px per point, both renderers drawing it at the same offset `e` across three rows (`e`, 1 and `1 - e` covered), the paler rule's edges depart by `e` and `1 - e` times its own departure from the background, `D`. Both pass 24 only for `e` between `24/D` and `1 - 24/D`. As a rough estimate over evenly spread offsets, black against 0.5 G (`D` 127) is caught at about 62% of positions, and black against 0.8 G (`D` 51) at about 6%, within about 0.03 px of a half-pixel offset. Black against 0.8 G at offset 0.2, and black against 0.5 G at offset 0.1, agree; tests pin both as known misses.
+- A thin line drawn at very different weights agrees when the thinner lies within the heavier one's reach: a hairline along the middle of a 1.5 pt rule of the same colour agrees, one along its edge does not.
+- A double hairline agrees with one line at half strength between its two.
+- A missing line agrees when a thin stripe of the same hue touches it, even a much paler one: the stripe counts as the line at another weight. A black rule touching a grey stripe, or a red rule touching a pink one, agrees; a black rule touching a red stripe, or a stripe a pixel away, does not.
+
+A dashed line against a solid one at the same weight agrees when its gaps are shorter than 30 pt, as it did before. At another weight they usually differ, since the dashes are not a line and so do not match it: grey dashes against a solid black line differ. But a solid 2 px rule in grey 128 agrees with 1 px black dashes of 10 px on, 10 off, and with 1 px black dots of 2 on, 2 off, as it did before the rule: the black lies within the grey rule's 3 by 3 range, and the gaps are short. Tests pin both.
+
+A thin line on the last two rows or columns of the picture is not found as a line, so at another weight it is judged by the unmatched check alone, as before the rule: a 1 px black line on row 798 of an 800 px page against 2 px of grey on rows 798 and 799 differs. Lines on the first rows match. A test pins both.
+
 ### What the check calls different that a person would not
 
-A thin line drawn at another weight. Rules, underlines, table borders and box edges thinner than about two pixels are drawn four ways: Inkbar draws them at one or two whole pixels, often darker; PDF.js, Ghostscript and Quartz spread them over two rows at half strength; Poppler draws them one pixel wide and fully black. At normal zoom a person sees the same page. The unmatched check flags the line along its whole length, because a line at full strength against one at half strength gives the same pixel differences as a half-strength line against nothing, and the second must stay caught.
+- A thin line against the same line at another weight, where one drawing's line is broken into pieces shorter than `THIN_LINE_LENGTH`, for instance where bold text touches it. A piece that short is not a line, so it cannot match.
+- A hairline one renderer smooths into grey with a faint fringe on both sides, which reads as a fully covered grey line, against the same line drawn black. On outside file 000444, page 1, the double rules are part of a scanned image: PDF.js smooths them to 228, 90 and 159 across, while Poppler draws 255, 0 and 127 and Ghostscript 255, 0 and 255. Smoothed scans on counted pages could meet this in later runs.
+- A line wider than `THIN_LINE_WIDTH` drawn at another weight or a pixel over, such as the green lines of the map on outside file 003959, five pixels wide in Inkbar and three in PDF.js.
+- The edge of a large glyph or a fill a pixel over along more than 30 pt, such as the left edge of a headline letter 77 px tall on outside file 001928.
+- A pale seam one renderer leaves where a fill meets a line or another fill.
+- An image resampled with softer edges, where the blurred check's block limit is reached, as on outside file 003410, page 3.
 
 ## Counting
 
@@ -132,16 +167,68 @@ A page is **split** when no renderer agrees with three others, and **blank** whe
 
 ## How far the counts can be trusted
 
-On 2026-12-08 a sample of 60 pairs was looked at by eye. Every pair in it is Inkbar against one other renderer; pairs between two other renderers were not sampled. The sample is taken by rule from `results.json`: among comparable pages all five drew, the pairs of Inkbar with another renderer, 30 marked different and 30 marked same, each 30 spread as evenly as possible over the four other renderers (8, 8, 7 and 7) and taken at even intervals in set, file and page order. Each pair's two drawings and difference image were read, enlarged where needed, and judged strictly: changed glyph shapes, missing or extra marks, a colour change visible side by side, or text moved enough to see at normal zoom count as different.
+Two samples of pairs were looked at by eye. Each pair's two drawings and difference image were read, enlarged where needed, and judged strictly: changed glyph shapes, missing or extra marks, a colour change visible side by side, or text moved enough to see at normal zoom count as different.
 
-- Of the 30 pairs marked different, 14 are the same page to a person. Every one of the 14 is a thin line drawn at another weight or half a pixel away, as described above. The other 16 differ: missing or extra shapes, a pattern filled black, colours converted from CMYK differently (a shift of about 8 to 11 in Lab terms, visible side by side), and soft masks and shadings drawn differently. Three of the 16 are such slight CMYK shifts and were borderline: a less strict reader could call them the same page.
+### The first sample, and what it found
+
+On 2026-12-08 a sample of 60 pairs was taken by rule from `results.json`, all of them Inkbar against one other renderer: among comparable pages all five drew, 30 pairs marked different and 30 marked same, each 30 spread as evenly as possible over the four other renderers (8, 8, 7 and 7) and taken at even intervals in set, file and page order.
+
+- Of the 30 pairs marked different, 14 were the same page to a person. Every one of the 14 was a thin line drawn at another weight or half a pixel away. The other 16 differ: missing or extra shapes, a pattern filled black, colours converted from CMYK differently (a shift of about 8 to 11 in Lab terms, visible side by side), and soft masks and shadings drawn differently. Three of the 16 are such slight CMYK shifts and were borderline.
 - Of the 30 pairs marked same, 1 differs: on `corpus-type3` Ghostscript leaves out two small pale marks, a short pale line the check cannot see.
 
-To pass the 14 pairs, `SHIFT_TOLERANCE` would have to rise from 48 to 132, and one of them also fails `MAX_BLOCK`. From 127, a half-strength hairline is judged the same as no line at all, so the test that pins that case fails. No setting of the constants separates the two kinds of pair. The constants are unchanged, and the counts below are the counts of the check as it stands.
+No setting of the old constants separated the two kinds of pair: to pass the 14, `SHIFT_TOLERANCE` would have had to rise to 132, and from 127 a half-strength hairline is judged the same as no line at all. So the measure changed, as described under "Thin lines" above.
 
-| Set      | Pages | Split | Inkbar agrees with most | Inkbar stands alone |
-| -------- | ----- | ----- | ----------------------- | ------------------- |
-| Fixtures | 45    | 15    | 29                      | 1                   |
-| Outside  | 90    | 28    | 61                      | 0                   |
+### What changed
 
-Read them with the sample in mind. In the sample, 14 of the 30 pairs marked as differing from Inkbar are thin-line weight, which a person would not notice. Thirty pairs give a rough share, not a measured rate, but it is enough to say that the split pages and the pages where Inkbar falls short of three agreements overstate real disagreement, on the outside files most of all. Poppler's 14 pages standing alone on the outside set were not each examined; they are probably the same thin-line effect, since Poppler draws hairlines one pixel wide and fully black where the others draw them grey.
+Run over the same 60 pairs, the check now calls 13 of the 14 the same. All 16 real differences stay different, and all 30 pairs marked same stay the same. The one of the 14 still marked different, outside file 003410, page 3, against PDF.js, has a second cause: a diagram image whose edges PDF.js resamples more softly, which reaches the block limit (0.227 against 0.2) as it did before.
+
+Across both sets 520 pairs went from different to same and none the other way: 181 on comparable pages all five drew, all of them outside files, and the rest on pages left out of the counts for their fonts. On the fixtures no comparable page changed. Counts before and after, on comparable pages all five drew:
+
+| Set      | Pages | Split before | Split after |
+| -------- | ----- | ------------ | ----------- |
+| Fixtures | 45    | 15           | 15          |
+| Outside  | 90    | 28           | 11          |
+
+Fixtures, the same before and after:
+
+| Renderer    | Agrees with most | Stands alone | Agrees with Inkbar |
+| ----------- | ---------------- | ------------ | ------------------ |
+| Inkbar      | 29               | 1            | 45                 |
+| PDF.js      | 28               | 2            | 32                 |
+| Poppler     | 28               | 1            | 34                 |
+| Ghostscript | 27               | 3            | 32                 |
+| Quartz      | 28               | 2            | 27                 |
+
+Outside files, before and after:
+
+| Renderer    | Agrees with most | Stands alone | Agrees with Inkbar |
+| ----------- | ---------------- | ------------ | ------------------ |
+| Inkbar      | 61, now 78       | 0, now 0     | 90, now 90         |
+| PDF.js      | 60, now 74       | 0, now 2     | 67, now 76         |
+| Poppler     | 46, now 77       | 14, now 0    | 59, now 87         |
+| Ghostscript | 60, now 76       | 0, now 0     | 73, now 84         |
+| Quartz      | 58, now 77       | 0, now 0     | 65, now 79         |
+
+Two reviews of the rule found holes, now closed. A thin line on a coloured fill matched a line of another hue, because each tone kept only the channels moving its way, so on yellow a blue line and a black one looked alike; departures are now signed. A rule matched a tint of itself, because any strength was scaled to any other; the colour of each line is now read across it, exact where it has a fully covered pixel and a lower bound where it has none, as described under "Thin lines". Dots could stand in for a line across their gaps, so a line now matches only a line. And a tall table at another weight was called different because the pixel where two borders cross belonged to neither; it now belongs to both.
+
+Since the version before the reviews, 5 pairs went back to different and 3 went back and then returned to the same, all on pages left out of the counts for their fonts:
+
+- outside file 001955, pages 1 and 3, Inkbar against PDF.js, went back to different: Inkbar draws two Chinese characters bold where PDF.js draws them regular. A person calls them different.
+- 002489, page 1, Poppler against Quartz, went back to different: the diagram's background grid and labels differ visibly. A person calls it different.
+- 000444, page 1, PDF.js against Poppler and against Ghostscript, went back to different: the double rules are part of a scanned image, which PDF.js smooths into grey with a fringe of 27 on both sides, read as a fully covered grey line, where the others draw them black. A person calls them the same.
+- 001135, pages 1 to 3, Poppler against Quartz, went back to different with the hue and tint fixes and then to the same again with the crossing fix: table borders at another weight, which a person calls the same.
+
+The counts above did not change, and the 60 pairs kept their verdicts.
+
+Poppler's 14 pages standing alone were the thin-line effect: Poppler draws hairlines one pixel wide and black where the others draw them grey. PDF.js now stands alone on two pages, outside file 001298, pages 2 and 3, where it draws the pale blue diagram boxes a little darker; before, the thin lines on those pages hid that it was the only one.
+
+### The second sample
+
+On 2026-12-09 two more samples were taken by rule from the new `results.json`, among comparable pages all five drew, across all ten pairs of renderers, spread as evenly as the data allows and taken at even intervals in set, file and page order:
+
+- 30 of the pairs that went from different to same. All 30 are on outside files, since no fixture page changed. All 30 are the same page to a person, and all 30 stay the same after the review's fixes: underlines, rules, table borders, double rules under mastheads and a fraction bar, at another weight or half a pixel over. Two of them also show Ghostscript setting small text a shade lighter or a letter a pixel apart, which the old check did not flag either.
+- 20 of the pairs still marked different. All 20 are real differences, and none is thin-line weight: a pattern filled black (6), soft masks, including one with `/Matte`, and blend modes (4), transfer functions (2), shadings (2), a JPEG 2000 image decoded differently, an extra pale edge Ghostscript draws inside a black box (2), a rectangle PDF.js leaves out, CMYK colour, and a red square Quartz draws black. The rule that takes the sample starts each list at its first pair, so 19 of the 20 come from the fixtures, which are listed first.
+
+Pages where Inkbar agrees with fewer than three others went from 45 to 28: 16 fixtures, as before, and 12 outside files, down from 29. Of the 12, 6 are CMYK colour, 2 letters built from hairline strips, 2 a pale seam where a fill meets a line or another fill, 1 a headline's glyph edges, and 1 the map whose lines are wider than `THIN_LINE_WIDTH`. Thin lines at another weight no longer account for any of them.
+
+Read the counts with this in mind. Both samples are small and give rough shares, not measured rates. The check now overstates disagreement much less, but it still calls some pairs different that a person would not, listed above, and it still misses the marks listed under "What the check cannot see".
