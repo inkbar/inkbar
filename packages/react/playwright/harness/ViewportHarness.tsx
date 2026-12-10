@@ -1,3 +1,4 @@
+import { allTools } from '@inkbar/core/dom'
 import { useRef, useState } from 'react'
 
 import { InkRoot } from '../../src/components/InkRoot'
@@ -15,6 +16,10 @@ export interface ViewportHarnessProps {
   gap?: number | undefined
   pinchZoom?: boolean | undefined
   customAnnotations?: boolean | undefined
+  /** Renders `renderDraft` as `.my-draft`, with the tool and the box's width on it. */
+  customDraft?: boolean | undefined
+  /** Registers every core tool, so `tool` can name a drawing tool. */
+  drawingTools?: boolean | undefined
   customLoading?: boolean | undefined
   passwordPrompt?: boolean | undefined
   tool?: ToolId | undefined
@@ -30,6 +35,7 @@ export interface ViewportHarnessProps {
 
 export function ViewportHarness(props: ViewportHarnessProps) {
   const [clicks, setClicks] = useState(0)
+  const [tools] = useState(allTools)
   // Stands in for a page the engine cannot render: the canvas draws through the reader's `draw`
   // and the text layer reads through its `text`, so failing them fails that page's mount and
   // nothing else.
@@ -77,6 +83,7 @@ export function ViewportHarness(props: ViewportHarnessProps) {
         zoom={props.zoom}
         page={props.page}
         tool={props.tool}
+        tools={props.drawingTools ? tools : undefined}
         passwordPrompt={props.passwordPrompt}
         decorateAnnotation={decorate}
         onZoomChange={props.onZoomChange}
@@ -94,6 +101,18 @@ export function ViewportHarness(props: ViewportHarnessProps) {
               props.customLoading ? (
                 <span data-testid="custom-loading">Opening the file</span>
               ) : undefined
+            }
+            renderDraft={
+              props.customDraft
+                ? ({ tool, rect }) => (
+                    <div
+                      className="my-draft"
+                      style={{ width: '100%', height: '100%', outline: '1px dashed' }}
+                      data-tool={tool}
+                      data-width={rect.width}
+                    />
+                  )
+                : undefined
             }
             renderAnnotation={
               props.customAnnotations

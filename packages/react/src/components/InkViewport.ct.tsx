@@ -8,6 +8,7 @@ import { ViewportHarness } from '../../playwright/harness/ViewportHarness'
 
 import type { PageInfo } from '@inkbar/core'
 import type { ZoomValue } from '@inkbar/core/dom'
+import type { Locator, Page } from '@playwright/test'
 
 const assets = browserAssets()
 const GAP = 16
@@ -311,6 +312,111 @@ test('renders custom annotation slot content inside the overlay element', async 
   for (const [pin, overlay] of pairs) expect(pin).toBe(overlay)
   // The overlay draws nothing of its own into a custom element.
   await expect(cmp.locator('[data-annotation][data-custom] svg')).toHaveCount(0)
+})
+
+/** Drags on the first page from (40, 40) by two moves; returns the release and the start. */
+async function dragOnPage(page: Page, root: Locator) {
+  const host = root.locator('.ink-page').first()
+  await expect(host).toBeVisible()
+  const box = (await host.boundingBox())!
+  await page.mouse.move(box.x + 40, box.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 100, box.y + 90, { steps: 3 })
+  return {
+    box,
+    more: () => page.mouse.move(box.x + 160, box.y + 120, { steps: 3 }),
+    release: () => page.mouse.up(),
+  }
+}
+
+for (const tool of ['redact-area', 'freetext'] as const) {
+  // Vue: 'renders the draft slot inside the live <tool> draft'
+  test(`renderDraft renders inside the live ${tool} draft`, async ({ mount, page }) => {
+    const cmp = await mount(
+      <ViewportHarness
+        src={fixtureUrl('text-simple')}
+        assets={assets}
+        zoom={1}
+        tool={tool}
+        drawingTools
+        customDraft
+      />
+    )
+    const drag = await dragOnPage(page, cmp)
+    const custom = cmp.locator('.ink-draft[data-custom] > .my-draft')
+    await expect(custom).toBeVisible()
+    await expect(custom).toHaveAttribute('data-tool', tool)
+    await expect(custom).toHaveAttribute('data-width', '60')
+    await drag.more()
+    await expect(custom).toHaveAttribute('data-width', '120')
+    // The draft takes no pointer events, the host's content included.
+    const hit = await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.ink-draft'),
+      [drag.box.x + 100, drag.box.y + 80]
+    )
+    expect(hit).toBe(false)
+    await drag.release()
+    await expect(cmp.locator('.my-draft')).toHaveCount(0)
+    await expect(cmp.locator('.ink-draft')).toHaveCount(0)
+    if (tool === 'freetext') await page.keyboard.press('Escape')
+  })
+}
+
+// Vue: 'Escape mid-drag removes the draft slot content'
+test('Escape mid-drag removes the renderDraft content', async ({ mount, page }) => {
+  const cmp = await mount(
+    <ViewportHarness
+      src={fixtureUrl('text-simple')}
+      assets={assets}
+      zoom={1}
+      tool="redact-area"
+      drawingTools
+      customDraft
+    />
+  )
+  const drag = await dragOnPage(page, cmp)
+  await expect(cmp.locator('.my-draft')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(cmp.locator('.my-draft')).toHaveCount(0)
+  await drag.release()
+  await expect(cmp.locator('[data-annotation][data-type="redact"]')).toHaveCount(0)
+})
+
+// Vue: 'without the draft slot the default draft is drawn'
+test('without renderDraft the default draft is drawn', async ({ mount, page }) => {
+  const cmp = await mount(
+    <ViewportHarness
+      src={fixtureUrl('text-simple')}
+      assets={assets}
+      zoom={1}
+      tool="redact-area"
+      drawingTools
+    />
+  )
+  const drag = await dragOnPage(page, cmp)
+  await expect(cmp.locator('.ink-draft:not([data-custom])')).toHaveCount(1)
+  await expect(cmp.locator('.my-draft')).toHaveCount(0)
+  await drag.release()
+})
+
+// Vue: 'adding the draft slot after mount sends the next drag to it'
+test('adding renderDraft after mount sends the next drag to it', async ({
+  mount,
+  page,
+}) => {
+  const props = {
+    src: fixtureUrl('text-simple'),
+    assets,
+    zoom: 1,
+    tool: 'redact-area',
+    drawingTools: true,
+  } as const
+  const cmp = await mount(<ViewportHarness {...props} />)
+  await expect(cmp.locator('.ink-page').first()).toBeVisible()
+  await cmp.update(<ViewportHarness {...props} customDraft />)
+  const drag = await dragOnPage(page, cmp)
+  await expect(cmp.locator('.ink-draft[data-custom] > .my-draft')).toBeVisible()
+  await drag.release()
 })
 
 test('without the slot, the overlay draws the default visual once', async ({ mount }) => {
