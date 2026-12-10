@@ -137,6 +137,8 @@ export type {
   CoreToolId,
   PageHit,
   Tool,
+  DraftReporter,
+  DraftState,
   ToolContext,
   ToolController,
   ToolControllerOptions,
@@ -228,6 +230,7 @@ export type {
   AnnotationSlotProps,
   AnnotationState,
   MarkSlotProps,
+  DraftSlotProps,
   ThreadPopoverSlotProps,
 } from './ui'
 export { editFreeText } from './freetext-editor'

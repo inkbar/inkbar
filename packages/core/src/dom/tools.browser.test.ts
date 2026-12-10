@@ -48,6 +48,8 @@ import {
   selectTool,
   trackToolStyle,
   withHostTools,
+  type DraftReporter,
+  type DraftState,
   type Tool,
   type ToolContext,
   type ToolController,
@@ -97,6 +99,7 @@ async function setup(
     signatures,
     messages,
     onPress,
+    draft,
   }: {
     controlled?: boolean
     /** Controlled only: the host applies every change but an add. */
@@ -111,6 +114,8 @@ async function setup(
     /** Controlled only: undo and redo over the host's list, as the bindings give such hosts. */
     snapshotHistory?: boolean
     onPress?: ToolControllerOptions['onPress']
+    /** Where box tools report their live draft, as a host renderer would take it. */
+    draft?: DraftReporter
   } = {}
 ) {
   let host: Annotation[] = []
@@ -184,6 +189,7 @@ async function setup(
       onActivate,
       history,
       ...(signatures ? { signatures } : {}),
+      ...(draft ? { draft } : {}),
       get messages() {
         return messages?.()
       },
@@ -705,6 +711,171 @@ describe('controlled mode', () => {
       `[data-annotation="${loupe!.id}"] canvas[data-ink-loupe]`
     )!
     await until(() => lens.width > 0)
+  })
+
+  /** A host draft renderer that records every report: a state, or null once cleared. */
+  function draftRecorder() {
+    const seen: (DraftState | null)[] = []
+    const draft: DraftReporter = {
+      show: (d) => seen.push(d),
+      hide: () => seen.push(null),
+    }
+    return { seen, draft }
+  }
+
+  it('redact-area reports its draft to a host renderer and leaves the element empty', async () => {
+    const { seen, draft } = draftRecorder()
+    const { container, viewport, tools } = await setup('text-simple', { draft })
+    tools.set('redact-area')
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(container, 'pointermove', h.left + 160, h.top + 140)
+    const first = seen.at(-1)!
+    expect(first).toMatchObject({
+      page: 0,
+      tool: 'redact-area',
+      rect: { left: 100, top: 100, width: 60, height: 40 },
+    })
+    const el = container.querySelector<HTMLElement>(
+      '[data-ink-draft="redact"][data-custom]'
+    )
+    expect(first.element).toBe(el)
+    expect(el!.childElementCount).toBe(0)
+    expect(el!.style.pointerEvents).toBe('none')
+    pointer(container, 'pointermove', h.left + 180, h.top + 170)
+    expect(seen.at(-1)).toMatchObject({
+      rect: { left: 100, top: 100, width: 80, height: 70 },
+      element: el,
+    })
+    pointer(container, 'pointerup', h.left + 180, h.top + 170)
+    expect(seen.at(-1)).toBeNull()
+    expect(container.querySelector('[data-ink-draft]')).toBeNull()
+  })
+
+  it('freetext reports its draft and clears it before the editor opens', async () => {
+    const { seen, draft } = draftRecorder()
+    const { container, viewport, tools } = await setup('text-simple', { draft })
+    tools.set('freetext')
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(container, 'pointermove', h.left + 200, h.top + 140)
+    expect(seen.at(-1)).toMatchObject({
+      page: 0,
+      tool: 'freetext',
+      rect: { left: 100, top: 100, width: 100, height: 40 },
+    })
+    expect(seen.at(-1)!.element.matches('[data-ink-draft="freetext"][data-custom]')).toBe(
+      true
+    )
+    let atEditor: DraftState | null | undefined
+    const editorSeen = new MutationObserver(() => {
+      if (atEditor === undefined && container.querySelector('[data-ink-editor]'))
+        atEditor = seen.at(-1) ?? null
+    })
+    editorSeen.observe(container, { childList: true, subtree: true })
+    pointer(container, 'pointerup', h.left + 200, h.top + 140)
+    await settle()
+    editorSeen.disconnect()
+    expect(container.querySelector('[data-ink-editor]')).not.toBeNull()
+    expect(atEditor).toBeNull()
+    expect(seen.at(-1)).toBeNull()
+    expect(container.querySelector('[data-ink-draft]')).toBeNull()
+  })
+
+  it('without a host renderer the box draft is unchanged', async () => {
+    const { container, viewport, tools } = await setup()
+    tools.set('redact-area')
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(container, 'pointermove', h.left + 160, h.top + 140)
+    const el = container.querySelector<HTMLElement>('[data-ink-draft="redact"]')!
+    expect(el.className).toBe('ink-draft')
+    expect(el.hasAttribute('data-custom')).toBe(false)
+    expect(el.style.cssText).toBe(
+      'position: absolute; pointer-events: none; left: 100px; top: 100px; width: 60px; height: 40px;'
+    )
+    pointer(container, 'pointerup', h.left + 160, h.top + 140)
+  })
+
+  for (const tool of ['redact-area', 'freetext'] as const) {
+    it(`${tool}: Escape mid-drag drops the box draft and the release adds nothing`, async () => {
+      const { seen, draft } = draftRecorder()
+      const { doc, container, viewport, tools } = await setup('text-simple', { draft })
+      tools.set(tool)
+      const h = viewport.hostFor(0)!.getBoundingClientRect()
+      pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+      pointer(container, 'pointermove', h.left + 160, h.top + 140)
+      expect(container.querySelector('[data-ink-draft]')).not.toBeNull()
+      container.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      )
+      expect(container.querySelector('[data-ink-draft]')).toBeNull()
+      expect(seen.at(-1)).toBeNull()
+      pointer(container, 'pointerup', h.left + 160, h.top + 140)
+      await settle()
+      expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([])
+      expect(container.querySelector('[data-ink-editor]')).toBeNull()
+    })
+  }
+
+  it('Escape outside the viewport mid-drag drops the box draft (focus left on a toolbar button)', async () => {
+    const { seen, draft } = draftRecorder()
+    const { doc, container, viewport, tools } = await setup('text-simple', { draft })
+    const button = document.createElement('button')
+    document.body.append(button)
+    cleanup.push(() => button.remove())
+    button.focus()
+    tools.set('redact-area')
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(container, 'pointermove', h.left + 160, h.top + 140)
+    expect(document.activeElement).toBe(button)
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(container.querySelector('[data-ink-draft]')).toBeNull()
+    expect(seen.at(-1)).toBeNull()
+    pointer(container, 'pointerup', h.left + 160, h.top + 140)
+    expect(doc.annotations.list.get().filter((a) => a.source === 'session')).toEqual([])
+  })
+
+  it('the theme leaves a host-rendered draft unstyled and still styles its own', async () => {
+    const theme = document.createElement('style')
+    theme.textContent = themeCss
+    document.head.append(theme)
+    cleanup.push(() => theme.remove())
+    const { draft } = draftRecorder()
+    const custom = await setup('text-simple', { draft })
+    // The theme's tokens live on the viewer root.
+    custom.container.dataset.inkRoot = ''
+    custom.tools.set('redact-area')
+    let h = custom.viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(custom.container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(custom.container, 'pointermove', h.left + 160, h.top + 140)
+    const hosted = getComputedStyle(custom.container.querySelector('.ink-draft')!)
+    expect(hosted.borderTopStyle).toBe('none')
+    expect(hosted.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    pointer(custom.container, 'pointerup', h.left + 160, h.top + 140)
+    const own = await setup()
+    own.container.dataset.inkRoot = ''
+    own.tools.set('redact-area')
+    h = own.viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(own.container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(own.container, 'pointermove', h.left + 160, h.top + 140)
+    expect(
+      getComputedStyle(own.container.querySelector('.ink-draft')!).borderTopStyle
+    ).toBe('dashed')
+    pointer(own.container, 'pointerup', h.left + 160, h.top + 140)
+  })
+
+  it('switching tools mid-drag clears a reported draft', async () => {
+    const { seen, draft } = draftRecorder()
+    const { container, viewport, tools } = await setup('text-simple', { draft })
+    tools.set('redact-area')
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    pointer(container, 'pointerdown', h.left + 100, h.top + 100)
+    pointer(container, 'pointermove', h.left + 160, h.top + 140)
+    tools.set('select-text')
+    expect(seen.at(-1)).toBeNull()
+    expect(container.querySelector('[data-ink-draft]')).toBeNull()
   })
 
   it('freetext: a new box reaches onChange once, with its text', async () => {

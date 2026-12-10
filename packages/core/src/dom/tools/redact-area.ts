@@ -1,9 +1,9 @@
-// The live draft is `position:absolute; pointer-events:none` with left/top/width/height from
-// the drag: geometry only. Its look comes from the theme (`.ink-draft[data-ink-draft]`).
+// The live draft is a `boxDraft` (see box-draft.ts).
 import { Square } from '@inkbar/icons'
 
 import { isTextMarkup } from '../../model/annotations/edit'
 
+import { boxDraft } from './box-draft'
 import {
   clampedCssIn,
   isViewportEnter,
@@ -33,7 +33,7 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
   const sticky = opts.sticky === true
   let ctx: ToolContext | undefined
   let start: PageHit | undefined
-  let draft: HTMLElement | undefined
+  const draft = boxDraft('redact', 'redact-area', () => ctx)
 
   /** Selects what the tool just added, together, and reports it made. */
   const made = (c: ToolContext, ids: string[]): void => {
@@ -59,8 +59,7 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
   }
 
   const clear = (): void => {
-    draft?.remove()
-    draft = undefined
+    draft.clear()
     start = undefined
   }
 
@@ -105,19 +104,7 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
         clear()
         return
       }
-      const css = clampedCssIn(start.host, e)
-      if (!draft) {
-        draft = start.host.ownerDocument.createElement('div')
-        draft.className = 'ink-draft'
-        draft.dataset.inkDraft = 'redact'
-        draft.style.position = 'absolute'
-        draft.style.pointerEvents = 'none'
-        start.host.append(draft)
-      }
-      draft.style.left = `${Math.min(start.css.x, css.x)}px`
-      draft.style.top = `${Math.min(start.css.y, css.y)}px`
-      draft.style.width = `${Math.abs(css.x - start.css.x)}px`
-      draft.style.height = `${Math.abs(css.y - start.css.y)}px`
+      draft.paint(start, e)
     },
     onPointerCancel() {
       clear()
@@ -154,6 +141,12 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
         e.preventDefault()
         clear()
         ctx.done()
+        return
+      }
+      // One-shot: Escape drops a drag in progress, so the release that follows adds nothing.
+      if (e.key === 'Escape' && start) {
+        clear()
+        e.preventDefault()
         return
       }
       // The keyboard path for text marks: select text, then Enter.

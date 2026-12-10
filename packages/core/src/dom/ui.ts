@@ -16,6 +16,7 @@ import type {
   Tool,
   ToolId,
 } from './tools'
+import type { CssRect } from './transform'
 import type { CurrentStyle, StyleKey, StyleProps } from '../model/annotations/tool-style'
 import type {
   Annotation,
@@ -599,6 +600,16 @@ export function markSlotProps<T extends RecordBase>(
       run,
     })),
   }
+}
+
+/**
+ * What a host-rendered draft receives while an area redaction or a text box is dragged out:
+ * Vue's `draft` slot, React's `renderDraft`, Svelte's `draft` snippet. `rect` is in CSS px
+ * relative to the page.
+ */
+export interface DraftSlotProps {
+  tool: ToolId
+  rect: CssRect
 }
 
 /** The thread popover's accessible name: "Note thread" for a note, "Comment thread" for markup. */
