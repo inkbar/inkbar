@@ -511,6 +511,20 @@ An Undo or Redo button that undoes or redoes the last step disables itself, and 
 
 On a focused annotation, `Enter` or `Space` selects it and calls `onActivate`; what activation opens is up to the host. On an editable text box, `Enter` opens the editor instead.
 
+Locked annotations ignore move and resize, and delete unless they may still be deleted (`deletable`). Without a text selection, `Enter` in the `highlight` and `redact-area` tools does nothing.
+
+`redact-area` draws an area mark when you drag, even from a highlight. To redact text instead, select the text with the `select-text` tool, switch to `redact-area`, then click inside the selection or press `Enter`. The tool keeps the press from starting a new text selection, so it cannot select text itself.
+
+`sketch` draws freehand ink, one annotation per stroke. A stroke that looks like a line, an arrow, a rectangle, an ellipse, a polygon or a star becomes that shape, in the shape style. A click, or a stroke under 4 CSS px across, stays ink. One undo turns the shape back into the stroke, and a second removes the stroke. Draw each shape in one stroke: for an arrow, draw the shaft, then the head, without lifting. The recogniser is exported from `@inkbar/core` for your own input: `recogniseStroke(points)` takes user-space points and returns the shape with a score from 0 to 1, or `undefined` when the points fit no shape. A stroke counts as a shape at `RECOGNISE_THRESHOLD` (0.8) or above.
+
+The `shape` tool's `loupe` kind adds a loupe: a circle that shows the page under its centre at `magnification` times the size (2 by default), with a rim in the shape style's border colour and width. A drag sizes it, always as a circle, and a click places one 72 pt across. It needs a pointer: `Enter` places no loupe. It magnifies the page itself, not the annotations under it, and redraws a moment after it moves, resizes or the zoom changes. Pass the overlay a `document` (page mounts and the viewer do) or a loupe shows only its rim.
+
+The `shape` tool's `mask` and `ovalMask` kinds add a mask: the page is dimmed everywhere outside a rectangle or an ellipse (`shape: 'rect' | 'ellipse'`), by `dim` (0 to 1, 0.5 by default) in the mask's `color` (black by default). A drag sizes it, with `Shift` for a square or circle, and a click places one 72 pt across. Like the loupe it needs a pointer: `Enter` places no mask. A page has one mask: adding a second replaces the first in the same undo step, and in a controlled store in the same `onChange`. The dimming is an SVG (`svg[data-ink-mask-layer]`) between the page and the annotation overlay that never takes the pointer; the mask annotation's own element is the shape, and only a thin band along its edge takes presses. Inside the shape the page works as usual: select text, highlight it, add shapes or notes. The style controls have nothing to change on a mask.
+
+With either select tool (`select-text` or `select`), or on what a one-shot tool just made, a selected area redaction, text box, shape, loupe, mask, signature image, polyline, polygon or drawing shows four corner handles (`.ink-handle[data-handle="nw|ne|sw|se"]`), and a selected line shows one on each end (`data-handle="start|end"`). Dragging a corner resizes the annotation, scaling its points with it; `Shift` keeps its aspect ratio. Dragging a line end moves that end only. The store records a single update on release. Drag the annotation itself to move it, or any member of a multi-selection to move them all in one undo step. Text markup in the selection stays on its text unless it is the one you drag.
+
+A press on text markup (a highlight, underline, strikeout or squiggly) does nothing at first. A click selects it; a drag selects the text under it, as a drag on the bare text would. Presses on every other annotation select it straight away.
+
 ### Marks as one Tab stop
 
 By default every annotation, and every plugin mark, is a Tab stop of its own. A page with many marks takes many Tab presses to get past. Pass `markFocus: 'roving'` to `createViewer` to make all the marks one Tab stop instead:
@@ -526,31 +540,17 @@ viewer.setMarkFocus('tab') // change it later, for the open document and the one
 In `'roving'` mode, Tab lands on one mark, the entry. The entry is the first of these that exists:
 
 1. The mark that has focus.
-2. The last mark that had focus, if it is still on a page in view.
-3. The selected mark on a page in view. When several are selected, the first in reading order.
-4. The first mark on the pages in view.
+2. The last mark that had focus, if it is still in view.
+3. The selected mark in view. When several are selected, the first in reading order.
+4. The first mark in view.
 
-With none of these, the scroll area is the Tab stop, as it is on a page with no marks. Reading order is by page, then top to bottom, then left to right.
+A mark is in view when some of it shows in the scroll area. If no mark shows (a tall page, zoomed in, with its marks above and below the view), every mark on the pages in view counts. With none of these, the scroll area is the Tab stop, as it is on a page with no marks. Reading order is by page, then top to bottom, then left to right.
 
-From a mark, `ArrowDown` and `ArrowUp` move to the next and previous mark in reading order. They cross annotations, plugin marks and pages, and stop at the first and last mark without wrapping. If the next mark is on a page that has not mounted yet, the viewer scrolls there and focuses it once it mounts. `PageUp`, `PageDown`, `Home`, `End` and the zoom keys work from a focused mark. `Enter`, `Space`, `Delete`, `Escape` and `Shift` + arrow do what they do in `'tab'` mode.
+From a mark, `ArrowDown` and `ArrowUp` move to the next and previous mark in reading order. They cross annotations, plugin marks and pages, and stop at the first and last mark without wrapping. If the next mark is on a page that has not mounted yet, the viewer scrolls there and focuses it once it mounts. `PageUp`, `PageDown`, `Home`, `End` and the zoom keys work from a focused mark. If the key moves that mark out of sight, focus goes to the new entry, else the scroll area, so the next arrow key doesn't pull the view back. `Enter`, `Space`, `Delete`, `Escape` and `Shift` + arrow do what they do in `'tab'` mode.
 
 Form fields and links stay Tab stops in their own right. Tab from a mark goes to the first field or link on the mounted pages, then through the rest, then out of the viewer. `Shift` + `Tab` from the first field or link goes back to the mark. `Shift` + `Tab` from after the viewer lands on the last field or link, or on the mark when there are none.
 
 When the focused mark goes away, focus stays in the viewer and the view does not scroll. If the mark was removed, focus goes to the next mark in view, else the previous one, else the scroll area. If its page scrolled out of view, focus goes to the new entry, else the scroll area. If focus had already left the marks, nothing moves it.
-
-Locked annotations ignore move and resize, and delete unless they may still be deleted (`deletable`). Without a text selection, `Enter` in the `highlight` and `redact-area` tools does nothing.
-
-`redact-area` draws an area mark when you drag, even from a highlight. To redact text instead, select the text with the `select-text` tool, switch to `redact-area`, then click inside the selection or press `Enter`. The tool keeps the press from starting a new text selection, so it cannot select text itself.
-
-`sketch` draws freehand ink, one annotation per stroke. A stroke that looks like a line, an arrow, a rectangle, an ellipse, a polygon or a star becomes that shape, in the shape style. A click, or a stroke under 4 CSS px across, stays ink. One undo turns the shape back into the stroke, and a second removes the stroke. Draw each shape in one stroke: for an arrow, draw the shaft, then the head, without lifting. The recogniser is exported from `@inkbar/core` for your own input: `recogniseStroke(points)` takes user-space points and returns the shape with a score from 0 to 1, or `undefined` when the points fit no shape. A stroke counts as a shape at `RECOGNISE_THRESHOLD` (0.8) or above.
-
-The `shape` tool's `loupe` kind adds a loupe: a circle that shows the page under its centre at `magnification` times the size (2 by default), with a rim in the shape style's border colour and width. A drag sizes it, always as a circle, and a click places one 72 pt across. It needs a pointer: `Enter` places no loupe. It magnifies the page itself, not the annotations under it, and redraws a moment after it moves, resizes or the zoom changes. Pass the overlay a `document` (page mounts and the viewer do) or a loupe shows only its rim.
-
-The `shape` tool's `mask` and `ovalMask` kinds add a mask: the page is dimmed everywhere outside a rectangle or an ellipse (`shape: 'rect' | 'ellipse'`), by `dim` (0 to 1, 0.5 by default) in the mask's `color` (black by default). A drag sizes it, with `Shift` for a square or circle, and a click places one 72 pt across. Like the loupe it needs a pointer: `Enter` places no mask. A page has one mask: adding a second replaces the first in the same undo step, and in a controlled store in the same `onChange`. The dimming is an SVG (`svg[data-ink-mask-layer]`) between the page and the annotation overlay that never takes the pointer; the mask annotation's own element is the shape, and only a thin band along its edge takes presses. Inside the shape the page works as usual: select text, highlight it, add shapes or notes. The style controls have nothing to change on a mask.
-
-With either select tool (`select-text` or `select`), or on what a one-shot tool just made, a selected area redaction, text box, shape, loupe, mask, signature image, polyline, polygon or drawing shows four corner handles (`.ink-handle[data-handle="nw|ne|sw|se"]`), and a selected line shows one on each end (`data-handle="start|end"`). Dragging a corner resizes the annotation, scaling its points with it; `Shift` keeps its aspect ratio. Dragging a line end moves that end only. The store records a single update on release. Drag the annotation itself to move it, or any member of a multi-selection to move them all in one undo step. Text markup in the selection stays on its text unless it is the one you drag.
-
-A press on text markup (a highlight, underline, strikeout or squiggly) does nothing at first. A click selects it; a drag selects the text under it, as a drag on the bare text would. Presses on every other annotation select it straight away.
 
 ## Plugins
 
