@@ -1,0 +1,92 @@
+import { deflateRawSync } from 'node:zlib'
+
+import { describe, expect, it } from 'vitest'
+
+import { listZip, readZipEntry, type ReadRange } from './zip'
+
+/** A ZIP archive with one stored and one deflated entry, built byte by byte. */
+function archive(
+  files: { name: string; data: Uint8Array; deflate: boolean }[]
+): Uint8Array {
+  const parts: Uint8Array[] = []
+  const central: Uint8Array[] = []
+  let offset = 0
+  for (const file of files) {
+    const name = new TextEncoder().encode(file.name)
+    const body = file.deflate ? new Uint8Array(deflateRawSync(file.data)) : file.data
+    const method = file.deflate ? 8 : 0
+    // A local extra field the central record does not repeat, as some writers do.
+    const extra = new Uint8Array([1, 2, 3, 4])
+    const local = new Uint8Array(30 + name.length + extra.length)
+    const lv = new DataView(local.buffer)
+    lv.setUint32(0, 0x04034b50, true)
+    lv.setUint16(8, method, true)
+    lv.setUint32(18, body.length, true)
+    lv.setUint32(22, file.data.length, true)
+    lv.setUint16(26, name.length, true)
+    lv.setUint16(28, extra.length, true)
+    local.set(name, 30)
+    local.set(extra, 30 + name.length)
+    const record = new Uint8Array(46 + name.length)
+    const cv = new DataView(record.buffer)
+    cv.setUint32(0, 0x02014b50, true)
+    cv.setUint16(10, method, true)
+    cv.setUint32(20, body.length, true)
+    cv.setUint32(24, file.data.length, true)
+    cv.setUint16(28, name.length, true)
+    cv.setUint32(42, offset, true)
+    record.set(name, 46)
+    parts.push(local, body)
+    central.push(record)
+    offset += local.length + body.length
+  }
+  const dirSize = central.reduce((sum, record) => sum + record.length, 0)
+  const end = new Uint8Array(22 + 5)
+  const ev = new DataView(end.buffer)
+  ev.setUint32(0, 0x06054b50, true)
+  ev.setUint16(8, files.length, true)
+  ev.setUint16(10, files.length, true)
+  ev.setUint32(12, dirSize, true)
+  ev.setUint32(16, offset, true)
+  ev.setUint16(20, 5, true)
+  end.set(new TextEncoder().encode('hello'), 22)
+  const all = [...parts, ...central, end]
+  const out = new Uint8Array(all.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of all) {
+    out.set(part, at)
+    at += part.length
+  }
+  return out
+}
+
+describe('zip', () => {
+  const stored = new TextEncoder().encode('%PDF-1.4 stored')
+  const deflated = new TextEncoder().encode('%PDF-1.7 '.repeat(200))
+  const bytes = archive([
+    { name: '000/000001.pdf', data: stored, deflate: false },
+    { name: '000/000002.pdf', data: deflated, deflate: true },
+  ])
+  const read: ReadRange = (start, end) => Promise.resolve(bytes.slice(start, end))
+
+  it('lists the entries from the central directory', async () => {
+    const entries = await listZip(read, bytes.length)
+    expect(entries.map((entry) => [entry.name, entry.method, entry.size])).toEqual([
+      ['000/000001.pdf', 0, stored.length],
+      ['000/000002.pdf', 8, deflated.length],
+    ])
+  })
+
+  it('reads a stored and a deflated entry', async () => {
+    const entries = await listZip(read, bytes.length)
+    expect(await readZipEntry(read, entries[0]!)).toEqual(stored)
+    expect(await readZipEntry(read, entries[1]!)).toEqual(deflated)
+  })
+
+  it('refuses something that is not an archive', async () => {
+    const junk = new Uint8Array(100)
+    await expect(
+      listZip((s, e) => Promise.resolve(junk.slice(s, e)), junk.length)
+    ).rejects.toThrow(/Not a ZIP archive/)
+  })
+})

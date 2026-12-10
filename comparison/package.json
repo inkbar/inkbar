@@ -4,8 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "fetch": "node scripts/fetch.ts",
+    "list": "node scripts/list.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint src",
+    "lint": "eslint src scripts",
     "test": "vitest run --project node",
     "test:browser": "echo 'no browser tests yet'"
   },
