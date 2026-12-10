@@ -10,18 +10,24 @@
  * first), and core notifies subscribers in order, so the elements already exist when the list
  * arrives here.
  *
+ * When the viewport has the `mark` slot, it also teleports that slot into each host-rendered
+ * plugin mark on the page. Core draws those containers and publishes them per page after each
+ * layer draw, so they too exist when the list arrives.
+ *
  * The engine tracks page errors and sets `data-state="error"` on the host; this component
  * teleports the `page-error` slot into it while `error` is set.
  */
 import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 
 import { injectInkContext } from '../context'
+import { useReadable } from '../use-readable'
 
 import InkAnnotation from './InkAnnotation.vue'
+import InkMark from './InkMark.vue'
 
 import type { AnnotationSlotProps } from './annotation-slot'
 import type { Annotation, InkError } from '@inkbar/core'
-import type { PageMount } from '@inkbar/core/dom'
+import type { MarkSlotProps, MarkTarget, PageMount } from '@inkbar/core/dom'
 
 const props = withDefaults(
   defineProps<{
@@ -33,12 +39,15 @@ const props = withDefaults(
     error: InkError | null
     /** Fixed for the life of the mount: the engine rebuilds when it changes. */
     customAnnotations?: boolean
+    /** Whether the viewport has the `mark` slot. */
+    customMarks?: boolean
   }>(),
-  { customAnnotations: false }
+  { customAnnotations: false, customMarks: false }
 )
 
 defineSlots<{
   annotation?(props: AnnotationSlotProps): unknown
+  mark?(props: MarkSlotProps): unknown
   'page-error'?(props: { error: InkError; page: number }): unknown
 }>()
 
@@ -71,6 +80,12 @@ function start(): void {
   read()
 }
 
+const NO_TARGETS: readonly MarkTarget[] = []
+const markTargets = useReadable(
+  () => (props.customMarks ? ctx.pluginHost.value?.markTargets(props.page) : null),
+  NO_TARGETS
+)
+
 onMounted(() => {
   start()
   watch([() => props.mount, () => props.page, () => props.customAnnotations], start)
@@ -94,5 +109,12 @@ onBeforeUnmount(stop)
         <slot name="annotation" v-bind="slotProps" />
       </template>
     </InkAnnotation>
+  </Teleport>
+  <Teleport v-for="t in markTargets" :key="`${t.key}:${t.record.id}`" :to="t.element">
+    <InkMark :target="t">
+      <template #default="slotProps">
+        <slot name="mark" v-bind="slotProps" />
+      </template>
+    </InkMark>
   </Teleport>
 </template>

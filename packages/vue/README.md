@@ -337,11 +337,59 @@ Inkbar does not clean hidden layers or find copies of content hidden elsewhere i
 
 ## Custom rendering
 
-Slots let you render parts yourself. `InkViewport` has `loading`, `empty`, `error`, `locked`, `annotation` and `page-error` slots. `InkThreadPopover` has a scoped default slot that receives `{ root, replies, reply, update, remove, close, lockSentence }`, the default slot of `InkToolButton` receives `{ active, label }`, and that of `InkCommand` receives `{ label, busy }`. The props are typed as `AnnotationSlotProps` and `ThreadPopoverSlotProps`, the same types the React and Svelte packages export.
+Slots let you render parts yourself. `InkViewport` has `loading`, `empty`, `error`, `locked`, `annotation`, `mark` and `page-error` slots. `InkThreadPopover` has a scoped default slot that receives `{ root, replies, reply, update, remove, close, lockSentence }`, the default slot of `InkToolButton` receives `{ active, label }`, and that of `InkCommand` receives `{ label, busy }`. The props are typed as `AnnotationSlotProps`, `MarkSlotProps` and `ThreadPopoverSlotProps`, the same types the React and Svelte packages export.
 
 `InkDownloadButton` and `InkPrintButton` download and print the open PDF; `filename` names the download (the opened `File`'s name, else the URL's last segment, else `document.pdf`). Printing loads the file into a hidden frame and opens the browser's print dialog for it; on iOS the PDF opens in a new tab instead. They give the file with this session's changes written into it (see [Saving](#saving)).
 
 `InkRoot`, `InkToolbar`, `InkToolButton`, `InkCommand`, `InkUndo`, `InkRedo`, `InkDownloadButton`, `InkPrintButton`, `InkApplyRedactions`, `InkPrevPage`, `InkNextPage`, `InkBack`, `InkForward`, `InkZoomIn`, `InkZoomOut`, `InkSearchButton` and `InkToolbarButton` take `as-child` to render your own element in place of theirs, such as a button from your design system. Put that element in the default slot. The control keeps its behaviour and accessible name.
+
+### Plugin marks
+
+A plugin's marks are buttons by default. To draw a plugin's marks with your own components, list its records keys in `custom-marks` and give `InkViewport` a `mark` slot. Core still places each mark and makes it focusable, and your content goes inside it.
+
+```vue
+<InkRoot :src="src" :assets="assets" :plugins="[suggestions]">
+  <InkViewport :custom-marks="['sandbox.suggestions']">
+    <template #mark="{ record, rects, actions, tabbable }">
+      <span
+        v-for="(r, i) in rects"
+        :key="i"
+        class="suggestion-line"
+        :style="{ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
+        :title="record.reason"
+      />
+      <button
+        v-for="a in actions"
+        :key="a.key"
+        type="button"
+        :tabindex="tabbable ? 0 : -1"
+        @click="a.run()"
+      >
+        {{ a.label }}
+      </button>
+    </template>
+  </InkViewport>
+</InkRoot>
+```
+
+A key needs both: a key listed without the slot keeps the default look, and so does a slot with no keys. One slot serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The slot renders inside your app, so `inject` and your own components work in it.
+
+The mark's container ignores presses, and only your top-level elements take them. Place one box per line with `position: absolute`, as above, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
+
+The slot receives `MarkSlotProps`:
+
+| Prop                       | What it holds                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `key`, `plugin`, `records` | The records key, `<plugin>.<records>`, and its two parts.                                                                |
+| `record`                   | The record.                                                                                                              |
+| `rects`                    | One box per line, in CSS pixels relative to the mark (its top-left is 0,0). From the plugin's `rects`, else `[rect]`.    |
+| `box`                      | The mark's own box, in CSS pixels relative to the page.                                                                  |
+| `state`                    | `'selected'` while the record is selected, else `'idle'`.                                                                |
+| `focused`                  | True while focus is on the mark or inside it.                                                                            |
+| `tabbable`                 | Whether your controls belong in the Tab order. Set `tabindex="-1"` on them while it is false.                            |
+| `paused`                   | True while the document takes no edits. Actions do nothing then.                                                         |
+| `select()`                 | Selects the record.                                                                                                      |
+| `actions`                  | The card's actions, in order: `{ key, label, run }`. `label` is in the viewer's language. Each `run()` is one undo step. |
 
 ## Keyboard
 
@@ -364,7 +412,7 @@ On a focused annotation:
 
 The full table, with the zoom and page keys, is in the [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/core#tools-and-keyboard).
 
-Set `mark-focus` to `"roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
+Set `mark-focus` to `"roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` slot is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
 
 ## Style menus
 
