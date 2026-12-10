@@ -3,7 +3,14 @@ import { userEvent } from 'vitest/browser'
 
 import { writable } from '../model/readable'
 
-import { compareMarks, listMarks, MARK_SELECTOR, refOf, type MarkRef } from './mark-list'
+import {
+  compareMarks,
+  elementOf,
+  listMarks,
+  MARK_SELECTOR,
+  refOf,
+  type MarkRef,
+} from './mark-list'
 import { definePlugin } from './plugins/define'
 import { createPluginHost } from './plugins/host'
 import { mountContainer, openFixtureInBrowser, settle, until } from './test-utils'
@@ -36,15 +43,22 @@ const rects = (x: number) =>
 /**
  * A viewer of `mixed-page-sizes` between `#before` and `#after` buttons, with 20 squares and
  * 20 marked `sandbox.findings` records spread over pages 0 to 3 (none with `empty`). The
- * container starts with `tabindex="0"`, as `createViewer`'s scroll area does.
+ * container starts with `tabindex="0"`, as `createViewer`'s scroll area does, and sits in a
+ * `data-ink-root` element as that does. With `card`, each record's mark opens a card with one
+ * action.
  */
 async function setup({
   empty = false,
+  card = false,
   ...viewer
-}: Partial<MountViewerOptions> & { empty?: boolean } = {}) {
+}: Partial<MountViewerOptions> & { empty?: boolean; card?: boolean } = {}) {
   const doc = await openFixtureInBrowser('mixed-page-sizes')
   const container = mountContainer(800, 600)
   container.tabIndex = 0
+  const root = document.createElement('div')
+  root.setAttribute('data-ink-root', '')
+  container.replaceWith(root)
+  root.append(container)
   const before = document.createElement('button')
   before.id = 'before'
   before.textContent = 'before'
@@ -68,6 +82,9 @@ async function setup({
       where: (f) => f.open,
       rect: (f) => f.rect,
       label: (f) => f.id,
+      ...(card && {
+        card: (f: Finding) => ({ title: f.id, actions: { Keep: () => {} } }),
+      }),
     })
   })
   const view: { viewport?: Viewport } = {}
@@ -87,7 +104,7 @@ async function setup({
     engine.destroy()
     plugins.destroy()
     doc.destroy()
-    container.remove()
+    root.remove()
     before.remove()
     after.remove()
   })
@@ -110,7 +127,27 @@ async function setup({
       (of.kind === 'annotation' || (ref.kind === 'record' && of.key === ref.key))
     )
   }
-  return { doc, container, engine, plugins, findings, stops, refs, same, before, after }
+  /** Waits until `ref`'s mark is mounted, scrolling to it, and focuses it. */
+  const focusRef = async (ref: MarkRef) => {
+    engine.viewport.scrollToRect(ref.page, ref.rect)
+    await until(() => elementOf(container, ref) !== undefined)
+    const mark = elementOf(container, ref)!
+    mark.focus({ preventScroll: true })
+    return mark
+  }
+  return {
+    doc,
+    container,
+    engine,
+    plugins,
+    findings,
+    stops,
+    refs,
+    same,
+    focusRef,
+    before,
+    after,
+  }
 }
 
 describe('markFocus roving', () => {
@@ -241,6 +278,123 @@ describe('markFocus roving', () => {
     await settle()
     expect(stops()).toHaveLength(1)
     expect(document.activeElement).toBe(entry)
+  })
+})
+
+describe('markFocus roving arrow keys', () => {
+  it('ArrowDown visits every mark in reading order', async () => {
+    const { engine, refs, same, focusRef } = await setup({ markFocus: 'roving' })
+    const list = refs()
+    expect(list.some((r) => !engine.pages.has(r.page))).toBe(true)
+    expect(new Set(list.map((r) => r.kind)).size).toBe(2)
+    await focusRef(list[0]!)
+    for (const ref of list.slice(1)) {
+      await userEvent.keyboard('{ArrowDown}')
+      await until(() => same(document.activeElement, ref))
+    }
+  })
+
+  it('ArrowUp goes back', async () => {
+    const { refs, same, focusRef } = await setup({ markFocus: 'roving' })
+    const list = refs()
+    await focusRef(list.at(-1)!)
+    for (const ref of list.slice(0, -1).reverse()) {
+      await userEvent.keyboard('{ArrowUp}')
+      await until(() => same(document.activeElement, ref))
+    }
+  })
+
+  it('the ends do not wrap', async () => {
+    const { container, refs, focusRef } = await setup({ markFocus: 'roving' })
+    const list = refs()
+    const first = await focusRef(list[0]!)
+    const top = container.scrollTop
+    await userEvent.keyboard('{ArrowUp}')
+    await settle()
+    expect(document.activeElement).toBe(first)
+    expect(container.scrollTop).toBe(top)
+    const last = await focusRef(list.at(-1)!)
+    await settle()
+    const bottom = container.scrollTop
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(document.activeElement).toBe(last)
+    expect(container.scrollTop).toBe(bottom)
+  })
+
+  it('a listed mark with no element on a mounted page is passed over', async () => {
+    const { container, refs, same, focusRef } = await setup({ markFocus: 'roving' })
+    const page0 = refs().filter((r) => r.page === 0)
+    await focusRef(page0[0]!)
+    elementOf(container, page0[1]!)!.remove()
+    await userEvent.keyboard('{ArrowDown}')
+    await until(() => same(document.activeElement, page0[2]))
+  })
+
+  it('Shift+Arrow still moves an annotation', async () => {
+    const { doc, refs, focusRef } = await setup({ markFocus: 'roving' })
+    const ref = refs().find((r) => r.kind === 'annotation')!
+    const mark = await focusRef(ref)
+    const y = doc.annotations.get(ref.id)!.rect.y
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
+    await settle()
+    expect(doc.annotations.get(ref.id)!.rect.y).toBe(y - 1)
+    expect(document.activeElement).toBe(mark)
+  })
+
+  it('Enter, Space, Delete and Escape work on a mark', async () => {
+    const { doc, plugins, refs, focusRef } = await setup({ markFocus: 'roving' })
+    const page0 = refs().filter((r) => r.page === 0)
+    const annotation = page0.find((r) => r.kind === 'annotation')!
+    await focusRef(annotation)
+    await userEvent.keyboard('{Enter}')
+    expect(doc.annotations.selection.get()).toEqual([annotation.id])
+    await userEvent.keyboard('{Escape}')
+    expect(doc.annotations.selection.get()).toEqual([])
+
+    const record = page0.find((r) => r.kind === 'record')!
+    await focusRef(record)
+    await userEvent.keyboard(' ')
+    expect(plugins.selection('sandbox.findings').selected.get()).toBe(record.id)
+
+    await focusRef(annotation)
+    await userEvent.keyboard('{Delete}')
+    expect(doc.annotations.get(annotation.id)).toBeUndefined()
+  })
+
+  it('a card opens and Escape brings focus back', async () => {
+    const { refs, focusRef } = await setup({ markFocus: 'roving', card: true })
+    const record = refs().find((r) => r.kind === 'record')!
+    const mark = await focusRef(record)
+    await userEvent.keyboard('{Enter}')
+    const card = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-ink-popover].ink-card')].find(
+        (e) => !e.hidden
+      )
+    await until(() => card() !== undefined)
+    expect(card()!.getAttribute('role')).toBe('dialog')
+    await userEvent.keyboard('{Escape}')
+    await until(() => card() === undefined)
+    expect(document.activeElement).toBe(mark)
+    await settle()
+    expect(mark.tabIndex).toBe(0)
+  })
+
+  it('arrows in a free text editor move the caret', async () => {
+    const { doc, focusRef } = await setup({ markFocus: 'roving' })
+    const { id, rect } = doc.annotations.add({
+      type: 'freetext',
+      page: 0,
+      rect: { x: 420, y: 500, width: 120, height: 40 },
+      contents: 'Hello\nthere',
+    })
+    const mark = await focusRef({ kind: 'annotation', id, page: 0, rect })
+    await userEvent.keyboard('{Enter}')
+    const editor = () => mark.querySelector('[data-ink-editor]')
+    await until(() => editor()?.contains(document.activeElement) === true)
+    await userEvent.keyboard('{ArrowDown}')
+    await settle()
+    expect(editor()?.contains(document.activeElement)).toBe(true)
   })
 })
 

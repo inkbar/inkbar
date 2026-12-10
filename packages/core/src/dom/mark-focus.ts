@@ -16,8 +16,19 @@
  * marks, so the controller steers two hops itself: Tab from outside onto anything in the viewer
  * but the entry goes on to the entry, and Tab from a mark goes to the first field or link (else
  * out of the viewer), Shift+Tab out of the viewer.
+ *
+ * ArrowDown and ArrowUp on a mark go to the next and previous mark in reading order, across
+ * annotations and plugin marks and across pages, without wrapping at the ends. A mark on a page
+ * that isn't mounted is scrolled to and focused once it mounts.
  */
-import { compareMarks, MARK_SELECTOR, refOf, type MarkRef } from './mark-list'
+import {
+  compareMarks,
+  elementOf,
+  listMarks,
+  MARK_SELECTOR,
+  refOf,
+  type MarkRef,
+} from './mark-list'
 
 import type { PluginHost } from './plugins/host'
 import type { Viewport } from './viewport'
@@ -55,8 +66,11 @@ const PLUGIN_MARKS = '.ink-plugin-layer > button[data-records][data-record]'
 const keyOf = (ref: { kind: string; id: string; key?: string }): string =>
   ref.kind === 'annotation' ? `a ${ref.id}` : `r ${ref.key} ${ref.id}`
 
+/** How long an arrow key waits for the next mark's page to mount before giving up. */
+const MOUNT_WAIT_MS = 1000
+
 export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
-  const { container: el, viewport, store, plugins } = opts
+  const { container: el, viewport, document: doc, store, plugins } = opts
   /** The container's own `tabindex`, put back whenever there is no entry. */
   const original = el.getAttribute('tabindex')
   let entry: HTMLElement | undefined
@@ -168,9 +182,78 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     owning = false
     queued = false
     entry = undefined
+    cancelWait()
     observer?.disconnect()
     for (const mark of el.querySelectorAll(PLUGIN_MARKS)) mark.removeAttribute('tabindex')
     restoreContainer()
+  }
+
+  /** The arrow key's wait for a mark to mount, if one is pending. */
+  let mountWait: (() => void) | undefined
+  const cancelWait = (): void => mountWait?.()
+
+  /** Scrolls to `ref` and focuses its mark once it mounts, within `MOUNT_WAIT_MS`. */
+  function awaitMark(ref: MarkRef): void {
+    viewport.scrollToRect(ref.page, ref.rect)
+    const now = elementOf(el, ref)
+    if (now) {
+      now.focus({ preventScroll: true })
+      return
+    }
+    const done = (): void => {
+      watcher?.disconnect()
+      clearTimeout(timer)
+      if (mountWait === done) mountWait = undefined
+    }
+    const watcher =
+      Observer &&
+      new Observer(() => {
+        const mark = elementOf(el, ref)
+        if (!mark) return
+        done()
+        mark.focus({ preventScroll: true })
+      })
+    watcher?.observe(el, { childList: true, subtree: true })
+    const timer = setTimeout(done, MOUNT_WAIT_MS)
+    mountWait = done
+  }
+
+  /**
+   * ArrowDown and ArrowUp, no modifiers, on a mark (not in its free text editor): the next or
+   * previous mark in reading order. A mark the list lacks (the overlay may draw one `listMarks`
+   * leaves out) is placed by its own page and rect, and a listed mark with no element on a
+   * mounted page is passed over, so neither strands the user.
+   */
+  const onArrow = (e: KeyboardEvent): void => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+    const target = e.target
+    if (!roving() || !isMark(target)) return
+    if (target.closest('[contenteditable], [data-ink-editor]')) return
+    e.preventDefault()
+    const here = mountedRef(target, pageOf(target))
+    if (!here) return
+    const list = listMarks({ store, document: doc, plugins })
+    const key = keyOf(here)
+    let at = list.findIndex((ref) => keyOf(ref) === key)
+    const down = e.key === 'ArrowDown'
+    // Not listed: start from where it would sit.
+    if (at < 0) {
+      const after = list.findIndex((ref) => compareMarks(ref, here) > 0)
+      at = (after < 0 ? list.length : after) - (down ? 1 : 0)
+    }
+    for (let i = at + (down ? 1 : -1); i >= 0 && i < list.length; i += down ? 1 : -1) {
+      const ref = list[i]!
+      const mark = elementOf(el, ref)
+      if (mark) {
+        viewport.scrollToRect(ref.page, ref.rect)
+        mark.focus({ preventScroll: true })
+        return
+      }
+      if (viewport.hostFor(ref.page)) continue
+      awaitMark(ref)
+      return
+    }
   }
 
   /**
@@ -178,7 +261,9 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
    * cleared once the browser has moved focus for it, as the engine's own tracking does.
    */
   let tabbing: { back: boolean } | undefined
+  /** Any key also ends a pending arrow key's wait: the user has moved on. */
   const onTabKey = (e: KeyboardEvent): void => {
+    cancelWait()
     if (e.key !== 'Tab') return
     const press = { back: e.shiftKey }
     tabbing = press
@@ -200,6 +285,9 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
     e.preventDefault()
     to.focus()
   }
+
+  /** A focus change anywhere ends a pending arrow key's wait. */
+  const onAnyFocus = (): void => cancelWait()
 
   const onFocusIn = (e: FocusEvent): void => {
     if (!roving()) return
@@ -240,9 +328,11 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   const stopWatch = plugins?.marks.watch(followRecords)
   followRecords()
   el.addEventListener('keydown', onKey)
+  el.addEventListener('keydown', onArrow)
   el.addEventListener('focusin', onFocusIn)
   el.addEventListener('focusout', schedule)
   el.ownerDocument.addEventListener('keydown', onTabKey, true)
+  el.ownerDocument.addEventListener('focusin', onAnyFocus, true)
   if (opts.mode.get() === 'roving') own()
 
   return {
@@ -256,10 +346,13 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
       stopSelection()
       for (const stop of stopRecords) stop()
       stopWatch?.()
+      cancelWait()
       el.removeEventListener('keydown', onKey)
+      el.removeEventListener('keydown', onArrow)
       el.removeEventListener('focusin', onFocusIn)
       el.removeEventListener('focusout', schedule)
       el.ownerDocument.removeEventListener('keydown', onTabKey, true)
+      el.ownerDocument.removeEventListener('focusin', onAnyFocus, true)
     },
   }
 }
