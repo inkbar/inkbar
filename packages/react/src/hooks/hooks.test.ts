@@ -15,7 +15,7 @@ import {
 } from '@inkbar/core/dom'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { InkContextObject, type InkContext } from '../context'
 
@@ -30,6 +30,7 @@ import { useRecordSelection } from './useRecordSelection'
 import { useRedaction } from './useRedaction'
 import { useSearch } from './useSearch'
 import { useSelection } from './useSelection'
+import { useTextSelection } from './useTextSelection'
 import { useTool } from './useTool'
 import { useToolOptions } from './useToolOptions'
 import { useToolStyle } from './useToolStyle'
@@ -52,6 +53,7 @@ describe('hooks outside InkRoot', () => {
     ['useRecords()', () => useRecords('sandbox.suggestions')],
     ['useRecordSelection()', () => useRecordSelection('sandbox.suggestions')],
     ['useRedaction()', useRedaction],
+    ['useTextSelection()', useTextSelection],
   ])('%s throws a readable error', (name, use) => {
     function Probe(): null {
       use()
@@ -78,6 +80,37 @@ describe('useDocument without a document', () => {
     renderToString(tree)
     renderToString(tree)
     expect(seen[0]).toBe(seen[1])
+  })
+})
+
+describe('useTextSelection', () => {
+  it('markAs passes the overrides to the engine', () => {
+    const markSelection = vi.fn(() => ['a1'])
+    const value = {
+      engine: { textSelection: writable(null), markSelection },
+    } as unknown as InkContext
+    let handle: ReturnType<typeof useTextSelection> | undefined
+    function Probe(): null {
+      handle = useTextSelection()
+      return null
+    }
+    renderToString(
+      createElement(InkContextObject.Provider, { value }, createElement(Probe))
+    )
+    expect(handle!.markAs('redact', { interiorColor: '#123456' })).toEqual(['a1'])
+    expect(markSelection).toHaveBeenCalledWith('redact', { interiorColor: '#123456' })
+  })
+
+  // Checked by typecheck: never called.
+  it('types the overrides by the mark type', () => {
+    const useTypes = () => {
+      const { markAs } = useTextSelection()
+      markAs('redact', { interiorColor: '#123456', overlayText: 'Withheld' })
+      markAs('highlight', { color: '#123456', contents: 'Check' })
+      // @ts-expect-error `interiorColor` belongs to a redaction, not a highlight.
+      markAs('highlight', { interiorColor: '#123456' })
+    }
+    expect(useTypes).toBeTypeOf('function')
   })
 })
 

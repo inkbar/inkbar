@@ -92,6 +92,7 @@ import type {
   Tool,
   ToolController,
   ToolId,
+  ViewerEngine,
   Viewport,
   ZoomValue,
 } from '@inkbar/core/dom'
@@ -968,6 +969,7 @@ export function InkRoot({
     [fileMessageListeners]
   )
   const [navigation, setNavigation] = useState<Navigation | null>(null)
+  const [engine, setEngine] = useState<ViewerEngine | null>(null)
   const setViewport = useCallback((vp: Viewport | null, tc: ToolController | null) => {
     viewportRef.current = vp
     setViewportState(vp)
@@ -1243,6 +1245,8 @@ export function InkRoot({
       tools,
       navigation,
       setNavigation,
+      engine,
+      setEngine,
       tool: internalTool,
       setTool,
       hostTools,
@@ -1292,6 +1296,7 @@ export function InkRoot({
       viewport,
       tools,
       navigation,
+      engine,
       internalTool,
       setTool,
       hostTools,
