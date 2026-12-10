@@ -101,6 +101,11 @@ export const en: SandboxStrings = {
       blurb:
         'A password-protected PDF. Inkbar asks for the password before it opens. The password is “inkbar”.',
     },
+    'text-selection': {
+      title: 'Select text and mark it',
+      blurb:
+        'Select text with the Select text tool. A menu with your own buttons appears next to the selection. Highlight and Redact mark it in one undo step.',
+    },
     events: {
       title: 'Press and long press',
       blurb:
@@ -136,6 +141,8 @@ export const en: SandboxStrings = {
     undoAccept: 'Undo accept',
     nothingAccepted: 'Nothing accepted yet.',
     acceptedAt: template('en', '{text}, page {page}'),
+    highlight: 'Highlight',
+    redact: 'Redact',
     plugin: englishText,
   },
 }

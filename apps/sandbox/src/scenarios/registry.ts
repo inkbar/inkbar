@@ -16,6 +16,7 @@ export type ScenarioId =
   | 'sidebars'
   | 'outline'
   | 'locked'
+  | 'text-selection'
   | 'events'
 
 /** A scenario. Its title, blurb and notes are English here; the shell shows the chosen language's. */
@@ -113,6 +114,12 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'locked',
     ...en.scenarios.locked,
     document: 'locked',
+    panels: ['events'],
+  },
+  {
+    id: 'text-selection',
+    ...en.scenarios['text-selection'],
+    document: 'letter',
     panels: ['events'],
   },
   {

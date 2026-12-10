@@ -7,7 +7,7 @@ import { FRAMEWORK_ORDER } from '../shell/frameworks.ts'
 
 import { SCENARIOS } from './registry.ts'
 
-void test('twelve scenarios in order', () => {
+void test('thirteen scenarios in order', () => {
   assert.deepEqual(
     SCENARIOS.map((s) => s.id),
     [
@@ -22,6 +22,7 @@ void test('twelve scenarios in order', () => {
       'sidebars',
       'outline',
       'locked',
+      'text-selection',
       'events',
     ]
   )
@@ -39,6 +40,15 @@ void test('events is registered for every framework, with its plugin', () => {
   assert.deepEqual(events.extraFiles, ['src/plugin/presses.ts', 'src/plugin/presses.css'])
   for (const file of ['react.tsx', 'vue.vue', 'svelte.svelte', 'vanilla.ts'])
     assert.ok(existsSync(new URL(`./events/${file}`, import.meta.url)), file)
+})
+
+void test('text-selection is registered for every framework', () => {
+  const selection = SCENARIOS.find((s) => s.id === 'text-selection')
+  assert.ok(selection)
+  assert.equal(selection.document, 'letter')
+  assert.deepEqual(selection.panels, ['events'])
+  for (const file of ['react.tsx', 'vue.vue', 'svelte.svelte', 'vanilla.ts'])
+    assert.ok(existsSync(new URL(`./text-selection/${file}`, import.meta.url)), file)
 })
 
 void test('save is registered for every framework', () => {
