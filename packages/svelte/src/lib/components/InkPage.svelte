@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { InkError } from '@inkbar/core'
-  import type { AnnotationSlotProps, PageMount } from '@inkbar/core/dom'
+  import type { AnnotationSlotProps, MarkSlotProps, PageMount } from '@inkbar/core/dom'
   import type { Snippet } from 'svelte'
 
   export interface InkPageProps {
@@ -13,6 +13,8 @@
     /** Fixed for the life of the mount: the engine rebuilds when it changes. */
     customAnnotations?: boolean
     annotation?: Snippet<[AnnotationSlotProps]> | undefined
+    /** Renders the page's host-rendered plugin marks; the viewport's `mark` snippet. */
+    mark?: Snippet<[MarkSlotProps]> | undefined
     pageError?: Snippet<[{ error: InkError; page: number }]> | undefined
   }
 </script>
@@ -29,17 +31,26 @@
    * first), and core notifies subscribers in order, so the elements already exist when the list
    * arrives here.
    *
+   * With the `mark` snippet, it also portals the host's content into each host-rendered plugin
+   * mark on the page. Core draws those containers and publishes them per page after each layer
+   * draw, so they too exist when the list arrives. The portal moves only the wrapper's children,
+   * so the host's top-level elements land directly in the container and the hidden wrapper stays
+   * here: nothing of ours covers the gaps between lines.
+   *
    * The engine tracks page errors and sets `data-state="error"` on the host; this component
    * portals the page error into it while `error` is set.
    */
   import { untrack } from 'svelte'
 
   import { useInkContext } from '../context.js'
+  import { useReadable } from '../use-readable.svelte.js'
 
   import InkAnnotation from './InkAnnotation.svelte'
+  import InkMark from './InkMark.svelte'
   import { portal } from './portal.js'
 
   import type { Annotation } from '@inkbar/core'
+  import type { MarkTarget } from '@inkbar/core/dom'
 
   let {
     page,
@@ -48,6 +59,7 @@
     error,
     customAnnotations = false,
     annotation,
+    mark,
     pageError,
   }: InkPageProps = $props()
 
@@ -64,6 +76,12 @@
   }
 
   const ctx = useInkContext('InkPage')
+  const NO_TARGETS: readonly MarkTarget[] = []
+  const customMarks = $derived(!!mark)
+  const markTargets = useReadable(
+    () => (customMarks && ctx.pluginHost ? ctx.pluginHost.markTargets(page) : null),
+    NO_TARGETS
+  )
   let targets = $state.raw<Target[]>([])
 
   // Targets are read from the current mount, and read again when InkViewport hands this page a
@@ -120,6 +138,13 @@
   {#each targets as t (t.annotation.id)}
     <div hidden {@attach portal(t.el)}>
       <InkAnnotation annotation={t.annotation} element={t.el} children={annotation} />
+    </div>
+  {/each}
+{/if}
+{#if mark}
+  {#each markTargets.current as t (`${t.key}:${t.record.id}`)}
+    <div hidden {@attach portal(t.element)}>
+      <InkMark target={t} children={mark} />
     </div>
   {/each}
 {/if}
