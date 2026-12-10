@@ -19,6 +19,7 @@
   import type {
     DecorateAnnotation,
     InkPlugin,
+    MarkFocus,
     Tool,
     ToolId,
     ZoomValue,
@@ -71,6 +72,11 @@
     onaction?: ((action: ViewerAction) => void) | undefined
     /** Tints fillable form fields. Default true. A change applies to the open document in place. */
     formHighlight?: boolean | undefined
+    /**
+     * `'roving'` puts every mark behind one Tab stop, with the arrow keys moving between them.
+     * Default `'tab'`, one stop per mark. A change applies to the open document in place.
+     */
+    markFocus?: MarkFocus | undefined
     tool?: ToolId | undefined
     onToolChange?: ((tool: ToolId) => void) | undefined
     /**
@@ -247,6 +253,7 @@
     onFieldsChange,
     onaction,
     formHighlight,
+    markFocus,
     tool = $bindable(),
     onToolChange,
     tools: hostTools,
@@ -1095,6 +1102,9 @@
     },
     get formHighlight() {
       return formHighlight
+    },
+    get markFocus() {
+      return markFocus
     },
     get messages() {
       return words.current.messages

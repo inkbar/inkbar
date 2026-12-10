@@ -17,6 +17,7 @@ import type {
 } from '@inkbar/core'
 import type {
   DecorateAnnotation,
+  MarkFocus,
   MessageState,
   Navigation,
   PasswordPrompt,
@@ -143,6 +144,8 @@ export interface InkContext {
   setViewport(viewport: Viewport | null, tools: ToolController | null): void
   /** InkRoot's `formHighlight`; InkViewport reads it when it builds the viewer. */
   readonly formHighlight: boolean | undefined
+  /** InkRoot's `markFocus`; InkViewport reads it when it builds the viewer. */
+  readonly markFocus: MarkFocus | undefined
   /**
    * Every string the components show: InkRoot's `messages` over English. A new object on each
    * change, so a template or `$derived` that reads it follows it, label functions included.

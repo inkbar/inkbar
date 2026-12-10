@@ -204,6 +204,7 @@
       // The root's message state, shared: a new `messages` or `locale` relabels in place.
       _messageState: messageStore,
       ...(ctx.formHighlight === undefined ? {} : { formHighlight: ctx.formHighlight }),
+      ...(ctx.markFocus === undefined ? {} : { markFocus: ctx.markFocus }),
       // The field's own button again, while its menu is open, closes the menu.
       onSignField: (req) => {
         signRequest = signRequest?.widget === req.widget ? null : req
@@ -368,6 +369,11 @@
   $effect(() => {
     const on = ctx.formHighlight ?? true
     untrack(() => engine?.setFormHighlight(on))
+  })
+  // Mark focus follows `markFocus` in place too.
+  $effect(() => {
+    const focus = ctx.markFocus ?? 'tab'
+    untrack(() => engine?.setMarkFocus(focus))
   })
   // The build applied both; these only act on a later change, not on mount.
   $effect(() => {

@@ -24,7 +24,14 @@
     $props()
 </script>
 
-<InkRoot src="/doc.pdf" {assets} {plugins} fields={{}} formHighlight={false}>
+<InkRoot
+  src="/doc.pdf"
+  {assets}
+  {plugins}
+  fields={{}}
+  formHighlight={false}
+  markFocus="roving"
+>
   <p>slot</p>
   <InkToolbar>
     <InkToolButton tool="highlight" />
