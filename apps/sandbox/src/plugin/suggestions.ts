@@ -16,6 +16,7 @@
  * host passes a function, and Inkbar calls the labels that read it again whenever the viewer's
  * language changes, so the button, the marks and an open card follow the host's language.
  */
+import { rectFromQuads } from '@inkbar/core'
 import { definePlugin, type PluginStoreOptions } from '@inkbar/core/dom'
 
 import { englishText, type KindId, type SuggestionsText } from './suggestions-text.ts'
@@ -195,6 +196,8 @@ export const suggestionsPlugin = definePlugin<SuggestionsOptions>(
       .marks(suggestions, {
         where: (s) => s.status === 'suggested',
         rect: (s) => s.rect,
+        // One box per line of text, for hosts that draw the mark themselves.
+        rects: (s) => s.quads.map((q) => rectFromQuads([q])),
         label: (s) => text().mark({ reason: text().reasons[s.kind] }),
         style: (s) => ({ borderColor: confidenceColor(s.confidence) }),
         className: 'sandbox-suggestion',

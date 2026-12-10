@@ -609,6 +609,18 @@ Your marks' card also gives you a list. `createRecordList(viewer, { records: 're
 
 `suggestions.annotates('redact', { from, onRemoved })` links records to the annotations made from them. Its `add(record)` adds an annotation from `from(record)`, stores the link at `custom.<plugin>.<records name>` (here `custom.review.suggestions`) and fills the type's default colour when `from` gives none. `of(record)` returns the linked annotations. `onRemoved(record, annotation)` and `onChanged(record, annotation)` run inside the user's undo step, never on undo or redo. Call it in `setup`. The link travels with the annotation through a Gloss export and import.
 
+`plugin.marks` takes an optional `rects(record)` that returns one rect per line of the record, in user space. A mark that wraps over several lines can then be drawn as one box per line. Default marks ignore it, and so do thumbnails, which keep `rect`. Without it, a host-rendered mark gets `[rect]`.
+
+### Host-rendered marks
+
+Marks are buttons by default. A framework package can draw a records key's marks with the host app's own components instead: list the key in `customMarks` on `InkViewport` and pass `renderMark` (React), a `mark` slot (Vue) or a `mark` snippet (Svelte). The framework READMEs show each form.
+
+Core still places each mark and makes it focusable. It creates an empty `div` with `role="group"`, `data-custom`, `data-record`, `data-records` and `data-plugin`, in the plugin's layer, and the host puts its content inside. Core draws nothing in it and never removes what the host adds. The plugin's `rect`, `rects`, `label`, `where`, `style`, `className` and `attrs` apply as they do to a button. Core shows no card for these marks: the host gets the card's actions to run from its own buttons, and each run is one undo step.
+
+The container lets presses through to the page, and only the host's top-level elements take them. A press on that content bubbles on to the host's own handlers, such as a framework's delegated listeners, and the active tool ignores it. The active tool ignores presses on host content, so clicking your buttons never draws or selects on the page. A click or focus inside the mark selects its record and opens no card. `onActivate` runs on a click on the host's content and on `Enter` or `Space` while the mark itself has focus. A click on a control inside it (a button, a link, a field or anything with a `tabindex`) does not run it, so give that control its own handler.
+
+With `markFocus: 'roving'`, a host-rendered mark is one of the marks the arrow keys move between. Tab on a focused mark steps through the controls inside it, then leaves the viewer, and `Shift` + `Tab` steps back. The host content receives a `tabbable` flag that is false until focus enters the mark, so its controls stay out of the Tab order until then. If the host's `keydown` handler calls `preventDefault()` on an arrow key, focus stays on that control. Arrow keys in a native field (`input`, `textarea`, `select`) or an ARIA widget (textbox, listbox, combobox, slider, spinbutton, radiogroup, menu, grid, tree, tablist) inside a mark stay with that control.
+
 `quadsFromRect(rect)` and `rectFromQuads(quads)` from `@inkbar/core` convert between a box and the quads that text markup takes, and `doc.pageText(page)` resolves to a page's text joined the way the page reads: nothing between touching items, a space at line ends and at wide gaps.
 
 ### Reading records from your app
@@ -634,7 +646,7 @@ A command added with `ctx.commands.add` is disabled until a document is ready, u
 
 - A layer (`ctx.layer`) lets presses through to the page, and the elements you put straight into it take them back (`pointer-events: auto`), with or without `@inkbar/theme`. That default has no specificity, so a rule of yours such as `pointer-events: none` on a mark wins.
 - A tool you add with `ctx.tools.add` is placed under its namespaced id (`review.stamp`), but its methods run on your own object, so inside them `this.id` is the id you gave it (`stamp`). A class instance keeps its `#private` fields.
-- Presses on a mark you draw in your own layer bubble up to the viewer's root. Stop propagation if listeners there shouldn't see them. `plugin.marks` does this for you.
+- Presses on a mark you draw in your own layer bubble up to the viewer's root. Stop propagation if listeners there shouldn't see them. The default (button) marks from `plugin.marks` do this for you. A host-rendered mark does not: presses on the host's content bubble up to the host's own handlers.
 - A layer's `destroy` can run after the document's stores have closed, so check `store.get()` for `null` there.
 - Decorations from `ctx.decorate` re-apply when the annotations change. Call `ctx.redecorate()` when one reads state of your own that changed. Marks from `plugin.marks` take `refresh()` for the same job.
 - The framework packages run `setup` once the viewer has mounted in the browser, never while rendering on the server. Until then the plugin's commands are disabled, and anything `setup` creates, such as a store, doesn't exist yet.

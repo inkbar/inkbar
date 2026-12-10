@@ -348,6 +348,10 @@ Slots let you render parts yourself. `InkViewport` has `loading`, `empty`, `erro
 A plugin's marks are buttons by default. To draw a plugin's marks with your own components, list its records keys in `custom-marks` and give `InkViewport` a `mark` slot. Core still places each mark and makes it focusable, and your content goes inside it.
 
 ```vue
+<script setup lang="ts">
+import type { Suggestion } from './suggestions'
+</script>
+
 <InkRoot :src="src" :assets="assets" :plugins="[suggestions]">
   <InkViewport :custom-marks="['sandbox.suggestions']">
     <template #mark="{ record, rects, actions, tabbable }">
@@ -355,8 +359,8 @@ A plugin's marks are buttons by default. To draw a plugin's marks with your own 
         v-for="(r, i) in rects"
         :key="i"
         class="suggestion-line"
-        :style="{ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
-        :title="record.reason"
+        :style="{ position: 'absolute', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }"
+        :title="(record as Suggestion).reason"
       />
       <button
         v-for="a in actions"
@@ -372,9 +376,9 @@ A plugin's marks are buttons by default. To draw a plugin's marks with your own 
 </InkRoot>
 ```
 
-A key needs both: a key listed without the slot keeps the default look, and so does a slot with no keys. One slot serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The slot renders inside your app, so `inject` and your own components work in it.
+`record` is typed as `RecordBase`, so cast it to your plugin's record type, as above. A key needs both: a key listed without the slot keeps the default look, and so does a slot with no keys. One slot serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The slot renders inside your app, so `inject` and your own components work in it.
 
-The mark's container ignores presses, and only your top-level elements take them. Place one box per line with `position: absolute`, as above, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
+The mark's container ignores presses, and only your top-level elements take them. Give each box `position: absolute`, one per line, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
 
 The slot receives `MarkSlotProps`:
 
@@ -412,7 +416,7 @@ On a focused annotation:
 
 The full table, with the zoom and page keys, is in the [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/core#tools-and-keyboard).
 
-Set `mark-focus` to `"roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` slot is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
+Set `mark-focus` to `"roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` slot is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. If your `@keydown` calls `preventDefault()` on an arrow key, focus stays on your control. Arrow keys in a native field (`input`, `textarea`, `select`) or an ARIA widget (textbox, listbox, combobox, slider, spinbutton, radiogroup, menu, grid, tree, tablist) inside a mark stay with that control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
 
 ## Style menus
 

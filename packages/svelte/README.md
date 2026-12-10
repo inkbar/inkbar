@@ -398,6 +398,7 @@ A plugin's marks are buttons by default. To draw a plugin's marks with your own 
       {#each rects as r, i (i)}
         <span
           class="suggestion-line"
+          style:position="absolute"
           style:left="{r.left}px"
           style:top="{r.top}px"
           style:width="{r.width}px"
@@ -415,7 +416,7 @@ A plugin's marks are buttons by default. To draw a plugin's marks with your own 
 
 `record` is typed as `RecordBase`, so cast it to your plugin's record type, as above. A key needs both: a key listed without the snippet keeps the default look, and so does the snippet with no keys. One snippet serves every listed key, so branch on `key` if you list more than one. Other plugins' marks are unaffected. The snippet's content keeps your contexts, so `getContext` and your own components work in it. Changing `customMarks` redraws those marks without reloading the viewer.
 
-The mark's container ignores presses, and only your top-level elements take them. Place one box per line with `position: absolute`, as above, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
+The mark's container ignores presses, and only your top-level elements take them. Give each box `position: absolute`, one per line, and a press between lines reaches the page, where it can start a text selection. A click or focus inside the mark selects its record. It opens no card.
 
 The snippet receives `MarkSlotProps`:
 
@@ -453,7 +454,7 @@ On a focused annotation:
 
 The full table, with the zoom and page keys, is in the [`@inkbar/core` README](https://github.com/inkbar/inkbar/tree/main/packages/core#tools-and-keyboard).
 
-Set `markFocus="roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` snippet is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. Arrow keys your own `onkeydown` handles with `preventDefault()` stay with your control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
+Set `markFocus="roving"` on `InkRoot` to make every annotation and plugin mark one Tab stop, and move between them with `ArrowUp` and `ArrowDown`. The default, `"tab"`, gives each mark its own stop. You can switch while a document is open. A mark from the `mark` snippet is one of those marks. Tab on it steps through your controls in the mark, then leaves the viewer, and Shift + Tab steps back. Its `tabbable` prop is false until focus enters the mark, so your controls stay out of the Tab order until then. If your `onkeydown` calls `preventDefault()` on an arrow key, focus stays on your control. Arrow keys in a native field (`input`, `textarea`, `select`) or an ARIA widget (textbox, listbox, combobox, slider, spinbutton, radiogroup, menu, grid, tree, tablist) inside a mark stay with that control. [ACCESSIBILITY.md](https://github.com/inkbar/inkbar/blob/main/ACCESSIBILITY.md) has the details.
 
 ## Translations
 
