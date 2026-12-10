@@ -157,6 +157,8 @@ export {
   MARKUP_KINDS,
   SHAPE_KINDS,
 } from './tools'
+export { markSelection } from './tools/mark-selection'
+export type { SelectionMarkOverrides, SelectionMarkType } from './tools/mark-selection'
 export type {
   HighlightOptions,
   MarkupKind,

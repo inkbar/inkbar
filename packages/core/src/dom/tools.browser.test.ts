@@ -450,6 +450,37 @@ describe('tools', () => {
     }
   )
 
+  it.each([
+    ['highlight', 'highlight'],
+    ['redact-area', 'redact'],
+  ])('%s across two pages is one undo step', async (tool, type) => {
+    const { doc, container, viewport, tools, mounts, history } = await setup()
+    await until(() => mounts.has(1))
+    await mounts.get(1)!.textLayer.ready
+    tools.set(tool)
+    const spans = (page: number) => [
+      ...viewport.hostFor(page)!.querySelectorAll('[data-ink-text-layer] span'),
+    ]
+    const first = spans(0).find((s) => s.textContent?.includes('QQ123456C'))!
+    const last = spans(1).find((s) => s.textContent?.includes('QQ123456C'))!
+    const range = document.createRange()
+    range.setStart(first, 0)
+    range.setEnd(last, last.childNodes.length)
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    const r = last.getBoundingClientRect()
+    pointer(container, 'pointerdown', r.right, r.bottom)
+    pointer(container, 'pointerup', r.right, r.bottom)
+    await settle()
+    expect(doc.annotations.list.get().map((a) => [a.type, a.page])).toEqual([
+      [type, 0],
+      [type, 1],
+    ])
+    history.undo()
+    await settle()
+    expect(doc.annotations.list.get()).toEqual([])
+  })
+
   it('note click adds a centred 20pt note, selects it and activates', async () => {
     const { doc, container, viewport, tools, onActivate } = await setup()
     tools.set('note')
