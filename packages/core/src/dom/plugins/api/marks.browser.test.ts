@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser'
 
 import { writable } from '../../../model/readable'
 import { mountContainer, openFixtureInBrowser, settle, until } from '../../test-utils'
+import { allTools } from '../../tools'
 import { mountViewer, type MountViewerOptions } from '../../viewer-engine'
 import { definePlugin } from '../define'
 import { createPluginHost } from '../host'
@@ -478,9 +479,11 @@ describe('plugin.marks', () => {
     })
 
     it('presses from host content bubble on and no tool acts', async () => {
-      const { doc, engine, container, plugins, containerFor } = await custom([
-        finding('a', 0),
-      ])
+      const { doc, engine, container, plugins, containerFor } = await custom(
+        [finding('a', 0)],
+        {},
+        { tools: allTools() }
+      )
       const heard: string[] = []
       for (const type of ['pointerdown', 'click'])
         container.addEventListener(type, (e) => heard.push(e.type))
@@ -495,6 +498,7 @@ describe('plugin.marks', () => {
       doc.annotations.select([note.id])
       await settle()
       engine.tools.set('select')
+      expect(engine.tools.active.get()).toBe('select')
       await userEvent.click(content)
       expect(heard).toEqual(['pointerdown', 'click'])
       // The mark's own rule: its record is selected. The annotation selection is untouched.
@@ -503,6 +507,7 @@ describe('plugin.marks', () => {
 
       // A drawing tool: a press-drag that starts on the content draws nothing.
       engine.tools.set('redact-area')
+      expect(engine.tools.active.get()).toBe('redact-area')
       const before = doc.annotations.list.get().length
       const box = content.getBoundingClientRect()
       const at = (type: string, dx: number, dy: number) =>
@@ -524,6 +529,43 @@ describe('plugin.marks', () => {
       await settle()
       expect(container.querySelector('[data-ink-draft]')).toBeNull()
       expect(doc.annotations.list.get()).toHaveLength(before)
+    })
+
+    it('a release on a control in host content leaves the highlight tool alone', async () => {
+      const { doc, engine, containerFor } = await custom(
+        [finding('a', 0)],
+        {},
+        { tools: allTools() }
+      )
+      const button = append(containerFor('a')!, 'button')
+      engine.tools.set('highlight')
+      expect(engine.tools.active.get()).toBe('highlight')
+      // Text selected on the page, as with the keyboard.
+      const textSpan = () =>
+        [
+          ...engine.viewport.hostFor(0)!.querySelectorAll('[data-ink-text-layer] span'),
+        ].find((s) => s.textContent?.includes('QQ123456C'))
+      await until(() => textSpan() !== undefined)
+      const span = textSpan()!
+      const range = document.createRange()
+      range.selectNodeContents(span)
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+      const box = button.getBoundingClientRect()
+      const init = {
+        clientX: box.left + 2,
+        clientY: box.top + 2,
+        bubbles: true,
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
+        pointerType: 'mouse',
+      }
+      button.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }))
+      button.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }))
+      button.dispatchEvent(new MouseEvent('click', init))
+      await settle()
+      expect(doc.annotations.list.get()).toHaveLength(0)
     })
 
     it('redraws keep host children', async () => {

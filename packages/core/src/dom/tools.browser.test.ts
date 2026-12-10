@@ -624,6 +624,31 @@ describe('tools', () => {
     expect(doc.annotations.selection.get()).toEqual([])
   })
 
+  it("highlight: a release in a custom annotation's content converts no text selection", async () => {
+    const { doc, viewport, tools } = await setup('text-simple', { custom: true })
+    const a = doc.annotations.add({
+      type: 'redact',
+      page: 0,
+      rect: { x: 100, y: 600, width: 50, height: 30 },
+    })
+    await settle()
+    const host = viewport.hostFor(0)!
+    const el = host.querySelector(`[data-annotation="${a.id}"]`) as HTMLElement
+    // What a host's annotation slot would render into the element.
+    const button = document.createElement('button')
+    el.append(button)
+    tools.set('highlight')
+    const span = host.querySelector('[data-ink-text-layer] span')!
+    const range = document.createRange()
+    range.selectNodeContents(span)
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    const h = host.getBoundingClientRect()
+    pointer(button, 'pointerdown', h.left + 110, h.top + 180)
+    pointer(button, 'pointerup', h.left + 110, h.top + 180)
+    expect(doc.annotations.list.get().map((x) => x.id)).toEqual([a.id])
+  })
+
   it('locked annotations do not move', async () => {
     const { doc, container, viewport, tools } = await setup()
     const a = doc.annotations.add({
