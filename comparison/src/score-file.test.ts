@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { hasTool } from './has-tool.ts'
 import { writePng } from './png.ts'
 import { notDrawn, requirePageSizes, scoreFile } from './score-file.ts'
 import { RENDERERS } from './types.ts'
@@ -35,7 +36,10 @@ beforeEach(() => rmSync(scratch, { recursive: true, force: true }))
 afterEach(() => rmSync(scratch, { recursive: true, force: true }))
 
 describe('scoreFile', () => {
-  it('scores a page every renderer drew', () => {
+  // Scoring reads each file's fonts with `pdffonts`.
+  const withPoppler = it.skipIf(!hasTool('pdffonts'))
+
+  withPoppler('scores a page every renderer drew', () => {
     const dir = join(scratch, 'whole')
     drawn(dir)
     const [page, ...rest] = scoreFile(file, dir)
@@ -44,7 +48,7 @@ describe('scoreFile', () => {
     expect(Object.values(page!.agree).every(Boolean)).toBe(true)
   })
 
-  it('accepts a picture failed.json records as drawn at another size', () => {
+  withPoppler('accepts a picture failed.json records as drawn at another size', () => {
     const dir = join(scratch, 'resized')
     drawn(dir, [
       { renderer: 'quartz', reason: 'page 1: drawn 20 x 20, pages.json has 21 x 20' },
@@ -52,19 +56,25 @@ describe('scoreFile', () => {
     expect(scoreFile(file, dir)).toHaveLength(1)
   })
 
-  it('throws, naming the file, when a picture is there that failed.json says was not drawn', () => {
-    const dir = join(scratch, 'contradicted')
-    drawn(dir, [{ renderer: 'poppler', reason: 'page 1: timed out' }])
-    expect(() => scoreFile(file, dir)).toThrow(
-      /fixtures\/text-simple: page-1-poppler\.png is there, but failed\.json says it was not drawn \(page 1: timed out\)/
-    )
-  })
+  withPoppler(
+    'throws, naming the file, when a picture is there that failed.json says was not drawn',
+    () => {
+      const dir = join(scratch, 'contradicted')
+      drawn(dir, [{ renderer: 'poppler', reason: 'page 1: timed out' }])
+      expect(() => scoreFile(file, dir)).toThrow(
+        /fixtures\/text-simple: page-1-poppler\.png is there, but failed\.json says it was not drawn \(page 1: timed out\)/
+      )
+    }
+  )
 
-  it('throws when failed.json says the renderer could not open the file at all', () => {
-    const dir = join(scratch, 'not-opened')
-    drawn(dir, [{ renderer: 'ghostscript', reason: 'Error: could not open' }])
-    expect(() => scoreFile(file, dir)).toThrow(/page-1-ghostscript\.png is there/)
-  })
+  withPoppler(
+    'throws when failed.json says the renderer could not open the file at all',
+    () => {
+      const dir = join(scratch, 'not-opened')
+      drawn(dir, [{ renderer: 'ghostscript', reason: 'Error: could not open' }])
+      expect(() => scoreFile(file, dir)).toThrow(/page-1-ghostscript\.png is there/)
+    }
+  )
 
   it('throws, naming the file, when there is no pages.json', () => {
     const dir = join(scratch, 'unsized')
