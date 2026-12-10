@@ -124,6 +124,7 @@ describe('@inkbar/vue on the server', () => {
             plugins: [plugin],
             fields: {},
             formHighlight: false,
+            markFocus: 'roving',
           },
           () => [
             h('p', 'slot'),

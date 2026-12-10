@@ -305,6 +305,7 @@ function setup(): void {
     ...(ctx.formHighlight.value === undefined
       ? {}
       : { formHighlight: ctx.formHighlight.value }),
+    ...(ctx.markFocus.value === undefined ? {} : { markFocus: ctx.markFocus.value }),
     // The field's own button again, while its menu is open, closes the menu.
     onSignField: (req) => {
       signRequest.value = signRequest.value?.widget === req.widget ? null : req
@@ -382,6 +383,11 @@ watch(
 watch(
   () => ctx.formHighlight.value,
   (on) => engine.value?.setFormHighlight(on ?? true)
+)
+// Mark focus follows `markFocus` in place too.
+watch(
+  () => ctx.markFocus.value,
+  (mode) => engine.value?.setMarkFocus(mode ?? 'tab')
 )
 watch(
   () => ctx.zoomModel.value,
