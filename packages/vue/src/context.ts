@@ -29,6 +29,7 @@ import type {
   ToolId,
   ToolOptions,
   ToolStyle,
+  ViewerEngine,
   Viewport,
   ZoomValue,
 } from '@inkbar/core/dom'
@@ -89,6 +90,11 @@ export interface InkContext {
    * the engine and cleared when it is torn down.
    */
   navigation: ShallowRef<Navigation | null>
+  /**
+   * InkViewport's viewer engine, set when it builds the engine and cleared when it is torn
+   * down. `useTextSelection` and `InkSelectionMenu` read the text selection from it.
+   */
+  engine: ShallowRef<ViewerEngine | null>
   /** Desired tool; InkViewport applies it to the controller. */
   tool: Readonly<Ref<ToolId>>
   setTool(id: ToolId): void

@@ -269,6 +269,7 @@ function teardown(): void {
   if (ctx.viewport.value) ctx.viewport.value = null
   if (ctx.tools.value) ctx.tools.value = null
   if (ctx.navigation.value) ctx.navigation.value = null
+  if (ctx.engine.value) ctx.engine.value = null
   ctx.openedToolIds.value = null
   pages.value = []
   // Their fields and the document they came from are gone.
@@ -395,6 +396,7 @@ function setup(): void {
       pages.value = pages.value.map((p) => (p.page === page ? { ...p, error: err } : p))
     },
   })
+  ctx.engine.value = engine.value
   // The engine exists from here; its navigation lasts for its life, across rebuilds.
   ctx.navigation.value = engine.value.navigation
   // So is its draft, which the draft slot is teleported into.

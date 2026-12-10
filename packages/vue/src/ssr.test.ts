@@ -79,6 +79,8 @@ describe('@inkbar/vue on the server', () => {
         'InkPrevPage',
         'InkNextPage',
         'InkThreadPopover',
+        'InkSelectionMenu',
+        'useTextSelection',
         'InkCommand',
         'useCommand',
         'InkViewport',
@@ -142,6 +144,7 @@ describe('@inkbar/vue on the server', () => {
               h(entry.InkZoomIn),
             ]),
             h(entry.InkThreadPopover),
+            h(entry.InkSelectionMenu),
             // With the field menu and the form alert it mounts, and a form that is still empty.
             h(entry.InkViewport),
             h(FormProbe),

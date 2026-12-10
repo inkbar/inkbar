@@ -13,7 +13,7 @@ import {
   trackToolStyle,
   type PluginHost,
 } from '@inkbar/core/dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createRenderer,
   createSSRApp,
@@ -36,6 +36,7 @@ import { useRecords } from './useRecords'
 import { useRecordSelection } from './useRecordSelection'
 import { useRedaction } from './useRedaction'
 import { useSelection } from './useSelection'
+import { useTextSelection } from './useTextSelection'
 import { useTool } from './useTool'
 import { useToolOptions } from './useToolOptions'
 import { useToolStyle } from './useToolStyle'
@@ -57,6 +58,7 @@ describe('composables outside InkRoot', () => {
     ['useRecords()', () => useRecords('sandbox.suggestions')],
     ['useRecordSelection()', () => useRecordSelection('sandbox.suggestions')],
     ['useRedaction()', useRedaction],
+    ['useTextSelection()', useTextSelection],
   ])('%s throws a readable error', (name, use) => {
     expect(() => use()).toThrow(
       `[inkbar] ${name} must be called in a component inside <InkRoot>.`
@@ -146,6 +148,45 @@ describe('useToolStyle', () => {
       useToolStyle().set({ width: 2 }, { apply: false })
       // @ts-expect-error A scoped style sets its own group, so it takes no options.
       useToolStyle('shape').set({ width: 2 }, { apply: false })
+    }
+    expect(useTypes).toBeTypeOf('function')
+  })
+})
+
+describe('useTextSelection', () => {
+  it('markAs passes the overrides to the engine', () => {
+    const markSelection = vi.fn(() => ['a1'])
+    const engine = shallowRef({ textSelection: writable(null), markSelection })
+    let handle: ReturnType<typeof useTextSelection> | undefined
+    // eslint-disable-next-line vue/one-component-per-file
+    const Probe = defineComponent({
+      setup() {
+        handle = useTextSelection()
+        return () => null
+      },
+    })
+    // eslint-disable-next-line vue/one-component-per-file
+    const Root = defineComponent({
+      setup() {
+        provideInkContext({ engine } as unknown as InkContext)
+        return () => h(Probe)
+      },
+    })
+    const app = createApp(Root)
+    app.mount({ parent: null, children: [] })
+    expect(handle!.markAs('redact', { interiorColor: '#123456' })).toEqual(['a1'])
+    expect(markSelection).toHaveBeenCalledWith('redact', { interiorColor: '#123456' })
+    app.unmount()
+  })
+
+  // Checked by typecheck: never called.
+  it('types the overrides by the mark type', () => {
+    const useTypes = () => {
+      const { markAs } = useTextSelection()
+      markAs('redact', { interiorColor: '#123456', overlayText: 'Withheld' })
+      markAs('highlight', { color: '#123456', contents: 'Check' })
+      // @ts-expect-error `interiorColor` belongs to a redaction, not a highlight.
+      markAs('highlight', { interiorColor: '#123456' })
     }
     expect(useTypes).toBeTypeOf('function')
   })
