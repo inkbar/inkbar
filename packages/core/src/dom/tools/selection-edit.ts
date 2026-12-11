@@ -63,7 +63,7 @@ import { canEditFreeText, editFreeTextIn, editorFor } from '../freetext-editor'
 import { annotationBox, handleBox } from '../overlay-render'
 import { createUndrawnGuard, type UndrawnGuard } from '../undrawn'
 
-import { cssIn, type PageHit, type ToolContext } from './controller'
+import { cssIn, pressNow, type PageHit, type ToolContext } from './controller'
 
 import type { Annotation } from '../../model/annotations/types'
 import type { Point, Rect } from '../../model/geometry'
@@ -119,6 +119,9 @@ type Mode =
       el: HTMLElement | undefined
       preview: HTMLElement
     }
+
+/** A gesture in progress: every mode but `idle`. */
+type Gesture = Exclude<Mode, { kind: 'idle' }>
 
 export interface SelectionEdit {
   onPointerDown(e: PointerEvent, hit: PageHit | undefined, id?: string): boolean | void
@@ -255,9 +258,39 @@ export function createSelectionEdit(
     return true
   }
 
+  /**
+   * `m` as the page shows now. A zoom or rotation mid-gesture moves the press's CSS position and
+   * the CSS boxes taken from it; the annotation itself waits in the store until the release, so
+   * they come again from it. Undefined once the page has left the mounted range.
+   */
+  function gestureNow(m: Gesture): Gesture | undefined {
+    const start = pressNow(ctx, m.start)
+    if (!start) return undefined
+    if (start === m.start) return m
+    if (m.kind === 'resize') {
+      const a = ctx.store.get(m.id)
+      if (!a) return { ...m, start }
+      const box =
+        a.type === 'freetext'
+          ? start.transform.toCssRect(freeTextBox(a))
+          : handleBox(a, start.transform)
+      // Handles are named for where they sit on screen, so a rotation moves the pressed one to
+      // another name: the corner nearest the press.
+      return { ...m, start, box, corner: nearestCorner(box, start.css) }
+    }
+    if (m.kind === 'endpoint') {
+      const a = ctx.store.get(m.id)
+      const end = a && endOf(a, m.which)
+      return { ...m, start, from: end ? start.transform.toCss(end) : m.from }
+    }
+    return { ...m, start }
+  }
+
   /** What a released gesture does: its one change to the store, or none. */
-  function finishGesture(current: Mode, e: PointerEvent): void {
-    if (current.kind !== 'idle' && !current.start.host.isConnected) return
+  function finishGesture(gesture: Mode, e: PointerEvent): void {
+    if (gesture.kind === 'idle') return
+    const current = gestureNow(gesture)
+    if (!current) return
     switch (current.kind) {
       case 'press':
         // A click on a member of a multi-selection: just that one, as the overlay would.
@@ -436,10 +469,12 @@ export function createSelectionEdit(
       if (mode.kind === 'idle') return
       // No button down: the release was missed, so drop the gesture. So does a start host
       // that scrolling has unmounted.
-      if (e.buttons === 0 || !mode.start.host.isConnected) {
+      const now = e.buttons === 0 ? undefined : gestureNow(mode)
+      if (!now) {
         reset()
         return
       }
+      mode = now
       const { start } = mode
       if (mode.kind === 'edit') return
       if (mode.kind === 'resize' || mode.kind === 'endpoint') hold([mode.id])
@@ -505,6 +540,7 @@ export function createSelectionEdit(
         for (const el of mode.els) el.style.transform = `translate(${dx}px, ${dy}px)`
         return
       }
+      if (mode.el.parentElement !== start.host) start.host.append(mode.el)
       mode.el.style.left = `${Math.min(start.css.x, css.x)}px`
       mode.el.style.top = `${Math.min(start.css.y, css.y)}px`
       mode.el.style.width = `${Math.abs(dx)}px`
@@ -643,6 +679,14 @@ function cornerAt(
   const x = (corner[1] === 'w' ? box.left : box.left + box.width) + css.x - start.css.x
   const y = (corner[0] === 'n' ? box.top : box.top + box.height) + css.y - start.css.y
   return onPage(start, x, y)
+}
+
+/** The corner of `box` nearest `p`. */
+function nearestCorner(box: CssRect, p: Point): Corner {
+  const ns = Math.abs(p.y - box.top) <= Math.abs(p.y - (box.top + box.height)) ? 'n' : 's'
+  const we =
+    Math.abs(p.x - box.left) <= Math.abs(p.x - (box.left + box.width)) ? 'w' : 'e'
+  return `${ns}${we}`
 }
 
 /** `MIN_SIZE` points as CSS px on the press's page. */
