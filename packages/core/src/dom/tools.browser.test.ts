@@ -6618,3 +6618,129 @@ describe('pen and palm', () => {
     expect(doc.annotations.list.get()).toHaveLength(1)
   })
 })
+
+describe('a zoom or rotation mid-drag', () => {
+  type UserPoint = { x: number; y: number }
+  /** The client point of user-space `p` on page 0, as the viewport shows the page now. */
+  const clientOf = (viewport: Viewport, p: UserPoint) => {
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    const c = viewport.transformFor(0).toCss(p)
+    return { x: h.left + c.x, y: h.top + c.y }
+  }
+  /** User space at CSS `(x, y)` on page 0 as it shows now. */
+  const userAt = (viewport: Viewport, x: number, y: number) =>
+    viewport.transformFor(0).fromCss({ x, y })
+  /** Changes the view and waits for page 0's host to take its new size. */
+  async function change(viewport: Viewport, how: 'zoom' | 'rotate') {
+    if (how === 'zoom') viewport.setZoom(1.5)
+    else viewport.setRotation(90)
+    await until(() => {
+      const host = viewport.hostFor(0)
+      const t = viewport.transformFor(0)
+      return (
+        host !== undefined &&
+        Math.abs(host.getBoundingClientRect().width - t.cssWidth) < 1 &&
+        (how === 'zoom' ? t.zoom === 1.5 : t.rotation === 90)
+      )
+    })
+  }
+  const press = (
+    el: Element,
+    type: 'pointerdown' | 'pointermove' | 'pointerup',
+    p: UserPoint,
+    viewport: Viewport
+  ) => {
+    const c = clientOf(viewport, p)
+    pointer(el, type, c.x, c.y)
+  }
+  const expectRect = (
+    r: { x: number; y: number; width: number; height: number },
+    a: UserPoint,
+    b: UserPoint
+  ) => {
+    expect(r.x).toBeCloseTo(Math.min(a.x, b.x), 0)
+    expect(r.y).toBeCloseTo(Math.min(a.y, b.y), 0)
+    expect(r.width).toBeCloseTo(Math.abs(a.x - b.x), 0)
+    expect(r.height).toBeCloseTo(Math.abs(a.y - b.y), 0)
+  }
+  const created = (doc: InkDocument, type: string) =>
+    doc.annotations.list.get().filter((x) => x.type === type)
+
+  for (const how of ['zoom', 'rotate'] as const) {
+    it(`redact-area: a ${how} mid-drag keeps the box between the press and the release`, async () => {
+      const { doc, container, viewport, tools } = await setup()
+      tools.set('redact-area')
+      const a = userAt(viewport, 100, 100)
+      const b = userAt(viewport, 220, 180)
+      press(container, 'pointerdown', a, viewport)
+      press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', b, viewport)
+      // The live box spans the press and the pointer under the new view.
+      const t = viewport.transformFor(0)
+      const want = t.toCssRect({
+        x: Math.min(a.x, b.x),
+        y: Math.min(a.y, b.y),
+        width: Math.abs(a.x - b.x),
+        height: Math.abs(a.y - b.y),
+      })
+      const draft = container.querySelector<HTMLElement>('[data-ink-draft="redact"]')!
+      expect(parseFloat(draft.style.left)).toBeCloseTo(want.left, 0)
+      expect(parseFloat(draft.style.top)).toBeCloseTo(want.top, 0)
+      expect(parseFloat(draft.style.width)).toBeCloseTo(want.width, 0)
+      expect(parseFloat(draft.style.height)).toBeCloseTo(want.height, 0)
+      press(container, 'pointerup', b, viewport)
+      const [r] = created(doc, 'redact')
+      expectRect(r!.rect, a, b)
+    })
+  }
+
+  it('freetext: a zoom mid-drag keeps the text box between the press and the release', async () => {
+    const { doc, container, viewport, tools } = await setup()
+    tools.set('freetext')
+    const a = userAt(viewport, 100, 100)
+    const b = userAt(viewport, 260, 180)
+    press(container, 'pointerdown', a, viewport)
+    press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
+    await change(viewport, 'zoom')
+    press(container, 'pointermove', b, viewport)
+    press(container, 'pointerup', b, viewport)
+    await userEvent.keyboard('Hi{Escape}')
+    const [box] = created(doc, 'freetext')
+    expectRect(box!.rect, a, b)
+  })
+
+  it('shape: a zoom mid-drag keeps the shape between the press and the release', async () => {
+    const { doc, container, viewport, tools } = await setup()
+    tools.set('shape')
+    const a = userAt(viewport, 100, 100)
+    const b = userAt(viewport, 220, 180)
+    press(container, 'pointerdown', a, viewport)
+    press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
+    await change(viewport, 'zoom')
+    press(container, 'pointermove', b, viewport)
+    press(container, 'pointerup', b, viewport)
+    const [sq] = created(doc, 'square')
+    expectRect(sq!.rect, a, b)
+  })
+
+  it('draw: a zoom mid-stroke keeps the later points under the pointer', async () => {
+    const { doc, container, viewport, tools } = await setup()
+    tools.set('draw')
+    const a = userAt(viewport, 100, 100)
+    const m = userAt(viewport, 150, 130)
+    const b = userAt(viewport, 220, 180)
+    press(container, 'pointerdown', a, viewport)
+    press(container, 'pointermove', m, viewport)
+    await change(viewport, 'zoom')
+    press(container, 'pointermove', b, viewport)
+    press(container, 'pointerup', b, viewport)
+    const [ink] = created(doc, 'ink')
+    if (ink?.type !== 'ink') throw new Error('no ink')
+    const points = ink.inklist[0]!
+    const last = points[points.length - 1]!
+    expect(points[0]!.x).toBeCloseTo(a.x, 0)
+    expect(last.x).toBeCloseTo(b.x, 0)
+    expect(last.y).toBeCloseTo(b.y, 0)
+  })
+})

@@ -9,7 +9,10 @@ import type { PageHit, ToolContext, ToolId } from './controller'
 import type { CssRect } from '../transform'
 
 export interface BoxDraft {
-  /** Places the draft between `from` and the pointer, creating it on the first call. */
+  /**
+   * Places the draft between `from` and the pointer, creating it on the first call. `from` is
+   * the press as the page shows now (`pressNow`).
+   */
   paint(from: PageHit, e: PointerEvent): void
   /** Removes the draft, and tells a host renderer it is gone. */
   clear(): void
@@ -34,8 +37,9 @@ export function boxDraft(
         el.style.position = 'absolute'
         el.style.pointerEvents = 'none'
         if (reporter) el.dataset.custom = ''
-        from.host.append(el)
       }
+      // A page that remounted mid-drag has a new host.
+      if (el.parentElement !== from.host) from.host.append(el)
       const rect: CssRect = {
         left: Math.min(from.css.x, css.x),
         top: Math.min(from.css.y, css.y),

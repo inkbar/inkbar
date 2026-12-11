@@ -24,6 +24,7 @@ import { closedEditor, editFreeTextIn } from '../freetext-editor'
 import {
   clampedCssIn,
   isViewportEnter,
+  pressNow,
   type PageHit,
   type Tool,
   type ToolContext,
@@ -204,8 +205,9 @@ export function shapeTool(): Tool<ShapeOptions> {
       draft.dataset.inkDraft = 'shape'
       draft.style.position = 'absolute'
       draft.style.pointerEvents = 'none'
-      from.host.append(draft)
     }
+    // A page that remounted mid-drag has a new host.
+    if (draft.parentElement !== from.host) from.host.append(draft)
     draft.dataset.inkShape = options(c).kind
     draft.style.left = `${box.left}px`
     draft.style.top = `${box.top}px`
@@ -269,19 +271,20 @@ export function shapeTool(): Tool<ShapeOptions> {
       if (!ctx || !start) return
       // No button down: the release was missed, so drop the draft. A host scrolled out of the
       // mounted range is gone with it.
-      if (e.buttons === 0 || !start.host.isConnected) {
+      const from = e.buttons === 0 ? undefined : pressNow(ctx, start)
+      if (!from) {
         clear()
         return
       }
-      paint(ctx, start, e)
+      paint(ctx, from, e)
     },
     onPointerCancel() {
       clear()
     },
     onPointerUp(e) {
       if (!ctx || !start) return
-      const from = start
-      if (!from.host.isConnected) {
+      const from = pressNow(ctx, start)
+      if (!from) {
         clear()
         return
       }

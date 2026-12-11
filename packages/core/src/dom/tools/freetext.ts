@@ -12,6 +12,7 @@ import { boxDraft } from './box-draft'
 import {
   clampedCssIn,
   isViewportEnter,
+  pressNow,
   type PageHit,
   type Tool,
   type ToolContext,
@@ -182,20 +183,21 @@ export function freetextTool(): Tool {
       return true
     },
     onPointerMove(e) {
-      if (!start) return
-      if (e.buttons === 0 || !start.host.isConnected) {
+      if (!start || !ctx) return
+      const from = e.buttons === 0 ? undefined : pressNow(ctx, start)
+      if (!from) {
         clear()
         return
       }
-      draft.paint(start, e)
+      draft.paint(from, e)
     },
     onPointerCancel() {
       clear()
     },
     onPointerUp(e) {
-      const from = start
+      const from = ctx && start && pressNow(ctx, start)
       clear()
-      if (!ctx || !from || !from.host.isConnected) return
+      if (!ctx || !from) return
       const css = clampedCssIn(from.host, e)
       const dx = Math.abs(css.x - from.css.x)
       const dy = Math.abs(css.y - from.css.y)
