@@ -286,6 +286,20 @@ export function hitFor(
   return { ...hit, css, user: hit.transform.fromCss(css) }
 }
 
+/**
+ * A drag's press as the page shows now: the same user-space point, with the page's current host
+ * and transform and its CSS position under them. A zoom or rotation mid-drag changes all three,
+ * so a tool reads its press through this on every move and on the release. Undefined once the
+ * page has left the mounted range.
+ */
+export function pressNow(ctx: ToolContext, press: PageHit): PageHit | undefined {
+  const host = ctx.viewport.hostFor(press.page)
+  if (!host?.isConnected) return undefined
+  const transform = ctx.viewport.transformFor(press.page)
+  if (host === press.host && transform === press.transform) return press
+  return { ...press, host, transform, css: transform.toCss(press.user) }
+}
+
 const NO_OPTIONS_VALUE: object = Object.freeze({})
 const NO_OPTIONS: Readable<object> = {
   get: () => NO_OPTIONS_VALUE,

@@ -7,6 +7,7 @@ import { boxDraft } from './box-draft'
 import {
   clampedCssIn,
   isViewportEnter,
+  pressNow,
   type PageHit,
   type Tool,
   type ToolContext,
@@ -93,36 +94,38 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
       return true
     },
     onPointerMove(e) {
-      if (!start) return
+      if (!start || !ctx) return
       // No button down: the release was missed, so drop the draft. A host scrolled out of
       // the mounted range is gone with it.
-      if (e.buttons === 0 || !start.host.isConnected) {
+      const from = e.buttons === 0 ? undefined : pressNow(ctx, start)
+      if (!from) {
         clear()
         return
       }
-      draft.paint(start, e)
+      draft.paint(from, e)
     },
     onPointerCancel() {
       clear()
     },
     onPointerUp(e) {
       if (!ctx || !start) return
-      if (!start.host.isConnected) {
+      const from = pressNow(ctx, start)
+      if (!from) {
         clear()
         return
       }
-      const css = clampedCssIn(start.host, e)
-      const width = Math.abs(css.x - start.css.x)
-      const height = Math.abs(css.y - start.css.y)
+      const css = clampedCssIn(from.host, e)
+      const width = Math.abs(css.x - from.css.x)
+      const height = Math.abs(css.y - from.css.y)
       if (width >= MIN_CSS && height >= MIN_CSS) {
-        const rect = start.transform.fromCssRect({
-          left: Math.min(start.css.x, css.x),
-          top: Math.min(start.css.y, css.y),
+        const rect = from.transform.fromCssRect({
+          left: Math.min(from.css.x, css.x),
+          top: Math.min(from.css.y, css.y),
           width,
           height,
         })
         const a = ctx.store.add(
-          ctx.toolStyle.resolve('redact', { type: 'redact', page: start.page, rect })
+          ctx.toolStyle.resolve('redact', { type: 'redact', page: from.page, rect })
         )
         made(ctx, [a.id])
       } else {

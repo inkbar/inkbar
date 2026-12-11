@@ -7,6 +7,7 @@ import { outlinePath } from '../ink-stroke'
 
 import {
   clampedCssIn,
+  pressNow,
   type PageHit,
   type Tool,
   type ToolContext,
@@ -45,10 +46,12 @@ export interface FreehandOptions {
   deactivate?(): void
 }
 
-/** A stroke being drawn: its page, and each sample in CSS px (host-relative) and user space. */
+/**
+ * A stroke being drawn: its press, read through `pressNow` so it follows a zoom or rotation,
+ * and each sample in user space.
+ */
 interface Stroke {
   from: PageHit
-  css: Point[]
   user: Point[]
   /** One value per sample for pen and touch, else undefined. */
   pressure: number[] | undefined
@@ -99,7 +102,6 @@ export function freehandTool(opts: FreehandOptions): Tool {
       s.travel,
       Math.hypot(e.clientX - s.origin.x, e.clientY - s.origin.y)
     )
-    s.css.push(css)
     s.user.push(s.from.transform.fromCss(css))
     const p = release ? s.pressure?.[s.pressure.length - 1] : pressureOf(e)
     if (p !== undefined) (s.pressure ??= []).push(p)
@@ -116,8 +118,9 @@ export function freehandTool(opts: FreehandOptions): Tool {
       draft.style.pointerEvents = 'none'
       draft.style.left = '0'
       draft.style.top = '0'
-      host.append(draft)
     }
+    // A page that remounted mid-stroke has a new host.
+    if (draft.parentElement !== host) host.append(draft)
     draft.style.width = `${host.clientWidth}px`
     draft.style.height = `${host.clientHeight}px`
     const blank: AnnotationInput & { type: 'ink' } = {
@@ -167,7 +170,6 @@ export function freehandTool(opts: FreehandOptions): Tool {
       if (!hit) return
       stroke = {
         from: hit,
-        css: [],
         user: [],
         pressure: undefined,
         startedAt: Date.now(),
@@ -185,10 +187,14 @@ export function freehandTool(opts: FreehandOptions): Tool {
       if (!ctx || !stroke) return
       // No button down: the release was missed, so drop the stroke. A host scrolled out of the
       // mounted range is gone with it.
-      if (e.buttons === 0 || !stroke.from.host.isConnected) {
+      const from = e.buttons === 0 ? undefined : pressNow(ctx, stroke.from)
+      if (!from) {
         clear()
         return
       }
+      // Under a zoom or rotation since the last sample, the stroke goes on from the same point
+      // in user space.
+      stroke.from = from
       const coalesced = e.getCoalescedEvents?.() ?? []
       for (const ev of coalesced.length > 0 ? coalesced : [e]) sample(stroke, ev)
       paint(ctx, stroke)
@@ -199,13 +205,16 @@ export function freehandTool(opts: FreehandOptions): Tool {
     onPointerUp(e) {
       if (!ctx || !stroke) return
       const s = stroke
-      if (!s.from.host.isConnected) {
+      const from = pressNow(ctx, s.from)
+      if (!from) {
         clear()
         return
       }
-      const last = s.css[s.css.length - 1]!
-      const end = clampedCssIn(s.from.host, e)
-      if (end.x !== last.x || end.y !== last.y) sample(s, e, true)
+      s.from = from
+      // In user space: a zoom or rotation since the last sample moves its CSS position.
+      const last = s.user[s.user.length - 1]!
+      const end = from.transform.fromCss(clampedCssIn(from.host, e))
+      if (Math.hypot(end.x - last.x, end.y - last.y) > 1e-6) sample(s, e, true)
       clear()
       // A finger that barely moved was a tap, not a stroke. A pen or mouse tap makes a dot.
       if (s.pointerType === 'touch' && s.travel <= TOUCH_SLOP) return
