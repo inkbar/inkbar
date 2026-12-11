@@ -1,0 +1,6 @@
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+Disallow: /pr-preview/
+
+Sitemap: https://sandbox.inkbar.dev/sitemap.xml
