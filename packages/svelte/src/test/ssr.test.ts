@@ -1,5 +1,5 @@
 import { render } from 'svelte/server'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const evaluated = vi.hoisted(() => ({ pdfjs: false, engine: false }))
 
@@ -42,10 +42,18 @@ const assets = {
 }
 
 describe('@inkbar/svelte on the server', () => {
-  it('imports without a DOM, PDF.js or the engine, and InkRoot renders its children without opening', async () => {
+  let entry: Record<string, unknown>
+
+  // The first import compiles every component. In CI that shares a runner with every other
+  // package's tests and has taken close to 30 seconds, so it gets a hook and a limit of its own,
+  // and the tests' limit covers only what they render.
+  beforeAll(async () => {
     expect(typeof window).toBe('undefined')
     expect(typeof document).toBe('undefined')
-    const entry = await import('../lib/index.js')
+    entry = await import('../lib/index.js')
+  }, 120_000)
+
+  it('imports without a DOM, PDF.js or the engine, and InkRoot renders its children without opening', async () => {
     expect(Object.keys(entry)).toEqual(
       expect.arrayContaining([
         'InkRoot',
