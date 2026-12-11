@@ -2,11 +2,13 @@
 /*
  * A sticky area redaction tool picked from a button outside the root, as a host's own toolbar
  * picks it. `controlled` keeps the annotations in the host with history on. Every tool the
- * root reports shows in `tools`. A text field sits outside the root too.
+ * root reports shows in `tools`, and the `redacted` events in `redacted`. A text field sits
+ * outside the root too. The toolbar applies redactions without asking.
  */
 import { redactAreaTool } from '@inkbar/core/dom'
 import { computed, ref } from 'vue'
 
+import InkApplyRedactions from '../../src/components/InkApplyRedactions.vue'
 import InkRoot from '../../src/components/InkRoot.vue'
 import InkToolbar from '../../src/components/InkToolbar.vue'
 import InkUndo from '../../src/components/InkUndo.vue'
@@ -23,6 +25,7 @@ const props = defineProps<{
 const tools = [redactAreaTool({ sticky: true })]
 const tool = ref<ToolId>('select-text')
 const reported = ref<ToolId[]>([])
+const redacted = ref(0)
 function onTool(next: ToolId): void {
   reported.value.push(next)
   tool.value = next
@@ -50,12 +53,15 @@ const model = computed(() =>
       :zoom="1"
       :tools="tools"
       :tool="tool"
+      :redaction-confirm="false"
       @update:tool="onTool"
+      @redacted="redacted++"
     >
-      <InkToolbar><InkUndo /></InkToolbar>
+      <InkToolbar><InkUndo /><InkApplyRedactions /></InkToolbar>
       <!-- Test-only box: the scroll container needs a bounded height. -->
       <div style="height: 500px; width: 640px"><InkViewport /></div>
     </InkRoot>
     <output data-testid="tools">{{ reported.join(' ') }}</output>
+    <output data-testid="redacted">{{ redacted }}</output>
   </div>
 </template>

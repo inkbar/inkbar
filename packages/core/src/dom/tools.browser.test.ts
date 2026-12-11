@@ -6065,6 +6065,24 @@ describe('sticky area redaction', () => {
     expect(tools.active.get()).toBe('redact-area')
   })
 
+  it('Delete leaves a selected annotation of another type alone', async () => {
+    const { doc, container, tools } = await sticky()
+    const square = doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 100, y: 500, width: 100, height: 100 },
+    })
+    doc.annotations.select([square.id])
+    await settle()
+    tools.set('redact-area')
+    expect(doc.annotations.selection.get()).toEqual([square.id])
+    container.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+    )
+    expect(doc.annotations.list.get().map((a) => a.type)).toEqual(['square'])
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
   describe('with focus on a button outside the viewer', () => {
     /** A button outside the viewer that turns the tool on, as a host's toolbar does. */
     async function outside() {

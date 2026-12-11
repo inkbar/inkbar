@@ -140,3 +140,21 @@ for (const controlled of [false, true]) {
     await expect(cmp.getByTestId('tools')).toHaveText('')
   })
 }
+
+test('a box moved onto text redacts the text it ends on', async ({ mount, page }) => {
+  const cmp = await mount(Harness, { props: { src: fixtureUrl('redact-text'), assets } })
+  await ready(cmp)
+  const layer = cmp.locator('[data-ink-text-layer]').first()
+  await expect(layer).toContainText('SECRET-ALPHA')
+  // The page is 400 by 300. Drawn on empty page, then dragged onto SECRET-ALPHA.
+  await drag(page, cmp, 200, 180, 395, 216)
+  await expect.poll(() => rects(page)).toHaveLength(1)
+  await drag(page, cmp, 297, 198, 132, 94)
+  await expect.poll(async () => (await rects(page))[0]![0]).toBe(35)
+  expect(await rects(page)).toHaveLength(1)
+  await page.getByRole('button', { name: 'Apply redactions' }).click()
+  await expect(cmp.getByTestId('redacted')).toHaveText('1')
+  await expect(layer).toContainText('KEEP-BETA')
+  await expect(layer).not.toContainText('SECRET')
+  await expect(layer).not.toContainText('ALPHA')
+})

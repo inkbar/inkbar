@@ -21,7 +21,8 @@ export interface RedactAreaToolOptions {
   /**
    * Keeps the tool on after each box, so several can be drawn in a row. Each box is its own
    * undo step and is selected once drawn. A press on an existing redaction moves it, or
-   * resizes it from a handle, and a press on any other annotation draws a new box over it.
+   * resizes it from a handle (a locked one is selected and stays put), and a press on any
+   * other annotation draws a new box over it.
    * Escape, or picking another tool, switches back. Default false: one box, then `select-text`.
    */
   sticky?: boolean

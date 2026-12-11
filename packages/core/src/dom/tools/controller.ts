@@ -43,10 +43,11 @@
 // double-click) commits and ends the tool, as in a new box. Delete and
 // Backspace go to the selection editor too, so the made item can be removed without switching.
 //
-// A tool may name annotation types it edits (`edits`). The root then carries
+// A sticky tool may name annotation types it edits (`edits`). The root then carries
 // `data-ink-edits="<types>"` while the tool is active, and a press on an annotation of one of
-// those types, or on its handles, goes to the same selection editor in either state: a drag
-// moves it, a handle resizes it, and the tool stays on. Delete and Backspace go there too.
+// those types, or on its handles, goes to the same selection editor: a drag moves it, a handle
+// resizes it, and the tool stays on. Delete and Backspace go there too while every selected
+// annotation is of one of those types.
 //
 // A press the tool or the selection editor keeps from the browser (`preventDefault`) would
 // leave focus where it was, such as on the toolbar button that picked the tool, and the
@@ -186,8 +187,9 @@ export interface Tool<O extends object = object> {
   /** Default sticky. */
   kind?: ToolKind
   /**
-   * Annotation types the tool edits in place. A press on one of them, or on its handles, moves
-   * or resizes it as under a select tool and never reaches the tool, which stays on.
+   * Annotation types a sticky tool edits in place. A press on one of them, or on its handles,
+   * moves or resizes it as under a select tool and never reaches the tool, which stays on. A
+   * locked one is selected and stays put. A one-shot tool ignores the list.
    */
   edits?: readonly Annotation['type'][]
   cursor: string
@@ -549,7 +551,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       if (a && (!isTextMarkup(a) || pressFoundMade)) set('select-text')
     }
     const edited = annotationId === undefined ? undefined : ctx.store.get(annotationId)
-    if (edited && current?.edits?.includes(edited.type) && madeEdit) {
+    if (edited && edits()?.includes(edited.type) && madeEdit) {
       editPress(e, hit, edited.id)
       return
     }
@@ -573,11 +575,29 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
   /** Moves focus to the root for a press kept from the browser (see the top of the file). */
   function focusRoot(e: PointerEvent): void {
     if (!e.defaultPrevented) return
-    const focused = ctx.root.ownerDocument.activeElement
+    // In a shadow tree the document's focused element is the host, so ask the root's own tree.
+    const tree = ctx.root.getRootNode() as Document | ShadowRoot
+    const focused = tree.activeElement
     if (focused && ctx.root.contains(focused)) return
     // A host's bare container takes focus from script once it has a `tabindex`.
     if (!ctx.root.hasAttribute('tabindex')) ctx.root.tabIndex = -1
-    ctx.root.focus({ preventScroll: true })
+    // No focus ring: the pointer moved focus here, whatever picked the tool.
+    ctx.root.focus({ preventScroll: true, focusVisible: false })
+  }
+  /** The types the active tool edits in place: a sticky tool's `edits`, when it has any. */
+  function edits(): readonly Annotation['type'][] | undefined {
+    if (!current?.edits?.length || current.kind === 'one-shot') return undefined
+    return current.edits
+  }
+  /** Whether something is selected and all of it is of a type the active tool edits. */
+  function editsSelected(): boolean {
+    const types = edits()
+    const selected = ctx.store.selection.get()
+    if (!types || selected.length === 0) return false
+    return selected.every((id) => {
+      const a = ctx.store.get(id)
+      return a !== undefined && types.includes(a.type)
+    })
   }
   const onMove = (e: PointerEvent): void => {
     if (!e.isPrimary || foreign(e)) return
@@ -677,7 +697,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       ctx.done()
       return
     }
-    if ((made || current?.edits) && (e.key === 'Delete' || e.key === 'Backspace')) {
+    if ((made || editsSelected()) && (e.key === 'Delete' || e.key === 'Backspace')) {
       madeEdit?.onKeyDown(e)
       return
     }
@@ -768,11 +788,11 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
     // After `deactivate`, which may commit an open edit and report it made.
     clearMade()
     current = next
-    madeEdit =
-      next.kind === 'one-shot' || next.edits ? createSelectionEdit(ctx) : undefined
+    madeEdit = next.kind === 'one-shot' || edits() ? createSelectionEdit(ctx) : undefined
     next.activate(ctx)
     ctx.root.dataset.inkTool = id
-    if (next.edits?.length) ctx.root.dataset.inkEdits = next.edits.join(' ')
+    const edited = edits()
+    if (edited) ctx.root.dataset.inkEdits = edited.join(' ')
     else delete ctx.root.dataset.inkEdits
     ctx.root.style.cursor = next.cursor
     overLink = false
