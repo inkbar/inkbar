@@ -395,6 +395,42 @@ describe('InkViewport', () => {
     drag.release()
   })
 
+  // React: 'removing renderDraft after mount sends the next drag to the default draft'
+  it('removing the draft snippet after mount sends the next drag to the default draft', async () => {
+    const screen = await render(ViewportHarness, {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+      customDraft: true,
+    })
+    await q('.ink-page')
+    await screen.rerender({ customDraft: false })
+    const drag = await dragOnPage()
+    await expect.poll(count('.ink-draft:not([data-custom])')).toBe(1)
+    expect(count('.my-draft')()).toBe(0)
+    drag.release()
+  })
+
+  // React: 'a rebuild mid-drag removes the renderDraft content'
+  it('a rebuild mid-drag removes the draft snippet content', async () => {
+    const screen = await render(ViewportHarness, {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+      customDraft: true,
+    })
+    const drag = await dragOnPage()
+    await q('.my-draft')
+    await screen.rerender({ gap: 40 })
+    await expect.poll(count('.my-draft')).toBe(0)
+    await expect.poll(count('.ink-draft')).toBe(0)
+    drag.release()
+  })
+
   // React: 'without the slot, the overlay draws the default visual once'
   it('without the snippet, the overlay draws the default visual once', async () => {
     await render(ViewportHarness, {
