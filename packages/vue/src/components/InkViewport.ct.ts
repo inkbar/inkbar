@@ -391,6 +391,47 @@ test('adding the draft slot after mount sends the next drag to it', async ({
   await drag.release()
 })
 
+test('removing the draft slot after mount sends the next drag to the default draft', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(ViewportHarness, {
+    props: {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+      customDraft: true,
+    },
+  })
+  await expect(cmp.locator('.ink-page').first()).toBeVisible()
+  await cmp.update({ props: { customDraft: false } })
+  const drag = await dragOnPage(page, cmp)
+  await expect(cmp.locator('.ink-draft:not([data-custom])')).toHaveCount(1)
+  await expect(cmp.locator('.my-draft')).toHaveCount(0)
+  await drag.release()
+})
+
+test('a rebuild mid-drag removes the draft slot content', async ({ mount, page }) => {
+  const cmp = await mount(ViewportHarness, {
+    props: {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 1,
+      tool: 'redact-area',
+      drawingTools: true,
+      customDraft: true,
+    },
+  })
+  const drag = await dragOnPage(page, cmp)
+  await expect(cmp.locator('.my-draft')).toBeVisible()
+  await cmp.update({ props: { gap: 40 } })
+  await expect(cmp.locator('.my-draft')).toHaveCount(0)
+  await expect(cmp.locator('.ink-draft')).toHaveCount(0)
+  await drag.release()
+})
+
 test('without the slot, the overlay draws the default visual once', async ({ mount }) => {
   const cmp = await mount(ViewportHarness, {
     props: { src: fixtureUrl('annotated-notes-threaded'), assets, zoom: 1 },
