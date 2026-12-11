@@ -6833,6 +6833,30 @@ describe('a zoom or rotation mid-drag', () => {
       expect(doc.annotations.selection.get()).toEqual([a.id])
     })
 
+  it('redact-area: a pinch preview mid-drag keeps the box between the press and the release', async () => {
+    const { doc, container, viewport, tools } = await setup()
+    tools.set('redact-area')
+    const a = userAt(viewport, 100, 100)
+    const b = userAt(viewport, 220, 180)
+    press(container, 'pointerdown', a, viewport)
+    press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
+    // A pinch or ctrl+wheel shows its zoom as a scale on the pages until it settles; the page
+    // transforms stay as they were meanwhile.
+    const pages = container.querySelector<HTMLElement>('[data-ink-pages]')!
+    pages.style.transformOrigin = '0px 0px'
+    pages.style.transform = 'scale(1.5)'
+    const shown = (p: { x: number; y: number }) => {
+      const h = viewport.hostFor(0)!.getBoundingClientRect()
+      const c = viewport.transformFor(0).toCss(p)
+      return { x: h.left + c.x * 1.5, y: h.top + c.y * 1.5 }
+    }
+    const end = shown(b)
+    pointer(container, 'pointermove', end.x, end.y)
+    pointer(container, 'pointerup', end.x, end.y)
+    const [r] = created(doc, 'redact')
+    expectRect(r!.rect, a, b)
+  })
+
   for (const how of ['zoom', 'rotate'] as const)
     it(`draw: a ${how} mid-stroke keeps the later points under the pointer`, async () => {
       const { doc, container, viewport, tools } = await setup()

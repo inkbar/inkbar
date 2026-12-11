@@ -260,7 +260,23 @@ export interface ToolControllerOptions {
 /** Host-relative CSS point for a client point. */
 export function cssIn(host: HTMLElement, e: { clientX: number; clientY: number }): Point {
   const r = host.getBoundingClientRect()
-  return { x: e.clientX - r.left, y: e.clientY - r.top }
+  // A pinch or ctrl+wheel shows its zoom as a CSS scale on the pages until it settles, while
+  // the page transforms stay as they were: undo the scale, so the point is in the host's own px.
+  const { width, height } = laidOut(host)
+  const sx = width > 0 ? r.width / width : 1
+  const sy = height > 0 ? r.height / height : 1
+  return { x: (e.clientX - r.left) / sx, y: (e.clientY - r.top) / sy }
+}
+
+/**
+ * The host's size before any CSS transform: the exact width and height the viewport sets on it,
+ * else its rounded offset size.
+ */
+function laidOut(host: HTMLElement): { width: number; height: number } {
+  return {
+    width: parseFloat(host.style.width) || host.offsetWidth,
+    height: parseFloat(host.style.height) || host.offsetHeight,
+  }
 }
 
 /** Like `cssIn`, clamped to the host's box, so a drag past the page edge stops at the edge. */
@@ -268,10 +284,11 @@ export function clampedCssIn(
   host: HTMLElement,
   e: { clientX: number; clientY: number }
 ): Point {
-  const r = host.getBoundingClientRect()
+  const p = cssIn(host, e)
+  const { width, height } = laidOut(host)
   return {
-    x: Math.min(Math.max(e.clientX - r.left, 0), r.width),
-    y: Math.min(Math.max(e.clientY - r.top, 0), r.height),
+    x: Math.min(Math.max(p.x, 0), width),
+    y: Math.min(Math.max(p.y, 0), height),
   }
 }
 
