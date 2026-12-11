@@ -533,7 +533,8 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     const view = doc.defaultView
     if (!view) return
     const { clientX: x0, clientY: y0, pointerId, timeStamp: t0 } = e
-    let anchor: Caret | undefined
+    // Taken now: a zoom or scroll before the drag starts would put other text under (x0, y0).
+    const anchor = caretAt(x0, y0)
     let dragging = false
     const mine = (ev: PointerEvent): boolean => ev.pointerId === pointerId
     const onMove = (ev: PointerEvent): void => {
@@ -541,7 +542,6 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       if (ev.buttons === 0) return end()
       if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= CLICK_SLOP) return
       dragging = true
-      anchor ??= caretAt(x0, y0)
       const focus = caretAt(ev.clientX, ev.clientY)
       if (anchor && focus)
         doc
