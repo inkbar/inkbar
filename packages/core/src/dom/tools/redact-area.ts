@@ -20,9 +20,9 @@ const MIN_CSS = 3
 export interface RedactAreaToolOptions {
   /**
    * Keeps the tool on after each box, so several can be drawn in a row. Each box is its own
-   * undo step and is selected once drawn. A press on an existing annotation draws a new box
-   * over it. Escape, or picking another tool, switches back. Default false: one box, then
-   * `select-text`.
+   * undo step and is selected once drawn. A press on an existing redaction moves it, or
+   * resizes it from a handle, and a press on any other annotation draws a new box over it.
+   * Escape, or picking another tool, switches back. Default false: one box, then `select-text`.
    */
   sticky?: boolean
 }
@@ -64,6 +64,7 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
     id: 'redact-area',
     icon: Square,
     kind: sticky ? 'sticky' : 'one-shot',
+    ...(sticky ? { edits: ['redact'] as const } : {}),
     claimsTouch: true,
     cursor: 'crosshair',
     styleGroup: 'redact',
@@ -77,7 +78,8 @@ export function redactAreaTool(opts: RedactAreaToolOptions = {}): Tool {
     onPointerDown(e, hit, annotationId) {
       if (!hit) return
       if (annotationId !== undefined && sticky) {
-        // Sticky: a press on any annotation draws over it, as the freehand tools do.
+        // Sticky: a press on a redaction never gets here (`edits`). On any other annotation
+        // it draws over it, as the freehand tools do.
         e.stopPropagation()
       } else if (annotationId !== undefined) {
         // Text markup would let a drag through to text selection, which the next click here

@@ -5906,7 +5906,8 @@ describe('sticky area redaction', () => {
     y: number
   ): void {
     const h = viewport.hostFor(0)!.getBoundingClientRect()
-    pointer(container, 'pointerdown', h.left + x0, h.top + y0)
+    // Cancelable, as a real press is: the tool keeps it from the browser.
+    pointer(container, 'pointerdown', h.left + x0, h.top + y0, { cancelable: true })
     pointer(container, 'pointermove', h.left + x, h.top + y)
     pointer(container, 'pointerup', h.left + x, h.top + y)
   }
@@ -5949,7 +5950,74 @@ describe('sticky area redaction', () => {
     expect(tools.active.get()).toBe('redact-area')
   })
 
-  it('a press inside an existing box draws a new one and leaves the old one in place', async () => {
+  it('a drag from an existing box moves it in one undo step and keeps the tool on', async () => {
+    const { doc, container, viewport, tools, history } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 200, 200)
+    const [first] = doc.annotations.list.get()
+    const el = container.querySelector(`[data-annotation="${first!.id}"]`)!
+    const r = el.getBoundingClientRect()
+    const scale = viewport.transformFor(0).scale
+    pointer(el, 'pointerdown', r.left + 50, r.top + 50)
+    pointer(container, 'pointermove', r.left + 90, r.top + 50)
+    pointer(container, 'pointerup', r.left + 90, r.top + 50)
+    const list = doc.annotations.list.get()
+    expect(list).toHaveLength(1)
+    expect(list[0]!.rect.x).toBeCloseTo(first!.rect.x + 40 / scale, 3)
+    expect(list[0]!.rect.width).toBeCloseTo(first!.rect.width, 3)
+    expect(doc.annotations.selection.get()).toEqual([first!.id])
+    expect(tools.active.get()).toBe('redact-area')
+    history.undo()
+    expect(doc.annotations.get(first!.id)!.rect).toEqual(first!.rect)
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a drag from a handle resizes the box in one undo step and keeps the tool on', async () => {
+    const { doc, container, viewport, tools, history } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 200, 200)
+    await settle()
+    const [first] = doc.annotations.list.get()
+    const handle = container.querySelector<HTMLElement>(
+      `[data-annotation="${first!.id}"] > [data-handle="se"]`
+    )!
+    expect(handle).not.toBeNull()
+    expect(getComputedStyle(handle).display).not.toBe('none')
+    const r = handle.getBoundingClientRect()
+    const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    const scale = viewport.transformFor(0).scale
+    pointer(handle, 'pointerdown', at.x, at.y)
+    pointer(container, 'pointermove', at.x + 40, at.y + 20)
+    pointer(container, 'pointerup', at.x + 40, at.y + 20)
+    const list = doc.annotations.list.get()
+    expect(list).toHaveLength(1)
+    expect(list[0]!.rect.width).toBeCloseTo(first!.rect.width + 40 / scale, 3)
+    expect(list[0]!.rect.height).toBeCloseTo(first!.rect.height + 20 / scale, 3)
+    expect(tools.active.get()).toBe('redact-area')
+    history.undo()
+    expect(doc.annotations.get(first!.id)!.rect).toEqual(first!.rect)
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a box drawn earlier can be moved after another is drawn', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 200, 200)
+    box(container, viewport, 100, 400, 200, 460)
+    const [first, second] = doc.annotations.list.get()
+    const el = container.querySelector(`[data-annotation="${first!.id}"]`)!
+    const r = el.getBoundingClientRect()
+    pointer(el, 'pointerdown', r.left + 50, r.top + 50)
+    pointer(container, 'pointermove', r.left + 50, r.top + 80)
+    pointer(container, 'pointerup', r.left + 50, r.top + 80)
+    expect(doc.annotations.list.get()).toHaveLength(2)
+    expect(doc.annotations.get(first!.id)!.rect).not.toEqual(first!.rect)
+    expect(doc.annotations.get(second!.id)!.rect).toEqual(second!.rect)
+    expect(doc.annotations.selection.get()).toEqual([first!.id])
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a press on empty page still draws after a box was moved', async () => {
     const { doc, container, viewport, tools } = await sticky()
     tools.set('redact-area')
     box(container, viewport, 100, 100, 200, 200)
@@ -5957,13 +6025,87 @@ describe('sticky area redaction', () => {
     const el = container.querySelector(`[data-annotation="${first!.id}"]`)!
     const r = el.getBoundingClientRect()
     pointer(el, 'pointerdown', r.left + 50, r.top + 50)
-    pointer(container, 'pointermove', r.left + 150, r.top + 150)
-    pointer(container, 'pointerup', r.left + 150, r.top + 150)
+    pointer(container, 'pointermove', r.left + 90, r.top + 50)
+    pointer(container, 'pointerup', r.left + 90, r.top + 50)
+    box(container, viewport, 100, 400, 200, 460)
     const list = doc.annotations.list.get()
     expect(list).toHaveLength(2)
-    expect(doc.annotations.get(first!.id)!.rect).toEqual(first!.rect)
     expect(doc.annotations.selection.get()).toEqual([list[1]!.id])
     expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('a drag from an annotation of another type draws a box over it', async () => {
+    const { doc, container, tools } = await sticky()
+    const square = doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 100, y: 500, width: 100, height: 100 },
+    })
+    await settle()
+    tools.set('redact-area')
+    const el = container.querySelector(`[data-annotation="${square.id}"]`)!
+    const r = el.getBoundingClientRect()
+    pointer(el, 'pointerdown', r.left + 20, r.top + 20)
+    pointer(container, 'pointermove', r.left + 70, r.top + 60)
+    pointer(container, 'pointerup', r.left + 70, r.top + 60)
+    const list = doc.annotations.list.get()
+    expect(list.map((a) => a.type)).toEqual(['square', 'redact'])
+    expect(doc.annotations.get(square.id)!.rect).toEqual(square.rect)
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  it('Delete removes the selected box and keeps the tool on', async () => {
+    const { doc, container, viewport, tools } = await sticky()
+    tools.set('redact-area')
+    box(container, viewport, 100, 100, 200, 200)
+    container.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+    )
+    expect(doc.annotations.list.get()).toEqual([])
+    expect(tools.active.get()).toBe('redact-area')
+  })
+
+  describe('with focus on a button outside the viewer', () => {
+    /** A button outside the viewer that turns the tool on, as a host's toolbar does. */
+    async function outside() {
+      const made = await sticky()
+      const button = document.createElement('button')
+      button.textContent = 'Redact'
+      button.addEventListener('click', () => made.tools.set('redact-area'))
+      const field = document.createElement('input')
+      document.body.append(button, field)
+      cleanup.push(() => {
+        button.remove()
+        field.remove()
+      })
+      await userEvent.click(button)
+      expect(document.activeElement).toBe(button)
+      return { ...made, field }
+    }
+
+    it('Escape ends the tool after two boxes', async () => {
+      const { doc, container, viewport, tools } = await outside()
+      const seen: string[] = []
+      const stop = tools.active.subscribe((id) => seen.push(id))
+      box(container, viewport, 100, 100, 160, 140)
+      box(container, viewport, 200, 300, 260, 340)
+      expect(document.activeElement).toBe(container)
+      await userEvent.keyboard('{Escape}')
+      stop()
+      expect(tools.active.get()).toBe('select-text')
+      expect(seen).toEqual(['select-text'])
+      expect(doc.annotations.list.get()).toHaveLength(2)
+      expect(doc.annotations.selection.get()).toEqual([])
+    })
+
+    it('Escape in a field outside the viewer leaves the tool on', async () => {
+      const { container, viewport, tools, field } = await outside()
+      box(container, viewport, 100, 100, 160, 140)
+      await userEvent.click(field)
+      expect(document.activeElement).toBe(field)
+      await userEvent.keyboard('{Escape}')
+      expect(tools.active.get()).toBe('redact-area')
+    })
   })
 
   it('a click on empty page makes nothing and keeps the tool on', async () => {
