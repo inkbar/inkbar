@@ -146,11 +146,12 @@ Options:
 - `tools`: the creation tools to register (`allTools()` or the ones you import from `@inkbar/core/dom`). `select-text` and `select` are always present.
 - `zoom` (a number, `'fit-width'` or `'fit-page'`; default `'fit-width'`), `page`, `mode`, `rotation` and `tool` set the starting view. Change them later through `engine.viewport` and `engine.tools`.
 - `fonts`: the font families text boxes offer (default: the PDF standard families).
-- `gap`, `buffer`, `pinchZoom` and `customAnnotations` are fixed for a build. Change them with `engine.rebuild`.
+- `gap`, `buffer`, `pinchZoom`, `customAnnotations` and `customDrafts` are fixed for a build. Change them with `engine.rebuild`.
 - `pinchZoom` (default `true`): a two-finger pinch over the container, a trackpad pinch or ctrl+wheel zooms the document. One mouse wheel notch with ctrl held zooms by 10%. Two fingers also scroll the document. Set it to `false` and the browser handles pinches itself, zooming the whole page.
 - `toolOptions` holds the tools' options, such as the shape kind. Pass one from `createToolOptions()` and keep it to carry the options over to the next document; `createViewer` keeps one for its whole life. The tool style (colours, line style, text style) belongs to the document: each new document starts from the theme's defaults.
 - `storage` is what the viewer keeps between visits, such as saved signatures (see [Signatures](#signatures)); `signatureFonts` lists the handwriting fonts a typed signature offers.
 - `decorateAnnotation(annotation)` returns your own `data`, `classes` and `description` for an annotation's element, or `undefined`. `{ data: { 'my-flag': 'on' } }` writes `data-my-flag="on"`, and `description` becomes the element's `aria-description`. Inkbar re-applies them whenever the annotations change. Call `engine.redecorate()` when they depend on anything else. Core's own attributes and `ink-` classes always win.
+- `customDrafts` (default `false`) leaves the box you drag out for an area redaction or a text box empty, for you to draw. While a drag is live, `engine.draft` holds `{ page, tool, rect, element }`, and `null` otherwise: render into `element`, which sits in the page. `rect` is in CSS pixels relative to the page. The box takes no pointer events, and content you put in it inherits that.
 - `onActivate(id)` fires when the user activates an annotation.
 - `onBuild(viewport, tools)` fires after every build, the first one included, before `mountViewer` returns. Subscribe to the new viewport and tool controller here.
 - `onPageMount(page, mount, host)` and `onPageUnmount(page)` fire as pages enter and leave the mounted range.
@@ -486,6 +487,7 @@ On a touch screen, `draw`, `sketch`, `shape`, `redact-area` and `freetext` take 
 | Annotation                   | `Ctrl` or `Cmd` + `Shift` + arrow             | Resizes an area redaction, text box, shape, loupe, mask or signature image by 1 pt. Right and Down grow it, Left and Up shrink it |
 | Annotation                   | `Delete` or `Backspace`                       | Removes it                                                                                                                        |
 | Annotation                   | `Escape`                                      | Clears the selection                                                                                                              |
+| Anywhere, mid-drag           | `Escape`                                      | Drops an area redaction or text box being dragged out. A sticky `redact-area` also switches to `select-text`                      |
 
 The tool controller and the overlay handle the tool and annotation keys. The zoom and page keys (`+`, `=`, `-`, `Home`, `End`, `PageUp`, `PageDown`) come from `attachViewportKeys`, which the tool controller does not install. Attach it to the same container:
 
