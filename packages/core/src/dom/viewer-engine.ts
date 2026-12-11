@@ -856,6 +856,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     selectionAnchor.pageGone(page)
     // The selection loses that page's part.
     textTracker.refresh()
+    // A draft on this page leaves with its host; the tool drops it on its next pointer event.
+    if (draft.get()?.page === page) draft.set(null)
     opts.onPageUnmount?.(page)
     mount.destroy()
   }

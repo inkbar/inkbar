@@ -529,6 +529,23 @@ describe('mountViewer', () => {
     expect(container.querySelector('[data-ink-draft]')).toBeNull()
   })
 
+  it('clears the published draft when its page scrolls out and unmounts', async () => {
+    const { container, engine } = await setup('text-simple', {
+      zoom: 1,
+      buffer: 1,
+      customDrafts: true,
+      tools: [redactAreaTool()],
+    })
+    await startDraft(container, engine)
+    const element = engine.draft.get()!.element
+    const layout = engine.viewport.layout.get()
+    container.scrollTop = layout.boxes[layout.boxes.length - 1]!.top
+    container.dispatchEvent(new Event('scroll'))
+    await until(() => engine.viewport.hostFor(0) === undefined)
+    expect(element.isConnected).toBe(false)
+    expect(engine.draft.get()).toBeNull()
+  })
+
   it('rebuild turns host drafts on and off', async () => {
     const { container, engine } = await setup('text-simple', {
       tools: [redactAreaTool()],
