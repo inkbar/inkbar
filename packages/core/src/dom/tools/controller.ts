@@ -257,6 +257,24 @@ export interface ToolControllerOptions {
   onLinkHover?(link: PageLink | undefined): void
 }
 
+/** What a gesture reads from a pointer event, to build the same pointer again later. */
+function pointerAt(e: PointerEvent): PointerEventInit {
+  return {
+    pointerId: e.pointerId,
+    pointerType: e.pointerType,
+    isPrimary: e.isPrimary,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    // The press is down: a replay with no buttons would read as a missed release.
+    buttons: e.buttons || 1,
+    pressure: e.pressure,
+    shiftKey: e.shiftKey,
+    altKey: e.altKey,
+    ctrlKey: e.ctrlKey,
+    metaKey: e.metaKey,
+  }
+}
+
 /** Host-relative CSS point for a client point. */
 export function cssIn(host: HTMLElement, e: { clientX: number; clientY: number }): Point {
   const r = host.getBoundingClientRect()
@@ -371,6 +389,8 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
   let pressed: number | undefined
   /** Whether `pressed` is a touch, which a second touch turns into a pinch. */
   let pressedTouch = false
+  /** Where `pressed` was last seen, in client px, with what the gesture reads from an event. */
+  let pressedAt: PointerEventInit | undefined
   /** Pointers whose release belongs to a tool that is no longer active. */
   const swallow = new Set<number>()
   /** What the active one-shot tool made; undefined while it is ready. */
@@ -506,6 +526,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       const a = annotationId === undefined ? undefined : ctx.store.get(annotationId)
       if (a && made?.includes(a.id) && madeEdit) {
         pressed = e.pointerId
+        pressedAt = pointerAt(e)
         editingMade = true
         if (madeEdit.onPointerDown(e, hit, a.id) === true) capture(e.pointerId)
         return
@@ -515,6 +536,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       if (a && (!isTextMarkup(a) || pressFoundMade)) set('select-text')
     }
     pressed = e.pointerId
+    pressedAt = pointerAt(e)
     if (current?.onPointerDown?.(e, hit, annotationId) === true) capture(e.pointerId)
     // Whatever the tool returned: a marquee that stays within the slop is still a press.
     pressModified = e.shiftKey || e.ctrlKey || e.metaKey || e.altKey
@@ -530,6 +552,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       pressed = undefined
       presses.cancel()
     } else presses.move(e)
+    if (pressed === e.pointerId) pressedAt = pointerAt(e)
     if (editingMade) {
       madeEdit?.onPointerMove(e, hitFor(ctx, e))
       if (missed) editingMade = false
@@ -538,6 +561,17 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
     current?.onPointerMove?.(e, hitFor(ctx, e))
     if (pressed === undefined) hoverLink(e)
   }
+  /**
+   * The view moved under a still pointer: a zoom, a rotation, a resize or a scroll. The live
+   * gesture gets the pointer again as a move, so its preview shows what the next real move
+   * would. A fresh event, so a stroke takes no stale coalesced samples.
+   */
+  function replayPressed(): void {
+    if (pressed === undefined || pressedAt?.pointerId !== pressed) return
+    onMove(new PointerEvent('pointermove', pressedAt))
+  }
+  // Layout publishes before the hosts take their new size: replay once they have.
+  const stopLayout = ctx.viewport.layout.subscribe(() => queueMicrotask(replayPressed))
   /** Shows the pointer cursor over a link a press would follow (see the top of the file). */
   function hoverLink(e: PointerEvent): void {
     const link = selecting() && !onAnnotation(e.target) ? linkUnder(e) : undefined
@@ -674,6 +708,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
   doc.addEventListener('keydown', onPressEscape, { capture: true })
   ctx.root.addEventListener('keydown', onEditorEscape, { capture: true })
   ctx.root.addEventListener('touchmove', onTouchMove, { passive: false })
+  ctx.root.addEventListener('scroll', replayPressed, { passive: true })
 
   const loggedUnknown = new Set<ToolId>()
   function logUnknownOnce(id: ToolId): void {
@@ -761,6 +796,8 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       doc.removeEventListener('keydown', onPressEscape, { capture: true })
       ctx.root.removeEventListener('keydown', onEditorEscape, { capture: true })
       ctx.root.removeEventListener('touchmove', onTouchMove)
+      ctx.root.removeEventListener('scroll', replayPressed)
+      stopLayout()
       delete ctx.root.dataset.inkTool
       ctx.root.style.cursor = originalCursor
     },

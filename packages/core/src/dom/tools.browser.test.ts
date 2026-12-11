@@ -6891,6 +6891,92 @@ describe('a zoom or rotation mid-drag', () => {
     expectRect(r!.rect, a, b)
   })
 
+  /** The draft box's CSS rect, from its inline style. */
+  const boxOf = (el: HTMLElement) => ({
+    left: parseFloat(el.style.left),
+    top: parseFloat(el.style.top),
+    width: parseFloat(el.style.width),
+    height: parseFloat(el.style.height),
+  })
+  /** The CSS rect on page 0 between user point `a` and the client point `c`, as it shows now. */
+  const spanTo = (viewport: Viewport, a: UserPoint, c: { x: number; y: number }) => {
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    const from = viewport.transformFor(0).toCss(a)
+    const to = { x: c.x - h.left, y: c.y - h.top }
+    return {
+      left: Math.min(from.x, to.x),
+      top: Math.min(from.y, to.y),
+      width: Math.abs(to.x - from.x),
+      height: Math.abs(to.y - from.y),
+    }
+  }
+  const expectBox = (got: ReturnType<typeof boxOf>, want: ReturnType<typeof boxOf>) => {
+    expect(got.left).toBeCloseTo(want.left, 0)
+    expect(got.top).toBeCloseTo(want.top, 0)
+    expect(got.width).toBeCloseTo(want.width, 0)
+    expect(got.height).toBeCloseTo(want.height, 0)
+  }
+
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`redact-area: a ${how} under a still pointer redraws the live box at once`, async () => {
+      const { container, viewport, tools } = await setup()
+      tools.set('redact-area')
+      const a = userAt(viewport, 100, 100)
+      press(container, 'pointerdown', a, viewport)
+      const c = clientOf(viewport, userAt(viewport, 220, 180))
+      pointer(container, 'pointermove', c.x, c.y)
+      await change(viewport, how)
+      await settle()
+      const draft = container.querySelector<HTMLElement>('[data-ink-draft="redact"]')!
+      expectBox(boxOf(draft), spanTo(viewport, a, c))
+      pointer(container, 'pointerup', c.x, c.y)
+    })
+
+  it('redact-area: a scroll under a still pointer redraws the live box at once', async () => {
+    const { container, viewport, tools } = await setup()
+    tools.set('redact-area')
+    const a = userAt(viewport, 100, 300)
+    press(container, 'pointerdown', a, viewport)
+    const c = clientOf(viewport, userAt(viewport, 220, 400))
+    pointer(container, 'pointermove', c.x, c.y)
+    container.scrollTop += 60
+    container.dispatchEvent(new Event('scroll'))
+    await settle()
+    const draft = container.querySelector<HTMLElement>('[data-ink-draft="redact"]')!
+    expectBox(boxOf(draft), spanTo(viewport, a, c))
+    pointer(container, 'pointerup', c.x, c.y)
+  })
+
+  it('select: a zoom under a still pointer redraws a move at once', async () => {
+    const { doc, container, viewport, tools } = await setup()
+    const a = doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 100, y: 600, width: 50, height: 30 },
+    })
+    await settle()
+    tools.set('select')
+    const el = viewport
+      .hostFor(0)!
+      .querySelector<HTMLElement>(`[data-annotation="${a.id}"]`)!
+    const p = clientOf(viewport, { x: 125, y: 615 })
+    pointer(el, 'pointerdown', p.x, p.y)
+    const c = clientOf(viewport, { x: 165, y: 595 })
+    pointer(container, 'pointermove', c.x, c.y)
+    await change(viewport, 'zoom')
+    await settle()
+    // The element is offset by the pointer's travel from the press, as the page shows now.
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    const from = viewport.transformFor(0).toCss({ x: 125, y: 615 })
+    const moved = viewport
+      .hostFor(0)!
+      .querySelector<HTMLElement>(`[data-annotation="${a.id}"]`)!
+    expect(moved.style.transform).toBe(
+      `translate(${c.x - h.left - from.x}px, ${c.y - h.top - from.y}px)`
+    )
+    pointer(container, 'pointerup', c.x, c.y)
+  })
+
   for (const how of ['zoom', 'rotate'] as const)
     it(`draw: a ${how} mid-stroke keeps the later points under the pointer`, async () => {
       const { doc, container, viewport, tools } = await setup()
