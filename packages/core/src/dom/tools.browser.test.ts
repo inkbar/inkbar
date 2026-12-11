@@ -6663,6 +6663,13 @@ describe('a zoom or rotation mid-drag', () => {
     expect(r.width).toBeCloseTo(Math.abs(a.x - b.x), 0)
     expect(r.height).toBeCloseTo(Math.abs(a.y - b.y), 0)
   }
+  /** Page 0's handle `name` on annotation `id`, once the overlay has drawn it. */
+  async function handleOf(viewport: Viewport, id: string, name: string) {
+    await settle()
+    return viewport
+      .hostFor(0)!
+      .querySelector<HTMLElement>(`[data-annotation="${id}"] > [data-handle="${name}"]`)!
+  }
   const created = (doc: InkDocument, type: string) =>
     doc.annotations.list.get().filter((x) => x.type === type)
 
@@ -6695,52 +6702,155 @@ describe('a zoom or rotation mid-drag', () => {
     })
   }
 
-  it('freetext: a zoom mid-drag keeps the text box between the press and the release', async () => {
-    const { doc, container, viewport, tools } = await setup()
-    tools.set('freetext')
-    const a = userAt(viewport, 100, 100)
-    const b = userAt(viewport, 260, 180)
-    press(container, 'pointerdown', a, viewport)
-    press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
-    await change(viewport, 'zoom')
-    press(container, 'pointermove', b, viewport)
-    press(container, 'pointerup', b, viewport)
-    await userEvent.keyboard('Hi{Escape}')
-    const [box] = created(doc, 'freetext')
-    expectRect(box!.rect, a, b)
-  })
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`freetext: a ${how} mid-drag keeps the text box between the press and the release`, async () => {
+      const { doc, container, viewport, tools } = await setup()
+      tools.set('freetext')
+      const a = userAt(viewport, 100, 100)
+      const b = userAt(viewport, 260, 180)
+      press(container, 'pointerdown', a, viewport)
+      press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', b, viewport)
+      press(container, 'pointerup', b, viewport)
+      await userEvent.keyboard('Hi{Escape}')
+      const [box] = created(doc, 'freetext')
+      expectRect(box!.rect, a, b)
+    })
 
-  it('shape: a zoom mid-drag keeps the shape between the press and the release', async () => {
-    const { doc, container, viewport, tools } = await setup()
-    tools.set('shape')
-    const a = userAt(viewport, 100, 100)
-    const b = userAt(viewport, 220, 180)
-    press(container, 'pointerdown', a, viewport)
-    press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
-    await change(viewport, 'zoom')
-    press(container, 'pointermove', b, viewport)
-    press(container, 'pointerup', b, viewport)
-    const [sq] = created(doc, 'square')
-    expectRect(sq!.rect, a, b)
-  })
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`shape: a ${how} mid-drag keeps the shape between the press and the release`, async () => {
+      const { doc, container, viewport, tools } = await setup()
+      tools.set('shape')
+      const a = userAt(viewport, 100, 100)
+      const b = userAt(viewport, 220, 180)
+      press(container, 'pointerdown', a, viewport)
+      press(container, 'pointermove', userAt(viewport, 150, 150), viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', b, viewport)
+      press(container, 'pointerup', b, viewport)
+      const [sq] = created(doc, 'square')
+      expectRect(sq!.rect, a, b)
+    })
 
-  it('draw: a zoom mid-stroke keeps the later points under the pointer', async () => {
-    const { doc, container, viewport, tools } = await setup()
-    tools.set('draw')
-    const a = userAt(viewport, 100, 100)
-    const m = userAt(viewport, 150, 130)
-    const b = userAt(viewport, 220, 180)
-    press(container, 'pointerdown', a, viewport)
-    press(container, 'pointermove', m, viewport)
-    await change(viewport, 'zoom')
-    press(container, 'pointermove', b, viewport)
-    press(container, 'pointerup', b, viewport)
-    const [ink] = created(doc, 'ink')
-    if (ink?.type !== 'ink') throw new Error('no ink')
-    const points = ink.inklist[0]!
-    const last = points[points.length - 1]!
-    expect(points[0]!.x).toBeCloseTo(a.x, 0)
-    expect(last.x).toBeCloseTo(b.x, 0)
-    expect(last.y).toBeCloseTo(b.y, 0)
-  })
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`select: a ${how} mid-drag moves the annotation by the pointer travel in user space`, async () => {
+      const { doc, container, viewport, tools } = await setup()
+      const a = doc.annotations.add({
+        type: 'square',
+        page: 0,
+        rect: { x: 100, y: 600, width: 50, height: 30 },
+      })
+      await settle()
+      tools.set('select')
+      const el = viewport.hostFor(0)!.querySelector(`[data-annotation="${a.id}"]`)!
+      const c = clientOf(viewport, { x: 125, y: 600 })
+      pointer(el, 'pointerdown', c.x, c.y)
+      press(container, 'pointermove', { x: 135, y: 600 }, viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', { x: 165, y: 580 }, viewport)
+      press(container, 'pointerup', { x: 165, y: 580 }, viewport)
+      const r = doc.annotations.get(a.id)!.rect
+      expect(r.x).toBeCloseTo(140, 3)
+      expect(r.y).toBeCloseTo(580, 3)
+    })
+
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`a ${how} mid-resize puts the dragged corner under the pointer`, async () => {
+      const { doc, container, viewport } = await setup()
+      const a = doc.annotations.add({
+        type: 'square',
+        page: 0,
+        rect: { x: 100, y: 600, width: 50, height: 30 },
+      })
+      doc.annotations.select([a.id])
+      const c = clientOf(viewport, { x: 150, y: 600 })
+      pointer(await handleOf(viewport, a.id, 'se'), 'pointerdown', c.x, c.y)
+      press(container, 'pointermove', { x: 160, y: 595 }, viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', { x: 170, y: 590 }, viewport)
+      press(container, 'pointerup', { x: 170, y: 590 }, viewport)
+      const r = doc.annotations.get(a.id)!.rect
+      expect(r.x).toBeCloseTo(100, 3)
+      expect(r.y).toBeCloseTo(590, 3)
+      expect(r.width).toBeCloseTo(70, 3)
+      expect(r.height).toBeCloseTo(40, 3)
+    })
+
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`a ${how} mid-drag of a line end puts the end under the pointer`, async () => {
+      const { doc, container, viewport } = await setup()
+      const a = doc.annotations.add({
+        type: 'line',
+        page: 0,
+        start: { x: 100, y: 600 },
+        end: { x: 200, y: 650 },
+        width: 2,
+      })
+      doc.annotations.select([a.id])
+      const c = clientOf(viewport, { x: 200, y: 650 })
+      pointer(await handleOf(viewport, a.id, 'end'), 'pointerdown', c.x, c.y)
+      press(container, 'pointermove', { x: 210, y: 655 }, viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', { x: 220, y: 660 }, viewport)
+      press(container, 'pointerup', { x: 220, y: 660 }, viewport)
+      const next = doc.annotations.get(a.id)!
+      if (next.type !== 'line') throw new Error('not a line')
+      expect(next.start).toEqual({ x: 100, y: 600 })
+      expect(next.end.x).toBeCloseTo(220, 3)
+      expect(next.end.y).toBeCloseTo(660, 3)
+    })
+
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`select: a ${how} mid-marquee selects what the box between the press and the release meets`, async () => {
+      const { doc, container, viewport, tools } = await setup()
+      const a = doc.annotations.add({
+        type: 'redact',
+        page: 0,
+        rect: { x: 100, y: 600, width: 50, height: 30 },
+      })
+      // Inside the box the stale transform would draw, outside the right one.
+      doc.annotations.add({
+        type: 'redact',
+        page: 0,
+        rect: { x: 200, y: 600, width: 50, height: 30 },
+      })
+      await settle()
+      tools.set('select')
+      press(container, 'pointerdown', { x: 90, y: 640 }, viewport)
+      press(container, 'pointermove', { x: 120, y: 620 }, viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', { x: 160, y: 590 }, viewport)
+      const want = viewport
+        .transformFor(0)
+        .toCssRect({ x: 90, y: 590, width: 70, height: 50 })
+      const marquee = container.querySelector<HTMLElement>('[data-ink-marquee]')!
+      expect(parseFloat(marquee.style.left)).toBeCloseTo(want.left, 0)
+      expect(parseFloat(marquee.style.top)).toBeCloseTo(want.top, 0)
+      expect(parseFloat(marquee.style.width)).toBeCloseTo(want.width, 0)
+      expect(parseFloat(marquee.style.height)).toBeCloseTo(want.height, 0)
+      press(container, 'pointerup', { x: 160, y: 590 }, viewport)
+      expect(doc.annotations.selection.get()).toEqual([a.id])
+    })
+
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`draw: a ${how} mid-stroke keeps the later points under the pointer`, async () => {
+      const { doc, container, viewport, tools } = await setup()
+      tools.set('draw')
+      const a = userAt(viewport, 100, 100)
+      const m = userAt(viewport, 150, 130)
+      const b = userAt(viewport, 220, 180)
+      press(container, 'pointerdown', a, viewport)
+      press(container, 'pointermove', m, viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', b, viewport)
+      press(container, 'pointerup', b, viewport)
+      const [ink] = created(doc, 'ink')
+      if (ink?.type !== 'ink') throw new Error('no ink')
+      const points = ink.inklist[0]!
+      const last = points[points.length - 1]!
+      expect(points[0]!.x).toBeCloseTo(a.x, 0)
+      expect(last.x).toBeCloseTo(b.x, 0)
+      expect(last.y).toBeCloseTo(b.y, 0)
+    })
 })
