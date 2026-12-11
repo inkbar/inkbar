@@ -4545,6 +4545,40 @@ describe('selection editing', () => {
     window.getSelection()?.removeAllRanges()
   })
 
+  it('select-text: a zoom and scroll between the press on a highlight and the drag keep the text it pressed', async () => {
+    const { doc, viewport, container } = await setup()
+    const { items } = await doc.text(0)
+    const first = items.find((i) => i.str.startsWith('Hello'))!
+    const { hl, x, y, poly } = await helloHighlight(doc, viewport)
+    window.getSelection()?.removeAllRanges()
+    pointer(poly, 'pointerdown', x, y)
+    viewport.setZoom(2)
+    await until(
+      () =>
+        viewport.transformFor(0).zoom === 2 &&
+        Math.abs(
+          viewport.hostFor(0)!.getBoundingClientRect().width -
+            viewport.transformFor(0).cssWidth
+        ) < 1
+    )
+    // Bring the pressed line back into view: the zoom kept the view's centre still.
+    const line = viewport.transformFor(0).toCss({ x: first.rect.x, y: first.rect.y })
+    container.scrollTop += viewport.hostFor(0)!.getBoundingClientRect().top + line.y - 200
+    container.dispatchEvent(new Event('scroll'))
+    await settle()
+    const h = viewport.hostFor(0)!.getBoundingClientRect()
+    const end = viewport.transformFor(0).toCss({
+      x: first.rect.x + 40,
+      y: first.rect.y + first.rect.height / 2,
+    })
+    pointer(document.body, 'pointermove', h.left + end.x, h.top + end.y)
+    pointer(document.body, 'pointerup', h.left + end.x, h.top + end.y)
+    expect(doc.annotations.get(hl.id)!.rect).toEqual(hl.rect)
+    // From the pressed letter a few letters on, along the line it pressed.
+    expect(window.getSelection()?.toString()).toMatch(/^H?ello/)
+    window.getSelection()?.removeAllRanges()
+  })
+
   it('a highlight with a reply draws no note, and a drag across it still selects text', async () => {
     const { doc, viewport, tools, container } = await setup()
     const { hl, x, y, host } = await helloHighlight(doc, viewport)
