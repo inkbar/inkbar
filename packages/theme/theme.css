@@ -374,8 +374,9 @@
     fill: none;
   }
 
-  /* Edit handles on a selected annotation: shown with the select tools, and on what a creation
-     tool just made (`data-ink-made`). */
+  /* Edit handles on a selected annotation: shown with the select tools, on what a creation
+     tool just made (`data-ink-made`) and on the types the active tool edits
+     (`data-ink-edits`). */
   :where(.ink-handle) {
     box-sizing: border-box;
     border: 1px solid var(--ink-accent);
@@ -387,7 +388,8 @@
     [data-ink-tool]:not(
         [data-ink-tool='select'],
         [data-ink-tool='select-text'],
-        [data-ink-made]
+        [data-ink-made],
+        [data-ink-edits]
       )
       .ink-handle
   ) {
@@ -545,7 +547,8 @@
   :where(
     [data-ink-tool='select'] .ink-annotation,
     [data-ink-tool='select-text'] .ink-annotation,
-    [data-ink-made] .ink-annotation[data-state='selected']
+    [data-ink-made] .ink-annotation[data-state='selected'],
+    [data-ink-edits~='redact'] .ink-annotation[data-type='redact']
   ) {
     cursor: move;
   }

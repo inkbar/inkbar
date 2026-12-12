@@ -307,7 +307,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         store.canEdit(a) &&
         !store._isPinned(id) &&
         state === 'selected' &&
-        editsSelection()
+        editsSelection(a.type)
         ? handleSpec(node, a)
         : { kind: 'none' }
     )
@@ -355,15 +355,17 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   /**
    * True while the tool controller marks the tool root (an ancestor) with a select tool,
    * `data-ink-tool="select"` or `"select-text"`, or with `data-ink-made`: what a creation tool
-   * just made can be moved and resized too.
+   * just made can be moved and resized too. So can a type the active tool edits, listed in
+   * `data-ink-edits`.
    */
-  function editsSelection(): boolean {
+  function editsSelection(type: Annotation['type']): boolean {
     const root = opts.host.closest('[data-ink-tool]')
     const tool = root?.getAttribute('data-ink-tool')
     return (
       tool === 'select' ||
       tool === 'select-text' ||
-      root?.hasAttribute('data-ink-made') === true
+      root?.hasAttribute('data-ink-made') === true ||
+      root?.getAttribute('data-ink-edits')?.split(' ').includes(type) === true
     )
   }
   // Re-sync handles on a tool switch. The controller's root is normally the viewport
@@ -379,7 +381,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     })
     toolObserver.observe(toolRoot, {
       attributes: true,
-      attributeFilter: ['data-ink-tool', 'data-ink-made'],
+      attributeFilter: ['data-ink-tool', 'data-ink-made', 'data-ink-edits'],
     })
   }
 

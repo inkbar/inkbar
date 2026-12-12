@@ -683,7 +683,7 @@ describe('theme.css', () => {
     expect(declsFor('.ink-outline-empty)')).toMatch(/var\(--ink-muted-fg\)/)
   })
 
-  it('draws edit handles and hides them outside the select tools and the made state', () => {
+  it('draws edit handles and hides them outside the select tools, the made state and a tool that edits', () => {
     const handle = rules.find((r) => r.selector === ':where(.ink-handle)')
     expect(handle?.toString()).toMatch(/border:\s*1px solid var\(--ink-accent\)/)
     const hidden = rules.find((r) =>
@@ -692,7 +692,7 @@ describe('theme.css', () => {
         .replace(/\( /g, '(')
         .replace(/ \)/g, ')')
         .includes(
-          "[data-ink-tool]:not([data-ink-tool='select'], [data-ink-tool='select-text'], [data-ink-made]) .ink-handle"
+          "[data-ink-tool]:not([data-ink-tool='select'], [data-ink-tool='select-text'], [data-ink-made], [data-ink-edits]) .ink-handle"
         )
     )
     expect(hidden?.toString()).toMatch(/display:\s*none/)

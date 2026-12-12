@@ -1,6 +1,6 @@
-// The controller writes two things to the root: `data-ink-tool="<id>"` (a marker for themes
-// and tests; `data-tool` belongs to toolbar buttons) and `style.cursor` from the active tool.
-// Both are structural, and both are removed on destroy.
+// The controller writes to the root: `data-ink-tool="<id>"` (a marker for themes and tests;
+// `data-tool` belongs to toolbar buttons), `data-ink-made` and `data-ink-edits` (below) and
+// `style.cursor` from the active tool. All are structural, and all are removed on destroy.
 //
 // `pointerdown` is listened for in the capture phase. The overlay stops propagation of presses
 // on annotation shapes other than text markup (so a creation tool never starts a drag from
@@ -43,6 +43,17 @@
 // double-click) commits and ends the tool, as in a new box. Delete and
 // Backspace go to the selection editor too, so the made item can be removed without switching.
 //
+// A sticky tool may name annotation types it edits (`edits`). The root then carries
+// `data-ink-edits="<types>"` while the tool is active, and a press on an annotation of one of
+// those types, or on its handles, goes to the same selection editor: a drag moves it, a handle
+// resizes it, and the tool stays on. Delete and Backspace go there too while every selected
+// annotation is of one of those types.
+//
+// A press the tool or the selection editor keeps from the browser (`preventDefault`) would
+// leave focus where it was, such as on the toolbar button that picked the tool, and the
+// tool's keys never reach the root from there. So that press moves focus to the root, as an
+// unhandled press on it does.
+//
 // The controller reports presses nothing else acted on (`onPress`, timed by press.ts): a still
 // press or a touch or pen long press on a mounted page, under `select-text` or `select` only.
 // A creation tool owns every press, even a still click that makes nothing. Presses on an
@@ -84,6 +95,7 @@ import { unknownTool } from './unknown'
 
 import type { InkMessages, Label } from '../../messages'
 import type { AnnotationStore } from '../../model/annotations/store'
+import type { Annotation } from '../../model/annotations/types'
 import type { Point } from '../../model/geometry'
 import type { PageLink } from '../../model/links'
 import type { SignatureLibrary } from '../../model/signatures'
@@ -174,6 +186,12 @@ export interface Tool<O extends object = object> {
   icon?: IconNode
   /** Default sticky. */
   kind?: ToolKind
+  /**
+   * Annotation types a sticky tool edits in place. A press on one of them, or on its handles,
+   * moves or resizes it as under a select tool and never reaches the tool, which stays on. A
+   * locked one is selected and stays put. A one-shot tool ignores the list.
+   */
+  edits?: readonly Annotation['type'][]
   cursor: string
   /**
    * When true, one finger drags with the tool over the document instead of scrolling it,
@@ -400,7 +418,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
   let pressFoundMade = false
   /** Whether the press now under way commits an open editor or closes an open popover. */
   let pressDismisses = false
-  /** Moves and resizes what the active one-shot tool made. */
+  /** Moves and resizes what the active one-shot tool made and what the active tool edits. */
   let madeEdit: SelectionEdit | undefined
   /** The press now under way went to `madeEdit`, not the tool. */
   let editingMade = false
@@ -525,23 +543,61 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       }
       const a = annotationId === undefined ? undefined : ctx.store.get(annotationId)
       if (a && made?.includes(a.id) && madeEdit) {
-        pressed = e.pointerId
-        pressedAt = pointerAt(e)
-        editingMade = true
-        if (madeEdit.onPointerDown(e, hit, a.id) === true) capture(e.pointerId)
+        editPress(e, hit, a.id)
         return
       }
       // Text markup counts as another annotation once the tool has made something; while it
       // is ready the tool may claim the press (area redaction draws from it).
       if (a && (!isTextMarkup(a) || pressFoundMade)) set('select-text')
     }
+    const edited = annotationId === undefined ? undefined : ctx.store.get(annotationId)
+    if (edited && edits()?.includes(edited.type) && madeEdit) {
+      editPress(e, hit, edited.id)
+      return
+    }
     pressed = e.pointerId
     pressedAt = pointerAt(e)
     if (current?.onPointerDown?.(e, hit, annotationId) === true) capture(e.pointerId)
+    focusRoot(e)
     // Whatever the tool returned: a marquee that stays within the slop is still a press.
     pressModified = e.shiftKey || e.ctrlKey || e.metaKey || e.altKey
     if (reportable && pressed === e.pointerId)
       presses.down(e, { page: hit.page, point: hit.user, pointerType: pointerTypeOf(e) })
+  }
+  /** Hands the press on annotation `id` to the selection editor instead of the tool. */
+  function editPress(e: PointerEvent, hit: PageHit | undefined, id: string): void {
+    pressed = e.pointerId
+    pressedAt = pointerAt(e)
+    editingMade = true
+    if (madeEdit!.onPointerDown(e, hit, id) === true) capture(e.pointerId)
+    focusRoot(e)
+  }
+  /** Moves focus to the root for a press kept from the browser (see the top of the file). */
+  function focusRoot(e: PointerEvent): void {
+    if (!e.defaultPrevented) return
+    // In a shadow tree the document's focused element is the host, so ask the root's own tree.
+    const tree = ctx.root.getRootNode() as Document | ShadowRoot
+    const focused = tree.activeElement
+    if (focused && ctx.root.contains(focused)) return
+    // A host's bare container takes focus from script once it has a `tabindex`.
+    if (!ctx.root.hasAttribute('tabindex')) ctx.root.tabIndex = -1
+    // No focus ring: the pointer moved focus here, whatever picked the tool.
+    ctx.root.focus({ preventScroll: true, focusVisible: false })
+  }
+  /** The types the active tool edits in place: a sticky tool's `edits`, when it has any. */
+  function edits(): readonly Annotation['type'][] | undefined {
+    if (!current?.edits?.length || current.kind === 'one-shot') return undefined
+    return current.edits
+  }
+  /** Whether something is selected and all of it is of a type the active tool edits. */
+  function editsSelected(): boolean {
+    const types = edits()
+    const selected = ctx.store.selection.get()
+    if (!types || selected.length === 0) return false
+    return selected.every((id) => {
+      const a = ctx.store.get(id)
+      return a !== undefined && types.includes(a.type)
+    })
   }
   const onMove = (e: PointerEvent): void => {
     if (!e.isPrimary || foreign(e)) return
@@ -641,7 +697,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       ctx.done()
       return
     }
-    if (made && (e.key === 'Delete' || e.key === 'Backspace')) {
+    if ((made || editsSelected()) && (e.key === 'Delete' || e.key === 'Backspace')) {
       madeEdit?.onKeyDown(e)
       return
     }
@@ -732,9 +788,12 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
     // After `deactivate`, which may commit an open edit and report it made.
     clearMade()
     current = next
-    madeEdit = next.kind === 'one-shot' ? createSelectionEdit(ctx) : undefined
+    madeEdit = next.kind === 'one-shot' || edits() ? createSelectionEdit(ctx) : undefined
     next.activate(ctx)
     ctx.root.dataset.inkTool = id
+    const edited = edits()
+    if (edited) ctx.root.dataset.inkEdits = edited.join(' ')
+    else delete ctx.root.dataset.inkEdits
     ctx.root.style.cursor = next.cursor
     overLink = false
     hover(undefined)
@@ -799,6 +858,7 @@ export function createToolController(opts: ToolControllerOptions): ToolControlle
       ctx.root.removeEventListener('scroll', replayPressed)
       stopLayout()
       delete ctx.root.dataset.inkTool
+      delete ctx.root.dataset.inkEdits
       ctx.root.style.cursor = originalCursor
     },
   }
