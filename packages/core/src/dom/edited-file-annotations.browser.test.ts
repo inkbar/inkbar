@@ -63,7 +63,8 @@ function mount(
   doc: InkDocument,
   page = 0,
   tool?: string,
-  isCustom?: (a: Annotation) => boolean
+  isCustom?: (a: Annotation) => boolean,
+  decorate?: (a: Annotation) => { title: string }
 ) {
   const info = doc.pages[page]!
   const host = mountContainer(Math.ceil(info.width), Math.ceil(info.height))
@@ -77,6 +78,7 @@ function mount(
     store: doc.annotations,
     devicePixelRatio: 1,
     ...(isCustom ? { isCustom } : {}),
+    ...(decorate ? { decorate } : {}),
   })
   cleanup.push(() => {
     mounted.destroy()
@@ -564,6 +566,12 @@ describe('the hide set of each page', () => {
 })
 
 describe('a locked file annotation', () => {
+  it('keeps its own title when the app decorates it with one', async () => {
+    const doc = await open('other-locked')
+    const page = mount(doc, 0, 'select', undefined, () => ({ title: 'Marked by Sam' }))
+    expect(page.element('pdf:0:27R')!.title).toBe(en.fileAnnotationLocked.author)
+  })
+
   it('can be selected, shows no handles, cannot be moved, and says why', async () => {
     const doc = await open('other-locked')
     const page = mount(doc, 0, 'select')

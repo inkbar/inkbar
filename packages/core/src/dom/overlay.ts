@@ -107,8 +107,8 @@ export interface CanvasCopies {
 const NONE: ReadonlySet<string> = new Set()
 
 /**
- * Data attributes, classes and a description an app adds to an annotation's element, to style
- * or find its own marks. Each `data` key is written as `data-<key>`.
+ * Data attributes, classes, a description and a title an app adds to an annotation's element,
+ * to style, find or explain its own marks. Each `data` key is written as `data-<key>`.
  */
 export interface AnnotationDecoration {
   /** Written as data-<key>; keys are lower-case kebab (/^[a-z][a-z0-9-]*$/). */
@@ -119,6 +119,12 @@ export interface AnnotationDecoration {
    * Written as `aria-description`.
    */
   description?: string
+  /**
+   * Words pointer users see when they hover the annotation, such as who made it. Written as
+   * `title`. An annotation the viewer will not move or restyle keeps its own title, which says
+   * why.
+   */
+  title?: string
 }
 
 /** Returns the decoration for an annotation's element, or undefined for none. */
@@ -414,25 +420,32 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     setFlag(node, 'locked', !store.canEdit(a))
     setFlag(node, 'inkPinned', store._isPinned(a.id))
     node.setAttribute('aria-label', ariaLabel(a, messages.get().messages))
-    applyLockSentence(node, a, messages.get().messages)
     applyDecoration(node, a)
   }
 
+  /** The title each element's decoration asked for. */
+  const titles = new WeakMap<HTMLElement, string>()
+
   /**
    * A file annotation the viewer will not move or restyle says why as its title, which pointer
-   * users see on hover and screen readers announce as its description. Nothing for the others.
+   * users see on hover and screen readers announce as its description. The others show the
+   * title their decoration gives, if any.
    */
-  function applyLockSentence(node: HTMLElement, a: Annotation, m: InkMessages): void {
+  function applyTitle(node: HTMLElement, a: Annotation, m: InkMessages): void {
     const sentence = !store.canEdit(a)
       ? fileLockSentence(a, m, store.canRemove(a), {
           hostRendered: opts.isCustom?.(a) === true,
         })
       : undefined
-    if (sentence === undefined) node.removeAttribute('title')
-    else if (node.title !== sentence) node.title = sentence
+    const title = sentence ?? titles.get(node)
+    if (title === undefined) node.removeAttribute('title')
+    else if (node.title !== title) node.title = title
   }
 
-  /** The app's data attributes, classes and description, from `decorate`; a throw adds none. */
+  /**
+   * The app's data attributes, classes, description and title, from `decorate`; a throw adds
+   * none. The element's title follows.
+   */
   function applyDecoration(node: HTMLElement, a: Annotation): void {
     let decoration: AnnotationDecoration | undefined
     try {
@@ -440,6 +453,9 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     } catch (error) {
       console.error(error)
     }
+    if (decoration?.title) titles.set(node, decoration.title)
+    else titles.delete(node)
+    applyTitle(node, a, messages.get().messages)
     const prev = decorated.get(node)
     if (!decoration && !prev) return
     const next: Applied = { data: new Set(), classes: new Set(), description: false }
@@ -885,7 +901,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
       const a = store.get(id)
       if (!a) continue
       node.setAttribute('aria-label', ariaLabel(a, m))
-      applyLockSentence(node, a, m)
+      applyTitle(node, a, m)
     }
     for (const field of root.querySelectorAll('[data-ink-editor]'))
       field.setAttribute('aria-label', m.annotations.freetext)
