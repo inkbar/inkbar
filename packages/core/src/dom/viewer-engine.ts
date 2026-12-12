@@ -22,7 +22,7 @@ import { createMemoryStorage, type InkStorage } from '../model/storage'
 
 import { editingPaused } from './editing-paused'
 import { createEngineNotice } from './engine-notice'
-import { hasControl, type SignFieldRequest } from './form-layer'
+import { hasControl, type FormsMode, type SignFieldRequest } from './form-layer'
 import { pageStopOrder } from './form-order'
 import { createMarkFocus, type MarkFocus, type MarkFocusController } from './mark-focus'
 import {
@@ -151,6 +151,17 @@ export interface MountViewerOptions {
    */
   formHighlight?: boolean
   /**
+   * False leaves the file's links out: no link elements, no Tab stops, and a press on one does
+   * nothing. Default true. The outline and `navigation` still work.
+   */
+  links?: boolean
+  /**
+   * What the pages do with the file's form fields: `'editable'` (the default), `'readonly'`
+   * (values shown; no input, focus or Tab stop) or `'off'` (no field controls; the page shows
+   * the fields as the file draws them). See `FormsMode`.
+   */
+  forms?: FormsMode
+  /**
    * How Tab reaches the marks: annotations and plugin marks. `'tab'` (the default): each mark
    * is a Tab stop of its own. `'roving'`: the marks are one Tab stop together, so Tab enters the
    * viewer once and leaves it with the next press.
@@ -272,6 +283,8 @@ export interface ViewerEngine {
     pinchZoom?: boolean
     customAnnotations?: boolean
     customDrafts?: boolean
+    links?: boolean
+    forms?: FormsMode
   }): void
   /**
    * Runs `decorateAnnotation` (or the plugins' `decorate`) again for every mounted annotation
@@ -459,6 +472,11 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   let buffer = opts.buffer
   let pinchZoom = opts.pinchZoom
   let custom = opts.customAnnotations ?? false
+  let linksOn = opts.links ?? true
+  let forms: FormsMode = opts.forms ?? 'editable'
+  /** The links the pages show and follow: none while `links` is off. */
+  const pageLinks = (page: number): readonly PageLink[] =>
+    linksOn ? doc.links(page) : []
   let customDrafts = opts.customDrafts ?? false
   const draft = writable<DraftState | null>(null)
   const draftReporter = {
@@ -578,6 +596,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       // While a build mounts its pages, `tools` is unset or the old controller; the build
       // refreshes the fields once its controller exists.
       formActive: formsActive,
+      links: linksOn,
+      forms,
       onSignField: (req) => opts.onSignField?.(req),
       followLink: (target, o) => void navigation.follow(target, o),
       ...(layers ? { layers } : {}),
@@ -621,6 +641,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
 
   /** Whether form fields take input under the active tool. */
   const formsActive = (): boolean => {
+    if (forms !== 'editable') return false
     const id = (tools as ToolController | undefined)?.active.get()
     return id !== undefined && FORM_TOOLS.has(id)
   }
@@ -639,7 +660,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     const shown = (widgets.get(page) ?? []).filter(
       (w) => !(state[w.id]?.hidden ?? (w.hidden || w.printOnly))
     )
-    const links = doc.links(page).filter((l) => l.target.kind !== 'unsupported')
+    const links = pageLinks(page).filter((l) => l.target.kind !== 'unsupported')
     if (shown.length === 0 && links.length === 0) return undefined
     const rects = new Map<string, Rect>([
       ...shown.map((w) => [w.id, w.rect] as const),
@@ -944,7 +965,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       host
         ?.querySelector(`[data-ink-link-layer] [data-ink-link="${CSS.escape(l.id)}"]`)
         ?.getAttribute('aria-disabled') === 'true'
-    const links = doc.links(page)
+    const links = pageLinks(page)
     for (let i = links.length - 1; i >= 0; i--) {
       const l = links[i]!
       const hit = l.quads?.length
@@ -1128,6 +1149,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       if (next.pinchZoom !== undefined) pinchZoom = next.pinchZoom
       if (next.customAnnotations !== undefined) custom = next.customAnnotations
       if (next.customDrafts !== undefined) customDrafts = next.customDrafts
+      if (next.links !== undefined) linksOn = next.links
+      if (next.forms !== undefined) forms = next.forms
       build(state)
     },
     redecorate() {

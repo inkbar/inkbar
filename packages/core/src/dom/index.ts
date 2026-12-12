@@ -126,7 +126,7 @@ export type {
 } from './plugins/layer'
 export { createPageMount } from './page-mount'
 export type { PageLayer, PageMount, PageMountOptions } from './page-mount'
-export type { FormLayer, SignFieldRequest } from './form-layer'
+export type { FormLayer, FormsMode, SignFieldRequest } from './form-layer'
 export {
   allTools,
   createToolController,

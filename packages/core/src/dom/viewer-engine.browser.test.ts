@@ -930,3 +930,50 @@ describe('text selection', () => {
     expect(engine.markSelection('redact')).toEqual([])
   })
 })
+
+describe('links and forms options', () => {
+  const canvasShown = (container: HTMLElement) =>
+    until(() => container.querySelector('.ink-page[data-page="0"] canvas') !== null)
+
+  it('links: false mounts no links, and a rebuild brings them back', async () => {
+    const { container, engine } = await setup('links', { links: false })
+    await canvasShown(container)
+    await settle()
+    expect(container.querySelector('[data-ink-link-layer]')).toBeNull()
+    expect(container.querySelector('.ink-link')).toBeNull()
+    expect(engine.pages.get(0)!.links).toBeUndefined()
+    engine.rebuild({ links: true })
+    await until(() => container.querySelector('.ink-link') !== null)
+  })
+
+  it('forms: readonly shows the fields and gives them no input or Tab stop', async () => {
+    const { container, engine } = await setup('form-fields', { forms: 'readonly' })
+    await until(() => container.querySelector('.ink-form-control') !== null)
+    await settle()
+    const controls = () => [
+      ...container.querySelectorAll<HTMLElement>('.ink-form-control'),
+    ]
+    const boxes = () => [...container.querySelectorAll<HTMLElement>('.ink-form-widget')]
+    expect(controls().length).toBeGreaterThan(1)
+    expect(controls().every((c) => c.tabIndex === -1)).toBe(true)
+    expect(boxes().every((b) => b.style.pointerEvents === 'none')).toBe(true)
+    engine.rebuild({ forms: 'editable' })
+    await until(() => controls().some((c) => c.tabIndex === 0))
+    expect(boxes().some((b) => b.style.pointerEvents === 'auto')).toBe(true)
+  })
+
+  it('forms: off mounts no fields and leaves them to the canvas', async () => {
+    const { container, engine } = await setup('form-fields', { forms: 'off' })
+    await canvasShown(container)
+    await settle()
+    expect(container.querySelector('[data-ink-form-layer]')).toBeNull()
+    expect(container.querySelector('.ink-form-control')).toBeNull()
+    const mount = engine.pages.get(0)!
+    expect(mount.form).toBeUndefined()
+    // The canvas leaves no widget out: it draws them as the file does.
+    expect(mount.renderer.leftOut.get().size).toBe(0)
+    engine.rebuild({ forms: 'editable' })
+    await until(() => container.querySelector('.ink-form-control') !== null)
+    await until(() => engine.pages.get(0)!.renderer.leftOut.get().size > 0)
+  })
+})

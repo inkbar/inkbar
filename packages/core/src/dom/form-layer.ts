@@ -111,6 +111,14 @@ export interface FormLayer {
   destroy(): void
 }
 
+/**
+ * What the pages do with the file's form fields. `'editable'` (the default): the fields take
+ * input. `'readonly'`: the fields show their values and take no input, no focus and no Tab
+ * stop. `'off'`: no field controls at all; the page shows the fields as the file draws them,
+ * so values set from outside the file do not show.
+ */
+export type FormsMode = 'editable' | 'readonly' | 'off'
+
 /** What a widget shows: the field's value, its formatted text and any script state. */
 export interface WidgetState {
   value: FieldValue | undefined

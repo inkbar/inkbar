@@ -39,6 +39,7 @@ import type { InkDocument, InkError } from '@inkbar/core'
 import type {
   DraftState,
   FitPadding,
+  FormsMode,
   LayoutMode,
   MarkSlotProps,
   PageMount,
@@ -64,6 +65,14 @@ const props = withDefaults(
     buffer?: number
     /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
     pinchZoom?: boolean
+    /** False leaves the file's links out: no link elements and no Tab stops. Default true. */
+    links?: boolean
+    /**
+     * What the pages do with the file's form fields: `'editable'` (the default), `'readonly'`
+     * (values shown; no input, focus or Tab stop) or `'off'` (no field controls; the page shows
+     * the fields as the file draws them).
+     */
+    forms?: FormsMode
     /**
      * Records keys (`<plugin>.<records>`) whose marks the `mark` slot renders. Without the slot,
      * the marks keep their default look.
@@ -77,6 +86,8 @@ const props = withDefaults(
     fitPadding: undefined,
     buffer: 2,
     pinchZoom: true,
+    links: true,
+    forms: 'editable',
     customMarks: undefined,
   }
 )
@@ -325,6 +336,8 @@ function setup(): void {
     ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
     buffer: props.buffer,
     pinchZoom: props.pinchZoom,
+    links: props.links,
+    forms: props.forms,
     tool: kept?.tool ?? ctx.tool.value,
     ...(ctx.hostTools.value ? { tools: ctx.hostTools.value } : {}),
     // The engine adds the plugins' tools and layers, and decorates through the host, which
@@ -468,16 +481,24 @@ watch(
   () => props.rotation,
   (r) => engine.value?.viewport.setRotation(r)
 )
-// Gap, buffer and pinch zoom are construction options: rebuild for the same document, keeping zoom and page.
+// Gap, buffer, pinch zoom, links and forms are construction options: rebuild for the same document, keeping zoom and page.
 // The slots are already updated when this runs, so it carries the annotation slot too: a slot
 // toggle in the same tick is then recorded here and `onBeforeUpdate` finds nothing left to do.
 watch(
-  [() => props.gap, () => props.buffer, () => props.pinchZoom],
-  ([gap, buffer, pinchZoom]) =>
+  [
+    () => props.gap,
+    () => props.buffer,
+    () => props.pinchZoom,
+    () => props.links,
+    () => props.forms,
+  ],
+  ([gap, buffer, pinchZoom, links, forms]) =>
     rebuild({
       gap,
       buffer,
       pinchZoom,
+      links,
+      forms,
       customAnnotations: !!slots.annotation,
       customDrafts: !!slots.draft,
     })

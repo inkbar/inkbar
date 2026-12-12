@@ -1,6 +1,11 @@
 import { fileCopyOfId } from '../model/annotations/embedded'
 
-import { createFormLayer, type FormLayer, type SignFieldRequest } from './form-layer'
+import {
+  createFormLayer,
+  type FormLayer,
+  type FormsMode,
+  type SignFieldRequest,
+} from './form-layer'
 import { pageStopOrder } from './form-order'
 import {
   createLinkLayer,
@@ -46,6 +51,10 @@ export interface PageMountOptions {
   devicePixelRatio?: number
   /** Tints fillable form fields. Default true. */
   formHighlight?: boolean
+  /** False mounts no link layer: the file's links are not followed. Default true. */
+  links?: boolean
+  /** What the page does with form fields; see `FormsMode`. Default `'editable'`. */
+  forms?: FormsMode
   /**
    * Whether form fields take input now. Default: always. The engine passes "the default
    * pointer tool is active".
@@ -114,6 +123,8 @@ export function createPageMount(opts: PageMountOptions): PageMount {
     page,
     host,
     transform,
+    // With no form layer the canvas draws the fields, as it does for a file with none.
+    ...(opts.forms === 'off' ? { drawWidgets: true } : {}),
     ...(opts.devicePixelRatio === undefined
       ? {}
       : { devicePixelRatio: opts.devicePixelRatio }),
@@ -138,7 +149,7 @@ export function createPageMount(opts: PageMountOptions): PageMount {
   })
   let measured: { runs: TextRun[]; origin: DOMRect } | undefined
   const links =
-    document.links(page).length > 0
+    opts.links !== false && document.links(page).length > 0
       ? createLinkLayer({
           host,
           page,
@@ -172,14 +183,14 @@ export function createPageMount(opts: PageMountOptions): PageMount {
   // annotation's (to select or delete a signature that fills a field), and a press anywhere
   // else in a field's box is the field's.
   const form =
-    document.form.fields.get().length > 0
+    opts.forms !== 'off' && document.form.fields.get().length > 0
       ? createFormLayer({
           host,
           page,
           transform,
           document,
           highlight: opts.formHighlight ?? true,
-          isActive: () => opts.formActive?.() ?? true,
+          isActive: () => opts.forms !== 'readonly' && (opts.formActive?.() ?? true),
           ...(opts.messages ? { messages: opts.messages } : {}),
           ...(opts.onSignField
             ? { onSignField: (req: SignFieldRequest) => opts.onSignField?.(req) }

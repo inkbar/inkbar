@@ -10,6 +10,7 @@
     DecorateAnnotation,
     DraftSlotProps,
     FitPadding,
+    FormsMode,
     ToolId,
     ZoomValue,
   } from '@inkbar/core/dom'
@@ -22,6 +23,8 @@
     buffer = 2,
     gap = 16,
     fitPadding,
+    links = true,
+    forms = 'editable',
     pinchZoom,
     customAnnotations = false,
     customDraft = false,
@@ -42,6 +45,8 @@
     buffer?: number
     gap?: number
     fitPadding?: FitPadding | undefined
+    links?: boolean
+    forms?: FormsMode
     pinchZoom?: boolean | undefined
     customAnnotations?: boolean
     /** Renders the draft snippet as `.my-draft`, with the tool and the box's width on it. */
@@ -158,6 +163,8 @@
         buffer={options.buffer}
         gap={options.gap}
         {fitPadding}
+        {links}
+        {forms}
         {...pinchZoom === undefined ? {} : { pinchZoom }}
         loading={customLoading ? loadingSlot : undefined}
         annotation={customAnnotations ? pin : undefined}

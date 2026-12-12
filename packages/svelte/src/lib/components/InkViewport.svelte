@@ -4,6 +4,7 @@
     AnnotationSlotProps,
     DraftSlotProps,
     FitPadding,
+    FormsMode,
     LayoutMode,
     MarkSlotProps,
     ViewRotation,
@@ -28,6 +29,14 @@
     buffer?: number
     /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
     pinchZoom?: boolean
+    /** False leaves the file's links out: no link elements and no Tab stops. Default true. */
+    links?: boolean
+    /**
+     * What the pages do with the file's form fields: `'editable'` (the default), `'readonly'`
+     * (values shown; no input, focus or Tab stop) or `'off'` (no field controls; the page shows
+     * the fields as the file draws them).
+     */
+    forms?: FormsMode
     loading?: Snippet | undefined
     empty?: Snippet | undefined
     error?: Snippet<[{ error: InkError }]> | undefined
@@ -102,6 +111,8 @@
     fitPadding,
     buffer = 2,
     pinchZoom = true,
+    links = true,
+    forms = 'editable',
     loading,
     empty,
     error,
@@ -159,6 +170,8 @@
     gap: number
     buffer: number
     pinchZoom: boolean
+    links: boolean
+    forms: FormsMode
     custom: boolean
     customDrafts: boolean
   } | null = null
@@ -203,7 +216,7 @@
     build += 1
     const custom = !!annotation
     const customDrafts = !!draft
-    builtWith = { gap, buffer, pinchZoom, custom, customDrafts }
+    builtWith = { gap, buffer, pinchZoom, links, forms, custom, customDrafts }
     // The tools this viewer registers, from the same inputs; a later `tools` waits for a rebuild.
     ctx.setOpenedToolIds(toolIdsOf(ctx.hostTools, ctx.pluginHost))
     // Opened on redacted bytes: the view of the document it replaced. It is handed over once, so
@@ -224,6 +237,8 @@
       ...(fitPadding === undefined ? {} : { fitPadding }),
       buffer,
       pinchZoom,
+      links,
+      forms,
       tool: kept?.tool ?? ctx.tool,
       ...(ctx.hostTools ? { tools: ctx.hostTools } : {}),
       // The engine adds the plugins' tools and layers, and decorates through the host, which
@@ -367,6 +382,8 @@
   const buildGap = $derived(gap)
   const buildBuffer = $derived(buffer)
   const buildPinchZoom = $derived(pinchZoom)
+  const buildLinks = $derived(links)
+  const buildForms = $derived(forms)
   const buildCustom = $derived(!!annotation)
   const buildCustomDrafts = $derived(!!draft)
   $effect(() => {
@@ -374,6 +391,8 @@
       gap: buildGap,
       buffer: buildBuffer,
       pinchZoom: buildPinchZoom,
+      links: buildLinks,
+      forms: buildForms,
       custom: buildCustom,
       customDrafts: buildCustomDrafts,
     }
@@ -384,6 +403,8 @@
         built.gap === next.gap &&
         built.buffer === next.buffer &&
         built.pinchZoom === next.pinchZoom &&
+        built.links === next.links &&
+        built.forms === next.forms &&
         built.custom === next.custom &&
         built.customDrafts === next.customDrafts
       )
@@ -394,6 +415,8 @@
         gap: next.gap,
         buffer: next.buffer,
         pinchZoom: next.pinchZoom,
+        links: next.links,
+        forms: next.forms,
         customAnnotations: next.custom,
         customDrafts: next.customDrafts,
       })
