@@ -124,6 +124,12 @@ function onReady(doc: InkDocument): void {
             >
               Pin
             </span>
+            <!-- A highlight the host draws as a box over the whole mark. -->
+            <div
+              v-if="annotation.type === 'highlight'"
+              class="my-highlight"
+              style="position: absolute; inset: 0"
+            />
             <template v-if="annotation.type === 'redact'">
               <button type="button" data-testid="select" @click="select">Select</button>
               <button type="button" data-testid="remove" @click="remove">Remove</button>

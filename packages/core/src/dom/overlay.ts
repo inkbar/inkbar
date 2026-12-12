@@ -157,6 +157,29 @@ const ARROW_STEPS: Record<string, { x: number; y: number }> = {
   ArrowDown: { x: 0, y: -1 },
 }
 
+/** Stops the click the browser sends after the release under way, if one comes. */
+function swallowClick(view: Window): void {
+  const stop = (e: Event): void => {
+    e.stopPropagation()
+    e.preventDefault()
+  }
+  view.addEventListener('click', stop, { capture: true, once: true })
+  // The click, when there is one, comes before this timer.
+  view.setTimeout(() => view.removeEventListener('click', stop, { capture: true }), 0)
+}
+
+/** What a host puts in a custom element that takes presses of its own. */
+const CONTROL =
+  'a[href], button, input, select, textarea, summary, label, [tabindex], [role="button"], ' +
+  '[role="link"], [contenteditable]:not([contenteditable="false"])'
+
+/** True for a target on or in a control inside `node`, the annotation's own element. */
+function onControl(target: EventTarget | null, node: HTMLElement): boolean {
+  if (!(target instanceof Element)) return false
+  const control = target.closest(CONTROL)
+  return control !== null && control !== node && node.contains(control)
+}
+
 function ariaLabel(a: Annotation, m: InkMessages): string {
   const t = m.annotations
   const base =
@@ -527,8 +550,10 @@ export function createOverlay(opts: OverlayOptions): Overlay {
    * of it selects and activates the markup (with `Shift`, toggles it in the selection); a
    * longer drag selects the text under it instead, from the press point to the pointer, as a
    * drag on the bare text would. Rectangle select claims markup presses before they get here.
+   * With `activates` false the release does nothing: the click belongs to the host's content,
+   * unless the press became a drag, whose click is stopped.
    */
-  function pressMarkup(e: PointerEvent, id: string): void {
+  function pressMarkup(e: PointerEvent, id: string, activates = true): void {
     // The browser's own selection would start inside the overlay, not the text: drive it here.
     e.preventDefault()
     markupPress?.()
@@ -553,7 +578,10 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     const onUp = (ev: PointerEvent): void => {
       if (!mine(ev) || ev.button !== 0) return
       end()
+      // The click that follows a drag is not a click on the host's content.
+      if (dragging && !activates) swallowClick(view)
       if (
+        activates &&
         !dragging &&
         !destroyed &&
         Math.hypot(ev.clientX - x0, ev.clientY - y0) <= CLICK_SLOP &&
@@ -704,8 +732,14 @@ export function createOverlay(opts: OverlayOptions): Overlay {
         e.target !== node &&
         node.hasAttribute('data-custom') &&
         !(e.target instanceof Element && e.target.closest('[data-handle]'))
-      )
+      ) {
+        // Text markup the host draws still gives a drag to the text under it. The click stays
+        // the host's, and so does a press on a control or one the host prevented.
+        const a = store.get(id)
+        if (a && isTextMarkup(a) && !e.defaultPrevented && !onControl(e.target, node))
+          pressMarkup(e, id, false)
         return
+      }
       // Text markup waits for the release: a drag across it is a text selection.
       const a = store.get(id)
       if (a && isTextMarkup(a)) {

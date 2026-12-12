@@ -2056,7 +2056,7 @@ describe('createOverlay', () => {
 
   describe('press rule', () => {
     /** A real page (canvas, text layer, overlay) of `text-simple` at zoom 1. */
-    async function mountPage() {
+    async function mountPage(isCustom?: OverlayOptions['isCustom']) {
       const style = document.createElement('style')
       style.textContent = TEXT_LAYER_CSS
       document.head.append(style)
@@ -2071,6 +2071,7 @@ describe('createOverlay', () => {
         transform,
         store: doc.annotations,
         onActivate,
+        ...(isCustom ? { isCustom } : {}),
       })
       cleanup.push(() => {
         mount.destroy()
@@ -2122,6 +2123,106 @@ describe('createOverlay', () => {
       fire(target, 'pointerup', x + 40, y)
       expect(doc.annotations.selection.get()).toEqual([])
       expect(window.getSelection()?.toString()).not.toBe('')
+    })
+
+    /** A highlight over the first line that the host draws: its element holds `content`. */
+    async function mountHostHighlight() {
+      const page = await mountPage(() => true)
+      const { doc, host, transform, first } = page
+      const hl = doc.annotations.add({ type: 'highlight', page: 0, quads: [first.quad] })
+      const node = host.querySelector<HTMLElement>(`[data-annotation="${hl.id}"]`)!
+      const content = document.createElement('div')
+      content.style.cssText = 'position:absolute;inset:0;'
+      node.append(content)
+      const box = transform.toCssRect(first.rect)
+      const r = host.getBoundingClientRect()
+      const x = r.left + box.left + 4
+      const y = r.top + box.top + box.height / 2
+      /** A cancelable press on `target`; true when something prevented it. */
+      const press = (target: Element): boolean =>
+        !target.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: y,
+            button: 0,
+            buttons: 1,
+            pointerId: 1,
+            isPrimary: true,
+          })
+        )
+      return { ...page, hl, node, content, x, y, press }
+    }
+
+    it('a drag from the content of a highlight the host draws selects text', async () => {
+      const { doc, content, onActivate, x, y, press } = await mountHostHighlight()
+      expect(document.elementFromPoint(x, y)).toBe(content)
+      expect(press(content)).toBe(true)
+      fire(content, 'pointermove', x + 20, y)
+      fire(content, 'pointermove', x + 40, y)
+      const text = window.getSelection()?.toString() ?? ''
+      expect(text.length).toBeGreaterThan(0)
+      expect('Hello Inkbar. This document exercises text selection.').toContain(text)
+      const clicked = vi.fn()
+      content.addEventListener('click', clicked)
+      fire(content, 'pointerup', x + 40, y)
+      // The click the browser sends after the drag does not reach the host's content.
+      content.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      expect(clicked).not.toHaveBeenCalled()
+      expect(doc.annotations.selection.get()).toEqual([])
+      expect(onActivate).not.toHaveBeenCalled()
+      // A later click does.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      content.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(clicked).toHaveBeenCalledTimes(1)
+    })
+
+    it('a click on that content stays the host’s: nothing is selected or activated', async () => {
+      const { doc, content, onActivate, x, y, press } = await mountHostHighlight()
+      const clicked = vi.fn()
+      content.addEventListener('click', clicked)
+      press(content)
+      fire(content, 'pointermove', x + 2, y)
+      fire(content, 'pointerup', x + 2, y)
+      content.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(clicked).toHaveBeenCalledTimes(1)
+      expect(doc.annotations.selection.get()).toEqual([])
+      expect(onActivate).not.toHaveBeenCalled()
+      expect(window.getSelection()?.toString()).toBe('')
+    })
+
+    it('a press on a control in that content is the control’s', async () => {
+      const { content, x, y, press } = await mountHostHighlight()
+      const button = document.createElement('button')
+      content.append(button)
+      expect(press(button)).toBe(false)
+      fire(button, 'pointermove', x + 40, y)
+      expect(window.getSelection()?.toString()).toBe('')
+    })
+
+    it('a press the host’s content prevents starts no text drag', async () => {
+      const { content, x, y, press } = await mountHostHighlight()
+      content.addEventListener('pointerdown', (e) => e.preventDefault())
+      press(content)
+      fire(content, 'pointermove', x + 40, y)
+      expect(window.getSelection()?.toString()).toBe('')
+    })
+
+    it('a press on the content of another kind the host draws is left alone', async () => {
+      const { doc, host } = await mountPage(() => true)
+      const sq = doc.annotations.add({
+        type: 'square',
+        page: 0,
+        rect: { x: 300, y: 300, width: 60, height: 40 },
+      })
+      const node = host.querySelector<HTMLElement>(`[data-annotation="${sq.id}"]`)!
+      const content = document.createElement('div')
+      node.append(content)
+      const e = new PointerEvent('pointerdown', { bubbles: true, cancelable: true })
+      content.dispatchEvent(e)
+      expect(e.defaultPrevented).toBe(false)
+      expect(doc.annotations.selection.get()).toEqual([])
     })
 
     it('a press inside a mask reaches the text layer', async () => {

@@ -443,6 +443,74 @@ test('without the slot, the overlay draws the default visual once', async ({ mou
   await expect(cmp.locator('.my-pin')).toHaveCount(0)
 })
 
+test('a drag from a highlight the slot draws selects the text dragged across', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(ViewportHarness, {
+    props: { src: fixtureUrl('text-simple'), assets, zoom: 1, customAnnotations: true },
+  })
+  const host = cmp.locator('.ink-page[data-page="0"]')
+  const line = (text: string) =>
+    host.locator('[data-ink-text-layer] span', { hasText: text })
+  const email = line('Email: sam.hargreaves')
+  const number = line('National Insurance number')
+  await expect(email).toBeVisible()
+  const pageBox = (await host.boundingBox())!
+  const emailBox = (await email.boundingBox())!
+  const numberBox = (await number.boundingBox())!
+  // The middle half of the email line, in points: zoom is 1, and y runs up from the bottom.
+  const left = emailBox.x - pageBox.x + emailBox.width / 4
+  const right = left + emailBox.width / 2
+  const top = 792 - (emailBox.y - pageBox.y)
+  const bottom = top - emailBox.height
+  const root = cmp.locator('[data-ink-root]')
+  await root.evaluate(
+    (el, quad) =>
+      (el as RootEl).__inkDocument!.annotations.add({
+        type: 'highlight',
+        page: 0,
+        quads: [quad],
+      }),
+    {
+      p1: { x: left, y: top },
+      p2: { x: right, y: top },
+      p3: { x: left, y: bottom },
+      p4: { x: right, y: bottom },
+    }
+  )
+  const mark = cmp.locator('[data-annotation][data-custom] > .my-highlight')
+  await expect(mark).toBeVisible()
+
+  const from = { x: emailBox.x + emailBox.width / 2, y: emailBox.y + emailBox.height / 2 }
+  const to = {
+    x: numberBox.x + numberBox.width / 2,
+    y: numberBox.y + numberBox.height / 2,
+  }
+  const selected = () => page.evaluate(() => window.getSelection()?.toString() ?? '')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  // Through the space between the two lines, then onto the line above.
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(
+      from.x + ((to.x - from.x) * step) / 12,
+      from.y + ((to.y - from.y) * step) / 12
+    )
+    expect(await selected()).not.toContain('quick brown fox')
+  }
+  await page.mouse.up()
+  const [first, second, ...rest] = (await selected()).split('\n')
+  expect(rest).toEqual([])
+  expect(first!.length).toBeGreaterThan(0)
+  expect('National Insurance number QQ123456C appears here.'.endsWith(first!)).toBe(true)
+  expect(second!.length).toBeGreaterThan(0)
+  expect('Email: sam.hargreaves@hargreaves-mott.example'.startsWith(second!)).toBe(true)
+  // The drag is not a click on the highlight.
+  expect(
+    await root.evaluate((r) => (r as RootEl).__inkDocument!.annotations.selection.get())
+  ).toEqual([])
+})
+
 test('slot props follow the annotation: select and remove a redaction', async ({
   mount,
   page,
