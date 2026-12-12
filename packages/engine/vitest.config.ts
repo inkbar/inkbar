@@ -106,7 +106,8 @@ export default defineConfig({
           include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
           exclude: ['**/*.browser.test.ts'],
           environment: 'node',
-          testTimeout: 20_000,
+          // A render test took 21 s on a slow CI runner: three times that.
+          testTimeout: 60_000,
         },
       },
       {
