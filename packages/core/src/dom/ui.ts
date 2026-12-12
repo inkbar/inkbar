@@ -562,7 +562,8 @@ export interface MarkSlotProps<T extends RecordBase = RecordBase> {
   focused: boolean
   /**
    * Whether the host's own focusable content in this mark belongs in the Tab order. Always true
-   * with `markFocus: 'tab'`. With `'roving'`, true only while focus is on the mark or inside it.
+   * with `markFocus: 'tab'`. With `'roving'` or `'none'`, true only while focus is on the mark
+   * or inside it.
    * The host sets `tabindex="-1"` on its own controls while this is false.
    */
   tabbable: boolean
@@ -591,7 +592,7 @@ export function markSlotProps<T extends RecordBase>(
     box: target.box,
     state: live.selected ? 'selected' : 'idle',
     focused: live.focused,
-    tabbable: live.markFocus !== 'roving' || live.focused,
+    tabbable: live.markFocus === 'tab' || live.focused,
     paused: live.paused,
     select: target.select,
     actions: target.actions.map(({ key, label, run }) => ({

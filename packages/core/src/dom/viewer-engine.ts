@@ -164,7 +164,8 @@ export interface MountViewerOptions {
   /**
    * How Tab reaches the marks: annotations and plugin marks. `'tab'` (the default): each mark
    * is a Tab stop of its own. `'roving'`: the marks are one Tab stop together, so Tab enters the
-   * viewer once and leaves it with the next press.
+   * viewer once and leaves it with the next press. `'none'`: no mark is a Tab stop; a press on a
+   * mark or the host's own code focuses one, and the arrow keys move on from there.
    */
   markFocus?: MarkFocus
   /**
@@ -1080,7 +1081,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     stopKeys = attachViewportKeys(el, {
       viewport: vp,
       pageCount: () => doc.pages.length,
-      annotationKeys: () => markFocus.get() === 'roving',
+      annotationKeys: () => markFocus.get() !== 'tab',
     })
     // A view resting in a gap lands on the page below it, not on the most visible page.
     // The scroll position resets on teardown, so the guard below must not skip a gap anchor.

@@ -40,6 +40,11 @@
  * mark (PageDown, Home, a zoom) that leaves it out of sight hands focus on the same way, to the
  * new entry, else the scroll area, so the next arrow key does not pull the view back. An inline
  * action that removes a host-rendered mark with focus in it is handed on the same way.
+ *
+ * `'none'` mode is `'roving'` with no entry: every mark has `tabIndex` -1 and the scroll area
+ * stays the stop, so Tab never lands on a mark. A press on a mark, or the host's own code,
+ * still focuses one, and from there the arrow keys, Tab and the handing on of focus work as in
+ * `'roving'` mode.
  */
 import { HOST_WIDGETS } from './host-widgets'
 import {
@@ -59,7 +64,11 @@ import type { InkDocument } from '../model/document'
 import type { Readable } from '../model/readable'
 import type { RecordBase } from '../model/records'
 
-export type MarkFocus = 'tab' | 'roving'
+/**
+ * How Tab reaches the marks. `'tab'`: each mark is a stop. `'roving'`: the marks are one stop
+ * together. `'none'`: no mark is a stop, and a press or the host's own code puts focus on one.
+ */
+export type MarkFocus = 'tab' | 'roving' | 'none'
 
 export interface MarkFocusOptions {
   /** The scroll area the pages are in (`mountViewer`'s container). */
@@ -145,14 +154,17 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   let entry: HTMLElement | undefined
   /** The last mark that had focus. */
   let last: HTMLElement | undefined
-  /** Whether the indexes are this controller's now: the mode is `'roving'`. */
+  /** Whether the indexes are this controller's now: the mode is `'roving'` or `'none'`. */
   let owning = false
   let queued = false
   let destroyed = false
   /** Set while the Tab key pressed now passes the marks by (`passOver`). */
   let passing = false
 
-  const roving = (): boolean => !destroyed && opts.mode.get() === 'roving'
+  /** Whether this controller runs the marks: every mode but `'tab'`. */
+  const roving = (): boolean => !destroyed && opts.mode.get() !== 'tab'
+  /** Whether the marks have a Tab stop, the entry: not in `'none'` mode. */
+  const stops = (): boolean => opts.mode.get() === 'roving'
   const isMark = (e: unknown): e is HTMLElement =>
     e instanceof HTMLElement && el.contains(e) && e.matches(MARK_SELECTOR)
   /**
@@ -305,7 +317,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   function apply(): void {
     queued = false
     if (!roving()) return
-    entry = choose()
+    entry = stops() ? choose() : undefined
     for (const mark of el.querySelectorAll<HTMLElement>(MARK_SELECTOR)) {
       // The attribute, not `tabIndex`: an annotation element without one reads -1 but cannot
       // take focus from script, which arrow keys and focus handoffs need.
@@ -325,7 +337,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   const Observer = el.ownerDocument.defaultView?.MutationObserver
   const observer = Observer && new Observer(onMutation)
 
-  /** Takes the indexes over: `'roving'` began. */
+  /** Takes the indexes over: `'roving'` or `'none'` began. */
   function own(): void {
     owning = true
     observer?.observe(el, { childList: true, subtree: true })
@@ -560,8 +572,11 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
 
   const stopMode = opts.mode.subscribe((mode) => {
     if (destroyed) return
-    if (mode === 'roving' && !owning) own()
-    else if (mode !== 'roving' && owning) release()
+    if (mode === 'tab') {
+      if (owning) release()
+    } else if (!owning) own()
+    // Between `'roving'` and `'none'`: the entry comes or goes.
+    else apply()
   })
   const stopVisible = viewport.visible.subscribe(schedule)
   const stopSelection = store.selection.subscribe(schedule)
@@ -584,7 +599,7 @@ export function createMarkFocus(opts: MarkFocusOptions): MarkFocusController {
   el.ownerDocument.addEventListener('keydown', onTabKey, true)
   el.ownerDocument.addEventListener('keydown', onViewKey)
   el.ownerDocument.addEventListener('focusin', onAnyFocus, true)
-  if (opts.mode.get() === 'roving') own()
+  if (opts.mode.get() !== 'tab') own()
 
   return {
     // Between a change to the marks and the turn that chooses again, the entry may be gone.

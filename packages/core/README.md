@@ -557,6 +557,8 @@ Form fields and links stay Tab stops in their own right. Tab from a mark goes to
 
 When the focused mark goes away, focus stays in the viewer and the view does not scroll. If the mark was removed, focus goes to the next mark in view, else the previous one, else the scroll area. If its page scrolled out of view, focus goes to the new entry, else the scroll area. If focus had already left the marks, nothing moves it.
 
+`markFocus: 'none'` gives the marks no Tab stop at all. Tab passes through the scroll area, and the fields and links, as on a page with no marks. A press on a mark, or your own code (a list beside the document that focuses the mark it names), puts focus on one. From there the arrow keys, Tab and the handing on of focus work as in `'roving'` mode.
+
 ## Plugins
 
 A plugin adds commands, tools, annotation decorations, page layers and its own records to a viewer. Write it once with `definePlugin` from `@inkbar/core/dom` and it runs in every framework package and in `createViewer`.

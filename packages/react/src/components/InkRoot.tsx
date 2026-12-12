@@ -153,7 +153,8 @@ export interface InkRootProps extends Omit<
   formHighlight?: boolean | undefined
   /**
    * `'roving'` puts every mark behind one Tab stop, with the arrow keys moving between them.
-   * Default `'tab'`, one stop per mark. A change applies to the open document in place.
+   * `'none'` gives the marks no Tab stop: a press or your own code focuses one. Default
+   * `'tab'`, one stop per mark. A change applies to the open document in place.
    */
   markFocus?: MarkFocus | undefined
   /**
