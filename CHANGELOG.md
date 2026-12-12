@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.2](https://github.com/inkbar/inkbar/compare/v0.22.1...v0.22.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **core:** end a text selection at the pointer over a mark or blank space ([#661](https://github.com/inkbar/inkbar/issues/661)) ([1a6f52b](https://github.com/inkbar/inkbar/commit/1a6f52ba3a5e94779a1e656936ced0790eb58edb))
+
 ## [0.22.1](https://github.com/inkbar/inkbar/compare/v0.22.0...v0.22.1) (2026-12-12)
 
 
