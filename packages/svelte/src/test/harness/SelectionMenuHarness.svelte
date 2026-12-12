@@ -16,6 +16,7 @@
     controlled = false,
     tool,
     label,
+    placement,
   }: {
     src: DocumentSource
     assets: PdfAssets
@@ -24,6 +25,7 @@
     tool?: ToolId | undefined
     /** Passed to the menu as its `aria-label`. */
     label?: string | undefined
+    placement?: 'top' | 'bottom' | undefined
   } = $props()
 
   const tools = allTools()
@@ -55,7 +57,11 @@
   <div style="height: 600px; width: 900px; margin-top: 120px">
     <InkViewport />
   </div>
-  <InkSelectionMenu class="host-menu" {...label ? { 'aria-label': label } : {}}>
+  <InkSelectionMenu
+    class="host-menu"
+    {placement}
+    {...label ? { 'aria-label': label } : {}}
+  >
     {#snippet children({ selection, markAs, clear })}
       <span>Mark as</span>
       <button

@@ -17,6 +17,7 @@ export interface SelectionMenuHarnessProps {
   tool?: ToolId | undefined
   /** Passed to the menu as its `aria-label`. */
   label?: string | undefined
+  placement?: 'top' | 'bottom' | undefined
 }
 
 function SelectionProbe() {
@@ -53,6 +54,7 @@ export function SelectionMenuHarness(props: SelectionMenuHarnessProps) {
       </div>
       <InkSelectionMenu
         className="host-menu"
+        placement={props.placement}
         {...(props.label ? { 'aria-label': props.label } : {})}
       >
         {({ selection, markAs, clear }) => {

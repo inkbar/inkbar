@@ -25,6 +25,11 @@ export type SelectionMenuSlotProps = Pick<TextSelectionHandle, 'markAs' | 'clear
 export type InkSelectionMenuProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
   /** The menu's content: the host's buttons, given the selection and the actions on it. */
   children?: ((props: SelectionMenuSlotProps) => ReactNode) | undefined
+  /**
+   * The side of the selection the menu takes when both fit. Default `'top'`. It still flips
+   * at the window edge, and after a touch selection it sits below whatever this says.
+   */
+  placement?: 'top' | 'bottom' | undefined
 }
 
 /**
@@ -44,7 +49,11 @@ export type InkSelectionMenuProps = Omit<ComponentPropsWithoutRef<'div'>, 'child
  * `data-ink-selection-menu`; other props such as `className` and `aria-label` go to it.
  * `aria-label` defaults to `messages.selection.menu`.
  */
-export function InkSelectionMenu({ children, ...rest }: InkSelectionMenuProps) {
+export function InkSelectionMenu({
+  children,
+  placement = 'top',
+  ...rest
+}: InkSelectionMenuProps) {
   const ctx = useInkContext('InkSelectionMenu')
   const { selection, markAs, clear } = useTextSelection()
   const scroll = useReadable(ctx.viewportEl, null)
@@ -57,11 +66,15 @@ export function InkSelectionMenu({ children, ...rest }: InkSelectionMenuProps) {
   const [panel, setPanel] = useState<HTMLDivElement | null>(null)
   const open = anchor !== null && selection !== null
 
-  const latest = useLatest({ anchor, panel, touch: selection?.touch ?? false })
+  const latest = useLatest({
+    anchor,
+    panel,
+    below: selection?.touch === true || placement === 'bottom',
+  })
   const place = useCallback((): void => {
-    const { anchor: at, panel: el, touch } = latest.current
+    const { anchor: at, panel: el, below } = latest.current
     if (!el || !at) return
-    placePanel(el, at.getBoundingClientRect(), touch ? 'below' : 'above')
+    placePanel(el, at.getBoundingClientRect(), below ? 'below' : 'above')
   }, [latest])
 
   useEffect(() => {
@@ -101,7 +114,7 @@ export function InkSelectionMenu({ children, ...rest }: InkSelectionMenuProps) {
 
   // Its first placement before it paints, and again as the selection changes: the anchor moves
   // within its page, which no resize reports.
-  useLayoutEffect(place, [place, panel, anchor, selection])
+  useLayoutEffect(place, [place, panel, anchor, selection, placement])
 
   // The viewer's scroll element and any scrolling ancestor in the host page.
   useEffect(() => {

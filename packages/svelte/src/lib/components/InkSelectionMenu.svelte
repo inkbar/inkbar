@@ -13,6 +13,11 @@
   export type InkSelectionMenuProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
     /** The menu's content: the host's buttons, given the selection and the actions on it. */
     children?: Snippet<[SelectionMenuSlotProps]> | undefined
+    /**
+     * The side of the selection the menu takes when both fit. Default `'top'`. It still flips
+     * at the window edge, and after a touch selection it sits below whatever this says.
+     */
+    placement?: 'top' | 'bottom' | undefined
   }
 </script>
 
@@ -43,7 +48,7 @@
 
   import { portal } from './portal.js'
 
-  let { children, ...rest }: InkSelectionMenuProps = $props()
+  let { children, placement = 'top', ...rest }: InkSelectionMenuProps = $props()
 
   const ctx = useInkContext('InkSelectionMenu')
   const text = useTextSelection()
@@ -64,7 +69,8 @@
       const el = panel
       const at = anchor
       if (!el || !at) return
-      placePanel(el, at.getBoundingClientRect(), selection?.touch ? 'below' : 'above')
+      const below = selection?.touch === true || placement === 'bottom'
+      placePanel(el, at.getBoundingClientRect(), below ? 'below' : 'above')
     })
   }
 
@@ -112,6 +118,7 @@
     void panel
     void anchor
     void selection
+    void placement
     place()
   })
 

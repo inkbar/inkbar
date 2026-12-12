@@ -4,7 +4,7 @@
  * Copy, an app's "Ask about this". It shows while there is a selection, which happens only
  * under the `select-text` tool, and goes with it.
  *
- * It sits above the selection, or below it after a touch selection, where the system's own
+ * It sits above the selection (below with `placement="bottom"`), or below it after a touch selection, where the system's own
  * menu is not, flipping at the window edge, and follows the selection as the pages scroll and
  * zoom: placed by core's `placePanel`, as `createSelectionMenu` places its panel. Showing it does
  * not move focus. A press in it keeps the selection, so a button's click can call `markAs`; Tab
@@ -35,6 +35,16 @@ export type SelectionMenuSlotProps = Pick<TextSelectionHandle, 'markAs' | 'clear
 }
 
 defineOptions({ inheritAttrs: false })
+const props = withDefaults(
+  defineProps<{
+    /**
+     * The side of the selection the menu takes when both fit. It still flips at the window
+     * edge, and after a touch selection it sits below whatever this says.
+     */
+    placement?: 'top' | 'bottom'
+  }>(),
+  { placement: 'top' }
+)
 defineSlots<{ default?(props: SelectionMenuSlotProps): unknown }>()
 
 const ctx = injectInkContext()
@@ -53,7 +63,8 @@ function place(): void {
   const el = panel.value
   const at = anchor.value
   if (!el || !at) return
-  placePanel(el, at.getBoundingClientRect(), selection.value?.touch ? 'below' : 'above')
+  const below = selection.value?.touch === true || props.placement === 'bottom'
+  placePanel(el, at.getBoundingClientRect(), below ? 'below' : 'above')
 }
 
 // The anchor changes size with the selection and on zoom; the panel with its content.
@@ -102,6 +113,7 @@ watch(
 
 // The anchor moves within its page as the selection changes, which no resize reports.
 watch(selection, place, { flush: 'sync' })
+watch(() => props.placement, place)
 
 // The viewer's scroll element and any scrolling ancestor in the host page.
 watch(open, (shown, _previous, onCleanup) => {
