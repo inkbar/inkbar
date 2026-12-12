@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.22.0](https://github.com/inkbar/inkbar/compare/v0.21.0...v0.22.0) (2026-12-12)
+
+
+### Features
+
+* **core:** add a markFocus option that makes the marks one Tab stop ([#621](https://github.com/inkbar/inkbar/issues/621)) ([da62fdb](https://github.com/inkbar/inkbar/commit/da62fdb2f6824e31a0c770685fe7fada9c004ce1))
+* **core:** anchor element for the text selection ([#613](https://github.com/inkbar/inkbar/issues/613)) ([3e73a00](https://github.com/inkbar/inkbar/commit/3e73a00d6c86f1c439b00d6b364b2712e12b389f))
+* **core:** draw host-rendered plugin marks as empty focusable containers ([#632](https://github.com/inkbar/inkbar/issues/632)) ([7b73018](https://github.com/inkbar/inkbar/commit/7b7301816142f586a6a532ad6726a92ca953c447))
+* **core:** expose the text selection and mark it from the viewer ([#612](https://github.com/inkbar/inkbar/issues/612)) ([920e55d](https://github.com/inkbar/inkbar/commit/920e55d584deccd0d58cb4239e70486dfd41cf0a))
+* **core:** keep focus in the viewer as marks go and pages unmount in roving mode ([#623](https://github.com/inkbar/inkbar/issues/623)) ([b777a9d](https://github.com/inkbar/inkbar/commit/b777a9d1fe68eb82b6f2f81ce0dbaeb7bb7b843d))
+* **core:** let a host render the redact and free-text drafts ([#604](https://github.com/inkbar/inkbar/issues/604)) ([a0cbe2d](https://github.com/inkbar/inkbar/commit/a0cbe2df338d44c0632c0fa47ed8c7359efe7d25))
+* **core:** let area redaction stay on for several boxes ([#602](https://github.com/inkbar/inkbar/issues/602)) ([3132c16](https://github.com/inkbar/inkbar/commit/3132c16e08bd05f64f13a379082df20a7fc9d311))
+* **core:** let the keyboard reach the controls in host-rendered marks ([#634](https://github.com/inkbar/inkbar/issues/634)) ([df1732f](https://github.com/inkbar/inkbar/commit/df1732f6188a6093f187ba43e06af31712f7d066))
+* **core:** move between marks with the arrow keys in roving mode ([#622](https://github.com/inkbar/inkbar/issues/622)) ([6ac26f5](https://github.com/inkbar/inkbar/commit/6ac26f5d89d4d01c2e53f95597713ee5ba2153eb))
+* **core:** publish host-rendered marks with their rects and actions ([#633](https://github.com/inkbar/inkbar/issues/633)) ([cca62d9](https://github.com/inkbar/inkbar/commit/cca62d9a7fca631829178e5e1262edb597b89779))
+* **core:** publish the live draft from the viewer engine ([#605](https://github.com/inkbar/inkbar/issues/605)) ([8b0183a](https://github.com/inkbar/inkbar/commit/8b0183aa47109eee89996ccc7b8922e4d7fa0921))
+* **core:** report the pages in view from the viewport ([#620](https://github.com/inkbar/inkbar/issues/620)) ([2c712db](https://github.com/inkbar/inkbar/commit/2c712db9d87806943969d2d8d5fab4dfc1383e42))
+* **core:** selection menu for plain viewers ([#614](https://github.com/inkbar/inkbar/issues/614)) ([59dba5d](https://github.com/inkbar/inkbar/commit/59dba5d24d5c5d3a837ec799955ca7cf4c4ec283))
+* **core:** track the settled text selection in a viewer ([#611](https://github.com/inkbar/inkbar/issues/611)) ([26562a8](https://github.com/inkbar/inkbar/commit/26562a862be45d137cc77eedf5ce52baca990701))
+* **react:** add renderDraft to InkViewport ([#607](https://github.com/inkbar/inkbar/issues/607)) ([0877b8b](https://github.com/inkbar/inkbar/commit/0877b8b398629d254b093cd1055ae44c6df223bc))
+* **react:** pass markFocus through InkRoot ([#626](https://github.com/inkbar/inkbar/issues/626)) ([205c611](https://github.com/inkbar/inkbar/commit/205c611b853e80e50037d4e2616af9b6d65b1b22))
+* **react:** render plugin marks with renderMark ([#636](https://github.com/inkbar/inkbar/issues/636)) ([558aee2](https://github.com/inkbar/inkbar/commit/558aee2fa6274201bee77546cd2a48f4dc74334a))
+* **react:** text selection hook and selection menu ([#616](https://github.com/inkbar/inkbar/issues/616)) ([88309f4](https://github.com/inkbar/inkbar/commit/88309f48d567044660d19ee96e19ff7672fe353c))
+* **sandbox:** text selection menu scenario ([#618](https://github.com/inkbar/inkbar/issues/618)) ([c879308](https://github.com/inkbar/inkbar/commit/c8793082a982f77efd4ff993e0c2ba5558ed978c))
+* **svelte:** add a draft snippet to InkViewport ([#608](https://github.com/inkbar/inkbar/issues/608)) ([b339871](https://github.com/inkbar/inkbar/commit/b339871152b6bf20afc526654712110874048dc9))
+* **svelte:** pass markFocus through InkRoot ([#627](https://github.com/inkbar/inkbar/issues/627)) ([819ccc0](https://github.com/inkbar/inkbar/commit/819ccc0ba4f5c8b7d448e6ba1365d053a4bea9ca))
+* **svelte:** render plugin marks with a mark snippet ([#638](https://github.com/inkbar/inkbar/issues/638)) ([304fa40](https://github.com/inkbar/inkbar/commit/304fa404cede07abaf1fdf6f13e2f1b2dd810763))
+* **svelte:** text selection hook and selection menu ([#617](https://github.com/inkbar/inkbar/issues/617)) ([cf964c2](https://github.com/inkbar/inkbar/commit/cf964c2beebdedff85cb25dfde4244c0ea7420d8))
+* **vue:** add a draft slot to InkViewport ([#606](https://github.com/inkbar/inkbar/issues/606)) ([c070854](https://github.com/inkbar/inkbar/commit/c0708542aadb20b446ff38bb3bab1bc5df604702))
+* **vue:** pass markFocus through InkRoot ([#625](https://github.com/inkbar/inkbar/issues/625)) ([0fcd04a](https://github.com/inkbar/inkbar/commit/0fcd04a86dc3725cd3f6cb11a8175eaa854e93b5))
+* **vue:** render plugin marks with a mark slot ([#635](https://github.com/inkbar/inkbar/issues/635)) ([64f6011](https://github.com/inkbar/inkbar/commit/64f6011ccf7b963f5a6761e09c07df91bde74c3f))
+* **vue:** text selection composable and selection menu ([#615](https://github.com/inkbar/inkbar/issues/615)) ([ed11962](https://github.com/inkbar/inkbar/commit/ed119622de1837d2d556665f0c48de0bef074a10))
+
+
+### Bug Fixes
+
+* **core:** clear the published draft when its page unmounts ([#646](https://github.com/inkbar/inkbar/issues/646)) ([09d8b3d](https://github.com/inkbar/inkbar/commit/09d8b3db179e392360fd2ac485bf8ad54e55cae6))
+* **core:** close keyboard and drawing gaps in host-rendered marks ([#642](https://github.com/inkbar/inkbar/issues/642)) ([6d8efe3](https://github.com/inkbar/inkbar/commit/6d8efe39f78e93caef74051a5735024d918ed653))
+* **core:** copy Inkbar's files in Astro builds ([#599](https://github.com/inkbar/inkbar/issues/599)) ([ba68acd](https://github.com/inkbar/inkbar/commit/ba68acd6c6acfcb82ae76705ae5c64f27895af55))
+* **core:** ignore releases from host content in the tool controller ([#637](https://github.com/inkbar/inkbar/issues/637)) ([a7d34be](https://github.com/inkbar/inkbar/commit/a7d34be47a6ce2e7d06c1936ece4ace633e63474))
+* **core:** keep a drawing drag in place through a zoom or rotation ([#650](https://github.com/inkbar/inkbar/issues/650)) ([d3d0d09](https://github.com/inkbar/inkbar/commit/d3d0d09589b2383c0fb028e2d5368c632399ca0f))
+* **core:** keep a move, resize or marquee in place through a zoom or rotation ([#651](https://github.com/inkbar/inkbar/issues/651)) ([98ae234](https://github.com/inkbar/inkbar/commit/98ae234b1b571d2608df0ff020571a5cebf6f88f))
+* **core:** load Inkbar's files from server.origin in development ([#601](https://github.com/inkbar/inkbar/issues/601)) ([e612aac](https://github.com/inkbar/inkbar/commit/e612aac19c9e9ab58cb35a727efa20516fbea217))
+* **core:** make one undo step from a text selection across pages ([#610](https://github.com/inkbar/inkbar/issues/610)) ([3eb5a4e](https://github.com/inkbar/inkbar/commit/3eb5a4e6bbfc73fd1ffe5e01256dd1ee79fe64dc))
+* **core:** move a redaction pressed under sticky area redaction and take focus on a tool's press ([#657](https://github.com/inkbar/inkbar/issues/657)) ([a713ba7](https://github.com/inkbar/inkbar/commit/a713ba7732628d661c0d8857bf6a83af4ac7db2f))
+* **core:** read the pointer through a pinch zoom preview ([#652](https://github.com/inkbar/inkbar/issues/652)) ([6abcad5](https://github.com/inkbar/inkbar/commit/6abcad5009f227ecfbd49cff465ea87de5b1bd68))
+* **core:** redraw a drag when the view moves under a still pointer ([#655](https://github.com/inkbar/inkbar/issues/655)) ([7d1bf1d](https://github.com/inkbar/inkbar/commit/7d1bf1d7ff673fa107e7a0793a891072fa4c40b1))
+* **core:** start a drag from text markup at the text the press landed on ([#654](https://github.com/inkbar/inkbar/issues/654)) ([00bbdda](https://github.com/inkbar/inkbar/commit/00bbddada6c2b0f4142c1bdcf52b6d3590881fcd))
+* **engine:** keep a dotted line's spacing and apply fill opacity once to masks and coloured glyphs ([#644](https://github.com/inkbar/inkbar/issues/644)) ([61fdea5](https://github.com/inkbar/inkbar/commit/61fdea58ba488df570a62bdb844d6c7ec93848b6))
+
 ## [0.21.0](https://github.com/inkbar/inkbar/compare/v0.20.0...v0.21.0) (2026-12-09)
 
 
