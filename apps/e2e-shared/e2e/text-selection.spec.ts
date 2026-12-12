@@ -95,6 +95,41 @@ test.describe('a text selection that meets a mark', () => {
     expect(HELLO.endsWith(text)).toBe(true)
   })
 
+  for (const steps of [1, 12]) {
+    test(`a drag back past the start of its line selects to the line's start (${steps} moves)`, async ({
+      page,
+    }) => {
+      await open(page)
+      const from = await along(page, NUMBER, 0.5)
+      const start = await along(page, NUMBER, 0)
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(start.x - 8, start.y, { steps })
+      await page.mouse.up()
+      const text = await selected(page)
+      expect(text.length).toBeGreaterThan(10)
+      expect(text).not.toContain('\n')
+      expect(NUMBER.startsWith(text)).toBe(true)
+    })
+
+    test(`a drag that ends left of a line below stops at that line's start (${steps} moves)`, async ({
+      page,
+    }) => {
+      await open(page)
+      const from = await along(page, HELLO, 0.3)
+      const start = await along(page, EMAIL, 0)
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(start.x - 8, start.y, { steps })
+      await page.mouse.up()
+      const [first, second, ...rest] = (await selected(page)).trimEnd().split('\n')
+      expect(first!.length).toBeGreaterThan(0)
+      expect(HELLO.endsWith(first!)).toBe(true)
+      expect(second).toBe(NUMBER)
+      expect(rest).toEqual([])
+    })
+  }
+
   for (const tool of ['select-text', 'highlight']) {
     test(`a press on a highlight that drags across text selects that text (${tool})`, async ({
       page,

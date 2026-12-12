@@ -46,6 +46,16 @@ function press(target: Element, init: MouseEventInit = {}): MouseEvent {
   return e
 }
 
+/** A mouse move over `target` at a client point. */
+function moveTo(target: Element, clientX: number, clientY: number): void {
+  target.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX, clientY }))
+}
+
+const midY = (el: Element): number => {
+  const box = el.getBoundingClientRect()
+  return box.top + box.height / 2
+}
+
 function lift(type = 'pointerup', pointerType = 'mouse'): void {
   window.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true }))
 }
@@ -143,6 +153,61 @@ describe('guardSelectionDrag', () => {
     press(first)
     await select(first.firstChild!, 2, second.firstChild!, 0)
     expect(first.nextSibling).toBe(end(layer))
+  })
+
+  it('puts the end element before a line when the pointer moves to its left', () => {
+    const { first, second, layer } = mountPage()
+    layer.style.paddingLeft = '40px'
+    press(second)
+    moveTo(layer, first.getBoundingClientRect().left - 8, midY(first))
+    const el = end(layer)!
+    expect(first.previousSibling).toBe(el)
+    expect(el.style.userSelect).toBe('text')
+  })
+
+  it('puts the end element after a line when the pointer moves past its end', () => {
+    const { first, second, layer } = mountPage()
+    press(second)
+    moveTo(layer, first.getBoundingClientRect().right + 20, midY(first))
+    expect(first.nextSibling).toBe(end(layer))
+  })
+
+  it('reads which end is the start from the text of a line turned half way round', () => {
+    const { first, second, layer } = mountPage()
+    layer.style.paddingLeft = '40px'
+    first.style.cssText = 'display:inline-block;transform:rotate(180deg);'
+    press(second)
+    moveTo(layer, first.getBoundingClientRect().left - 8, midY(first))
+    expect(first.nextSibling).toBe(end(layer))
+  })
+
+  it('leaves the end element where the selection ends on a move between two lines', async () => {
+    const { first, second, layer } = mountPage()
+    press(first)
+    await select(first.firstChild!, 2, first.firstChild!, 8)
+    const box = second.getBoundingClientRect()
+    moveTo(layer, box.left + 4, box.bottom + 30)
+    expect(first.nextSibling).toBe(end(layer))
+  })
+
+  it('places an end element nothing placed yet by the nearer end of the line', () => {
+    const { first, second, layer } = mountPage()
+    press(first)
+    const box = second.getBoundingClientRect()
+    moveTo(layer, box.left + 4, box.bottom + 30)
+    expect(second.previousSibling).toBe(end(layer))
+    moveTo(layer, box.right - 4, box.bottom + 30)
+    expect(second.previousSibling).toBe(end(layer))
+  })
+
+  it('leaves a move over a run of text, and a move with no press, alone', () => {
+    const { first, layer } = mountPage()
+    layer.style.paddingLeft = '40px'
+    moveTo(layer, first.getBoundingClientRect().left - 8, midY(first))
+    expect(end(layer)).toBeNull()
+    press(first)
+    moveTo(first, first.getBoundingClientRect().left + 4, midY(first))
+    expect(layer.lastElementChild).toBe(end(layer))
   })
 
   it('does not move the end element once the press is over', async () => {
