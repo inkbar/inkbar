@@ -43,6 +43,7 @@ import type {
   DraftState,
   PasswordPromptState,
   FitPadding,
+  FormsMode,
   LayoutMode,
   PageMount,
   SignFieldRequest,
@@ -66,6 +67,14 @@ export interface InkViewportProps extends ComponentPropsWithoutRef<'div'> {
   buffer?: number
   /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
   pinchZoom?: boolean
+  /** False leaves the file's links out: no link elements and no Tab stops. Default true. */
+  links?: boolean
+  /**
+   * What the pages do with the file's form fields: `'editable'` (the default), `'readonly'`
+   * (values shown; no input, focus or Tab stop) or `'off'` (no field controls; the page shows
+   * the fields as the file draws them).
+   */
+  forms?: FormsMode
   loading?: ReactNode
   empty?: ReactNode
   error?: ReactNode | ((props: { error: InkError }) => ReactNode)
@@ -128,6 +137,8 @@ export function InkViewport({
   fitPadding,
   buffer = 2,
   pinchZoom = true,
+  links = true,
+  forms = 'editable',
   loading,
   empty,
   error,
@@ -155,6 +166,8 @@ export function InkViewport({
     fitPadding,
     buffer,
     pinchZoom,
+    links,
+    forms,
     custom,
     customDrafts,
   })
@@ -176,6 +189,8 @@ export function InkViewport({
     gap: number
     buffer: number
     pinchZoom: boolean
+    links: boolean
+    forms: FormsMode
     custom: boolean
     customDrafts: boolean
   } | null>(null)
@@ -217,6 +232,8 @@ export function InkViewport({
       fitPadding: fp,
       buffer: b,
       pinchZoom: pz,
+      links: li,
+      forms: fo,
       custom: cu,
       customDrafts: cd,
       messageStore: words,
@@ -229,7 +246,15 @@ export function InkViewport({
     let first = true
     let stops: (() => void)[] = []
     buildCount.current += 1
-    builtWith.current = { gap: g, buffer: b, pinchZoom: pz, custom: cu, customDrafts: cd }
+    builtWith.current = {
+      gap: g,
+      buffer: b,
+      pinchZoom: pz,
+      links: li,
+      forms: fo,
+      custom: cu,
+      customDrafts: cd,
+    }
     // The tools this viewer registers, from the same inputs; a later `tools` waits for a rebuild.
     c.setOpenedToolIds(toolIdsOf(c.hostTools, c.pluginHost))
     // Opened on redacted bytes: the view of the document it replaced. It is handed over once, so
@@ -250,6 +275,8 @@ export function InkViewport({
       ...(fp === undefined ? {} : { fitPadding: fp }),
       buffer: b,
       pinchZoom: pz,
+      links: li,
+      forms: fo,
       tool: kept?.tool ?? c.tool,
       ...(c.hostTools ? { tools: c.hostTools } : {}),
       // The engine adds the plugins' tools and layers, and decorates through the host, which
@@ -369,20 +396,24 @@ export function InkViewport({
       built.gap === gap &&
       built.buffer === buffer &&
       built.pinchZoom === pinchZoom &&
+      built.links === links &&
+      built.forms === forms &&
       built.custom === custom &&
       built.customDrafts === customDrafts
     )
       return
     buildCount.current += 1
-    builtWith.current = { gap, buffer, pinchZoom, custom, customDrafts }
+    builtWith.current = { gap, buffer, pinchZoom, links, forms, custom, customDrafts }
     engine.current.rebuild({
       gap,
       buffer,
       pinchZoom,
+      links,
+      forms,
       customAnnotations: custom,
       customDrafts,
     })
-  }, [gap, buffer, pinchZoom, custom, customDrafts])
+  }, [gap, buffer, pinchZoom, links, forms, custom, customDrafts])
 
   useEffect(() => {
     const vp = engine.current?.viewport

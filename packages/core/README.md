@@ -146,8 +146,10 @@ Options:
 - `tools`: the creation tools to register (`allTools()` or the ones you import from `@inkbar/core/dom`). `select-text` and `select` are always present.
 - `zoom` (a number, `'fit-width'` or `'fit-page'`; default `'fit-width'`), `page`, `mode`, `rotation` and `tool` set the starting view. Change them later through `engine.viewport` and `engine.tools`.
 - `fonts`: the font families text boxes offer (default: the PDF standard families).
-- `gap`, `buffer`, `pinchZoom`, `customAnnotations` and `customDrafts` are fixed for a build. Change them with `engine.rebuild`.
+- `gap`, `buffer`, `pinchZoom`, `customAnnotations`, `customDrafts`, `links` and `forms` are fixed for a build. Change them with `engine.rebuild`.
 - `fitPadding`: the space the fit zooms keep between a page and the edges of the scroll area, in CSS pixels. A number is every side, and `{ x, y }` gives the sides and above and below apart. It defaults to `gap`. `engine.setFitPadding` changes it in place.
+- `links` (default `true`): `false` leaves the file's links out, with no link elements and no Tab stops. The outline and `engine.navigation` still work.
+- `forms` (default `'editable'`): `'readonly'` shows the fields with their values and gives them no input, focus or Tab stop. `'off'` mounts no field controls, and the page shows the fields as the file draws them, so values set from outside the file do not show.
 - `pinchZoom` (default `true`): a two-finger pinch over the container, a trackpad pinch or ctrl+wheel zooms the document. One mouse wheel notch with ctrl held zooms by 10%. Two fingers also scroll the document. Set it to `false` and the browser handles pinches itself, zooming the whole page.
 - `toolOptions` holds the tools' options, such as the shape kind. Pass one from `createToolOptions()` and keep it to carry the options over to the next document; `createViewer` keeps one for its whole life. The tool style (colours, line style, text style) belongs to the document: each new document starts from the theme's defaults.
 - `storage` is what the viewer keeps between visits, such as saved signatures (see [Signatures](#signatures)); `signatureFonts` lists the handwriting fonts a typed signature offers.

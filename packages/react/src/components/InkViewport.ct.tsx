@@ -655,6 +655,25 @@ test('fitPadding sets the space a fit zoom keeps, and a change keeps the pages',
   await expect(first).toHaveAttribute('data-kept', '')
 })
 
+test('links and forms leave the file’s links and fields out', async ({ mount }) => {
+  const links = { src: fixtureUrl('links'), assets, zoom: 1 }
+  const cmp = await mount(<ViewportHarness {...links} links={false} />)
+  await expect(cmp.locator('.ink-page[data-page="0"] canvas')).toBeVisible()
+  await expect(cmp.locator('.ink-link')).toHaveCount(0)
+  await cmp.update(<ViewportHarness {...links} links />)
+  await expect(cmp.locator('.ink-link').first()).toBeAttached()
+
+  const fields = { src: fixtureUrl('form-fields'), assets, zoom: 1 }
+  await cmp.update(<ViewportHarness {...fields} forms="readonly" />)
+  await expect(cmp.locator('.ink-form-control').first()).toBeAttached()
+  await expect(cmp.locator('.ink-form-control[tabindex="0"]')).toHaveCount(0)
+  await cmp.update(<ViewportHarness {...fields} forms="editable" />)
+  await expect(cmp.locator('.ink-form-control[tabindex="0"]').first()).toBeAttached()
+  await cmp.update(<ViewportHarness {...fields} forms="off" />)
+  await expect(cmp.locator('.ink-form-control')).toHaveCount(0)
+  await expect(cmp.locator('.ink-page[data-page="0"] canvas')).toBeVisible()
+})
+
 test('keeps the page and zoom when a gap change rebuilds the viewport', async ({
   mount,
   page,

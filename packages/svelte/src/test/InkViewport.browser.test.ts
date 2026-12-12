@@ -581,6 +581,28 @@ describe('InkViewport', () => {
     expect(document.querySelector(FIRST)).toBe(host)
   })
 
+  it('links and forms leave the file’s links and fields out', async () => {
+    const screen = await render(ViewportHarness, {
+      src: fixtureUrl('links'),
+      assets,
+      zoom: 1,
+      links: false,
+    })
+    await q(`${FIRST} canvas`)
+    expect(count('.ink-link')()).toBe(0)
+    await screen.rerender({ links: true })
+    await q('.ink-link')
+
+    await screen.rerender({ src: fixtureUrl('form-fields'), forms: 'readonly' })
+    await q('.ink-form-control')
+    expect(count('.ink-form-control[tabindex="0"]')()).toBe(0)
+    await screen.rerender({ forms: 'editable' })
+    await q('.ink-form-control[tabindex="0"]')
+    await screen.rerender({ forms: 'off' })
+    await expect.poll(count('.ink-form-control')).toBe(0)
+    await q(`${FIRST} canvas`)
+  })
+
   // React: 'keeps the page and zoom when a gap change rebuilds the viewport'
   it('keeps the page and zoom when a gap change rebuilds the viewport', async () => {
     const zooms: ZoomValue[] = []

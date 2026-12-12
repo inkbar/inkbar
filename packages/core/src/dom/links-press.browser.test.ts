@@ -24,7 +24,7 @@ afterEach(() => {
 async function setup(
   opts: Partial<MountViewerOptions> & {
     /** Replaces page 0's links before the viewer mounts. */
-    links?: PageLink[]
+    pageLinks?: PageLink[]
     /** Listens for plugin presses. */
     withPlugins?: boolean
   } = {}
@@ -33,10 +33,10 @@ async function setup(
   style.textContent = themeCss
   document.head.append(style)
   const doc = await openFixtureInBrowser('links')
-  if (opts.links) {
+  if (opts.pageLinks) {
     const real = doc.links.bind(doc)
     vi.spyOn(doc, 'links').mockImplementation((page) =>
-      page === 0 ? opts.links! : real(page)
+      page === 0 ? opts.pageLinks! : real(page)
     )
   }
   const container = mountContainer(800, 900)
@@ -60,7 +60,7 @@ async function setup(
         root: writable<HTMLElement | null>(container),
       })
     : undefined
-  const { links: _links, withPlugins: _withPlugins, ...rest } = opts
+  const { pageLinks: _pageLinks, withPlugins: _withPlugins, ...rest } = opts
   const engine = mountViewer({
     container,
     document: doc,
@@ -200,6 +200,17 @@ describe('following links with the pointer', () => {
     expect(scrolled).not.toHaveBeenCalled()
   })
 
+  it('with links off, a click on a link follows nothing', async () => {
+    const onAction = vi.fn<(a: ViewerAction) => void>()
+    const { engine, scrolled } = await setup({ onAction, links: false })
+    await userEvent.click(spanOf(engine, 'Chapter 2'))
+    await userEvent.click(spanOf(engine, 'Example A'))
+    await settle()
+    expect(scrolled).not.toHaveBeenCalled()
+    expect(onAction).not.toHaveBeenCalled()
+    expect(engine.navigation.canGoBack.get()).toBe(false)
+  })
+
   it('external link reports open-url and does not navigate', async () => {
     const onAction = vi.fn<(a: ViewerAction) => void>()
     const { engine, scrolled } = await setup({ onAction })
@@ -267,7 +278,7 @@ describe('following links with the pointer', () => {
     const onAction = vi.fn<(a: ViewerAction) => void>()
     const { engine } = await setup({
       onAction,
-      links: [
+      pageLinks: [
         at('under', 'https://example.com/under'),
         at('over', 'https://example.com/over'),
       ],
@@ -290,7 +301,7 @@ describe('following links with the pointer', () => {
       target: { kind: 'url', url: 'https://example.com/live', newWindow: false },
     }
     const onAction = vi.fn<(a: ViewerAction) => void>()
-    const { engine } = await setup({ onAction, links: [live, dead] })
+    const { engine } = await setup({ onAction, pageLinks: [live, dead] })
     await until(
       () =>
         engine.viewport
@@ -388,7 +399,7 @@ describe('following links with the pointer', () => {
       engine,
       scrolled,
       onPress,
-    } = await setup({ links: [dead], withPlugins: true })
+    } = await setup({ pageLinks: [dead], withPlugins: true })
     await until(
       () =>
         engine.viewport
