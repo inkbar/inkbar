@@ -204,6 +204,16 @@ describe('toolbar', () => {
     await expect.element(select).toHaveTextContent('200%')
     await choose('Fit width')
     await expect.element(select).toHaveTextContent('Fit width')
+    // useZoom says whether a step is possible, and gives the limits.
+    const limits = () =>
+      document.querySelector('[data-testid="probe"]')?.getAttribute('data-zoom-limits')
+    await expect.poll(limits).toBe('true true 0.1 8')
+    await browserPage.getByTestId('zoom-max').click()
+    await expect.poll(limits).toBe('false true 0.1 8')
+    await browserPage.getByTestId('zoom-min').click()
+    await expect.poll(limits).toBe('true false 0.1 8')
+    await browserPage.getByTestId('zoom-fit').click()
+    await expect.poll(limits).toBe('true true 0.1 8')
   })
 
   // React: 'the zoom select opens from the keyboard'

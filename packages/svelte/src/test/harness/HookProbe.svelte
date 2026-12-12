@@ -43,7 +43,13 @@
   data-can-redo={String(history.canRedo)}
   data-tool={tool.tool}
   data-zoom={String(zoom.zoom)}
+  data-zoom-limits={`${zoom.canZoomIn} ${zoom.canZoomOut} ${zoom.min} ${zoom.max}`}
 >
+  <button data-testid="zoom-max" onclick={() => zoom.setZoom(8)}>zoom-max</button>
+  <button data-testid="zoom-min" onclick={() => zoom.setZoom(0.1)}>zoom-min</button>
+  <button data-testid="zoom-fit" onclick={() => zoom.setZoom('fit-width')}
+    >zoom-fit</button
+  >
   <button data-testid="add" onclick={addNote}>add</button>
   <button data-testid="batch3" onclick={() => addBatch(3)}>batch3</button>
   <button data-testid="batch9" onclick={() => addBatch(9)}>batch9</button>

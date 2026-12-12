@@ -204,6 +204,33 @@ describe('createViewport', () => {
     expect(after.point.y).toBeCloseTo(before.point.y, 0)
   })
 
+  it('says whether a zoom step is possible, and gives its limits', async () => {
+    const { viewport } = await setup()
+    expect([viewport.minZoom, viewport.maxZoom]).toEqual([0.1, 8])
+    expect(viewport.canZoomIn.get()).toBe(true)
+    expect(viewport.canZoomOut.get()).toBe(true)
+    const seen: boolean[] = []
+    const stop = viewport.canZoomIn.subscribe((v) => seen.push(v))
+    viewport.zoomBy(100)
+    await settle()
+    expect(viewport.scale.get()).toBe(8)
+    expect(viewport.canZoomIn.get()).toBe(false)
+    expect(viewport.canZoomOut.get()).toBe(true)
+    expect(seen.at(-1)).toBe(false)
+    viewport.zoomBy(0.0001)
+    await settle()
+    expect(viewport.scale.get()).toBe(0.1)
+    expect(viewport.canZoomIn.get()).toBe(true)
+    expect(viewport.canZoomOut.get()).toBe(false)
+    expect(seen.at(-1)).toBe(true)
+    // A fit resolves to a scale between the limits.
+    viewport.setZoom('fit-width')
+    await settle()
+    expect(viewport.canZoomIn.get()).toBe(true)
+    expect(viewport.canZoomOut.get()).toBe(true)
+    stop()
+  })
+
   it('zoomBy anchors to the viewport centre by default', async () => {
     const { container, viewport } = await setup()
     container.scrollTop = 200

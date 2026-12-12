@@ -158,6 +158,15 @@ test('zoom controls change the scale and the select reflects it', async ({
   await expect(select).toHaveText('200%')
   await choose('Fit width')
   await expect(select).toHaveText('Fit width')
+  // useZoom says whether a step is possible, and gives the limits.
+  const probe = cmp.getByTestId('probe')
+  await expect(probe).toHaveAttribute('data-zoom-limits', 'true true 0.1 8')
+  await cmp.getByTestId('zoom-max').click()
+  await expect(probe).toHaveAttribute('data-zoom-limits', 'false true 0.1 8')
+  await cmp.getByTestId('zoom-min').click()
+  await expect(probe).toHaveAttribute('data-zoom-limits', 'true false 0.1 8')
+  await cmp.getByTestId('zoom-fit').click()
+  await expect(probe).toHaveAttribute('data-zoom-limits', 'true true 0.1 8')
 })
 
 test('the zoom select opens from the keyboard', async ({ mount, page }) => {

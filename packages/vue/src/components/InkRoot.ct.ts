@@ -482,6 +482,11 @@ test('composables bind to the document, tool and core history', async ({ mount }
   await expect(probe).toHaveAttribute('data-embedded', '0')
   await expect(probe).toHaveAttribute('data-tool', 'select-text')
   await expect(probe).toHaveAttribute('data-zoom', 'fit-width')
+  // No viewport is mounted here: no step is possible and there are no limits.
+  await expect(probe).toHaveAttribute(
+    'data-zoom-limits',
+    'false false undefined undefined'
+  )
   await expect(probe).toHaveAttribute('data-can-undo', 'false')
 
   await cmp.getByTestId('add').click()

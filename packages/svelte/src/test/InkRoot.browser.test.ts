@@ -567,6 +567,10 @@ describe('InkRoot', () => {
     await expect.poll(attr(probe, 'data-embedded')).toBe('0')
     await expect.poll(attr(probe, 'data-tool')).toBe('select-text')
     await expect.poll(attr(probe, 'data-zoom')).toBe('fit-width')
+    // No viewport is mounted here: no step is possible and there are no limits.
+    await expect
+      .poll(attr(probe, 'data-zoom-limits'))
+      .toBe('false false undefined undefined')
     await expect.poll(attr(probe, 'data-can-undo')).toBe('false')
 
     await screen.getByTestId('add').click()
