@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/inkbar/inkbar/compare/v0.22.0...v0.22.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **engine:** apply a redaction mark that reaches into the spacing of a neighbouring line ([#659](https://github.com/inkbar/inkbar/issues/659)) ([c6d8687](https://github.com/inkbar/inkbar/commit/c6d8687a0370c4d8716e802e1a3856c1fd096e46))
+
 ## [0.22.0](https://github.com/inkbar/inkbar/compare/v0.21.0...v0.22.0) (2026-12-12)
 
 
