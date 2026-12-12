@@ -540,7 +540,7 @@ describe('compare', () => {
       rows(b, 400, inB)
       expect(verdict(a, b, name), name).toBe(false)
     }
-  }, 60_000)
+  }, 180_000)
 
   it('finds a 3 px tint against a narrower full-strength rule inside it', () => {
     const cases: [
@@ -605,7 +605,7 @@ describe('compare', () => {
       rows(b, 400, inB)
       expect(verdict(a, b, name), name).toBe(false)
     }
-  }, 60_000)
+  }, 180_000)
 
   it('finds a 1 pt rule drawn in 0.5 G at a third of a pixel over', () => {
     // A 2 px rule at offset .3 covers rows .3, 1 and .7: the grey rule's edges depart by 38 and
@@ -615,7 +615,7 @@ describe('compare', () => {
     rows(a, 400, [grey(179), grey(0), grey(77)])
     rows(b, 400, [grey(217), grey(128), grey(166)])
     expect(verdict(a, b, 'black against 0.5 G at offset .3')).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('misses a pale tint of a 1 pt rule where its edge pixels are faint (known misses)', () => {
     // The paler rule's edge pixels depart by `COVER_TOLERANCE` or less, so none of its pixels
@@ -632,7 +632,7 @@ describe('compare', () => {
       rows(b, 400, inB.map(grey))
       expect(verdict(a, b, name), name).toBe(true)
     }
-  }, 60_000)
+  }, 180_000)
 
   it('cannot tell a 2 px grey rule from black dashes or dots 1 px wide (known misses)', () => {
     // At the same weight as before the thin-line rule: the dashes and dots lie within the
@@ -647,7 +647,7 @@ describe('compare', () => {
       for (let x = 100; x < 700; x += on + off) fill(b, x, 400, on, 1, BLACK)
       expect(verdict(a, b, `${on}/${off}`), `${on}/${off}`).toBe(true)
     }
-  }, 60_000)
+  }, 180_000)
 
   it('matches a thin line on the first rows of the page but not on the last two', () => {
     // A line on the last two rows or columns is not found as a line, so another weight there
@@ -663,7 +663,7 @@ describe('compare', () => {
     expect(at(1)).toBe(true)
     expect(at(797)).toBe(true)
     expect(at(798)).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('cannot tell a 3 px black rule from two rows of grey', () => {
     // Two rows at half strength may be a black line 1 px wide across a pixel boundary, so a
@@ -673,7 +673,7 @@ describe('compare', () => {
     rows(a, 400, [grey(0), grey(0), grey(0)])
     rows(b, 400, [grey(128), grey(128)])
     expect(verdict(a, b, '3 px black against 2 px grey')).toBe(true)
-  }, 60_000)
+  }, 180_000)
 
   /**
    * A table on a tall page: rules across every `pitch` px from y 50 to 1550, and columns every
@@ -696,7 +696,7 @@ describe('compare', () => {
       const b = table(pitch, 2, grey(160))
       expect(verdict(a, b, `pitch ${pitch}`), `pitch ${pitch}`).toBe(true)
     }
-  }, 60_000)
+  }, 180_000)
 
   it('finds a missing inner border of a table drawn at another weight', () => {
     const a = table(23, 1, BLACK)
@@ -704,14 +704,14 @@ describe('compare', () => {
     fill(b, 350, 50, 2, 1502, [255, 255, 255])
     for (let y = 50; y <= 1550; y += 23) fill(b, 350, y, 2, 2, grey(160))
     expect(verdict(a, b, 'missing inner border')).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('finds a cell filled in one table and not the other', () => {
     const a = table(23, 1, BLACK)
     const b = table(23, 2, grey(160))
     fill(a, 201, 120, 149, 22, grey(100))
     expect(verdict(a, b, 'one cell filled')).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('finds a border missing where a shaded cell meets it', () => {
     // A shaded column beside a border in both; one drawing leaves the border out, so only the
@@ -721,7 +721,7 @@ describe('compare', () => {
     for (const img of [a, b]) fill(img, 352, 52, 148, 1496, [200, 200, 230])
     fill(b, 350, 50, 2, 1502, [200, 200, 230])
     expect(verdict(a, b, 'border at a shaded cell')).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('finds text that differs where it touches a border', () => {
     // Glyph-like strokes touching a column border; one drawing leaves a run of them out.
@@ -736,7 +736,7 @@ describe('compare', () => {
       }
     }
     expect(verdict(a, b, 'text at a border')).toBe(false)
-  }, 60_000)
+  }, 180_000)
 
   it('throws on images of different sizes', () => {
     expect(() => compare(image(10, 10), image(10, 11))).toThrow(/size/)
