@@ -13,7 +13,13 @@ export {
 } from './layout'
 export type { CssLayout, CssLayoutInput, CssPageBox, LayoutMode } from './layout'
 export { createViewport } from './viewport'
-export type { Viewport, ViewportHit, ViewportOptions, ZoomValue } from './viewport'
+export type {
+  FitPadding,
+  Viewport,
+  ViewportHit,
+  ViewportOptions,
+  ZoomValue,
+} from './viewport'
 export { attachViewportKeys } from './viewport-keys'
 export type { ViewportKeysOptions } from './viewport-keys'
 export {

@@ -56,7 +56,12 @@ import {
   type SelectionMarkType,
 } from './tools/mark-selection'
 import { FONT_FAMILIES, SIGNATURE_FONTS } from './ui'
-import { createViewport, type Viewport, type ZoomValue } from './viewport'
+import {
+  createViewport,
+  type FitPadding,
+  type Viewport,
+  type ZoomValue,
+} from './viewport'
 import { attachViewportKeys, VIEWPORT_KEYS } from './viewport-keys'
 
 import type { LayoutMode } from './layout'
@@ -86,6 +91,11 @@ export interface MountViewerOptions {
   mode?: LayoutMode
   rotation?: ViewRotation
   gap?: number
+  /**
+   * The space the fit zooms keep around a page, CSS px: a number for every side, or `x` (left
+   * and right) and `y` (above and below). Default: the gap. See `FitPadding`.
+   */
+  fitPadding?: FitPadding
   buffer?: number
   /** Zoom the document on a two-finger pinch. Default `true`; see `ViewportOptions.pinchZoom`. */
   pinchZoom?: boolean
@@ -277,6 +287,11 @@ export interface ViewerEngine {
   /** Replaces the `markFocus` option, in place: nothing renders again. */
   setMarkFocus(mode: MarkFocus): void
   /**
+   * Replaces the `fitPadding` option for this viewport and the ones `rebuild` makes;
+   * `undefined` goes back to the gap. Only a zoom that is a fit mode changes.
+   */
+  setFitPadding(padding: FitPadding | undefined): void
+  /**
    * The words and locale the page layers show now. Each change sets a new value, so
    * subscribers re-run even when nothing differs.
    */
@@ -440,6 +455,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
   })
   const pages = new Map<number, PageMount>()
   let gap = opts.gap
+  let fitPadding = opts.fitPadding
   let buffer = opts.buffer
   let pinchZoom = opts.pinchZoom
   let custom = opts.customAnnotations ?? false
@@ -970,6 +986,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       ...(state.mode === undefined ? {} : { mode: state.mode }),
       ...(state.rotation === undefined ? {} : { rotation: state.rotation }),
       ...(gap === undefined ? {} : { gap }),
+      ...(fitPadding === undefined ? {} : { fitPadding }),
       ...(buffer === undefined ? {} : { buffer }),
       ...(pinchZoom === undefined ? {} : { pinchZoom }),
       onMount: mountPage,
@@ -1126,6 +1143,11 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     },
     setMarkFocus(mode) {
       if (!destroyed) markFocus.set(mode)
+    },
+    setFitPadding(padding) {
+      if (destroyed) return
+      fitPadding = padding
+      viewport.setFitPadding(padding)
     },
     messages: readonly(messages),
     draft: readonly(draft),

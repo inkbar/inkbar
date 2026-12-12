@@ -44,6 +44,14 @@ export type ZoomValue = number | 'fit-width' | 'fit-page'
  */
 const PINCH_HOLD = 0.05
 
+/**
+ * The space `'fit-width'` and `'fit-page'` keep clear between a page and the edges of the scroll
+ * area, CSS px. A number is every side; an object gives `x` (left and right) and `y` (above and
+ * below) apart, and a side it leaves out keeps the default, the gap between pages. The gap above
+ * the first page is still `gap`, so a `y` under it lets a fitted page run past the bottom edge.
+ */
+export type FitPadding = number | { x?: number; y?: number }
+
 export interface ViewportOptions {
   container: HTMLElement
   document: InkDocument
@@ -55,6 +63,8 @@ export interface ViewportOptions {
   rotation?: ViewRotation
   /** Gap between pages, and the page padding used by fit modes, CSS px. Default 16. */
   gap?: number
+  /** The space the fit modes keep around a page. Default: `gap` on every side. */
+  fitPadding?: FitPadding
   /** Pages to keep mounted either side of the visible range. Default 2. */
   buffer?: number
   /** Default 0.1. */
@@ -104,6 +114,11 @@ export interface Viewport {
   zoomBy(factor: number, anchorCss?: Point): void
   setMode(mode: LayoutMode): void
   setRotation(rotation: ViewRotation): void
+  /**
+   * Replaces the `fitPadding` option; `undefined` goes back to the gap. A page a fit mode
+   * sizes is laid out again; a numeric zoom is left as it is.
+   */
+  setFitPadding(padding: FitPadding | undefined): void
   scrollToPage(index: number, opts?: { behavior?: ScrollBehavior }): void
   /** Scrolls so `rect` (user space on `page`) is visible, centring it when it was not. */
   scrollToRect(page: number, rect: Rect, opts?: { behavior?: ScrollBehavior }): void
@@ -144,6 +159,12 @@ function sameList(a: readonly number[], b: readonly number[]): boolean {
 export function createViewport(opts: ViewportOptions): Viewport {
   const { container, document: doc } = opts
   const gap = opts.gap ?? 16
+  /** One side of the fit padding: `n` when it is a usable length, otherwise the gap. */
+  const side = (n: number | undefined): number =>
+    n !== undefined && Number.isFinite(n) && n >= 0 ? n : gap
+  const fitSides = (p: FitPadding | undefined): { x: number; y: number } =>
+    typeof p === 'object' ? { x: side(p.x), y: side(p.y) } : { x: side(p), y: side(p) }
+  let fitPadding = fitSides(opts.fitPadding)
   const buffer = opts.buffer ?? 2
   const minZoom = opts.minZoom ?? 0.1
   const maxZoom = opts.maxZoom ?? 8
@@ -208,7 +229,7 @@ export function createViewport(opts: ViewportOptions): Viewport {
     if (typeof z === 'number') return clamp(z)
     const page = doc.pages[currentPage.get()] ?? doc.pages[0]
     if (!page) return 1
-    return clamp(fitZoomCss(page, rotation.get(), innerSize(), z, gap))
+    return clamp(fitZoomCss(page, rotation.get(), innerSize(), z, fitPadding))
   }
 
   function transformFor(page: number): PageTransform {
@@ -626,6 +647,12 @@ export function createViewport(opts: ViewportOptions): Viewport {
     },
     setRotation(r) {
       withAnchor(undefined, () => rotation.set(r))
+    },
+    setFitPadding(p) {
+      const next = fitSides(p)
+      if (next.x === fitPadding.x && next.y === fitPadding.y) return
+      if (typeof zoom.get() === 'number') fitPadding = next
+      else withAnchor(undefined, () => (fitPadding = next))
     },
     scrollToPage(index, o) {
       const page = Math.max(0, Math.min(doc.pages.length - 1, index))

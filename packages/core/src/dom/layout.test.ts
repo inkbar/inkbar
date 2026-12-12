@@ -113,6 +113,20 @@ describe('fitZoomCss', () => {
     expect(fitZoomCss(letter(0), 0, container, 'fit-page', 20)).toBeCloseTo(760 / 792)
     expect(fitZoomCss(letter(0), 90, container, 'fit-width', 0)).toBeCloseTo(1000 / 792)
   })
+
+  it('takes one padding for the sides and another for above and below', () => {
+    const container = { width: 1000, height: 800 }
+    const padding = { x: 100, y: 4 }
+    expect(fitZoomCss(letter(0), 0, container, 'fit-width', padding)).toBeCloseTo(
+      800 / 612
+    )
+    expect(fitZoomCss(letter(0), 0, container, 'fit-page', padding)).toBeCloseTo(
+      792 / 792
+    )
+    expect(
+      fitZoomCss(letter(0), 0, { width: 400, height: 800 }, 'fit-page', padding)
+    ).toBeCloseTo(200 / 612)
+  })
 })
 
 describe('visibleRangeCss / mostVisiblePageCss', () => {

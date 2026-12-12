@@ -38,6 +38,7 @@ import type { AnnotationSlotProps, DraftSlotProps } from './annotation-slot'
 import type { InkDocument, InkError } from '@inkbar/core'
 import type {
   DraftState,
+  FitPadding,
   LayoutMode,
   MarkSlotProps,
   PageMount,
@@ -54,6 +55,11 @@ const props = withDefaults(
     rotation?: ViewRotation
     /** Gap between pages, CSS px. */
     gap?: number
+    /**
+     * The space the fit zooms keep around a page, CSS px: a number for every side, or `x`
+     * (left and right) and `y` (above and below). Default: the gap. A change applies in place.
+     */
+    fitPadding?: FitPadding | undefined
     /** Pages kept mounted either side of the visible ones. */
     buffer?: number
     /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
@@ -68,6 +74,7 @@ const props = withDefaults(
     mode: 'continuous',
     rotation: 0,
     gap: 16,
+    fitPadding: undefined,
     buffer: 2,
     pinchZoom: true,
     customMarks: undefined,
@@ -315,6 +322,7 @@ function setup(): void {
     mode: kept?.mode ?? props.mode,
     rotation: kept?.rotation ?? props.rotation,
     gap: props.gap,
+    ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
     buffer: props.buffer,
     pinchZoom: props.pinchZoom,
     tool: kept?.tool ?? ctx.tool.value,
@@ -424,6 +432,11 @@ watch(
 watch(
   () => ctx.markFocus.value,
   (mode) => engine.value?.setMarkFocus(mode ?? 'tab')
+)
+// And the fit padding: the engine ignores a new object with the same lengths.
+watch(
+  () => props.fitPadding,
+  (padding) => engine.value?.setFitPadding(padding)
 )
 watch(
   () => ctx.zoomModel.value,

@@ -3,6 +3,7 @@
   import type {
     AnnotationSlotProps,
     DraftSlotProps,
+    FitPadding,
     LayoutMode,
     MarkSlotProps,
     ViewRotation,
@@ -18,6 +19,11 @@
     rotation?: ViewRotation
     /** Gap between pages, CSS px. */
     gap?: number
+    /**
+     * The space the fit zooms keep around a page, CSS px: a number for every side, or `x`
+     * (left and right) and `y` (above and below). Default: the gap. A change applies in place.
+     */
+    fitPadding?: FitPadding | undefined
     /** Pages kept mounted either side of the visible ones. */
     buffer?: number
     /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
@@ -93,6 +99,7 @@
     mode = 'continuous',
     rotation = 0,
     gap = 16,
+    fitPadding,
     buffer = 2,
     pinchZoom = true,
     loading,
@@ -214,6 +221,7 @@
       mode: kept?.mode ?? mode,
       rotation: kept?.rotation ?? rotation,
       gap,
+      ...(fitPadding === undefined ? {} : { fitPadding }),
       buffer,
       pinchZoom,
       tool: kept?.tool ?? ctx.tool,
@@ -427,6 +435,11 @@
   $effect(() => {
     const focus = ctx.markFocus ?? 'tab'
     untrack(() => engine?.setMarkFocus(focus))
+  })
+  // And the fit padding: the engine ignores a new object with the same lengths.
+  $effect(() => {
+    const padding = typeof fitPadding === 'object' ? { ...fitPadding } : fitPadding
+    untrack(() => engine?.setFitPadding(padding))
   })
   // The build applied both; these only act on a later change, not on mount.
   $effect(() => {

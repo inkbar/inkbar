@@ -42,6 +42,7 @@ import type {
   DraftSlotProps,
   DraftState,
   PasswordPromptState,
+  FitPadding,
   LayoutMode,
   PageMount,
   SignFieldRequest,
@@ -56,6 +57,11 @@ export interface InkViewportProps extends ComponentPropsWithoutRef<'div'> {
   rotation?: ViewRotation
   /** Gap between pages, CSS px. */
   gap?: number
+  /**
+   * The space the fit zooms keep around a page, CSS px: a number for every side, or `x`
+   * (left and right) and `y` (above and below). Default: the gap. A change applies in place.
+   */
+  fitPadding?: FitPadding | undefined
   /** Pages kept mounted either side of the visible ones. */
   buffer?: number
   /** Pinch to zoom the pages. Off leaves the browser's own touch handling alone. */
@@ -119,6 +125,7 @@ export function InkViewport({
   mode = 'continuous',
   rotation = 0,
   gap = 16,
+  fitPadding,
   buffer = 2,
   pinchZoom = true,
   loading,
@@ -145,6 +152,7 @@ export function InkViewport({
     mode,
     rotation,
     gap,
+    fitPadding,
     buffer,
     pinchZoom,
     custom,
@@ -206,6 +214,7 @@ export function InkViewport({
       mode: m,
       rotation: r,
       gap: g,
+      fitPadding: fp,
       buffer: b,
       pinchZoom: pz,
       custom: cu,
@@ -238,6 +247,7 @@ export function InkViewport({
       mode: kept?.mode ?? m,
       rotation: kept?.rotation ?? r,
       gap: g,
+      ...(fp === undefined ? {} : { fitPadding: fp }),
       buffer: b,
       pinchZoom: pz,
       tool: kept?.tool ?? c.tool,
@@ -397,6 +407,10 @@ export function InkViewport({
   useEffect(() => {
     engine.current?.setMarkFocus(ctx.markFocus ?? 'tab')
   }, [ctx.markFocus])
+  // And the fit padding: the engine ignores a new object with the same lengths.
+  useEffect(() => {
+    engine.current?.setFitPadding(fitPadding)
+  }, [fitPadding])
   // The build applied both; these only act on a later change, not on mount.
   useEffect(() => {
     const vp = engine.current?.viewport
