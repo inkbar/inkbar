@@ -1,5 +1,7 @@
 import { mergeLineRects } from '../model/selection'
 
+import { rangeRects } from './selection-drag'
+
 import type { PageTransform } from './transform'
 import type { Quad, Rect } from '../model/geometry'
 
@@ -46,11 +48,13 @@ export function getSelectionQuads(
   pageFor: (host: HTMLElement) => { page: number; transform: PageTransform } | undefined
 ): SelectionQuads[] {
   const results = new Map<number, { rects: Rect[]; text: string[] }>()
-  for (const { host, range } of selectionLayerRanges(root)) {
+  for (const { host, layer, range } of selectionLayerRanges(root)) {
     const info = pageFor(host)
     if (!info) continue
     const entry = results.get(info.page) ?? { rects: [], text: [] }
-    entry.rects.push(...cssRectsToUserRects(range.getClientRects(), host, info.transform))
+    entry.rects.push(
+      ...cssRectsToUserRects(rangeRects(range, layer), host, info.transform)
+    )
     entry.text.push(rangeText(range))
     results.set(info.page, entry)
   }
@@ -66,17 +70,17 @@ export function getSelectionQuads(
 
 /**
  * The live DOM selection clipped to each `[data-ink-text-layer]` in `root` that sits under a
- * `[data-page]` host: one range per layer the selection touches, with that host. Empty while
+ * `[data-page]` host: one range per layer the selection touches, with that layer and host. Empty while
  * the selection is collapsed.
  */
 export function selectionLayerRanges(
   root: HTMLElement
-): { host: HTMLElement; range: Range }[] {
+): { host: HTMLElement; layer: HTMLElement; range: Range }[] {
   const sel = root.ownerDocument.defaultView?.getSelection()
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return []
   const layers = [...root.querySelectorAll<HTMLElement>('[data-ink-text-layer]')]
   if (root.matches('[data-ink-text-layer]')) layers.unshift(root)
-  const out: { host: HTMLElement; range: Range }[] = []
+  const out: { host: HTMLElement; layer: HTMLElement; range: Range }[] = []
   for (let i = 0; i < sel.rangeCount; i++) {
     const range = sel.getRangeAt(i)
     for (const layer of layers) {
@@ -86,7 +90,7 @@ export function selectionLayerRanges(
       const sub = range.cloneRange()
       if (!layer.contains(range.startContainer)) sub.setStart(layer, 0)
       if (!layer.contains(range.endContainer)) sub.setEnd(layer, layer.childNodes.length)
-      out.push({ host, range: sub })
+      out.push({ host, layer, range: sub })
     }
   }
   return out

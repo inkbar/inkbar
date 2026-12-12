@@ -1,6 +1,7 @@
 import { readonly, writable, type Readable } from '../model/readable'
 
 import { getSelectionQuads, selectionLayerRanges, type SelectionQuads } from './selection'
+import { rangeRects } from './selection-drag'
 
 import type { PageTransform } from './transform'
 
@@ -218,9 +219,9 @@ function clientRect(
   let top = Infinity
   let right = -Infinity
   let bottom = -Infinity
-  for (const { host, range } of selectionLayerRanges(root)) {
+  for (const { host, layer, range } of selectionLayerRanges(root)) {
     if (!pageFor(host)) continue
-    for (const r of range.getClientRects()) {
+    for (const r of rangeRects(range, layer)) {
       if (r.width === 0 || r.height === 0) continue
       left = Math.min(left, r.left)
       top = Math.min(top, r.top)
