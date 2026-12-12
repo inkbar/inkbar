@@ -404,6 +404,14 @@
     cursor: nesw-resize;
   }
 
+  :where(.ink-handle[data-handle='n'], .ink-handle[data-handle='s']) {
+    cursor: ns-resize;
+  }
+
+  :where(.ink-handle[data-handle='e'], .ink-handle[data-handle='w']) {
+    cursor: ew-resize;
+  }
+
   :where(
     .ink-handle[data-handle='start'],
     .ink-handle[data-handle='end'],

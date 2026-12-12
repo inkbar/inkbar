@@ -9,6 +9,9 @@
 //
 // Resize: a press on one of the overlay's corner handles (`[data-handle=nw|ne|sw|se]`, drawn
 // on a selected, unlocked annotation) drags that CSS corner while the opposite one stays put.
+// An area redaction, a square and a circle also have a handle on each side
+// (`[data-handle=n|e|s|w]`): it drags that side alone, the other three stay put, and `Shift`
+// does nothing.
 // The new box is converted back to user space once, on release, and the annotation's rect and
 // points are scaled onto it in one `store.update`. Neither side goes below 1 pt. `Shift`, or
 // a type that always keeps its aspect (`keepsAspect`), keeps the box's aspect ratio. A free
@@ -46,6 +49,7 @@ import {
   MIN_SIZE,
   hasCallout,
   hasCornerHandles,
+  hasEdgeHandles,
   hasRectGeometry,
   isTextMarkup,
   keepsAspect,
@@ -70,8 +74,12 @@ import type { Point, Rect } from '../../model/geometry'
 import type { CssRect, PageTransform } from '../transform'
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se'
+type Edge = 'n' | 'e' | 's' | 'w'
+/** A resize handle: a corner, or the middle of a side. */
+type Grip = Corner | Edge
 type End = 'start' | 'end' | 'callout'
 const CORNERS: readonly string[] = ['nw', 'ne', 'sw', 'se']
+const EDGES: readonly string[] = ['n', 'e', 's', 'w']
 const ENDS: readonly string[] = ['start', 'end']
 const CALLOUT = 'callout'
 
@@ -100,7 +108,7 @@ type Mode =
       kind: 'resize'
       id: string
       start: PageHit
-      corner: Corner
+      corner: Grip
       /** The annotation's CSS box when the press began. */
       box: CssRect
       el: HTMLElement | undefined
@@ -219,13 +227,16 @@ export function createSelectionEdit(
     handle: string
   ): boolean {
     const el = elementIn(hit.host, a.id)
-    if (CORNERS.includes(handle) && hasCornerHandles(a)) {
+    if (
+      (CORNERS.includes(handle) && hasCornerHandles(a)) ||
+      (EDGES.includes(handle) && hasEdgeHandles(a))
+    ) {
       const text = a.type === 'freetext'
       mode = {
         kind: 'resize',
         id: a.id,
         start: hit,
-        corner: handle as Corner,
+        corner: handle as Grip,
         box: text ? hit.transform.toCssRect(freeTextBox(a)) : handleBox(a, hit.transform),
         el,
         locked: keepsAspect(a),
@@ -275,8 +286,13 @@ export function createSelectionEdit(
           ? start.transform.toCssRect(freeTextBox(a))
           : handleBox(a, start.transform)
       // Handles are named for where they sit on screen, so a rotation moves the pressed one to
-      // another name: the corner nearest the press.
-      return { ...m, start, box, corner: nearestCorner(box, start.css) }
+      // another name: the corner, or the side, nearest the press.
+      return {
+        ...m,
+        start,
+        box,
+        corner: nearestGrip(box, start.css, m.corner.length === 1),
+      }
     }
     if (m.kind === 'endpoint') {
       const a = ctx.store.get(m.id)
@@ -671,18 +687,38 @@ function endAt(
  * handle, with no drag, leaves the box as it was.
  */
 function cornerAt(
-  mode: { start: PageHit; box: CssRect; corner: Corner },
+  mode: { start: PageHit; box: CssRect; corner: Grip },
   e: { clientX: number; clientY: number }
 ): Point {
   const { start, box, corner } = mode
   const css = cssIn(start.host, e)
-  const x = (corner[1] === 'w' ? box.left : box.left + box.width) + css.x - start.css.x
-  const y = (corner[0] === 'n' ? box.top : box.top + box.height) + css.y - start.css.y
-  return onPage(start, x, y)
+  const at = gripPoint(box, corner)
+  return onPage(start, at.x + css.x - start.css.x, at.y + css.y - start.css.y)
 }
 
-/** The corner of `box` nearest `p`. */
-function nearestCorner(box: CssRect, p: Point): Corner {
+/** Where a handle sits on `box`: a corner, or the middle of a side. */
+function gripPoint(box: CssRect, grip: Grip): Point {
+  return {
+    x: box.left + box.width * (grip.includes('w') ? 0 : grip.includes('e') ? 1 : 0.5),
+    y: box.top + box.height * (grip.includes('n') ? 0 : grip.includes('s') ? 1 : 0.5),
+  }
+}
+
+/** The corner of `box` nearest `p`, or with `edge` the side whose middle is nearest. */
+function nearestGrip(box: CssRect, p: Point, edge: boolean): Grip {
+  if (edge) {
+    let best: Edge = 'n'
+    let least = Infinity
+    for (const side of ['n', 'e', 's', 'w'] as const) {
+      const at = gripPoint(box, side)
+      const d = (at.x - p.x) ** 2 + (at.y - p.y) ** 2
+      if (d < least) {
+        least = d
+        best = side
+      }
+    }
+    return best
+  }
   const ns = Math.abs(p.y - box.top) <= Math.abs(p.y - (box.top + box.height)) ? 'n' : 's'
   const we =
     Math.abs(p.x - box.left) <= Math.abs(p.x - (box.left + box.width)) ? 'w' : 'e'
@@ -697,15 +733,34 @@ function minCss(start: PageHit): number {
 /**
  * `box` with its `corner` dragged to `p` and the opposite corner fixed, at least `min` a side.
  * With `aspect`, the box keeps its proportions: it scales by the larger of the two axes'
- * changes, kept on the page.
+ * changes, kept on the page. A side's handle (`n`, `e`, `s`, `w`) moves that side alone,
+ * whatever `aspect` says.
  */
 function resizeCss(
   box: CssRect,
-  corner: Corner,
+  corner: Grip,
   p: Point,
   min: number,
   opts: { aspect: boolean; page: { cssWidth: number; cssHeight: number } }
 ): CssRect {
+  if (corner.length === 1) {
+    const right = box.left + box.width
+    const bottom = box.top + box.height
+    switch (corner) {
+      case 'n': {
+        const height = Math.max(bottom - p.y, min)
+        return { ...box, top: bottom - height, height }
+      }
+      case 's':
+        return { ...box, height: Math.max(p.y - box.top, min) }
+      case 'w': {
+        const width = Math.max(right - p.x, min)
+        return { ...box, left: right - width, width }
+      }
+      default:
+        return { ...box, width: Math.max(p.x - box.left, min) }
+    }
+  }
   const west = corner[1] === 'w'
   const north = corner[0] === 'n'
   /** The fixed corner. */

@@ -2016,7 +2016,7 @@ describe('createOverlay', () => {
       )
     expect(handles(area.id)).toEqual([])
     store.select([area.id, text.id, note.id])
-    expect(handles(area.id)).toEqual(['nw', 'ne', 'sw', 'se'])
+    expect(handles(area.id)).toEqual(['nw', 'ne', 'sw', 'se', 'n', 'e', 's', 'w'])
     expect(handles(text.id)).toEqual([])
     expect(handles(note.id)).toEqual([])
     const se = host.querySelector(
@@ -2026,7 +2026,7 @@ describe('createOverlay', () => {
     expect(se.style.width).toBe('8px')
     // A redraw (new geometry) keeps them.
     store.update(area.id, { rect: { x: 100, y: 600, width: 60, height: 30 } })
-    expect(handles(area.id)).toHaveLength(4)
+    expect(handles(area.id)).toHaveLength(8)
     store.update(area.id, { locked: true })
     expect(handles(area.id)).toEqual([])
     store.update(area.id, { locked: false })
@@ -2072,7 +2072,7 @@ describe('createOverlay', () => {
     store.select([area.id])
     expect(handles()).toEqual([])
     toolRoot.dataset.inkMade = ''
-    await vi.waitFor(() => expect(handles()).toHaveLength(4))
+    await vi.waitFor(() => expect(handles()).toHaveLength(8))
     for (const h of handles()) expect(getComputedStyle(h).display).not.toBe('none')
     delete toolRoot.dataset.inkMade
     await vi.waitFor(() => expect(handles()).toEqual([]))
