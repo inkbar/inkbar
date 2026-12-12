@@ -12,7 +12,7 @@
  * Nothing cosmetic (colours, borders, backgrounds, fonts) is ever set inline; that belongs to
  * the stylesheet. `destroy()` restores the container's overflow, position and touch-action.
  */
-import { readonly, writable, type Readable } from '../model/readable'
+import { derived, readonly, writable, type Readable } from '../model/readable'
 
 import {
   computeCssLayout,
@@ -78,10 +78,20 @@ export interface ViewportHit {
   transform: PageTransform
 }
 
+/** How near a limit the scale counts as at it: fit modes land a rounding error away. */
+const ZOOM_SLACK = 1e-6
+
 export interface Viewport {
   readonly zoom: Readable<ZoomValue>
   /** Effective numeric zoom, with fit modes resolved. */
   readonly scale: Readable<number>
+  /** The smallest and largest scale the viewport allows: its `minZoom` and `maxZoom`. */
+  readonly minZoom: number
+  readonly maxZoom: number
+  /** False once the scale is at `maxZoom`: zooming in would change nothing. */
+  readonly canZoomIn: Readable<boolean>
+  /** False once the scale is at `minZoom`: zooming out would change nothing. */
+  readonly canZoomOut: Readable<boolean>
   readonly currentPage: Readable<number>
   readonly mounted: Readable<readonly number[]>
   /** Pages at least partly inside the scroll area, ascending. No buffer, unlike `mounted`. */
@@ -588,6 +598,10 @@ export function createViewport(opts: ViewportOptions): Viewport {
   const viewport: Viewport = {
     zoom: readonly(zoom),
     scale: readonly(scale),
+    minZoom,
+    maxZoom,
+    canZoomIn: derived(scale, (s) => s < maxZoom - ZOOM_SLACK),
+    canZoomOut: derived(scale, (s) => s > minZoom + ZOOM_SLACK),
     currentPage: readonly(currentPage),
     mounted: readonly(mounted),
     visible: readonly(visible),

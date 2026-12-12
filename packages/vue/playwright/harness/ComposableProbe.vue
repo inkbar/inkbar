@@ -15,7 +15,7 @@ const { total } = useEmbedded()
 const { canUndo, canRedo, undo, redo, batch } = useHistory()
 const { count, current } = usePage()
 const { tool, setTool } = useTool()
-const { zoom } = useZoom()
+const { zoom, setZoom, canZoomIn, canZoomOut, min, max } = useZoom()
 
 function addNote() {
   add({ type: 'text', page: 0, rect: { x: 0, y: 0, width: 20, height: 20 } })
@@ -42,7 +42,11 @@ function addBatch(n: number) {
     :data-can-redo="canRedo"
     :data-tool="tool"
     :data-zoom="zoom"
+    :data-zoom-limits="`${canZoomIn} ${canZoomOut} ${min} ${max}`"
   >
+    <button data-testid="zoom-max" @click="setZoom(8)">zoom-max</button>
+    <button data-testid="zoom-min" @click="setZoom(0.1)">zoom-min</button>
+    <button data-testid="zoom-fit" @click="setZoom('fit-width')">zoom-fit</button>
     <button data-testid="add" @click="addNote">add</button>
     <button data-testid="batch3" @click="addBatch(3)">batch3</button>
     <button data-testid="batch9" @click="addBatch(9)">batch9</button>

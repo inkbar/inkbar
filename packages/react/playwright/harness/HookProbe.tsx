@@ -17,7 +17,7 @@ export function HookProbe() {
   const { canUndo, canRedo, undo, redo, batch } = useHistory()
   const { count, current, goTo } = usePage()
   const { tool, setTool } = useTool()
-  const { zoom, setZoom } = useZoom()
+  const { zoom, setZoom, canZoomIn, canZoomOut, min, max } = useZoom()
   const addNote = () =>
     add({ type: 'text', page: 0, rect: { x: 0, y: 0, width: 20, height: 20 } })
   const addBatch = (n: number) =>
@@ -48,7 +48,17 @@ export function HookProbe() {
       data-can-redo={String(canRedo)}
       data-tool={tool}
       data-zoom={String(zoom)}
+      data-zoom-limits={`${canZoomIn} ${canZoomOut} ${min} ${max}`}
     >
+      <button data-testid="zoom-max" onClick={() => setZoom(8)}>
+        zoom-max
+      </button>
+      <button data-testid="zoom-min" onClick={() => setZoom(0.1)}>
+        zoom-min
+      </button>
+      <button data-testid="zoom-fit" onClick={() => setZoom('fit-width')}>
+        zoom-fit
+      </button>
       <button data-testid="add" onClick={addNote}>
         add
       </button>
