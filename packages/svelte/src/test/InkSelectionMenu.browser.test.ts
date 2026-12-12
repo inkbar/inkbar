@@ -88,6 +88,23 @@ const boxes = () => ({
 })
 
 describe('InkSelectionMenu', () => {
+  it('placement puts the menu below the selection, and follows a change', async () => {
+    const screen = await render(SelectionMenuHarness, {
+      src,
+      assets,
+      placement: 'bottom',
+    })
+    const span = await firstSpan()
+    scrollEl().focus()
+    await dragAcross(span)
+    await expect.poll(shown).toBe(true)
+    const below = boxes()
+    expect(below.menu.top).toBeGreaterThanOrEqual(below.anchor.bottom - 0.5)
+    expect(below.menu.top - below.anchor.bottom).toBeLessThan(12)
+    await screen.rerender({ placement: 'top' })
+    await expect.poll(() => boxes().menu.bottom <= boxes().anchor.top + 0.5).toBe(true)
+  })
+
   it('menu appears above a mouse selection with the host buttons', async () => {
     await render(SelectionMenuHarness, { src, assets })
     const span = await firstSpan()

@@ -69,6 +69,27 @@ test('menu appears above a mouse selection with the host buttons', async ({
   await expect(scroll).toBeFocused()
 })
 
+test('placement puts the menu below the selection, and follows a change', async ({
+  mount,
+  page,
+}) => {
+  const cmp = await mount(Harness, { props: { src, assets, placement: 'bottom' } })
+  await ready(page)
+  await page.locator('[data-ink-scroll]').focus()
+  await dragAcross(page, firstSpan(page))
+  await expect(menuOf(page)).toBeVisible()
+  const below = await boxes(page)
+  expect(below.menu.y).toBeGreaterThanOrEqual(below.anchor.y + below.anchor.height - 0.5)
+  expect(below.menu.y - (below.anchor.y + below.anchor.height)).toBeLessThan(12)
+  await cmp.update({ props: { placement: 'top' } })
+  await expect
+    .poll(async () => {
+      const { menu: m, anchor: a } = await boxes(page)
+      return m.y + m.height <= a.y + 0.5
+    })
+    .toBe(true)
+})
+
 test('takes the host’s aria-label', async ({ mount, page }) => {
   await mount(Harness, { props: { src, assets, label: 'Mark text' } })
   await ready(page)

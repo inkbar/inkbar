@@ -17,6 +17,12 @@ export interface SelectionMenuOptions {
    * `messages.selection.menu`.
    */
   attrs?: Record<string, string>
+  /**
+   * The side of the selection the menu takes when both fit: `'top'` (the default) or
+   * `'bottom'`. It still flips to the other side at the window edge. After a touch selection
+   * the menu sits below whatever this says, clear of the system's own menu above.
+   */
+  placement?: 'top' | 'bottom'
 }
 
 /** The selection menu's panel; see `createSelectionMenu`. */
@@ -29,9 +35,9 @@ export interface SelectionMenu {
 
 /**
  * Creates a `role="toolbar"` panel on `<body>` that shows by the viewer's text selection while
- * there is one (`viewer.textSelection`) and hides when it goes. It sits above the selection,
- * or below it after a touch selection, where the system's own menu is not, flipping at the
- * window edge, and follows the selection as the pages scroll and zoom. Showing it does not move
+ * there is one (`viewer.textSelection`) and hides when it goes. It sits above the selection
+ * (below with `placement: 'bottom'`), or below it after a touch selection, where the system's
+ * own menu is not, flipping at the window edge, and follows the selection as the pages scroll and zoom. Showing it does not move
  * focus. A press in it keeps the selection, so a button's click can call
  * `viewer.markSelection`; Tab from the text reaches its first button, Shift+Tab from there goes
  * back, and Escape in it clears the selection (`bindSelectionMenu`). The host fills `panel`.
@@ -55,7 +61,8 @@ export function createSelectionMenu(
 
   const place = (): void => {
     if (!anchor || panel.hidden) return
-    const prefer = viewer.textSelection.get()?.touch ? 'below' : 'above'
+    const touch = viewer.textSelection.get()?.touch
+    const prefer = touch || opts.placement === 'bottom' ? 'below' : 'above'
     placePanel(panel, anchor.getBoundingClientRect(), prefer)
   }
 

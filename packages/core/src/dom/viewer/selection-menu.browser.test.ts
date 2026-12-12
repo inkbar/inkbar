@@ -8,7 +8,7 @@ import { mountContainer, until } from '../test-utils'
 
 import { createViewer, type Viewer } from './create-viewer'
 import { placePanel } from './popover'
-import { createSelectionMenu } from './selection-menu'
+import { createSelectionMenu, type SelectionMenuOptions } from './selection-menu'
 
 const style = document.createElement('style')
 beforeAll(() => {
@@ -25,14 +25,14 @@ afterEach(() => {
 })
 
 /** A viewer of `text-simple` with a selection menu holding two host buttons. */
-async function setup() {
+async function setup(opts: SelectionMenuOptions = {}) {
   const host = mountContainer(800, 600)
   const viewer = createViewer(host, {
     source: fixtureUrl('text-simple'),
     assets: browserAssets(),
     zoom: 1,
   })
-  const menu = createSelectionMenu(viewer)
+  const menu = createSelectionMenu(viewer, opts)
   const highlight = document.createElement('button')
   highlight.textContent = 'Highlight'
   const clicks: { collapsed: boolean; focus: Element | null }[] = []
@@ -146,6 +146,15 @@ describe('createSelectionMenu', () => {
     expect(viewer.textSelection.get()!.touch).toBe(true)
     anchor = anchorOf(viewer).getBoundingClientRect()
     panel = menu.panel.getBoundingClientRect()
+    expect(panel.top).toBeGreaterThanOrEqual(anchor.bottom)
+    expect(panel.top - anchor.bottom).toBeLessThan(12)
+  })
+
+  it('shows below the selection when placed at the bottom', async () => {
+    const { viewer, menu, span } = await setup({ placement: 'bottom' })
+    await select(viewer, menu.panel, span)
+    const anchor = anchorOf(viewer).getBoundingClientRect()
+    const panel = menu.panel.getBoundingClientRect()
     expect(panel.top).toBeGreaterThanOrEqual(anchor.bottom)
     expect(panel.top - anchor.bottom).toBeLessThan(12)
   })

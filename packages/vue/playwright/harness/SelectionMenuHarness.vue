@@ -19,6 +19,7 @@ const props = defineProps<{
   tool?: ToolId | undefined
   /** Passed to the menu as its `aria-label`. */
   label?: string | undefined
+  placement?: 'top' | 'bottom' | undefined
 }>()
 
 const list = shallowRef<Annotation[]>([])
@@ -53,6 +54,7 @@ function onUpdate(next: Annotation[]): void {
     <InkSelectionMenu
       v-slot="{ selection, markAs, clear }"
       class="host-menu"
+      :placement="placement ?? 'top'"
       v-bind="label ? { 'aria-label': label } : {}"
     >
       <span>Mark as</span>
