@@ -70,6 +70,24 @@ describe('download and print', () => {
     await expect.poll(() => clicked.length).toBe(2)
     expect(clicked[1]!.download).toBe('text-simple.pdf')
   })
+
+  it('fileKeys leaves the keys it turns off to the page', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    await render(FileHarness, { src, assets, fileKeys: { save: false } })
+    await q('[data-ink-scroll] .ink-page canvas')
+    const taken = (key: string): boolean => {
+      const e = new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      document.querySelector('[data-ink-scroll]')!.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(taken('s')).toBe(false)
+    expect(taken('p')).toBe(true)
+  })
 })
 
 /** Adds a square on page 1 of the open document: a change to write. */

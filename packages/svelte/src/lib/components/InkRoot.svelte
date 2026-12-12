@@ -18,6 +18,7 @@
   } from '@inkbar/core'
   import type {
     DecorateAnnotation,
+    FileKeys,
     InkPlugin,
     MarkFocus,
     Tool,
@@ -77,6 +78,12 @@
      * Default `'tab'`, one stop per mark. A change applies to the open document in place.
      */
     markFocus?: MarkFocus | undefined
+    /**
+     * Which of the file keys the root takes: Ctrl or Cmd+S to download and Ctrl or Cmd+P to
+     * print. Default both. `false` leaves both to the page, and `{ save: false }` or
+     * `{ print: false }` leaves one. The buttons work either way.
+     */
+    fileKeys?: FileKeys | undefined
     tool?: ToolId | undefined
     onToolChange?: ((tool: ToolId) => void) | undefined
     /**
@@ -255,6 +262,7 @@
     onaction,
     formHighlight,
     markFocus,
+    fileKeys,
     tool = $bindable(),
     onToolChange,
     tools: hostTools,
@@ -872,6 +880,7 @@
     )
     // Ctrl or Cmd+P prints and +S downloads, as InkPrintButton and InkDownloadButton do.
     const stopFileKeys = attachFileKeys(el, () => document, {
+      keys: () => fileKeys,
       onError: reportFileError,
       messages: () => messageState.get().messages,
     })

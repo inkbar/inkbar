@@ -3460,6 +3460,18 @@ describe('undo and redo keys', () => {
       rect: { x: 300, y: 100, width: 40, height: 40 },
     })
 
+  it('leaves the file keys it is told not to take', async () => {
+    const { viewer } = make('form-fields', { fileKeys: { save: false } })
+    await ready(viewer)
+    expect(chord(viewer.element, { key: 's', ctrlKey: true }).defaultPrevented).toBe(
+      false
+    )
+    const off = make('form-fields', { fileKeys: false }).viewer
+    await ready(off)
+    expect(chord(off.element, { key: 's', metaKey: true }).defaultPrevented).toBe(false)
+    expect(chord(off.element, { key: 'p', ctrlKey: true }).defaultPrevented).toBe(false)
+  })
+
   it('undo with Ctrl or Cmd+Z, redo with Ctrl or Cmd+Shift+Z and Ctrl+Y', async () => {
     const { viewer } = make('form-fields')
     const { doc } = await ready(viewer)

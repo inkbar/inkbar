@@ -15,16 +15,19 @@ import { InkToolbar } from '../../src/components/InkToolbar'
 import { InkViewport } from '../../src/components/InkViewport'
 
 import type { DocumentSource, PdfAssets } from '@inkbar/core'
+import type { FileKeys } from '@inkbar/core/dom'
 
 export function FileHarness({
   src,
   assets,
   filename,
+  fileKeys,
   engine,
 }: {
   src: DocumentSource
   assets: PdfAssets
   filename?: string
+  fileKeys?: FileKeys
   engine?: 'held' | 'unavailable'
 }) {
   // Core's engine factory, cleared on unmount.
@@ -38,6 +41,7 @@ export function FileHarness({
       src={src}
       assets={assets}
       zoom={1}
+      fileKeys={fileKeys}
       onError={(e) => setErrors((prev) => [...prev, e.code])}
     >
       <InkToolbar>

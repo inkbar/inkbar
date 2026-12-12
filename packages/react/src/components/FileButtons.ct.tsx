@@ -57,6 +57,29 @@ test('a download button takes a file name, and Ctrl+S in the root downloads too'
   expect((await byKey).suggestedFilename()).toBe('text-simple.pdf')
 })
 
+test('fileKeys leaves the keys it turns off to the page', async ({ mount, page }) => {
+  const cmp = await mount(
+    <Harness src={fixtureUrl('text-simple')} assets={assets} fileKeys={{ save: false }} />
+  )
+  await expect(cmp.locator('[data-ink-scroll] .ink-page canvas').first()).toBeVisible()
+  const taken = (key: string) =>
+    page.evaluate((k) => {
+      const e = new KeyboardEvent('keydown', {
+        key: k,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      document.querySelector('[data-ink-scroll]')!.dispatchEvent(e)
+      return e.defaultPrevented
+    }, key)
+  await page.evaluate(() => {
+    window.print = () => undefined
+  })
+  expect(await taken('s')).toBe(false)
+  expect(await taken('p')).toBe(true)
+})
+
 /** Adds a square on page 1 of the open document: a change to write. */
 async function addSquare(page: Page): Promise<void> {
   await page.evaluate(() => {

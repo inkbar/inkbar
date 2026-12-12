@@ -80,6 +80,7 @@ import type {
 } from '@inkbar/core'
 import type {
   DecorateAnnotation,
+  FileKeys,
   InkPlugin,
   MarkFocus,
   Navigation,
@@ -155,6 +156,12 @@ export interface InkRootProps extends Omit<
    * Default `'tab'`, one stop per mark. A change applies to the open document in place.
    */
   markFocus?: MarkFocus | undefined
+  /**
+   * Which of the file keys the root takes: Ctrl or Cmd+S to download and Ctrl or Cmd+P to
+   * print. Default both. `false` leaves both to the page, and `{ save: false }` or
+   * `{ print: false }` leaves one. The buttons work either way.
+   */
+  fileKeys?: FileKeys | undefined
   tool?: ToolId | undefined
   onToolChange?: ((tool: ToolId) => void) | undefined
   /**
@@ -311,6 +318,7 @@ export function InkRoot({
   onAction,
   formHighlight,
   markFocus,
+  fileKeys,
   tool,
   onToolChange,
   tools: hostTools,
@@ -370,6 +378,7 @@ export function InkRoot({
   const latest = useLatest({
     src,
     assets,
+    fileKeys,
     passwordPrompt,
     defaults,
     fileAnnotations,
@@ -1155,6 +1164,7 @@ export function InkRoot({
     )
     // Ctrl or Cmd+P prints and +S downloads, as InkPrintButton and InkDownloadButton do.
     const stopFileKeys = attachFileKeys(rootEl, () => documentRef.current, {
+      keys: () => latest.current.fileKeys,
       onError: reportFileError,
       messages: () => messageState.get().messages,
     })

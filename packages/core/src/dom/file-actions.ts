@@ -210,7 +210,16 @@ export function fileActionFailure(
   return { error, message: messages.viewer.saveFailed }
 }
 
+/**
+ * Which of the file keys the viewer takes: Ctrl or Cmd+S to download and Ctrl or Cmd+P to
+ * print. `true` (the default) is both, `false` neither, and an object picks: a key it leaves out
+ * stays on. A key that is off goes to the page and the browser, as any other key does.
+ */
+export type FileKeys = boolean | { save?: boolean; print?: boolean }
+
 export interface FileKeysOptions {
+  /** Which keys are on, read at each key. Default: both. */
+  keys?: () => FileKeys | undefined
   /** Hears the error of a download or print that fails. */
   onError?: (error: unknown) => void
   /** The words a print uses (see `PrintOptions`), read at each key. Default: English. */
@@ -221,7 +230,8 @@ export interface FileKeysOptions {
  * Ctrl or Cmd+P prints and Ctrl or Cmd+S downloads, for keys pressed anywhere inside `el`,
  * while `doc()` gives a ready document. Then the key is taken from the browser, which would
  * print or save the web page; otherwise it is left alone. While `fileBusy` the key is still
- * taken, and does nothing. A download or print that fails passes its error to `onError`.
+ * taken, and does nothing. A key that `keys` turns off is left alone. A download or print that
+ * fails passes its error to `onError`.
  * Returns a function that removes the listener.
  */
 export function attachFileKeys(
@@ -234,6 +244,9 @@ export function attachFileKeys(
     if (!(e.ctrlKey || e.metaKey)) return
     const key = e.key.toLowerCase()
     if (key !== 'p' && key !== 's') return
+    const keys = opts.keys?.() ?? true
+    if (keys === false) return
+    if (keys !== true && (key === 'p' ? keys.print : keys.save) === false) return
     const d = doc()
     if (!d || d.status.get().state !== 'ready') return
     e.preventDefault()
