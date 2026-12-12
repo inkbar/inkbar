@@ -63,18 +63,22 @@ export function computeCssLayout(input: CssLayoutInput): CssLayout {
   return { boxes, width, height: top }
 }
 
-/** The zoom at which `page` fits a container of the given CSS size, less `padding` on each side. */
+/**
+ * The zoom at which `page` fits a container of the given CSS size, less `padding` on each side:
+ * one number for all four sides, or `x` for left and right and `y` for above and below.
+ */
 export function fitZoomCss(
   page: PageInfo,
   rotation: ViewRotation,
   container: { width: number; height: number },
   mode: 'fit-width' | 'fit-page',
-  padding: number
+  padding: number | { x: number; y: number }
 ): number {
   const size = cssSize(page, 1, rotation)
-  const byWidth = (container.width - padding * 2) / size.width
+  const { x, y } = typeof padding === 'number' ? { x: padding, y: padding } : padding
+  const byWidth = (container.width - x * 2) / size.width
   if (mode === 'fit-width') return Math.max(0.05, byWidth)
-  const byHeight = (container.height - padding * 2) / size.height
+  const byHeight = (container.height - y * 2) / size.height
   return Math.max(0.05, Math.min(byWidth, byHeight))
 }
 

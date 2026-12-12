@@ -564,6 +564,23 @@ describe('InkViewport', () => {
     await expect.poll(attr(SCROLL, 'data-ink-tool')).toBe('select-text')
   })
 
+  it('fitPadding sets the space a fit zoom keeps, and a change keeps the pages', async () => {
+    const screen = await render(ViewportHarness, {
+      src: fixtureUrl('text-simple'),
+      assets,
+      zoom: 'fit-width',
+      fitPadding: 0,
+    })
+    const host = await q(FIRST)
+    await q(`${FIRST} canvas`)
+    const spare = () => scroll().clientWidth - host.getBoundingClientRect().width
+    await expect.poll(spare).toBeCloseTo(0, 0)
+    await screen.rerender({ fitPadding: { x: 50 } })
+    await expect.poll(spare).toBeCloseTo(100, 0)
+    // Applied in place: the page element is the one from before.
+    expect(document.querySelector(FIRST)).toBe(host)
+  })
+
   // React: 'keeps the page and zoom when a gap change rebuilds the viewport'
   it('keeps the page and zoom when a gap change rebuilds the viewport', async () => {
     const zooms: ZoomValue[] = []

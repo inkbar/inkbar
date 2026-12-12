@@ -5,7 +5,7 @@ import { InkRoot } from '../../src/components/InkRoot'
 import { InkViewport } from '../../src/components/InkViewport'
 
 import type { Annotation, DocumentSource, InkDocument, PdfAssets } from '@inkbar/core'
-import type { ToolId, ZoomValue } from '@inkbar/core/dom'
+import type { FitPadding, ToolId, ZoomValue } from '@inkbar/core/dom'
 
 export interface ViewportHarnessProps {
   src: DocumentSource | null
@@ -14,6 +14,7 @@ export interface ViewportHarnessProps {
   page?: number | undefined
   buffer?: number | undefined
   gap?: number | undefined
+  fitPadding?: FitPadding | undefined
   pinchZoom?: boolean | undefined
   customAnnotations?: boolean | undefined
   /** Renders `renderDraft` as `.my-draft`, with the tool and the box's width on it. */
@@ -95,6 +96,7 @@ export function ViewportHarness(props: ViewportHarnessProps) {
           <InkViewport
             buffer={props.buffer ?? 2}
             gap={props.gap ?? 16}
+            fitPadding={props.fitPadding}
             // Left unset unless a test passes it, so the component's own default applies.
             {...(props.pinchZoom === undefined ? {} : { pinchZoom: props.pinchZoom })}
             loading={

@@ -9,7 +9,12 @@ import {
   until,
 } from './test-utils'
 import { createPageTransform } from './transform'
-import { createViewport, type Viewport, type ZoomValue } from './viewport'
+import {
+  createViewport,
+  type FitPadding,
+  type Viewport,
+  type ZoomValue,
+} from './viewport'
 
 import type { Point } from '../model/geometry'
 import type { FixtureName } from '@inkbar/fixtures/urls'
@@ -23,7 +28,11 @@ afterEach(() => {
   cleanup = []
 })
 
-async function setup(name: FixtureName = 'text-simple', zoom: ZoomValue = 1) {
+async function setup(
+  name: FixtureName = 'text-simple',
+  zoom: ZoomValue = 1,
+  fitPadding?: FitPadding
+) {
   const doc = await openFixtureInBrowser(name)
   const container = mountContainer(800, 600)
   const mounted = new Map<number, HTMLElement>()
@@ -33,6 +42,7 @@ async function setup(name: FixtureName = 'text-simple', zoom: ZoomValue = 1) {
     zoom,
     gap: GAP,
     buffer: BUFFER,
+    ...(fitPadding === undefined ? {} : { fitPadding }),
     onMount: (page, host) => mounted.set(page, host),
     onUpdate: () => undefined,
     onUnmount: (page) => mounted.delete(page),
@@ -168,6 +178,36 @@ describe('createViewport', () => {
     expect(above.top + above.height).toBeLessThanOrEqual(container.scrollTop)
     expect(viewport.visible.get()).toContain(2)
     expect(viewport.visible.get()).not.toContain(1)
+  })
+
+  it('fits with the padding it is given, and follows a change', async () => {
+    const { doc, container, viewport } = await setup('text-simple', 'fit-width', 40)
+    const page = doc.pages[0]!
+    const fit = (mode: 'fit-width' | 'fit-page', x: number, y: number) =>
+      fitZoomCss(
+        page,
+        0,
+        { width: container.clientWidth, height: container.clientHeight },
+        mode,
+        { x, y }
+      )
+    expect(viewport.scale.get()).toBeCloseTo(fit('fit-width', 40, 40), 6)
+    viewport.setFitPadding({ x: 0 })
+    expect(viewport.scale.get()).toBeCloseTo(fit('fit-width', 0, GAP), 6)
+    viewport.setZoom('fit-page')
+    viewport.setFitPadding({ x: 0, y: 60 })
+    expect(viewport.scale.get()).toBeCloseTo(fit('fit-page', 0, 60), 6)
+    // Back to the gap, and a length that is no length is the gap too.
+    viewport.setFitPadding(undefined)
+    expect(viewport.scale.get()).toBeCloseTo(fit('fit-page', GAP, GAP), 6)
+    viewport.setFitPadding(-5)
+    expect(viewport.scale.get()).toBeCloseTo(fit('fit-page', GAP, GAP), 6)
+    // A numeric zoom stays, and the padding applies at the next fit.
+    viewport.setZoom(1)
+    viewport.setFitPadding(50)
+    expect(viewport.scale.get()).toBe(1)
+    viewport.setZoom('fit-width')
+    expect(viewport.scale.get()).toBeCloseTo(fit('fit-width', 50, 50), 6)
   })
 
   it('fit-width recomputes on resize and setZoom keeps the anchor point still', async () => {

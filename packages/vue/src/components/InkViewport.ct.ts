@@ -659,6 +659,32 @@ test('applies the tool to the scroll element', async ({ mount, page }) => {
   )
 })
 
+test('fitPadding sets the space a fit zoom keeps, and a change keeps the pages', async ({
+  mount,
+  page,
+}) => {
+  const props = { src: fixtureUrl('text-simple'), assets, zoom: 'fit-width' as const }
+  const cmp = await mount(ViewportHarness, { props: { ...props, fitPadding: 0 } })
+  const first = cmp.locator('.ink-page[data-page="0"]')
+  await expect(first.locator('canvas')).toBeVisible()
+  const widths = () =>
+    page.evaluate(() => ({
+      page: document.querySelector('.ink-page[data-page="0"]')!.getBoundingClientRect()
+        .width,
+      area: document.querySelector('[data-ink-scroll]')!.clientWidth,
+    }))
+  await expect
+    .poll(async () => (await widths()).area - (await widths()).page)
+    .toBeCloseTo(0, 0)
+  await first.evaluate((el) => el.setAttribute('data-kept', ''))
+  await cmp.update({ props: { ...props, fitPadding: { x: 50 } } })
+  await expect
+    .poll(async () => (await widths()).area - (await widths()).page)
+    .toBeCloseTo(100, 0)
+  // Applied in place: the page element is the one from before.
+  await expect(first).toHaveAttribute('data-kept', '')
+})
+
 test('keeps the page and zoom when a gap change rebuilds the viewport', async ({
   mount,
   page,

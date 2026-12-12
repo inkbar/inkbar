@@ -6,7 +6,7 @@ import InkRoot from '../../src/components/InkRoot.vue'
 import InkViewport from '../../src/components/InkViewport.vue'
 
 import type { Annotation, DocumentSource, InkDocument, PdfAssets } from '@inkbar/core'
-import type { ToolId, ZoomValue } from '@inkbar/core/dom'
+import type { FitPadding, ToolId, ZoomValue } from '@inkbar/core/dom'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +16,7 @@ const props = withDefaults(
     page?: number | undefined
     buffer?: number | undefined
     gap?: number | undefined
+    fitPadding?: FitPadding | undefined
     pinchZoom?: boolean | undefined
     customAnnotations?: boolean | undefined
     /** Renders the draft slot as `.my-draft`, with the tool and the box's width on it. */
@@ -99,6 +100,7 @@ function onReady(doc: InkDocument): void {
         <InkViewport
           :buffer="buffer ?? 2"
           :gap="gap ?? 16"
+          :fit-padding="fitPadding"
           v-bind="pinchZoom === undefined ? {} : { pinchZoom }"
         >
           <template v-if="customDraft" #draft="d">
