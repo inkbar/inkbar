@@ -22,10 +22,12 @@ const SVG = 'http://www.w3.org/2000/svg'
 /** Side of an edit handle, CSS px. */
 const HANDLE_PX = 8
 const CORNERS = ['nw', 'ne', 'sw', 'se'] as const
+const EDGES = ['n', 'e', 's', 'w'] as const
 
 /**
  * Which edit handles an element shows: none, the four CSS corners of a box (`nw`, `ne`, `sw`,
- * `se`), or a line's two ends (`start`, `end`), all element-local CSS px.
+ * `se`) with or without the middles of its four sides (`n`, `e`, `s`, `w`), or a line's two
+ * ends (`start`, `end`), all element-local CSS px.
  */
 export type HandleSpec =
   | { kind: 'none' }
@@ -36,6 +38,8 @@ export type HandleSpec =
       top?: number
       width: number
       height: number
+      /** Also a handle at the middle of each side: `n`, `e`, `s`, `w`. */
+      edges?: boolean
       /** A callout's tip: one more handle, `callout`. */
       tail?: Point
     }
@@ -52,9 +56,7 @@ export function syncHandles(node: HTMLElement, spec: HandleSpec): void {
       ? []
       : spec.kind === 'ends'
         ? ['start', 'end']
-        : spec.tail
-          ? [...CORNERS, 'callout']
-          : CORNERS
+        : [...CORNERS, ...(spec.edges ? EDGES : []), ...(spec.tail ? ['callout'] : [])]
   if (
     existing.length !== names.length ||
     existing.some((h, i) => h.dataset.handle !== names[i])
@@ -82,8 +84,12 @@ export function syncHandles(node: HTMLElement, spec: HandleSpec): void {
           ? name === 'callout' && spec.tail
             ? spec.tail
             : {
-                x: (spec.left ?? 0) + (name[1] === 'w' ? 0 : spec.width),
-                y: (spec.top ?? 0) + (name[0] === 'n' ? 0 : spec.height),
+                x:
+                  (spec.left ?? 0) +
+                  spec.width * (name.includes('w') ? 0 : name.includes('e') ? 1 : 0.5),
+                y:
+                  (spec.top ?? 0) +
+                  spec.height * (name.includes('n') ? 0 : name.includes('s') ? 1 : 0.5),
               }
           : { x: 0, y: 0 }
     h.style.left = `${at.x - HANDLE_PX / 2}px`

@@ -1371,6 +1371,10 @@ describe('cursors', () => {
       ['se', 'nwse-resize'],
       ['ne', 'nesw-resize'],
       ['sw', 'nesw-resize'],
+      ['n', 'ns-resize'],
+      ['s', 'ns-resize'],
+      ['e', 'ew-resize'],
+      ['w', 'ew-resize'],
     ] as const)
       expect(cursorOf(el(square.id).querySelector(`[data-handle="${h}"]`)), h).toBe(c)
     doc.annotations.select([line.id])
@@ -3792,6 +3796,132 @@ describe('resize handles', () => {
     expect(doc.annotations.selection.get()).toEqual([a.id])
   })
 
+  it('gives an area redaction, a square and a circle a handle on each side too', async () => {
+    const { doc, viewport, tools } = await setup()
+    const rect = { x: 100, y: 600, width: 50, height: 30 }
+    const names = (id: string) =>
+      [
+        ...viewport
+          .hostFor(0)!
+          .querySelectorAll<HTMLElement>(`[data-annotation="${id}"] > .ink-handle`),
+      ].map((h) => h.dataset.handle)
+    tools.set('select')
+    for (const a of [
+      doc.annotations.add({ type: 'redact', page: 0, rect }),
+      doc.annotations.add({ type: 'square', page: 0, rect }),
+      doc.annotations.add({ type: 'circle', page: 0, rect }),
+    ]) {
+      const { type } = a
+      doc.annotations.select([a.id])
+      await settle()
+      expect(names(a.id), type).toEqual(['nw', 'ne', 'sw', 'se', 'n', 'e', 's', 'w'])
+    }
+    const text = doc.annotations.add({ type: 'freetext', page: 0, rect, contents: 'Hi' })
+    doc.annotations.select([text.id])
+    await settle()
+    expect(names(text.id)).toEqual(['nw', 'ne', 'sw', 'se'])
+  })
+
+  it.each(['text-simple', 'text-rotated-90'] as const)(
+    'a side handle moves that side alone, in one undo step (%s)',
+    async (fixture) => {
+      const { doc, container, viewport, tools } = await setup(fixture)
+      const a = doc.annotations.add({
+        type: 'redact',
+        page: 0,
+        rect: { x: 100, y: 300, width: 60, height: 40 },
+      })
+      tools.set('select')
+      doc.annotations.select([a.id])
+      await settle()
+      const host = viewport.hostFor(0)!
+      const css = () =>
+        viewport.transformFor(0).toCssRect(doc.annotations.get(a.id)!.rect)
+      const updates = vi.fn()
+      cleanup.push(
+        doc.annotations.on('change', (c) => {
+          if (c.kind === 'update') updates(c)
+        })
+      )
+      /** Drags the handle `name` by `(dx, dy)` CSS px, with or without Shift. */
+      const dragHandle = (name: string, dx: number, dy: number, shiftKey = false) => {
+        const handle = host.querySelector<HTMLElement>(
+          `[data-annotation="${a.id}"] > [data-handle="${name}"]`
+        )!
+        const box = handle.getBoundingClientRect()
+        const x = box.left + box.width / 2
+        const y = box.top + box.height / 2
+        pointer(handle, 'pointerdown', x, y, { shiftKey })
+        pointer(container, 'pointermove', x + dx, y + dy, { shiftKey })
+        pointer(container, 'pointerup', x + dx, y + dy, { shiftKey })
+      }
+      const first = css()
+
+      // East: the width alone, whatever the pointer does up or down.
+      dragHandle('e', 20, 9)
+      expect(updates).toHaveBeenCalledTimes(1)
+      let now = css()
+      expect(now.left).toBeCloseTo(first.left, 3)
+      expect(now.top).toBeCloseTo(first.top, 3)
+      expect(now.width).toBeCloseTo(first.width + 20, 3)
+      expect(now.height).toBeCloseTo(first.height, 3)
+      await settle()
+
+      // North: the top edge alone, and Shift keeps no aspect ratio.
+      dragHandle('n', 7, -15, true)
+      now = css()
+      expect(now.left).toBeCloseTo(first.left, 3)
+      expect(now.width).toBeCloseTo(first.width + 20, 3)
+      expect(now.top).toBeCloseTo(first.top - 15, 3)
+      expect(now.height).toBeCloseTo(first.height + 15, 3)
+      await settle()
+
+      // West and south, the other two.
+      dragHandle('w', -10, 0)
+      await settle()
+      dragHandle('s', 0, 12)
+      now = css()
+      expect(now.left).toBeCloseTo(first.left - 10, 3)
+      expect(now.width).toBeCloseTo(first.width + 30, 3)
+      expect(now.top).toBeCloseTo(first.top - 15, 3)
+      expect(now.height).toBeCloseTo(first.height + 27, 3)
+      expect(updates).toHaveBeenCalledTimes(4)
+
+      // Each drag is one step back.
+      doc.history.undo()
+      now = css()
+      expect(now.height).toBeCloseTo(first.height + 15, 3)
+      expect(now.width).toBeCloseTo(first.width + 30, 3)
+    }
+  )
+
+  it('a side handle stops at the smallest size and leaves the other sides alone', async () => {
+    const { doc, container, viewport, tools } = await setup()
+    const a = doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 100, y: 300, width: 60, height: 40 },
+    })
+    tools.set('select')
+    doc.annotations.select([a.id])
+    await settle()
+    const handle = viewport
+      .hostFor(0)!
+      .querySelector<HTMLElement>(`[data-annotation="${a.id}"] > [data-handle="w"]`)!
+    const box = handle.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    pointer(handle, 'pointerdown', x, y)
+    pointer(container, 'pointermove', x + 400, y)
+    pointer(container, 'pointerup', x + 400, y)
+    const r = doc.annotations.get(a.id)!.rect
+    // The east side stays at 160; the width stops at 1 pt.
+    expect(r.x + r.width).toBeCloseTo(160, 3)
+    expect(r.width).toBeCloseTo(1, 3)
+    expect(r.y).toBeCloseTo(300, 3)
+    expect(r.height).toBeCloseTo(40, 3)
+  })
+
   it('gives an editable annotation from the file its handles, and a locked one none', async () => {
     const { doc, viewport, tools } = await setup()
     const a = doc.annotations.completeInput({
@@ -4124,12 +4254,12 @@ describe('resize handles', () => {
     doc.annotations.select([a.id])
     await settle()
     // Selected under select-text, the default: it drags them too.
-    expect(handles()).toHaveLength(4)
+    expect(handles()).toHaveLength(8)
     tools.set('highlight')
     await until(() => handles().length === 0)
     expect(doc.annotations.selection.get()).toEqual([a.id])
     tools.set('select')
-    await until(() => handles().length === 4)
+    await until(() => handles().length === 8)
   })
 
   it('a locked or text-derived annotation shows no handles', async () => {
@@ -5658,7 +5788,7 @@ describe('one-shot tools', () => {
     tools.set('shape')
     click(container, viewport, 200, 300)
     const [made] = doc.annotations.list.get()
-    await until(() => handlesOf(container, made!.id).length === 4)
+    await until(() => handlesOf(container, made!.id).length === 8)
     expect(tools.active.get()).toBe('shape')
   })
 
@@ -5688,7 +5818,7 @@ describe('one-shot tools', () => {
     click(container, viewport, 200, 300)
     const [made] = doc.annotations.list.get()
     const before = made!.rect
-    await until(() => handlesOf(container, made!.id).length === 4)
+    await until(() => handlesOf(container, made!.id).length === 8)
     const se = container.querySelector(
       `[data-annotation="${made!.id}"] > [data-handle="se"]`
     )!
@@ -5780,12 +5910,12 @@ describe('one-shot tools', () => {
     tools.set('shape')
     click(container, viewport, 200, 300)
     const [made] = doc.annotations.list.get()
-    await until(() => handlesOf(container, made!.id).length === 4)
+    await until(() => handlesOf(container, made!.id).length === 8)
     container.scrollTop = container.scrollHeight
     await until(() => viewport.hostFor(0) === undefined)
     container.scrollTop = 0
     await until(() => viewport.hostFor(0) !== undefined)
-    await until(() => handlesOf(container, made!.id).length === 4)
+    await until(() => handlesOf(container, made!.id).length === 8)
     expect(tools.active.get()).toBe('shape')
     expect(doc.annotations.selection.get()).toEqual([made!.id])
   })
@@ -6969,6 +7099,28 @@ describe('a zoom or rotation mid-drag', () => {
       expect(r.y).toBeCloseTo(590, 3)
       expect(r.width).toBeCloseTo(70, 3)
       expect(r.height).toBeCloseTo(40, 3)
+    })
+
+  for (const how of ['zoom', 'rotate'] as const)
+    it(`a ${how} mid-resize keeps a side handle on the side it dragged`, async () => {
+      const { doc, container, viewport } = await setup()
+      const a = doc.annotations.add({
+        type: 'square',
+        page: 0,
+        rect: { x: 100, y: 600, width: 50, height: 30 },
+      })
+      doc.annotations.select([a.id])
+      const c = clientOf(viewport, { x: 150, y: 615 })
+      pointer(await handleOf(viewport, a.id, 'e'), 'pointerdown', c.x, c.y)
+      press(container, 'pointermove', { x: 160, y: 612 }, viewport)
+      await change(viewport, how)
+      press(container, 'pointermove', { x: 170, y: 608 }, viewport)
+      press(container, 'pointerup', { x: 170, y: 608 }, viewport)
+      const r = doc.annotations.get(a.id)!.rect
+      expect(r.x).toBeCloseTo(100, 3)
+      expect(r.y).toBeCloseTo(600, 3)
+      expect(r.width).toBeCloseTo(70, 3)
+      expect(r.height).toBeCloseTo(30, 3)
     })
 
   for (const how of ['zoom', 'rotate'] as const)

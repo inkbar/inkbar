@@ -113,6 +113,15 @@ export function hasCornerHandles(a: Annotation): boolean {
 }
 
 /**
+ * True when `a` also has a handle on each side (`n`, `e`, `s`, `w`), which moves that side
+ * alone: area redactions, squares and circles.
+ */
+export function hasEdgeHandles(a: Annotation): boolean {
+  if (a.type === 'redact') return a.quads === undefined || a.quads.length === 0
+  return a.type === 'square' || a.type === 'circle'
+}
+
+/**
  * The geometry patch that maps `a` from the box `from` onto the box `to`, both in user space:
  * `rect`, every point field (quads, ink paths, vertices, line ends, callout) and a free text's
  * `fringe` scale with the boxes. Stroke widths and font sizes stay as they are.

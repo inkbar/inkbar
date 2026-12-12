@@ -17,6 +17,7 @@ import { asShown, dimmingMask, readingOrder } from '../model/annotations/drawing
 import {
   hasCallout,
   hasCornerHandles,
+  hasEdgeHandles,
   hasRectGeometry,
   isTextMarkup,
   keepsAspect,
@@ -375,6 +376,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
             kind: 'corners' as const,
             // On the drawn shape, inside the padding its hit area may add.
             ...handleLocalBox(a, left, top),
+            edges: hasEdgeHandles(a),
           }
     if (!hasCallout(a)) return corners
     const tip = transform.toCss(a.callout[0])
