@@ -13,6 +13,7 @@ import ControlledHost from './harness/ControlledHost.svelte'
 import EventHost from './harness/EventHost.svelte'
 import PasswordHarness from './harness/PasswordHarness.svelte'
 import PluginHarness from './harness/PluginHarness.svelte'
+import RefusingHost from './harness/RefusingHost.svelte'
 import ToolbarHarness from './harness/ToolbarHarness.svelte'
 import ToolSetHarness from './harness/ToolSetHarness.svelte'
 import UnboundHost from './harness/UnboundHost.svelte'
@@ -530,6 +531,37 @@ describe('InkRoot', () => {
     await sleep(100)
     await expect.element(screen.getByTestId('host-count')).toHaveTextContent('3')
     expect(consoleGuard.problems).toEqual([])
+  })
+
+  it('a controlled host turns a change down with refuse: its list stands and nothing warns', async () => {
+    const screen = await render(RefusingHost, { src: fixtureUrl('text-simple'), assets })
+    await expect.poll(attr('[data-testid="probe"]', 'data-ready')).toBe('true')
+    type Store = {
+      add(i: unknown): { id: string }
+      update(id: string, patch: unknown): void
+      remove(id: string): void
+      get(id: string): { rect: { x: number } } | undefined
+      list: { get(): unknown[] }
+    }
+    const store = doc().annotations as unknown as Store
+    const rect = { x: 100, y: 600, width: 50, height: 30 }
+    const { id } = store.add({ type: 'square', page: 0, rect })
+    const hostList = screen.getByTestId('host-list')
+    await expect.element(hostList).toHaveTextContent(JSON.stringify([{ id, x: 100 }]))
+    store.update(id, { rect: { ...rect, x: 150 } })
+    await expect.element(screen.getByTestId('refused')).toHaveTextContent('update')
+    store.remove(id)
+    await expect.element(screen.getByTestId('refused')).toHaveTextContent('update remove')
+    // Past the store's check for a change the host never answered.
+    await sleep(100)
+    await expect.element(hostList).toHaveTextContent(JSON.stringify([{ id, x: 100 }]))
+    expect(store.get(id)?.rect.x).toBe(100)
+    expect(store.list.get()).toHaveLength(1)
+    expect(consoleGuard.problems).toEqual([])
+    // The refused changes are no undo steps: one undo takes the add back.
+    await screen.getByTestId('undo').click()
+    await expect.element(hostList).toHaveTextContent('[]')
+    await expect.poll(attr('[data-testid="probe"]', 'data-can-undo')).toBe('false')
   })
 
   // React: 'a host that adds from a useEffect after ready raises no React or core warnings'

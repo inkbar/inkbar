@@ -139,6 +139,16 @@ export interface AnnotationStore {
    */
   setControlledValue(list: Annotation[]): void
   /**
+   * Controlled mode only: the host turns down every change proposed through `onChange` that it
+   * has not answered with `setControlledValue`. Its list stands: `list` shows it, an annotation
+   * the user moved, edited or deleted is back as the host holds it, one the user added is gone
+   * (and out of the selection), and the next proposal builds on the host's list. Call it from
+   * `onChange` or later, when a server says no. Nothing is logged for a refused change, and a
+   * host's own history gets no step, since its list did not change. With nothing proposed it
+   * does nothing. Throws a `TypeError` in uncontrolled mode.
+   */
+  refuse(): void
+  /**
    * @internal Replaces the annotations embedded in the file (`source: 'pdf'`). Applied
    * directly in both modes and never passed to `onChange`; the document calls it once on open.
    */
@@ -839,7 +849,8 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
     if (isApplied(entry.change, list.get()) || isProduction()) return
     console.warn(
       `[inkbar] ControlledMutationIgnored: the host did not apply a ${entry.change.kind} for ` +
-        `annotation ${entry.id}. In controlled mode, pass the list from onChange back into the store.`
+        `annotation ${entry.id}. In controlled mode, pass the list from onChange back into the ` +
+        `store, or call refuse() to turn the change down.`
     )
   }
 
@@ -1087,6 +1098,17 @@ export function createAnnotationStore(opts: StoreOptions): AnnotationStore {
         if (isApplied(entry.change, next)) clearPending(key)
       }
       pruneSelection(next)
+      emitter.emit('change', { kind: 'replace', reason: 'sync' })
+    },
+    refuse() {
+      if (!controlled) throw new TypeError('refuse is only valid in controlled mode')
+      if (destroyed) return
+      if (pending.size === 0 && !proposed && !proposedHost) return
+      for (const key of [...pending.keys()]) clearPending(key)
+      proposed = undefined
+      proposedHost = undefined
+      ownChanged()
+      pruneSelection(showHost())
       emitter.emit('change', { kind: 'replace', reason: 'sync' })
     },
     _hostList: () => (controlled ? cleaned(basisHost()) : list.get()),

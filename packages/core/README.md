@@ -422,6 +422,19 @@ Known limits:
 - `{ kind: 'remove', annotation, removed }`. Removing a note also removes its replies, so `removed` lists everything that went: `annotation` first, then the replies. A host that syncs by change should delete every id in `removed`.
 - `{ kind: 'replace', reason }` for an import, a history step or a controlled sync. Read the whole list.
 
+In controlled mode each change is a proposal. The viewer shows it once you push the list back with `doc.annotations.setControlledValue(next)`. To turn one down, keep your list and call `doc.annotations.refuse()`, from `onChange` or later, when a server says no:
+
+```ts
+onChange(next, change) {
+  if (allowed(change)) {
+    list = next
+    doc.annotations.setControlledValue(list)
+  } else doc.annotations.refuse()
+}
+```
+
+`refuse()` drops every proposal you have not answered. An annotation the user moved, edited or deleted goes back to what your list holds, one the user added goes away, and the next proposal starts from your list. A `'change'` event of kind `replace` with reason `sync` follows. With nothing proposed, `refuse()` does nothing. A proposal you neither apply nor refuse is dropped a moment later, and a development build logs `ControlledMutationIgnored` for it.
+
 `add` throws if `input.id` is already in the list, and for an id that starts `pdf:`, which names one of the file's own annotations. A locked session annotation refuses changes to its geometry, `page` and `contents`. One of the file's refuses any change to its `page` or `inReplyTo`, a change to its `contents` or `author` while its text is locked, and any other change while it is `locked` (see [Annotations from other programs](#annotations-from-other-programs)).
 
 `doc.history.batch(fn)` records everything `fn` changes as one undo step, so a host that adds many annotations at once can undo them together. Change events still fire once per annotation. `fn` must be synchronous, and nested calls join the outer batch. In controlled mode `doc.history` records nothing; the framework packages' `useHistory().batch` works in both modes.

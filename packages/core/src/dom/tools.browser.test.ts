@@ -93,6 +93,7 @@ async function setup(
   {
     controlled = false,
     refuseAdds = false,
+    refuse = [],
     custom = false,
     tools: hostTools = allTools(),
     snapshotHistory = false,
@@ -104,6 +105,8 @@ async function setup(
     controlled?: boolean
     /** Controlled only: the host applies every change but an add. */
     refuseAdds?: boolean
+    /** Controlled only: the host turns these kinds of change down with `refuse()`. */
+    refuse?: AnnotationChange['kind'][]
     custom?: boolean
     /** Default `allTools()`; `select-text` and `select` are always added. */
     tools?: Tool[]
@@ -135,6 +138,10 @@ async function setup(
             initial: [],
             onChange: (next, change) => {
               if (refuseAdds && change.kind === 'add') return
+              if (refuse.includes(change.kind)) {
+                queueMicrotask(() => doc.annotations.refuse())
+                return
+              }
               host = next
               queueMicrotask(() => {
                 doc.annotations.setControlledValue(host)
@@ -708,6 +715,75 @@ describe('tools', () => {
 })
 
 describe('controlled mode', () => {
+  it('a move, a resize and a delete the host refuses leave the mark where it was', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    cleanup.push(() => warn.mockRestore())
+    const { doc, container, viewport, tools, history } = await setup('text-simple', {
+      controlled: true,
+      refuse: ['update', 'remove'],
+      snapshotHistory: true,
+    })
+    const a = doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 100, y: 600, width: 100, height: 100 },
+    })
+    await settle()
+    tools.set('select')
+    doc.annotations.select([a.id])
+    await settle()
+    const el = () =>
+      viewport.hostFor(0)!.querySelector<HTMLElement>(`[data-annotation="${a.id}"]`)!
+    const first = el().getBoundingClientRect()
+    const same = () => {
+      const now = el().getBoundingClientRect()
+      expect(now.left).toBeCloseTo(first.left, 3)
+      expect(now.top).toBeCloseTo(first.top, 3)
+      expect(now.width).toBeCloseTo(first.width, 3)
+      expect(now.height).toBeCloseTo(first.height, 3)
+      expect(el().style.transform).toBe('')
+      expect(doc.annotations.get(a.id)!.rect).toEqual(a.rect)
+    }
+    const steps = history.canUndo.get()
+
+    // A move.
+    const from = { x: first.left + first.width / 2, y: first.top + first.height / 2 }
+    pointer(document.elementFromPoint(from.x, from.y)!, 'pointerdown', from.x, from.y)
+    pointer(container, 'pointermove', from.x + 20, from.y + 10)
+    pointer(container, 'pointermove', from.x + 40, from.y + 20)
+    pointer(container, 'pointerup', from.x + 40, from.y + 20)
+    await settle()
+    same()
+
+    // A resize by a corner handle.
+    const handle = el().querySelector<HTMLElement>('[data-handle="se"]')!
+    const h = handle.getBoundingClientRect()
+    pointer(handle, 'pointerdown', h.left + 4, h.top + 4)
+    pointer(container, 'pointermove', h.left + 34, h.top + 24)
+    pointer(container, 'pointerup', h.left + 34, h.top + 24)
+    await settle()
+    same()
+
+    // A delete.
+    doc.annotations.remove(a.id)
+    await settle()
+    same()
+    expect(doc.annotations.selection.get()).toEqual([a.id])
+
+    // The next change starts from the host's list, and the host's history has no new step.
+    expect(history.canUndo.get()).toBe(steps)
+    const b = doc.annotations.add({
+      type: 'square',
+      page: 0,
+      rect: { x: 300, y: 300, width: 40, height: 40 },
+    })
+    await settle()
+    expect(doc.annotations.list.get().map((x) => x.id)).toEqual([a.id, b.id])
+    // Past the store's check for a change the host never answered.
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('note add then select reaches the selection before the host applies', async () => {
     const { doc, container, viewport, tools, onActivate } = await setup('text-simple', {
       controlled: true,

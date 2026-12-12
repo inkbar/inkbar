@@ -243,6 +243,155 @@ describe('AnnotationStore (controlled)', () => {
   })
 })
 
+describe('AnnotationStore (controlled): refuse', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  /** A host that holds `initial` and answers each proposal as `answer` says. */
+  function host(initial: Annotation[], answer: (change: AnnotationChange) => boolean) {
+    let value = initial
+    const nexts: Annotation[][] = []
+    const s = createAnnotationStore({
+      mode: {
+        mode: 'controlled',
+        initial,
+        onChange: (next, change) => {
+          nexts.push(next)
+          if (answer(change)) {
+            value = next
+            s.setControlledValue(value)
+          } else s.refuse()
+        },
+      },
+      defaults: staticDefaults,
+    })
+    return { s, nexts, value: () => value }
+  }
+
+  function seeded() {
+    const seed = createAnnotationStore({
+      mode: { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    const a = seed.add({ type: 'square', page: 0, rect })
+    const b = seed.add({ type: 'square', page: 0, rect: { ...rect, x: 100 } })
+    return [a, b] as const
+  }
+
+  it('a refused remove leaves the annotation, warns nothing and tells the views', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const [a, b] = seeded()
+    const { s } = host([a, b], (c) => c.kind !== 'remove')
+    const changes: AnnotationChange[] = []
+    s.on('change', (c) => changes.push(c))
+    s.remove(a.id)
+    vi.runAllTimers()
+    expect(warn).not.toHaveBeenCalled()
+    expect(s.list.get().map((x) => x.id)).toEqual([a.id, b.id])
+    expect(s._getProposed(a.id)).toEqual(s.get(a.id))
+    expect(changes).toEqual([{ kind: 'replace', reason: 'sync' }])
+  })
+
+  it('a refused move leaves the annotation where the host holds it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const [a] = seeded()
+    const { s } = host([a], (c) => c.kind !== 'update')
+    s.update(a.id, { rect: { ...rect, x: 50 } })
+    vi.runAllTimers()
+    expect(warn).not.toHaveBeenCalled()
+    expect(s.get(a.id)!.rect.x).toBe(0)
+    expect(s._getProposed(a.id)!.rect.x).toBe(0)
+  })
+
+  it('the proposal after a refusal starts from the host’s list', () => {
+    const [a, b] = seeded()
+    const { s, nexts } = host([a, b], (c) => c.kind !== 'remove')
+    s.remove(a.id)
+    const added = s.add({ type: 'text', page: 0, rect })
+    expect(nexts.at(-1)!.map((x) => x.id)).toEqual([a.id, b.id, added.id])
+    expect(s.list.get().map((x) => x.id)).toEqual([a.id, b.id, added.id])
+  })
+
+  it('refuses every proposal the host has not answered, later ones included', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const [a, b] = seeded()
+    const nexts: Annotation[][] = []
+    const s = createAnnotationStore({
+      mode: { mode: 'controlled', initial: [a, b], onChange: (next) => nexts.push(next) },
+      defaults: staticDefaults,
+    })
+    s.remove(a.id)
+    s.remove(b.id)
+    expect(nexts.at(-1)).toEqual([])
+    s.refuse()
+    vi.runAllTimers()
+    expect(warn).not.toHaveBeenCalled()
+    expect(s.list.get().map((x) => x.id)).toEqual([a.id, b.id])
+    s.update(a.id, { contents: 'kept' })
+    expect(nexts.at(-1)!.map((x) => x.id)).toEqual([a.id, b.id])
+  })
+
+  it('drops a refused add from the selection at once', () => {
+    const { s } = host([], () => false)
+    const a = s.add({ type: 'text', page: 0, rect })
+    s.select([a.id])
+    expect(s.selection.get()).toEqual([])
+    expect(s.list.get()).toEqual([])
+  })
+
+  it('still warns about a proposal made after the refusal and never answered', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const [a] = seeded()
+    const s = createAnnotationStore({
+      mode: { mode: 'controlled', initial: [a], onChange: () => undefined },
+      defaults: staticDefaults,
+    })
+    s.remove(a.id)
+    s.refuse()
+    s.update(a.id, { contents: 'unanswered' })
+    vi.runAllTimers()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]![0]).toContain('a update for')
+  })
+
+  it('adds no step to a controlled host’s history', () => {
+    const [a] = seeded()
+    const { s, value } = host([a], () => false)
+    const history = createSnapshotHistory({ enabled: () => true, apply: () => undefined })
+    history.observe(value())
+    s.update(a.id, { rect: { ...rect, x: 50 } })
+    history.observe(value())
+    vi.runAllTimers()
+    expect(history.canUndo.get()).toBe(false)
+  })
+
+  it('with nothing proposed it changes nothing and tells no one', () => {
+    const [a] = seeded()
+    const { s } = host([a], () => true)
+    const changes: AnnotationChange[] = []
+    s.on('change', (c) => changes.push(c))
+    s.refuse()
+    expect(changes).toEqual([])
+    expect(s.list.get().map((x) => x.id)).toEqual([a.id])
+  })
+
+  it('throws in uncontrolled mode and does nothing once destroyed', () => {
+    const plain = createAnnotationStore({
+      mode: { mode: 'uncontrolled' },
+      defaults: staticDefaults,
+    })
+    expect(() => plain.refuse()).toThrow(TypeError)
+    const { s } = host([], () => true)
+    s.destroy()
+    expect(() => s.refuse()).not.toThrow()
+  })
+})
+
 describe('AnnotationStore (controlled) with embedded annotations', () => {
   const embedded: Annotation = {
     id: 'pdf:0:1R',

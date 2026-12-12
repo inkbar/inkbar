@@ -9,6 +9,7 @@ import {
   StrictPasswordHost,
 } from '../../playwright/harness/PasswordHarness'
 import { PluginHarness, StrictPluginHost } from '../../playwright/harness/PluginHarness'
+import { RefusingHost } from '../../playwright/harness/RefusingHost'
 import { StrictHost } from '../../playwright/harness/StrictHost'
 import { ToolbarHarness } from '../../playwright/harness/ToolbarHarness'
 import { ToolSetHarness } from '../../playwright/harness/ToolSetHarness'
@@ -558,6 +559,64 @@ test('controlled lists proposed outside a React event reach the store before cor
   await cmp.page().waitForTimeout(100)
   await expect(cmp.getByTestId('host-count')).toHaveText('3')
   expect(consoleGuard.problems).toEqual([])
+})
+
+test('a controlled host turns a change down with refuse: its list stands and nothing warns', async ({
+  mount,
+}) => {
+  const cmp = await mount(
+    <RefusingHost src={fixtureUrl('text-simple')} assets={assets} />
+  )
+  const warnings: string[] = []
+  cmp.page().on('console', (m) => {
+    if (m.type() === 'warning' || m.type() === 'error') warnings.push(m.text())
+  })
+  await expect(cmp.getByTestId('probe')).toHaveAttribute('data-ready', 'true')
+  type Store = {
+    add(i: unknown): { id: string }
+    update(id: string, patch: unknown): void
+    remove(id: string): void
+    get(id: string): { rect: { x: number } } | undefined
+    list: { get(): unknown[] }
+  }
+  const square = {
+    type: 'square',
+    page: 0,
+    rect: { x: 100, y: 600, width: 50, height: 30 },
+  }
+  const id = await cmp.evaluate((el, input) => {
+    const store = (el as unknown as { __inkDocument: { annotations: Store } })
+      .__inkDocument.annotations
+    return store.add(input).id
+  }, square)
+  const hostList = cmp.getByTestId('host-list')
+  await expect(hostList).toHaveText(JSON.stringify([{ id, x: 100 }]))
+  await cmp.evaluate((el, target) => {
+    const store = (el as unknown as { __inkDocument: { annotations: Store } })
+      .__inkDocument.annotations
+    store.update(target, { rect: { x: 150, y: 600, width: 50, height: 30 } })
+  }, id)
+  await expect(cmp.getByTestId('refused')).toHaveText('update')
+  await cmp.evaluate((el, target) => {
+    const store = (el as unknown as { __inkDocument: { annotations: Store } })
+      .__inkDocument.annotations
+    store.remove(target)
+  }, id)
+  await expect(cmp.getByTestId('refused')).toHaveText('update remove')
+  // Past the store's check for a change the host never answered.
+  await cmp.page().waitForTimeout(100)
+  await expect(hostList).toHaveText(JSON.stringify([{ id, x: 100 }]))
+  const shown = await cmp.evaluate((el, target) => {
+    const store = (el as unknown as { __inkDocument: { annotations: Store } })
+      .__inkDocument.annotations
+    return { x: store.get(target)?.rect.x, count: store.list.get().length }
+  }, id)
+  expect(shown).toEqual({ x: 100, count: 1 })
+  expect(warnings.filter((m) => m.includes('ControlledMutationIgnored'))).toEqual([])
+  // The refused changes are no undo steps: one undo takes the add back.
+  await cmp.getByTestId('undo').click()
+  await expect(hostList).toHaveText('[]')
+  await expect(cmp.getByTestId('probe')).toHaveAttribute('data-can-undo', 'false')
 })
 
 test('a host that adds from a useEffect after ready raises no React or core warnings', async ({
