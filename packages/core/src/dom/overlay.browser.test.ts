@@ -87,6 +87,7 @@ describe('createOverlay', () => {
   describe('decorate', () => {
     const rect = { x: 72, y: 600, width: 100, height: 20 }
     function decorated(decorate: OverlayOptions['decorate']) {
+      const messages = createMessageState()
       const store = createAnnotationStore({
         mode: { mode: 'uncontrolled' },
         defaults: staticDefaults,
@@ -97,12 +98,13 @@ describe('createOverlay', () => {
         page: 0,
         store,
         transform: createPageTransform(page, 1, 0),
+        messages,
         ...(decorate ? { decorate } : {}),
       })
       cleanup.push(() => (overlay.destroy(), host.remove()))
       const elementOf = (id: string) =>
         host.querySelector<HTMLElement>(`[data-annotation="${id}"]`)!
-      return { store, overlay, elementOf }
+      return { store, overlay, elementOf, messages }
     }
 
     it('applies data attributes and classes from decorate', () => {
@@ -166,6 +168,28 @@ describe('createOverlay', () => {
         )
         expect(calls, what).toHaveLength(1)
       }
+    })
+
+    it('writes the title as title and removes it when dropped', () => {
+      const { store, elementOf } = decorated((a) =>
+        a.contents === 'plain' ? undefined : { title: 'Highlighted by Sam' }
+      )
+      const a = store.add({ type: 'square', page: 0, rect })
+      const el = elementOf(a.id)
+      expect(el.title).toBe('Highlighted by Sam')
+      store.update(a.id, { contents: 'plain' })
+      expect(el.hasAttribute('title')).toBe(false)
+    })
+
+    it('keeps the title through a change of words', () => {
+      const { store, elementOf, messages } = decorated(() => ({
+        title: 'Highlighted by Sam',
+      }))
+      const a = store.add({ type: 'square', page: 0, rect })
+      messages.setMessages({ annotations: { square: 'Box' } })
+      const el = elementOf(a.id)
+      expect(el.getAttribute('aria-label')).toBe('Box')
+      expect(el.title).toBe('Highlighted by Sam')
     })
 
     it('writes the description as aria-description and removes it when dropped', () => {
