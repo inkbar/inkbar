@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.3](https://github.com/inkbar/inkbar/compare/v0.22.2...v0.22.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* **core:** select text on a drag from a highlight the host draws ([#663](https://github.com/inkbar/inkbar/issues/663)) ([f2955d7](https://github.com/inkbar/inkbar/commit/f2955d7e1f6ba81b1e3d83c6e5b35199295b21ea))
+
 ## [0.22.2](https://github.com/inkbar/inkbar/compare/v0.22.1...v0.22.2) (2026-12-12)
 
 
