@@ -37,6 +37,7 @@ import { redactionBusy } from './redaction-actions'
 import { createSearchHighlights } from './search/highlights'
 import { getSelectionQuads } from './selection'
 import { createSelectionAnchor } from './selection-anchor'
+import { guardSelectionDrag } from './selection-drag'
 import { trackTextSelection, type TextSelection } from './text-selection'
 import {
   createToolController,
@@ -502,6 +503,8 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
     !destroyed &&
     (tools as ToolController | undefined)?.active.get() === 'select-text' &&
     !paused.get()
+  /** First, so a release puts the text layers back before the tracker reads the selection. */
+  const stopSelectionDrag = guardSelectionDrag(el)
   /**
    * The text selection follows the scroll element for the engine's life; pages count only while
    * mounted, read through the current viewport.
@@ -1166,6 +1169,7 @@ export function mountViewer(opts: MountViewerOptions): ViewerEngine {
       el.removeEventListener('keydown', onStoppedKey, { capture: true })
       teardown()
       textTracker.destroy()
+      stopSelectionDrag()
       stopTextSelection()
       selectionAnchor.destroy()
       stopSelectionPaused()

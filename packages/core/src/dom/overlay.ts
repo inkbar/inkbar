@@ -587,7 +587,8 @@ export function createOverlay(opts: OverlayOptions): Overlay {
 
   /**
    * The text position under a client point on this page's text layer, looked up with the
-   * overlay hidden so the markup on top does not answer instead.
+   * overlay hidden so the markup on top does not answer instead. None where the point is not
+   * on a run of text.
    */
   function caretAt(x: number, y: number): Caret | undefined {
     const visibility = root.style.visibility
@@ -604,8 +605,15 @@ export function createOverlay(opts: OverlayOptions): Overlay {
     } finally {
       root.style.visibility = visibility
     }
+    // Only text under the point counts. Over blank space the browser answers with the layer,
+    // or with the start or end of a line nearby.
     const layer = opts.host.querySelector('[data-ink-text-layer]')
-    return caret && layer?.contains(caret.node) ? caret : undefined
+    const span = caret?.node.nodeType === Node.TEXT_NODE ? caret.node.parentElement : null
+    if (!caret || !span || !layer?.contains(span)) return undefined
+    const box = span.getBoundingClientRect()
+    const inside =
+      x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1
+    return inside ? caret : undefined
   }
 
   function focusAt(index: number): void {
