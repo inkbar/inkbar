@@ -7,21 +7,24 @@
   import InkViewport from '../../lib/components/InkViewport.svelte'
 
   import type { DocumentSource, InkError, PdfAssets } from '@inkbar/core'
+  import type { FileKeys } from '@inkbar/core/dom'
 
   let {
     src,
     assets,
     filename,
+    fileKeys,
     onError,
   }: {
     src: DocumentSource
     assets: PdfAssets
     filename?: string
+    fileKeys?: FileKeys
     onError?: (error: InkError) => void
   } = $props()
 </script>
 
-<InkRoot {src} {assets} zoom={1} {onError}>
+<InkRoot {src} {assets} zoom={1} {fileKeys} {onError}>
   <InkToolbar>
     <InkDownloadButton {filename} />
     <InkPrintButton />

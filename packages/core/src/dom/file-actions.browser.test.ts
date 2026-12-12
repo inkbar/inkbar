@@ -13,6 +13,7 @@ import {
   fileActionFailure,
   fileBusy,
   printDocument,
+  type FileKeys,
 } from './file-actions'
 import { savePictures } from './save-pictures'
 
@@ -450,6 +451,37 @@ describe('attachFileKeys', () => {
     )
     stop()
     expect(keyIn(el, 's')).toBe(true)
+    el.remove()
+  })
+
+  it('leaves a key that is turned off to the browser, and follows a change', async () => {
+    const clicked = catchDownloads()
+    const el = document.createElement('div')
+    document.body.append(el)
+    const doc = docOf()
+    let keys: FileKeys | undefined = false
+    const stop = attachFileKeys(el, () => doc, { keys: () => keys })
+    expect(keyIn(el, 's')).toBe(true)
+    expect(keyIn(el, 'p')).toBe(true)
+    expect(clicked).toHaveLength(0)
+    keys = { print: false }
+    expect(keyIn(el, 'p')).toBe(true)
+    expect(keyIn(el, 's')).toBe(false)
+    await vi.waitFor(() => expect(clicked).toHaveLength(1))
+    keys = {}
+    expect(keyIn(el, 's')).toBe(false)
+    await vi.waitFor(() => expect(clicked).toHaveLength(2))
+    keys = undefined
+    expect(keyIn(el, 's')).toBe(false)
+    await vi.waitFor(() => expect(clicked).toHaveLength(3))
+    keys = { save: false }
+    expect(keyIn(el, 's')).toBe(true)
+    expect(keyIn(el, 'p')).toBe(false)
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-ink-print-frame]')).not.toBeNull()
+    )
+    expect(clicked).toHaveLength(3)
+    stop()
     el.remove()
   })
 

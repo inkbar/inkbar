@@ -36,7 +36,12 @@ export {
   fileBusy,
   printDocument,
 } from './file-actions'
-export type { DownloadOptions, FileKeysOptions, PrintOptions } from './file-actions'
+export type {
+  DownloadOptions,
+  FileKeys,
+  FileKeysOptions,
+  PrintOptions,
+} from './file-actions'
 export {
   applyRedactionsFlow,
   canRedact,

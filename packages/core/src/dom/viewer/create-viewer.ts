@@ -29,6 +29,7 @@ import {
   fileActionFailure,
   printDocument,
   type DownloadOptions,
+  type FileKeys,
 } from '../file-actions'
 import { attachHistoryKeys } from '../history-keys'
 import { createMessageState, type MessageState } from '../messages-state'
@@ -104,6 +105,13 @@ export interface CreateViewerOptions extends Omit<
    * an `error`, as before.
    */
   passwordPrompt?: boolean
+  /**
+   * Which of the file keys the viewer takes inside its root: Ctrl or Cmd+S to download and
+   * Ctrl or Cmd+P to print. Default both. `false` leaves both to the page, and
+   * `{ save: false }` or `{ print: false }` leaves one. `viewer.download()` and
+   * `viewer.print()` work either way.
+   */
+  fileKeys?: FileKeys
   /** Default: read from the theme's CSS variables on the viewer root. */
   defaults?: AnnotationDefaults
   history?: OpenOptions['history']
@@ -356,6 +364,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
     onPageError,
     formHighlight: initialHighlight,
     markFocus: initialMarkFocus,
+    fileKeys,
     messages: initialMessages,
     locale: initialLocale,
     // Not options (see the type), but a caller without types could still pass them.
@@ -484,6 +493,7 @@ export function createViewer(el: HTMLElement, opts: CreateViewerOptions): Viewer
   }
   // Ctrl or Cmd+P and +S inside the root: what viewer.print and viewer.download do.
   const stopFileKeys = attachFileKeys(root, () => current.get(), {
+    keys: () => fileKeys,
     onError: fileFailed,
     messages: words,
   })

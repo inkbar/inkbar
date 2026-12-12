@@ -16,13 +16,19 @@ import InkToolbar from '../../src/components/InkToolbar.vue'
 import InkViewport from '../../src/components/InkViewport.vue'
 
 import type { DocumentSource, InkError, PdfAssets } from '@inkbar/core'
+import type { FileKeys } from '@inkbar/core/dom'
 
-const props = defineProps<{
-  src: DocumentSource
-  assets: PdfAssets
-  filename?: string
-  engine?: 'held' | 'unavailable'
-}>()
+const props = withDefaults(
+  defineProps<{
+    src: DocumentSource
+    assets: PdfAssets
+    filename?: string | undefined
+    fileKeys?: FileKeys | undefined
+    engine?: 'held' | 'unavailable' | undefined
+  }>(),
+  // Vue turns an absent prop that may be a boolean into false; the root's default is both keys.
+  { filename: undefined, fileKeys: undefined, engine: undefined }
+)
 if (props.engine)
   onUnmounted(holdEngine(_setEngineFactory, props.engine === 'unavailable'))
 const errors = ref<string[]>([])
@@ -30,7 +36,7 @@ const onError = (e: InkError) => errors.value.push(e.code)
 </script>
 
 <template>
-  <InkRoot :src="src" :assets="assets" :zoom="1" @error="onError">
+  <InkRoot :src="src" :assets="assets" :zoom="1" :file-keys="fileKeys" @error="onError">
     <InkToolbar>
       <InkDownloadButton :filename="filename" />
       <InkPrintButton />
