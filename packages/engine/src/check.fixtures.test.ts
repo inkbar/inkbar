@@ -149,6 +149,27 @@ test("does not fail on text that only touches a mark's edge", async () => {
   expect(await firstPageText(bytes)).toContain('SECRET-ALPHA')
 })
 
+test('does not fail on a mark that reaches into the spacing of the line above', async () => {
+  // text-simple sets "Page 1" on a baseline at y 700 and the next line on one at y 676. The g
+  // of "Page 1" ends at y 696.9 and the rest of its ink at 699.8, while the font's descent puts
+  // the bottom of every character's line box at 696.9. A mark whose top is at 698.4 takes the g
+  // and reaches 1.5 pt into the line boxes of the others, past the 1 pt the check's second test
+  // shrinks a region by, without touching their ink.
+  const top = 698.4
+  const bytes = await redacted('text-simple', [
+    mark('line', { page: 0, quad: [70, top, 400, top, 70, 672, 400, 672] }),
+  ])
+  const findings = await engine.checkRedaction(bytes, {
+    regions: [box(70, 672, 400, top)],
+  })
+  expect(findings.candidates).toEqual([
+    expect.objectContaining({ text: 'none', drawing: 'none', verdict: 'clean' }),
+  ])
+  const text = await firstPageText(bytes)
+  expect(text).not.toContain('Hello Inkbar')
+  expect(text).toMatch(/^Pa\s*e 1/)
+})
+
 test('finds a black box over text', async () => {
   const findings = await engine.checkRedaction(await fixtureBytes('bad-black-box'))
   expect(findings.candidates).toEqual([
