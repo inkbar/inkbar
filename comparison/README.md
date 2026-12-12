@@ -63,7 +63,7 @@ For each file the run writes, under `.out/<set>/<file>/`:
 
 A file whose `pages.json` and drawings are already there is skipped, so a run that stops can be started again. `pages.json` is deleted before a file is drawn and written last, and every file is written beside its name and renamed into place, so a run that stops part way leaves no file looking drawn. Delete a file's folder to draw it again. `.out/checks/` holds what the tests of the run's own handling write.
 
-The run on 2026-12-08 drew 207 fixtures (254 pages) and 122 outside files (321 pages), each page by both renderers, with nothing in `failed.json`. 48 of the outside files have since left the set and their drawings were deleted, which left 74 outside files (191 pages). 21 more left the set after a look at the drawings of their pages, and their drawings were deleted too, which left 53 outside files (139 pages). On 2026-12-09, with the engine at 0.21.0, every Inkbar picture of both sets was deleted and drawn again, and the 82 files kept from two further passes of the selection rule were drawn by all five renderers, which gives 135 outside files (356 pages). Nothing went into `failed.json` for Inkbar or PDF.js. A second run, with every file already drawn, takes under 2 s.
+The run on 2026-12-08 drew 207 fixtures (254 pages) and 122 outside files (321 pages), each page by both renderers, with nothing in `failed.json`. 48 of the outside files have since left the set and their drawings were deleted, which left 74 outside files (191 pages). 21 more left the set after a look at the drawings of their pages, and their drawings were deleted too, which left 53 outside files (139 pages). On 2026-12-09, with the engine at 0.21.0, every Inkbar picture of both sets was deleted and drawn again, and the 82 files kept from two further passes of the selection rule were drawn by all five renderers, which gives 135 outside files (356 pages). Nothing went into `failed.json` for Inkbar or PDF.js. On 2026-12-12, with the engine at 0.22.0, every Inkbar picture of both sets was deleted and drawn again, with nothing in `failed.json` for Inkbar. A second run, with every file already drawn, takes under 2 s.
 
 ### Drawing with Poppler, Ghostscript and Quartz
 
@@ -171,7 +171,7 @@ A page is **split** when no renderer agrees with three others, and **blank** whe
 
 ## The counts now
 
-The run of 2026-12-09 drew every page with Inkbar 0.21.0 (PDFium build v8165.15), PDF.js 6.4.299, Poppler 26.08.0, Ghostscript 10.07.1 and PDFKit on macOS 27.2.1. Every renderer drew every page of both sets.
+The run of 2026-12-09 drew every page with PDF.js 6.4.299, Poppler 26.08.0, Ghostscript 10.07.1 and PDFKit on macOS 27.2.1. On 2026-12-12 every Inkbar picture of both sets was deleted and drawn again with Inkbar 0.22.0 (PDFium build v8165.17), and every page was scored again. Every renderer drew every page of both sets.
 
 | Set      | Files | Pages | Comparable, drawn by all five | Split | Blank |
 | -------- | ----- | ----- | ----------------------------- | ----- | ----- |
@@ -194,18 +194,18 @@ Outside files:
 
 | Renderer    | Agrees with most | Stands alone | Agrees with Inkbar |
 | ----------- | ---------------- | ------------ | ------------------ |
-| Inkbar      | 71               | 1            | 85                 |
-| PDF.js      | 71               | 0            | 73                 |
-| Poppler     | 71               | 0            | 76                 |
-| Ghostscript | 73               | 0            | 82                 |
-| Quartz      | 71               | 0            | 71                 |
+| Inkbar      | 72               | 0            | 85                 |
+| PDF.js      | 71               | 0            | 74                 |
+| Poppler     | 71               | 0            | 77                 |
+| Ghostscript | 73               | 0            | 83                 |
+| Quartz      | 71               | 0            | 72                 |
 
-Inkbar agrees with fewer than three others on 29 pages: 15 fixtures and 14 outside pages. With the 0.20.0 engine it stood alone on fixture `corpus-bug-1746`, page 1; with 0.21.0 all five agree there. It stands alone on one outside page, `002867`, page 2, a file of the further passes. The pages, by set, file and page:
+Inkbar agrees with fewer than three others on 28 pages: 15 fixtures and 13 outside pages. With the 0.20.0 engine it stood alone on fixture `corpus-bug-1746`, page 1; with 0.21.0 all five agree there. With 0.21.0 it stood alone on one outside page, `002867`, page 2, a file of the further passes, whose dotted rule it drew with the dots too far apart; with 0.22.0 all five agree there. It now stands alone on no counted page. The pages, by set, file and page:
 
 - Fixtures: `corpus-bug-1258968` 1, `corpus-bug-1399` 1, `corpus-bug-1469` 1, `corpus-bug-1883` 1, 2 and 3, `corpus-bug-42270471` 1, `corpus-bug-557320961` 1, `corpus-jpxdecode` 1, `corpus-matte` 1, `corpus-pattern-fill` 1, `corpus-shade` 1, `corpus-shade-tensor` 1, `corpus-smask-blend` 1, `corpus-transfer-function` 2.
-- Outside: `000162` 1, `000355` 1, `001039` 1 and 2, `001957` 1, `001989` 1 and 2, `002853` 1, `002857` 1 and 2, `002865` 1, 2 and 3, `002867` 2.
+- Outside: `000162` 1, `000355` 1, `001039` 1 and 2, `001957` 1, `001989` 1 and 2, `002853` 1, `002857` 1 and 2, `002865` 1, 2 and 3.
 
-On 9 and 10 December 2026 each of these 29 pages and the 3 other outside pages the site shows, 32 pages in all, was looked at as its five drawings, enlarged where needed, and the site's description of each page was corrected against them.
+On 9 and 10 December 2026 each of these 28 pages, `002867` page 2 and the 3 other outside pages the site showed then, 32 pages in all, was looked at as its five drawings, enlarged where needed, and the site's description of each page was corrected against them.
 
 ### Inkbar on the outside files, pass by pass
 
@@ -220,8 +220,10 @@ The files the first pass of the selection rule left out were left out after all 
 | First pass, 53 files, after the look at the drawings   | 0.20.0 | 32            | 28                      |
 | First pass, the same 53 files                          | 0.21.0 | 32            | 28                      |
 | Second and third passes, 82 files, read before drawing | 0.21.0 | 53            | 43                      |
+| First pass, the same 53 files                          | 0.22.0 | 32            | 28                      |
+| Second and third passes, the same 82 files             | 0.22.0 | 53            | 44                      |
 
-The first row is the run of 2026-12-08 after the thin-line rule, and the rows after it the same drawings with the files left out removed, from `results-before-larger.json` kept in `.out/`. The 53 files of the first pass are 52 the rule chose and `001955`, added by hand, none of whose pages is counted. The engine went from 0.20.0 to 0.21.0 and every Inkbar picture was drawn again, and on the 53 files kept it gives the same 28 of 32, so the change of engine made no difference to the first pass's figure.
+The first row is the run of 2026-12-08 after the thin-line rule, and the rows after it the same drawings with the files left out removed, from the `results-before-larger.json` of that run, which is no longer kept. The 53 files of the first pass are 52 the rule chose and `001955`, added by hand, none of whose pages is counted. The engine went from 0.20.0 to 0.21.0 and every Inkbar picture was drawn again, and on the 53 files kept it gives the same 28 of 32, so the change of engine made no difference to the first pass's figure. The 0.21.0 rows come from the `results.json` of 2026-12-09. With 0.22.0 the first pass's figure is the same again, and the further passes gain `002867`, page 2.
 
 The two read-throughs did not leave out pages alike. The text read-through left out 41 counted pages, and Inkbar agreed with most on 40 of them: 40 of the 78 pages where Inkbar agreed and 1 of the 12 where it differed. The look at the drawings left out 17 counted pages, and Inkbar differed on 7 of them, 7 of the 11 pages where Inkbar differed before it: it left out more pages where Inkbar differed than where it agreed, in proportion, 7 of 17 against 11 of 49 before it. After it Inkbar differs on 4 of the 32 pages kept. `SOURCES.md` gives the reason each file was left out, and how a renderer drew a file was not one of them; the figures above show what the removals did to Inkbar's.
 
