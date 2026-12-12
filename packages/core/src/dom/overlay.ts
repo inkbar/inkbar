@@ -90,8 +90,8 @@ export interface OverlayOptions {
   canvasCopies?: CanvasCopies
   /**
    * Who sets the elements' `tabIndex`. `'tab'` (the default): the overlay, each element a Tab
-   * stop. `'roving'`: the viewer's one mark stop (`mark-focus.ts`), which also owns ArrowUp and
-   * ArrowDown and where focus goes when a focused element goes away.
+   * stop. `'roving'` and `'none'`: the viewer's mark focus controller (`mark-focus.ts`), which
+   * also owns ArrowUp and ArrowDown and where focus goes when a focused element goes away.
    */
   markFocus?: Readable<MarkFocus>
 }
@@ -313,7 +313,7 @@ export function createOverlay(opts: OverlayOptions): Overlay {
   const decorated = new WeakMap<HTMLElement, Applied>()
   let order: string[] = []
   let destroyed = false
-  const roving = (): boolean => opts.markFocus?.get() === 'roving'
+  const roving = (): boolean => (opts.markFocus?.get() ?? 'tab') !== 'tab'
 
   function stateOf(id: string, selected: ReadonlySet<string>): State {
     if (selected.has(id)) return 'selected'

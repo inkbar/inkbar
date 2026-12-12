@@ -166,6 +166,63 @@ async function setup({
   }
 }
 
+describe('markFocus none', () => {
+  it('no mark is a Tab stop, and Tab passes through the scroll area', async () => {
+    const { container, stops, before, after } = await setup({ markFocus: 'none' })
+    expect(container.querySelectorAll(MARK_SELECTOR).length).toBeGreaterThan(0)
+    expect(stops()).toEqual([container])
+    before.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(container)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(after)
+    await userEvent.tab({ shift: true })
+    expect(document.activeElement).toBe(container)
+    await userEvent.tab({ shift: true })
+    expect(document.activeElement).toBe(before)
+  })
+
+  it('a mark focused from script takes the arrow keys, and stays out of the Tab order', async () => {
+    const { stops, container, refs, same, focusRef } = await setup({ markFocus: 'none' })
+    const order = refs()
+    const mark = await focusRef(order[0]!)
+    expect(document.activeElement).toBe(mark)
+    await userEvent.keyboard('{ArrowDown}')
+    expect(same(document.activeElement, order[1])).toBe(true)
+    await userEvent.keyboard('{ArrowUp}')
+    expect(document.activeElement).toBe(mark)
+    await settle()
+    expect(stops()).toEqual([container])
+  })
+
+  it('Tab from a focused mark leaves the viewer', async () => {
+    const { refs, focusRef, before, after } = await setup({ markFocus: 'none' })
+    await focusRef(refs()[0]!)
+    await userEvent.tab()
+    expect(document.activeElement).toBe(after)
+    await focusRef(refs()[0]!)
+    await userEvent.tab({ shift: true })
+    expect(document.activeElement).toBe(before)
+  })
+
+  it('follows a change of mode', async () => {
+    const { engine, container, stops } = await setup({ markFocus: 'roving' })
+    expect(stops()).toHaveLength(1)
+    expect(stops()[0]).not.toBe(container)
+    engine.setMarkFocus('none')
+    await settle()
+    expect(stops()).toEqual([container])
+    engine.setMarkFocus('roving')
+    await settle()
+    expect(stops()).toHaveLength(1)
+    expect(stops()[0]).not.toBe(container)
+    engine.setMarkFocus('none')
+    engine.setMarkFocus('tab')
+    await settle()
+    expect(stops().length).toBeGreaterThan(2)
+  })
+})
+
 describe('markFocus roving', () => {
   it('one mark is the Tab stop', async () => {
     const { container, stops } = await setup({ markFocus: 'roving' })
