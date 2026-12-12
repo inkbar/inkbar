@@ -109,6 +109,30 @@ To decide on each proposal before it applies, use a function binding. The setter
 </InkRoot>
 ```
 
+To turn a proposal down by the change that made it, give the binding a setter that does nothing and decide in `onAnnotationsChange`, which receives the proposed list and the change. Leave your list as it is and call `refuse()` on the document's annotations. `onReady` gives you the document:
+
+```svelte
+<script lang="ts">
+  let annotations = $state.raw<Annotation[]>([])
+  let doc: InkDocument | undefined
+</script>
+
+<InkRoot
+  src={{ url: signedUrl, key: documentId }}
+  {assets}
+  bind:annotations={() => annotations, () => undefined}
+  onReady={(d) => (doc = d)}
+  onAnnotationsChange={(next, change) => {
+    if (allowed(change)) annotations = next
+    else doc?.annotations.refuse()
+  }}
+>
+  <InkViewport />
+</InkRoot>
+```
+
+A refused move, edit or deletion leaves the annotation as your list holds it, a refused add goes away, and the next change starts from your list. Call `refuse()` in the callback or later, when a server says no. A proposal you neither apply nor refuse logs `ControlledMutationIgnored` in a development build, and so does a function binding that drops a proposal without the call.
+
 `onAnnotationsChange` fires alongside the binding, and `onChange` carries the change itself. An `annotations` prop passed without a binding is overridden inside the component as proposals arrive, so bind it to keep control.
 
 When you open a file Inkbar saved, its annotations reach you as one proposal through the binding, with `reason: 'file'` on the change: your list with the saved annotations added. `bind:annotations` applies it for you; a function binding must keep the saved annotations in the list it sets. Until your list holds them the viewer does not show them, though every save still keeps them in the file. The proposal is not an undo step, so undo does not remove them.

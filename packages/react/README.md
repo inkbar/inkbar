@@ -139,6 +139,30 @@ To build your own flow, use the exported `InkPasswordDialog`. It takes `open`, `
 
 With `annotations` and `onAnnotationsChange`, Inkbar proposes each change through `onAnnotationsChange` and shows whatever list you pass back. To change annotations yourself, set a new array: `setAnnotations([...annotations, next])`. In-place mutation (`push`, `splice`, editing an item) is not observed, so the viewer never sees it.
 
+`onAnnotationsChange` receives the change that made the proposal as its second argument. To turn a proposal down, leave your list as it is and call `refuse()` on the document's annotations. `onReady` gives you the document:
+
+```tsx
+const [annotations, setAnnotations] = useState<Annotation[]>([])
+const doc = useRef<InkDocument>()
+
+<InkRoot
+  src={src}
+  assets={assets}
+  annotations={annotations}
+  onReady={(d) => {
+    doc.current = d
+  }}
+  onAnnotationsChange={(next, change) => {
+    if (allowed(change)) setAnnotations(next)
+    else doc.current?.annotations.refuse()
+  }}
+>
+  <InkViewport />
+</InkRoot>
+```
+
+A refused move, edit or deletion leaves the annotation as your list holds it, a refused add goes away, and the next change starts from your list. Call `refuse()` in the callback or later, when a server says no. A proposal you neither apply nor refuse logs `ControlledMutationIgnored` in a development build.
+
 When you open a file Inkbar saved, its annotations reach you as one proposal through `onAnnotationsChange`, with `reason: 'file'` on the change: your list with the saved annotations added. Set it as you set any other. Until your list holds them the viewer does not show them, though every save still keeps them in the file. The proposal is not an undo step, so undo does not remove them.
 
 Undo and redo are off in controlled mode unless you pass `history`. Inkbar then keeps a stack of your list's past values and applies undo and redo through `onAnnotationsChange`. Every change to the list is a step, including the list you load from your server when the document opens. Clear the history once that load has rendered, so the first undo does not empty the list:

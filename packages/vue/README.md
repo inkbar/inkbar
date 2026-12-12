@@ -130,6 +130,34 @@ To build your own flow, use the exported `InkPasswordDialog`. It takes `v-model:
 
 With `v-model:annotations`, Inkbar proposes each change through `update:annotations` and shows whatever list you pass back. To change annotations yourself, replace the array: `annotations.value = [...annotations.value, next]`. In-place mutation (`push`, `splice`, editing an item) is not observed, so the viewer never sees it.
 
+`update:annotations` carries the change that made the proposal as its second argument. To turn a proposal down, handle the event yourself, leave your list as it is and call `refuse()` on the document's annotations. The `ready` event gives you the document:
+
+```vue
+<script setup lang="ts">
+const annotations = ref<Annotation[]>([])
+const doc = shallowRef<InkDocument>()
+
+function onProposal(next: Annotation[], change: AnnotationChange) {
+  if (allowed(change)) annotations.value = next
+  else doc.value?.annotations.refuse()
+}
+</script>
+
+<template>
+  <InkRoot
+    :src="src"
+    :assets="assets"
+    :annotations="annotations"
+    @update:annotations="onProposal"
+    @ready="(d) => (doc = d)"
+  >
+    <InkViewport />
+  </InkRoot>
+</template>
+```
+
+A refused move, edit or deletion leaves the annotation as your list holds it, a refused add goes away, and the next change starts from your list. Call `refuse()` in the handler or later, when a server says no. A proposal you neither apply nor refuse logs `ControlledMutationIgnored` in a development build.
+
 When you open a file Inkbar saved, its annotations reach you as one proposal through `update:annotations`, with `reason: 'file'` on the change: your list with the saved annotations added. `v-model` applies it for you; a handler of your own must assign it. Until your list holds them the viewer does not show them, though every save still keeps them in the file. The proposal is not an undo step, so undo does not remove them.
 
 Undo and redo are off in controlled mode unless you pass `:history="true"`. Inkbar then keeps a stack of your list's past values and applies undo and redo through `v-model`. Every change to the list is a step, including the list you load from your server when the document opens. Clear the history once that load has reached the viewer, so the first undo does not empty the list:

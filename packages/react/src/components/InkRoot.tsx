@@ -131,7 +131,12 @@ export interface InkRootProps extends Omit<
    * next open.
    */
   annotations?: Annotation[] | undefined
-  onAnnotationsChange?: ((next: Annotation[]) => void) | undefined
+  /**
+   * Hears each proposed list, with the change that made it. A host that turns the change down
+   * keeps its list and calls `refuse()` on the document's annotations (see the README).
+   */
+  onAnnotationsChange?:
+    ((next: Annotation[], change: AnnotationChange) => void) | undefined
   onChange?: ((change: AnnotationChange) => void) | undefined
   /**
    * Pass (with `onFieldsChange`) to put the form's field values under the host's control. A
@@ -722,7 +727,7 @@ export function InkRoot({
                   queueMicrotask(() => {
                     if (cancelled) return
                     flushSync(() => {
-                      latest.current.onAnnotationsChange?.(next)
+                      latest.current.onAnnotationsChange?.(next, change)
                       latest.current.onChange?.(change)
                     })
                   })

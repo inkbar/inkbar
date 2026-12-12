@@ -53,7 +53,12 @@
      * that decides on each proposal uses a function binding.
      */
     annotations?: Annotation[] | undefined
-    onAnnotationsChange?: ((next: Annotation[]) => void) | undefined
+    /**
+     * Hears each proposed list, with the change that made it. A host that turns the change
+     * down keeps its list and calls `refuse()` on the document's annotations (see the README).
+     */
+    onAnnotationsChange?:
+      ((next: Annotation[], change: AnnotationChange) => void) | undefined
     onChange?: ((change: AnnotationChange) => void) | undefined
     /**
      * Pass (with `bind:`) to put the form's field values under the host's control. A commit
@@ -566,7 +571,7 @@
               if (change.kind === 'replace' && change.reason === 'redaction')
                 beforeRedaction = untrack(() => annotations)
               annotations = next
-              onAnnotationsChange?.(next)
+              onAnnotationsChange?.(next, change)
               onChange?.(change)
             },
           }

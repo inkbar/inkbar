@@ -234,7 +234,11 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  'update:annotations': [next: Annotation[]]
+  /**
+   * A proposed list, with the change that made it. A host that turns the change down keeps
+   * its list and calls `refuse()` on the document's annotations (see the README).
+   */
+  'update:annotations': [next: Annotation[], change: AnnotationChange]
   change: [change: AnnotationChange]
   /** Committed field values, in full, with what changed them. */
   'update:fields': [next: FieldValues, change: FieldsChange]
@@ -428,7 +432,7 @@ async function open(retryPassword?: string): Promise<void> {
               // Lifting is no edit: the list the host answers with re-seeds the history.
               if (change.kind === 'replace' && change.reason === 'file')
                 refHistory.lifted(change.lifted)
-              emit('update:annotations', next)
+              emit('update:annotations', next, change)
               emit('change', change)
             },
           }
