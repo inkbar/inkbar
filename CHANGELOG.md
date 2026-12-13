@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/inkbar/inkbar/compare/v0.23.0...v0.23.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **core:** keep the decorateAnnotation title when a plugin is registered ([#677](https://github.com/inkbar/inkbar/issues/677)) ([7d28b28](https://github.com/inkbar/inkbar/commit/7d28b287ecf8b9c22592aa2ae3bd381cdbdf37ea))
+
 ## [0.23.0](https://github.com/inkbar/inkbar/compare/v0.22.3...v0.23.0) (2026-12-12)
 
 
