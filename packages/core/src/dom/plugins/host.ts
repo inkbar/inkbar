@@ -696,6 +696,8 @@ export function createPluginHost(opts: PluginHostOptions): PluginHost {
           merged = { ...merged, classes: [...(merged.classes ?? []), ...d.classes] }
         if (merged.description === undefined && d.description !== undefined)
           merged = { ...merged, description: d.description }
+        if (merged.title === undefined && d.title !== undefined)
+          merged = { ...merged, title: d.title }
       }
       return merged
     },
