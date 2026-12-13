@@ -299,7 +299,7 @@ describe('createPluginHost', () => {
     })
   })
 
-  it('takes a plugin title when the host sets none', () => {
+  it('takes the first plugin title and description when the host sets none', () => {
     const { host } = hostWith(
       [
         definePlugin({
@@ -308,10 +308,21 @@ describe('createPluginHost', () => {
             ctx.decorate(() => ({ title: 'From one' }))
           },
         }),
+        definePlugin({
+          id: 'two',
+          setup(ctx) {
+            ctx.decorate(() => ({ title: 'From two', description: 'From two' }))
+            ctx.decorate(() => ({ description: 'From two again' }))
+          },
+        }),
       ],
       { decorate: () => () => ({ classes: ['host'] }) }
     )
-    expect(host.decorate(annotation)).toEqual({ classes: ['host'], title: 'From one' })
+    expect(host.decorate(annotation)).toEqual({
+      classes: ['host'],
+      title: 'From one',
+      description: 'From two',
+    })
   })
 
   it('decorates nothing when no one decorates', () => {
