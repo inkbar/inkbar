@@ -619,6 +619,33 @@ describe('createViewer', () => {
       await until(() => annotationEl(viewer, a.id) !== null)
       expect(annotationEl(viewer, a.id)!.dataset.myFlag).toBe('on')
     })
+
+    it('writes the title from decorateAnnotation with a plugin registered', async () => {
+      const plugin = definePlugin({
+        id: 'tint',
+        setup(ctx) {
+          ctx.decorate(() => ({ classes: ['tinted'] }))
+        },
+      })
+      const { viewer } = make('text-simple', {
+        plugins: [plugin],
+        decorateAnnotation: () => ({
+          title: 'Made by a reviewer',
+          description: 'Needs review',
+        }),
+      })
+      const { doc } = await ready(viewer)
+      const a = doc.annotations.add({
+        type: 'square',
+        page: 0,
+        rect: { x: 72, y: 600, width: 50, height: 20 },
+      })
+      await until(() => annotationEl(viewer, a.id) !== null)
+      const el = annotationEl(viewer, a.id)!
+      expect(el.title).toBe('Made by a reviewer')
+      expect(el.getAttribute('aria-description')).toBe('Needs review')
+      expect(el.classList.contains('tinted')).toBe(true)
+    })
   })
 
   describe('controls', () => {
