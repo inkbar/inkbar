@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.23.0](https://github.com/inkbar/inkbar/compare/v0.22.3...v0.23.0) (2026-12-12)
+
+
+### Features
+
+* add a fileKeys option that turns off the save and print keys ([#667](https://github.com/inkbar/inkbar/issues/667)) ([14601c6](https://github.com/inkbar/inkbar/commit/14601c6cfb566d0e7e6f999902aa358743a33332))
+* add a placement option to the selection menu ([#670](https://github.com/inkbar/inkbar/issues/670)) ([265bb86](https://github.com/inkbar/inkbar/commit/265bb8616aefc84e8c5ea37a73258aa57a07d6be))
+* add fitPadding, the space a fit zoom keeps around a page ([#669](https://github.com/inkbar/inkbar/issues/669)) ([c3443aa](https://github.com/inkbar/inkbar/commit/c3443aa8a73c765773f915f65f27f38c27f409e1))
+* add links and forms options that leave the file's links and fields out ([#672](https://github.com/inkbar/inkbar/issues/672)) ([edb1599](https://github.com/inkbar/inkbar/commit/edb1599bbe04d1941599d9638aca65fe543a2bd8))
+* add markFocus none, which gives the marks no Tab stop ([#671](https://github.com/inkbar/inkbar/issues/671)) ([65462f9](https://github.com/inkbar/inkbar/commit/65462f90694619f8abce349869677426e27e109e))
+* add refuse, which lets a controlled host turn a proposed change down ([#676](https://github.com/inkbar/inkbar/issues/676)) ([fba8c0d](https://github.com/inkbar/inkbar/commit/fba8c0d2f30e63970f073708e462b9a0cb1aaeb2))
+* add side handles to area redactions, squares and circles ([#675](https://github.com/inkbar/inkbar/issues/675)) ([9b18c1b](https://github.com/inkbar/inkbar/commit/9b18c1b662c1f8f39d78cf682300018bde9e6485))
+* **core:** let decorateAnnotation give an annotation a hover title ([#665](https://github.com/inkbar/inkbar/issues/665)) ([a7aefc7](https://github.com/inkbar/inkbar/commit/a7aefc709d2b60d26d8e02ef718a7efba3248a41))
+* give useZoom the zoom limits and whether a step is possible ([#666](https://github.com/inkbar/inkbar/issues/666)) ([9f260c0](https://github.com/inkbar/inkbar/commit/9f260c066c6009785e0fab6cb5740b34082ef206))
+
+
+### Bug Fixes
+
+* **core:** end a text selection at the line's start when a drag ends left of it ([#674](https://github.com/inkbar/inkbar/issues/674)) ([8bf9ae9](https://github.com/inkbar/inkbar/commit/8bf9ae9b9dc63a8f2076a87202fa20158675b99f))
+
 ## [0.22.3](https://github.com/inkbar/inkbar/compare/v0.22.2...v0.22.3) (2026-12-12)
 
 
